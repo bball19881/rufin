@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-11-29 01:22+0000\n"
+"PO-Revision-Date: 2026-12-12 23:05+0000\n"
 "Last-Translator: Jiri Grönroos <artnay@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Finnish <https://hosted.weblate.org/projects/rufin/app/fi/>\n"
 "Language: fi\n"
@@ -15,7 +15,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 msgid ""
 "A Japanese dictionary is downloaded for furigana and romaji readings. This "
@@ -74,6 +74,8 @@ msgid ""
 "Do you want to cache all lyrics automatically? You can also enable this from "
 "Preferences -> Storage"
 msgstr ""
+"Haluatko asettaa kaikki sanoitukset automaattisesti välimuistiin? Voit ottaa "
+"tämän myös käyttöön menemällä Asetukset -> Tallennustila"
 
 msgid ""
 "Downloads from this source will be removed, and automatic rules will be "
@@ -88,6 +90,14 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Each fade follows the music. The next track comes in where the current one "
+"drops under its usual loudness, and the current one fades out under it. An "
+"ending that runs longer than the longest crossfade is cut short. A sudden "
+"ending is not faded, and tracks that run into each other stay joined. Tracks "
+"that are not analyzed yet use the fixed fade."
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr ""
@@ -96,10 +106,17 @@ msgid ""
 "GNU FM, Maloja and other Last.fm-style servers. On Maloja, the password is "
 "an API key."
 msgstr ""
+"GNU FM, Maloja ja muut Last.fm-tyyliset palvelimet. Malojaa käyttäessä "
+"salasana on API-avain."
 
 msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
 "Rufin. If it is installed as a flatpak, this is not needed."
+msgstr ""
+
+msgid ""
+"Leave out the silence before and after each track's sound; albums keep their "
+"own pauses"
 msgstr ""
 
 msgid ""
@@ -156,10 +173,16 @@ msgstr ""
 msgid ""
 "Only imports the tracks as a playlist, does not watch the folder for changes."
 msgstr ""
+"Tuo vain kappaleet soittolistana, ei tarkkaile kansiota muutosten varalta."
 
 msgid ""
 "Open Rufin Connect on another device, connect via Join button or by copying "
 "invitation code"
+msgstr ""
+
+msgid ""
+"Prefer tracks near the tempo of the one before; tracks without a tempo are "
+"unaffected"
 msgstr ""
 
 msgid ""
@@ -316,6 +339,16 @@ msgid ""
 msgstr ""
 
 msgid ""
+"While crossfade is on, skipping to another track fades too. On a bit-perfect "
+"output, only tracks of the same format fade into each other."
+msgstr ""
+
+msgid ""
+"While this is on nothing else is needed: “Write stored values” is only for "
+"what Rufin held before"
+msgstr ""
+
+msgid ""
 "You have set Rufin to automatically download your entire library. This can "
 "use a lot of data. Do you confirm?"
 msgstr ""
@@ -401,8 +434,16 @@ msgstr "Tietoja - Rufin"
 msgid "About bit-perfect playback"
 msgstr ""
 
+msgid "About crossfade behavior"
+msgstr ""
+
 msgid "About the public relays"
 msgstr ""
+
+#, fuzzy
+#| msgid "Write ratings to files"
+msgid "About writing tags to files"
+msgstr "Kirjoita arviot tiedostoihin"
 
 msgid "Absolute"
 msgstr ""
@@ -441,6 +482,11 @@ msgid "Active"
 msgstr "Aktiviteetti"
 
 msgid "Activity"
+msgstr "Aktiviteetti"
+
+#, fuzzy
+#| msgid "Activity"
+msgid "Adaptive"
 msgstr "Aktiviteetti"
 
 msgid "Add Manually"
@@ -905,10 +951,8 @@ msgstr ""
 msgid "Back"
 msgstr "Taaksepäin"
 
-#, fuzzy
-#| msgid "Dynamic background"
 msgid "Background blur"
-msgstr "Dynaaminen tausta"
+msgstr "Taustan sumennus"
 
 #, fuzzy
 #| msgid "Dynamic background"
@@ -1002,7 +1046,7 @@ msgid "Bitstream"
 msgstr "Toista satunnainen"
 
 msgid "Blocks"
-msgstr ""
+msgstr "Lohkot"
 
 msgid "Blue"
 msgstr "Sininen"
@@ -1043,10 +1087,8 @@ msgstr ""
 msgid "CUE file"
 msgstr "CUE-tiedosto"
 
-#, fuzzy
-#| msgid "Only played tracks"
 msgid "Cache streamed tracks"
-msgstr "Vain toistetut kappaleet"
+msgstr "Aseta suoratoistetut kappaleet välimuistiin"
 
 msgid "Cache"
 msgstr "Välimuisti"
@@ -1249,15 +1291,11 @@ msgstr "Tyhjennä koko välimuisti"
 msgid "Clear all cache?"
 msgstr "Tyhjennetäänkö koko välimuisti?"
 
-#, fuzzy
-#| msgid "Play album"
 msgid "Clear all data"
-msgstr "Toista albumi"
+msgstr "Tyhjennä kaikki data"
 
-#, fuzzy
-#| msgid "Play album"
 msgid "Clear all data?"
-msgstr "Toista albumi"
+msgstr "Tyhjennetäänkö kaikki data?"
 
 msgid "Clear artist"
 msgstr ""
@@ -1310,16 +1348,11 @@ msgstr ""
 msgid "Clear video previews"
 msgstr ""
 
-#, fuzzy
-#| msgid "Show artwork"
-msgid "Clear waveform cache"
-msgstr "Näytä kuvitus"
-
 msgid "Clear"
 msgstr "Tyhjennä"
 
 msgid "Clearing queue also clears the current song"
-msgstr ""
+msgstr "Jonon tyhjentäminen tyhjentää myös nykyisen kappaleen"
 
 msgid "Click above or below a track to move the picked track there."
 msgid_plural ""
@@ -1388,7 +1421,7 @@ msgid "Combine lyrics and visualizer"
 msgstr "Yhdistä sanoitukset ja visualisointi"
 
 msgid "Comfortable"
-msgstr ""
+msgstr "Mukava"
 
 #, fuzzy
 #| msgid "Custom"
@@ -1508,10 +1541,8 @@ msgstr "Yhteys"
 msgid "Content only"
 msgstr "Fonttikoko (px)"
 
-#, fuzzy
-#| msgid "Font size (px)"
 msgid "Content size"
-msgstr "Fonttikoko (px)"
+msgstr "Sisällön koko"
 
 msgid "Contents"
 msgstr ""
@@ -1659,7 +1690,7 @@ msgid "Covers, artist images, tags"
 msgstr ""
 
 msgid "Covers, rows and text on every page"
-msgstr ""
+msgstr "Kannet, rivit ja teksti joka sivulla"
 
 msgid "Create API keys"
 msgstr "Luo API-avaimet"
@@ -1670,10 +1701,8 @@ msgstr "Luo soittolista jonosta"
 msgid "Create a playlist"
 msgstr "Luo soittolista"
 
-#, fuzzy
-#| msgid "Create"
 msgid "Create a room"
-msgstr "Luo"
+msgstr "Luo huone"
 
 msgid "Create playlist"
 msgstr "Luo soittolista"
@@ -1691,14 +1720,13 @@ msgstr ""
 msgid "Credits"
 msgstr ""
 
-msgid "Crossfade duration"
+#, fuzzy
+#| msgid "Crossfade duration"
+msgid "Crossfade behavior"
 msgstr "Ristihäivytyksen kesto"
 
-msgid "Crossfade mode"
-msgstr "Ristihäivytystila"
-
-msgid "Crossfade"
-msgstr "Ristihäivytys"
+msgid "Crossfade duration"
+msgstr "Ristihäivytyksen kesto"
 
 #, fuzzy
 #| msgid "Crossfade"
@@ -2081,6 +2109,12 @@ msgstr ""
 msgid "Each plays whole"
 msgstr ""
 
+msgid "Each track fades into the next over the duration you set."
+msgstr ""
+
+msgid "Each track plays to its end, then the next one starts."
+msgstr ""
+
 msgid "Earlier"
 msgstr ""
 
@@ -2326,10 +2360,8 @@ msgstr "Suosikkiesittäjät"
 msgid "Favorite Tracks"
 msgstr "Suosikkikappaleet"
 
-#, fuzzy
-#| msgid "Favorite tracks"
 msgid "Favorite current track"
-msgstr "Suosikkikappaleet"
+msgstr "Aseta nykyinen kappale suosikiksi"
 
 msgid "Favorite tracks"
 msgstr "Suosikkikappaleet"
@@ -2453,6 +2485,9 @@ msgstr ""
 msgid "Fixed position"
 msgstr ""
 
+msgid "Fixed"
+msgstr ""
+
 msgid "Flat"
 msgstr ""
 
@@ -2568,12 +2603,6 @@ msgstr ""
 msgid "Gain"
 msgstr ""
 
-msgid "Gapless mode"
-msgstr ""
-
-msgid "Gapless"
-msgstr "Tauoton"
-
 msgid "General"
 msgstr "Yleiset"
 
@@ -2623,7 +2652,7 @@ msgid "Grid labels"
 msgstr ""
 
 msgid "Grid spacing"
-msgstr ""
+msgstr "Ruudukon välistys"
 
 msgid "Grid"
 msgstr "Ruudukko"
@@ -2631,10 +2660,8 @@ msgstr "Ruudukko"
 msgid "Grids"
 msgstr "Ruudukot"
 
-#, fuzzy
-#| msgid "Local music folder"
 msgid "Group albums by folder"
-msgstr "Paikallinen musiikkikansio"
+msgstr "Ryhmitä albumit kansion mukaan"
 
 msgid "Grouping"
 msgstr ""
@@ -2678,10 +2705,10 @@ msgid "Hide sidebar"
 msgstr "Piilota sivupalkki"
 
 msgid "High Contrast Dark"
-msgstr ""
+msgstr "Korkea kontrasti, tumma"
 
 msgid "High Contrast Light"
-msgstr ""
+msgstr "Korkea kontrasti, vaalea"
 
 msgid "High pass"
 msgstr ""
@@ -2756,10 +2783,8 @@ msgstr "Vaihda profiilia"
 msgid "Image"
 msgstr "Kuva"
 
-#, fuzzy
-#| msgid "Activity"
 msgid "Import Activity"
-msgstr "Aktiviteetti"
+msgstr "Tuo toiminta"
 
 msgid "Import Backup"
 msgstr "Tuo varmuuskopio"
@@ -2834,10 +2859,8 @@ msgstr "Integraatiot"
 msgid "Integrity"
 msgstr "Integraatiot"
 
-#, fuzzy
-#| msgid "Invite"
 msgid "Invite link"
-msgstr "Kutsu"
+msgstr "Kutsulinkki"
 
 msgid "Invite"
 msgstr "Kutsu"
@@ -2853,15 +2876,11 @@ msgstr ""
 msgid "Item is no longer available"
 msgstr "Metatietojen muokkaaminen ei ole enää saatavilla"
 
-#, fuzzy
-#| msgid "Context Menus"
 msgid "Item menus"
-msgstr "Kontekstivalikot"
+msgstr "Kohdevalikot"
 
-#, fuzzy
-#| msgid "Context Menus"
 msgid "Items"
-msgstr "Kontekstivalikot"
+msgstr "Tietueet"
 
 msgid "Its level is fixed: set the volume on your amplifier or headphones."
 msgstr ""
@@ -2877,10 +2896,8 @@ msgstr "Ladataan japaninkielistä sanastoa..."
 msgid "Jellyfin"
 msgstr "Jellyfin"
 
-#, fuzzy
-#| msgid "Home Profile"
 msgid "Join a room"
-msgstr "Kotiprofiili"
+msgstr "Liity huoneeseen"
 
 #, fuzzy
 #| msgid "Home Profile"
@@ -2917,8 +2934,13 @@ msgstr ""
 msgid "Keep Rufin running after closing the window"
 msgstr "Pidä Rufin käynnissä ikkunan sulkemisen jälkeen"
 
+msgid "Keep a steady tempo"
+msgstr ""
+
 msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr ""
+"Pidä musiikki saatavilla ilman verkkoyhteyttä. Kansiomuutokset vaikuttavat "
+"vain uusiin latauksiin"
 
 msgid "Keep room link persistent"
 msgstr ""
@@ -2927,9 +2949,6 @@ msgstr ""
 #| msgid "Keep Rufin running after closing the window"
 msgid "Keep running in the background"
 msgstr "Pidä Rufin käynnissä ikkunan sulkemisen jälkeen"
-
-msgid "Keep the seekbar waveform of every track the analysis reads"
-msgstr ""
 
 msgid "Keeps your devices in sync"
 msgstr ""
@@ -2967,7 +2986,7 @@ msgid "Laptop/Headphones"
 msgstr ""
 
 msgid "Large"
-msgstr ""
+msgstr "Suuri"
 
 #, fuzzy
 #| msgid "Last played"
@@ -2989,6 +3008,12 @@ msgstr "Viimeksi toistettu"
 
 msgid "Last played"
 msgstr "Viimeksi toistettu"
+
+msgid "Last run completed on {date}"
+msgstr ""
+
+msgid "Last run on {date} did not finish"
+msgstr ""
 
 #, fuzzy
 #| msgid "Last played"
@@ -3060,10 +3085,8 @@ msgstr ""
 msgid "Let other apps control Rufin"
 msgstr ""
 
-#, fuzzy
-#| msgid "Sidebar Items"
 msgid "Library items"
-msgstr "Sivupalkin tietueet"
+msgstr "Kirjaston tietueet"
 
 msgid "Library"
 msgstr "Kirjasto"
@@ -3220,6 +3243,11 @@ msgstr ""
 msgid "Logs"
 msgstr "Lokit"
 
+#, fuzzy
+#| msgid "Crossfade"
+msgid "Longest crossfade"
+msgstr "Ristihäivytys"
+
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
 
@@ -3249,15 +3277,11 @@ msgstr ""
 msgid "Low shelf"
 msgstr ""
 
-#, fuzzy
-#| msgid "Expand lyrics and visualizer"
 msgid "Lyrics and visualizer under the cover"
-msgstr "Laajenna sanoitukset ja visualisointi"
+msgstr "Sanoitukset ja visualisointi kannen alapuolella"
 
-#, fuzzy
-#| msgid "Expand lyrics and visualizer"
 msgid "Lyrics and visualizer"
-msgstr "Laajenna sanoitukset ja visualisointi"
+msgstr "Sanoitukset ja visualisointi"
 
 msgid "Lyrics background opacity"
 msgstr ""
@@ -3432,6 +3456,11 @@ msgstr ""
 msgid "Mixed from {from} to {to} channels"
 msgstr ""
 
+#, fuzzy
+#| msgid "Favorite tracks"
+msgid "Mixed with another track"
+msgstr "Suosikkikappaleet"
+
 msgid "Mixes"
 msgstr ""
 
@@ -3601,7 +3630,7 @@ msgid "Nearby devices"
 msgstr "Lähellä olevat laitteet"
 
 msgid "Nearby discovery"
-msgstr ""
+msgstr "Lähellä olevien havaitseminen"
 
 msgid "Needed to keep running in the background"
 msgstr "Tarvitaan taustalla suorittamista varten"
@@ -3652,10 +3681,8 @@ msgstr "Uusi tiedosto"
 msgid "New folder"
 msgstr "Uusi kansio"
 
-#, fuzzy
-#| msgid "Invite"
 msgid "New invite link"
-msgstr "Kutsu"
+msgstr "Uusi kutsulinkki"
 
 msgid "New playlist"
 msgstr "Uusi soittolista"
@@ -3922,7 +3949,7 @@ msgid "Number of songs"
 msgstr "Kappaleiden määrä"
 
 msgid "OK"
-msgstr ""
+msgstr "OK"
 
 msgid "October {year}"
 msgstr "lokakuu {year}"
@@ -3976,7 +4003,7 @@ msgid "One folder path per line; leave empty to include the whole collection"
 msgstr ""
 
 msgid "One path per line"
-msgstr ""
+msgstr "Yksi polku per rivi"
 
 #, fuzzy
 #| msgid "Show external service icons on album and artist pages"
@@ -3987,13 +4014,16 @@ msgid "Online Lookups"
 msgstr ""
 
 msgid "Only fill missing information"
-msgstr ""
+msgstr "Täytä vain puuttuvat tiedot"
 
 msgid "Only the host turns Auto DJ on or off"
 msgstr ""
 
-msgid "Opacity (%)"
+msgid "Only timed lyrics can be saved as a video's subtitles"
 msgstr ""
+
+msgid "Opacity (%)"
+msgstr "Peittävyys (%)"
 
 msgid "Open Controller"
 msgstr "Avaa ohjain"
@@ -4051,7 +4081,7 @@ msgid "Open release notes"
 msgstr "Avaa julkaisutiedot"
 
 msgid "Open room when Rufin starts"
-msgstr ""
+msgstr "Avaa huone kun Rufin käynnistyy"
 
 msgid "Open settings"
 msgstr "Avaa asetukset"
@@ -4389,7 +4419,7 @@ msgid "Preferences"
 msgstr "Asetukset"
 
 msgid "Preferred subtitle language"
-msgstr ""
+msgstr "Ensisijainen tekstityksen kieli"
 
 msgid "Preparing library..."
 msgstr "Valmistellaan kirjastoa..."
@@ -4493,7 +4523,7 @@ msgid "Q"
 msgstr ""
 
 msgid "Quality"
-msgstr ""
+msgstr "Laatu"
 
 #, fuzzy
 #| msgid "History"
@@ -4531,7 +4561,7 @@ msgid "Quit"
 msgstr "Lopeta"
 
 msgid "Radio"
-msgstr ""
+msgstr "Radio"
 
 msgid "Raised panes in Dark"
 msgstr ""
@@ -4614,10 +4644,8 @@ msgstr ""
 msgid "Redo"
 msgstr "Tee uudelleen"
 
-#, fuzzy
-#| msgid "Rule actions"
 msgid "Reduce motion"
-msgstr "Säännön toiminnot"
+msgstr "Vähennä liikettä"
 
 msgid "Refresh automatically"
 msgstr "Virkistä automaattisesti"
@@ -4704,10 +4732,10 @@ msgid "Remixes"
 msgstr ""
 
 msgid "Remote folders on a Windows share or NAS"
-msgstr ""
+msgstr "Etäkansiot Windows-jaossa tai NAS:issa"
 
 msgid "Remote folders over WebDAV"
-msgstr ""
+msgstr "Etäkansiot WebDAV:in välityksellä"
 
 msgid "Remote folders"
 msgstr "Etäkansiot"
@@ -4869,7 +4897,7 @@ msgid "ReplayGain"
 msgstr "ReplayGain"
 
 msgid "Report an Issue"
-msgstr ""
+msgstr "Ilmoita ongelmasta"
 
 msgid "Request failed ({status})"
 msgstr "Pyyntö epäonnistui ({status})"
@@ -4908,7 +4936,7 @@ msgid "Response"
 msgstr ""
 
 msgid "Restart now"
-msgstr ""
+msgstr "Käynnistä uudelleen nyt"
 
 msgid "Restore User State"
 msgstr ""
@@ -4920,7 +4948,7 @@ msgid "Restore player layout"
 msgstr "Palauta soittimen asettelu"
 
 msgid "Restore queue from server"
-msgstr ""
+msgstr "Palauta jono palvelimelta"
 
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
@@ -4968,13 +4996,13 @@ msgid "Romanization"
 msgstr "Mukauttaminen"
 
 msgid "Room"
-msgstr ""
+msgstr "Huone"
 
 msgid "Rooms"
-msgstr ""
+msgstr "Huoneet"
 
 msgid "Rounded bars"
-msgstr ""
+msgstr "Pyöristetyt palkit"
 
 msgid "Rounded spectrum"
 msgstr ""
@@ -5004,10 +5032,10 @@ msgid "Rufin data folder"
 msgstr "Rufin-datakansio"
 
 msgid "Rufin has no access to this sound card."
-msgstr ""
+msgstr "Rufinilla ei ole pääsyä tähän äänikorttiin."
 
 msgid "Rufin host"
-msgstr ""
+msgstr "Rufin-isäntä"
 
 #, fuzzy
 #| msgid "Connect"
@@ -5018,7 +5046,7 @@ msgid "Rufin lets go of it after 10 seconds paused."
 msgstr ""
 
 msgid "Rufin needs local access to {path}"
-msgstr ""
+msgstr "Rufin tarvitsee paikallisen pääsyn polkuun {path}"
 
 msgid "Rufin's volume sets this device's own level."
 msgstr ""
@@ -5090,7 +5118,7 @@ msgid "Save preset"
 msgstr "Tallennettu esiasetus"
 
 msgid "Save queue to server"
-msgstr ""
+msgstr "Tallenna jono palvelimelle"
 
 msgid "Save"
 msgstr "Tallenna"
@@ -5325,7 +5353,7 @@ msgid "Select all"
 msgstr "Valitse kaikki"
 
 msgid "Select an entry to show or hide it."
-msgstr ""
+msgstr "Valitse tietue näyttääksesi tai piilottaaksesi sen."
 
 msgid "Select {title}"
 msgstr "Valitse {title}"
@@ -5339,7 +5367,7 @@ msgid "Selected folders"
 msgstr "Valitut kansiot"
 
 msgid "Selected items: {count}"
-msgstr ""
+msgstr "Valitut tietueet: {count}"
 
 #, fuzzy
 #| msgid "Selection"
@@ -5400,7 +5428,7 @@ msgid "Server discovery failed: {error}"
 msgstr ""
 
 msgid "Server is unreachable"
-msgstr ""
+msgstr "Palvelin ei ole saavutettavissa"
 
 msgid "Server prefix doesn't match"
 msgstr ""
@@ -5455,7 +5483,7 @@ msgid "Share of the picks that come from the server; Rufin picks the rest"
 msgstr ""
 
 msgid "Share"
-msgstr ""
+msgstr "Jaa"
 
 #, fuzzy
 #| msgid "Shared secret"
@@ -5466,7 +5494,7 @@ msgid "Shared secret"
 msgstr "Jaettu salaisuus"
 
 msgid "Shares your queue"
-msgstr ""
+msgstr "Jakaa jonosi"
 
 msgid "Shelf"
 msgstr ""
@@ -5567,10 +5595,8 @@ msgstr "Näytä visualisointi oikeassa paneelissa"
 msgid "Show visualizer"
 msgstr "Näytä visualisointi"
 
-#, fuzzy
-#| msgid "Show sidebar"
 msgid "Show whole covers"
-msgstr "Näytä sivupalkki"
+msgstr "Näytä kokonaiset kannet"
 
 #, fuzzy
 #| msgid "Showcase"
@@ -5590,10 +5616,10 @@ msgid "Shown when you hold the app icon"
 msgstr ""
 
 msgid "Shows what you are playing on your Discord profile"
-msgstr ""
+msgstr "Näyttää mitä soitat Discord-profiilissasi"
 
 msgid "Shows what you play on your Discord profile"
-msgstr ""
+msgstr "Näyttää mitä soitat Discord-profiilissasi"
 
 #, fuzzy
 #| msgid "Shuffle"
@@ -5686,7 +5712,7 @@ msgid "Size in gigabytes"
 msgstr "Koko gigatavuissa"
 
 msgid "Size"
-msgstr ""
+msgstr "Koko"
 
 msgid "Skip count"
 msgstr "Ohituskerrat"
@@ -5702,11 +5728,16 @@ msgstr "Ohita paikallisverkossa"
 msgid "Skip same-album crossfade"
 msgstr "Ohita saman albumin ristihäivytys"
 
+#, fuzzy
+#| msgid "Only played tracks"
+msgid "Skip silence between tracks"
+msgstr "Vain toistetut kappaleet"
+
 msgid "Skip unplayable tracks"
 msgstr "Ohita kappaleet joita ei voi toistaa"
 
 msgid "Skip"
-msgstr ""
+msgstr "Ohita"
 
 msgid "Skipped by vote"
 msgstr ""
@@ -5718,7 +5749,7 @@ msgid "Sleep timer"
 msgstr "Uniajastin"
 
 msgid "Small"
-msgstr ""
+msgstr "Kapea"
 
 msgid "Smart Playlist"
 msgstr "Älykäs soittolista"
@@ -5816,7 +5847,7 @@ msgid "Sources, sign-ins, playlists, favorites, history and preferences"
 msgstr ""
 
 msgid "Spacing"
-msgstr ""
+msgstr "Välistys"
 
 msgid "Spectrum · dBFS"
 msgstr ""
@@ -5828,7 +5859,7 @@ msgid "Spectrum"
 msgstr ""
 
 msgid "Speed"
-msgstr ""
+msgstr "Nopeus"
 
 #, fuzzy
 #| msgid "Play artist"
@@ -5889,7 +5920,7 @@ msgid "Stereo for lossy formats"
 msgstr ""
 
 msgid "Stereo"
-msgstr ""
+msgstr "Stereo"
 
 msgid "Stop casting to listen together"
 msgstr ""
@@ -5899,11 +5930,6 @@ msgstr "Pysäytä"
 
 msgid "Storage"
 msgstr "Tallennustila"
-
-#, fuzzy
-#| msgid "Waveform seekbar"
-msgid "Store waveforms"
-msgstr "Aaltomuotoinen kelauspalkki"
 
 msgid "Stream address"
 msgstr "Suoratoiston osoite"
@@ -5934,7 +5960,7 @@ msgid "Style"
 msgstr "Tyyli"
 
 msgid "Subtitles and audio"
-msgstr ""
+msgstr "Tekstitykset ja ääni"
 
 #, fuzzy
 #| msgid "Disc number"
@@ -6049,13 +6075,13 @@ msgid "The anchored track is gone"
 msgstr ""
 
 msgid "The changes to this playlist have not been saved."
-msgstr ""
+msgstr "Muutoksia tähän soittolistaan ei ole tallennettu."
 
 msgid "The closest match wins; on a tie, the higher one."
 msgstr ""
 
 msgid "The connection no longer exists"
-msgstr ""
+msgstr "Yhteyttä ei ole enää olemassa"
 
 msgid "The files are deleted where they are stored. This cannot be undone."
 msgstr ""
@@ -6081,10 +6107,10 @@ msgid "The room ended"
 msgstr ""
 
 msgid "The room is full"
-msgstr ""
+msgstr "Huone on täynnä"
 
 msgid "The room is unreachable"
-msgstr ""
+msgstr "Huone ei ole saavutettavissa"
 
 msgid "The room stays yours: nobody took it over"
 msgstr ""
@@ -6123,7 +6149,7 @@ msgid "They go at the end of the queue."
 msgstr ""
 
 msgid "This browser"
-msgstr ""
+msgstr "Tämä selain"
 
 msgid "This can be turned off after pairing if you want"
 msgstr ""
@@ -6139,7 +6165,7 @@ msgid "This device is not signed in"
 msgstr "Metatietojen muokkaaminen ei ole enää saatavilla"
 
 msgid "This device was removed from the profile"
-msgstr ""
+msgstr "Tämä laite poistettiin profiilista"
 
 msgid "This device"
 msgstr "Tämä laite"
@@ -6183,13 +6209,13 @@ msgid "This queue is no longer kept"
 msgstr "Metatietojen muokkaaminen ei ole enää saatavilla"
 
 msgid "This replaces the room's queue."
-msgstr ""
+msgstr "Tämä korvaa huoneen jonon."
 
 msgid "This room is open on this device already"
-msgstr ""
+msgstr "Tämä huone on jo avoinna tällä laitteella"
 
 msgid "This room uses another version of Rufin. Please update Rufin."
-msgstr ""
+msgstr "Tämä huone käyttää Rufinin eri versiota. Päivitä Rufin."
 
 msgid "This source cannot edit this field"
 msgstr "Lähde ei voi muokata tätä kenttää"
@@ -6319,7 +6345,7 @@ msgid "Tracks per refill"
 msgstr "Kappaleet"
 
 msgid "Tracks you marked as favorite"
-msgstr ""
+msgstr "Suosikiksi merkitsemäsi kappaleet"
 
 msgid "Tracks"
 msgstr "Kappaleet"
@@ -6327,9 +6353,6 @@ msgstr "Kappaleet"
 #, fuzzy
 #| msgid "Transition mode"
 msgid "Transcoded"
-msgstr "Siirtymätila"
-
-msgid "Transition mode"
 msgstr "Siirtymätila"
 
 #, fuzzy
@@ -6527,7 +6550,7 @@ msgid "Use existing"
 msgstr "Sanoitusten asetukset"
 
 msgid "Use for this output"
-msgstr ""
+msgstr "Käytä tälle ulostulolle"
 
 msgid "Use listening activity"
 msgstr ""
@@ -6568,6 +6591,9 @@ msgstr "Käyttäjätunnus"
 msgid "Uses available karaoke lyrics or fetches them from the internet"
 msgstr ""
 
+msgid "Values are written as they change"
+msgstr ""
+
 #, fuzzy
 #| msgid "Verification Code (optional)"
 msgid "Verification Code"
@@ -6591,7 +6617,7 @@ msgid "Video previews"
 msgstr ""
 
 msgid "Video"
-msgstr ""
+msgstr "Video"
 
 msgid "Videos"
 msgstr ""
@@ -6654,7 +6680,7 @@ msgid "Waiting for the other device to approve"
 msgstr "Odotetaan toisen laitteen hyväksyntää"
 
 msgid "Wallpaper"
-msgstr ""
+msgstr "Taustakuva"
 
 msgid "Warnings"
 msgstr ""
@@ -6667,11 +6693,6 @@ msgstr "Aaltomuotoinen kelauspalkki"
 msgid "Waveform"
 msgstr "Aaltomuotoinen kelauspalkki"
 
-#, fuzzy
-#| msgid "Waveform seekbar"
-msgid "Waveforms"
-msgstr "Aaltomuotoinen kelauspalkki"
-
 msgid "WebDAV / Nextcloud"
 msgstr "WebDAV / Nextcloud"
 
@@ -6679,7 +6700,7 @@ msgid "WebDAV"
 msgstr "WebDAV"
 
 msgid "Website"
-msgstr ""
+msgstr "Verkkosivusto"
 
 msgid "Wednesday"
 msgstr "Keskiviikko"
@@ -6719,7 +6740,7 @@ msgid "Whole library"
 msgstr "Paikallinen kirjasto"
 
 msgid "Wide"
-msgstr ""
+msgstr "Leveä"
 
 msgid "Widget style"
 msgstr ""
@@ -6734,7 +6755,7 @@ msgid "Width unit"
 msgstr ""
 
 msgid "Width"
-msgstr ""
+msgstr "Leveys"
 
 msgid "Window"
 msgstr "Ikkuna"
@@ -6790,10 +6811,8 @@ msgstr ""
 msgid "You host the room now"
 msgstr ""
 
-#, fuzzy
-#| msgid "No sources configured"
 msgid "You need to configure a local address"
-msgstr "Lähteitä ei ole määritetty"
+msgstr "Sinun tulee määrittää paikallinen osoite"
 
 #, fuzzy
 #| msgid "Remove Local Folder"
@@ -6817,15 +6836,13 @@ msgid "Your DAC decodes"
 msgstr ""
 
 msgid "Your library is ready"
-msgstr ""
+msgstr "Kirjastosi on valmis"
 
 msgid "Your music belongs here"
 msgstr "Musiikkisi kuuluu tänne"
 
-#, fuzzy
-#| msgid "Your music belongs here"
 msgid "Your music keeps playing"
-msgstr "Musiikkisi kuuluu tänne"
+msgstr "Musiikkisi toistaminen jatkuu"
 
 msgid "Your name"
 msgstr "Nimesi"
@@ -6848,13 +6865,13 @@ msgid "Your {period} in Rufin"
 msgstr "Sinun {period} Rufinissa"
 
 msgid "Your {period}"
-msgstr ""
+msgstr "Sinun {period}"
 
 msgid "Zoom in"
-msgstr ""
+msgstr "Lähennä"
 
 msgid "Zoom out"
-msgstr ""
+msgstr "Loitonna"
 
 msgid "above {rating}"
 msgstr ""
@@ -6894,7 +6911,7 @@ msgid "contains"
 msgstr "sisältää"
 
 msgid "days"
-msgstr ""
+msgstr "päivää"
 
 msgid "does not contain"
 msgstr "ei sisällä"
@@ -7123,22 +7140,22 @@ msgid "{filter}: {value}"
 msgstr "Alkuperäinen: {value}"
 
 msgid "{first} and {last}"
-msgstr ""
+msgstr "{first} ja {last}"
 
 msgid "{low}–{high}"
-msgstr ""
+msgstr "{low}–{high}"
 
 msgid "{minutes} min"
-msgstr ""
+msgstr "{minutes} min"
 
 msgid "{name} added {count} songs"
 msgstr "{name} lisäsi {count} kappaletta"
 
 msgid "{name} added {title}"
-msgstr ""
+msgstr "{name} lisäsi {title}"
 
 msgid "{name} joined"
-msgstr ""
+msgstr "{name} liittyi"
 
 #, fuzzy
 #| msgid "Rename file"
@@ -7183,13 +7200,13 @@ msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({completed}/{total}, {cached} välimuistissa)"
 
 msgid "{stage} ({count} of {total} tracks)"
-msgstr ""
+msgstr "{stage} ({count}/{total} kappaletta)"
 
 msgid "{stage}: {completed} / {total}"
-msgstr ""
+msgstr "{stage}: {completed} / {total}"
 
 msgid "{stage}: {completed}"
-msgstr ""
+msgstr "{stage}: {completed}"
 
 #, fuzzy
 #| msgid "{name} added {count} songs"
@@ -7292,6 +7309,30 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Tervetuloa Rufinin asennukseen"
+
+#, fuzzy
+#~| msgid "Show artwork"
+#~ msgid "Clear waveform cache"
+#~ msgstr "Näytä kuvitus"
+
+#~ msgid "Crossfade mode"
+#~ msgstr "Ristihäivytystila"
+
+#~ msgid "Gapless"
+#~ msgstr "Tauoton"
+
+#, fuzzy
+#~| msgid "Waveform seekbar"
+#~ msgid "Store waveforms"
+#~ msgstr "Aaltomuotoinen kelauspalkki"
+
+#~ msgid "Transition mode"
+#~ msgstr "Siirtymätila"
+
+#, fuzzy
+#~| msgid "Waveform seekbar"
+#~ msgid "Waveforms"
+#~ msgstr "Aaltomuotoinen kelauspalkki"
 
 #~ msgid "Enable"
 #~ msgstr "Käytä"

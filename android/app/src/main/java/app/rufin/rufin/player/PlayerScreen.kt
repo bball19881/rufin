@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextOverflow
 import app.rufin.rufin.shared.library.QueueRepeatMode
 import app.rufin.rufin.shared.playback.TransportStatus
+import app.rufin.rufin.shared.rufin_core.waveformBars
 import app.rufin.rufin.core.AndroidPlaybackUpdate
 import app.rufin.rufin.core.seekPreviewMatchesPosition
 import app.rufin.rufin.core.translate
@@ -636,11 +637,13 @@ private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, picture:
     var held by remember { mutableStateOf(false) }
     LaunchedEffect(known) { if (known != null) held = known }
     val hasLyrics = showCurrentLine && (known ?: held)
+    // The preview's height: its tallest line, with the readings, translation and voices the track's lyrics have.
+    var preview by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
     BoxWithConstraints(modifier) {
-        // The line needs two rows (a long line wrapped, or a line and its reading or second voice) and, above
-        // them, the gap the title keeps above itself. A square cover on a tall screen already leaves room under
-        // itself: only what that room lacks is taken from the cover.
-        val room = 52.dp
+        // The line needs the preview's height and, above it, the gap the title keeps above itself. A square cover on a
+        // tall screen already leaves room under itself: only what that room lacks is taken from the cover.
+        val room = preview + 12.dp
         val space by animateDpAsState(if (hasLyrics) (room * 2 - (maxHeight - maxWidth)).coerceIn(0.dp, room) else 0.dp,
             tween(if (reduceMotion) 0 else 260), label = "lyricsPreviewSpace")
         val under = ((maxHeight - space - minOf(maxWidth, maxHeight - space)) / 2).coerceAtLeast(0.dp)
@@ -685,7 +688,8 @@ private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, picture:
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(under + space).clickable(interactionSource = remember { MutableInteractionSource() },
             indication = null, enabled = hasLyrics && onCurrentLine != null) { onCurrentLine?.invoke() }.padding(top = 12.dp),
             contentAlignment = Alignment.CenterStart) {
-            if (showCurrentLine) CurrentLyricsPreview(player)
+            if (showCurrentLine) CurrentLyricsPreview(player, Modifier.fillMaxWidth().wrapContentHeight(unbounded = true)
+                .onSizeChanged { preview = with(density) { it.height.toDp() } })
         }
     }
 }
@@ -926,6 +930,10 @@ private fun PlayerProgress(player: PlayerConnection) {
     }
     val displayedPosition = seeking?.toLong()?.toULong() ?: if (interpolate) position else current.transport.positionMillis
     val waveform = player.waveform?.takeIf { it.first == current.transport.current?.id }?.second.orEmpty()
+    // Core says how tall each bar is, for as many bars as the track's width holds.
+    var barCount by remember { mutableIntStateOf(0) }
+    val bars = remember(waveform, barCount) { if (waveform.isEmpty()) emptyList() else waveformBars(waveform, barCount.toUInt()) }
+    val barStep = with(LocalDensity.current) { 4.dp.toPx() }
     val activeWaveform = MaterialTheme.colorScheme.primary
     val inactiveWaveform = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
     val thumbWidth = if (waveform.isEmpty()) 14.dp else 2.dp
@@ -953,9 +961,9 @@ private fun PlayerProgress(player: PlayerConnection) {
                 }
             },
             track = { state ->
-                Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+                Canvas(Modifier.fillMaxWidth().height(24.dp).onSizeChanged { barCount = (it.width / barStep).toInt().coerceAtLeast(1) }) {
                     val fraction = (state.value / duration.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                    if (waveform.isEmpty()) {
+                    if (bars.isEmpty()) {
                         val start = Offset(if (rtl) size.width else 0f, center.y)
                         val end = Offset(if (rtl) 0f else size.width, center.y)
                         drawLine(inactiveWaveform, start, end, strokeWidth = 3.5.dp.toPx(), cap = StrokeCap.Round)
@@ -963,9 +971,9 @@ private fun PlayerProgress(player: PlayerConnection) {
                             Offset(size.width * if (rtl) 1f - fraction else fraction, center.y),
                             strokeWidth = 5.5.dp.toPx(), cap = StrokeCap.Round)
                     } else {
-                        val count = (size.width / 4.dp.toPx()).toInt().coerceAtLeast(1)
+                        val count = bars.size
                         for (i in 0 until count) {
-                            val amplitude = waveform[(i.toLong() * waveform.size / count).toInt()].toFloat().coerceIn(0f, 1f)
+                            val amplitude = bars[i].toFloat()
                             val x = (if (rtl) count - i - 0.5f else i + 0.5f) * size.width / count
                             val height = (amplitude * size.height / 2).coerceAtLeast(1.dp.toPx())
                             drawLine(if (i.toDouble() / count < fraction) activeWaveform else inactiveWaveform,

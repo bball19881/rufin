@@ -126,7 +126,7 @@ pub(crate) struct Shared {
     /// Marked each time the device joins a network.
     network_joined: tokio::sync::watch::Sender<()>,
     /// The last lyrics an edit saved: the track's URI and the text.
-    lyrics_edited: tokio::sync::watch::Sender<Option<(String, String)>>,
+    lyrics_edited: tokio::sync::watch::Sender<Option<EditedLyrics>>,
     discovery: tokio::sync::watch::Sender<Option<DiscoveryUpdate>>,
     selected: Mutex<Option<SelectedLibrary>>,
     catalog_counts: Mutex<HashMap<SourceId, (usize, usize)>>,
@@ -1974,15 +1974,13 @@ impl SourceOwner {
         self.shared.operation.subscribe()
     }
 
-    /// The lyrics edits save: the track's URI and the text.
-    pub(crate) fn lyrics_edits(&self) -> tokio::sync::watch::Receiver<Option<(String, String)>> {
+    /// The lyrics edits save.
+    pub(crate) fn lyrics_edits(&self) -> tokio::sync::watch::Receiver<Option<EditedLyrics>> {
         self.shared.lyrics_edited.subscribe()
     }
 
-    pub(crate) fn lyrics_edited(&self, uri: &str, text: &str) {
-        self.shared
-            .lyrics_edited
-            .send_replace(Some((uri.to_owned(), text.to_owned())));
+    pub(crate) fn lyrics_edited(&self, edited: EditedLyrics) {
+        self.shared.lyrics_edited.send_replace(Some(edited));
     }
 
     pub fn configuration_changes(&self) -> tokio::sync::watch::Receiver<()> {
@@ -2370,8 +2368,10 @@ impl SourceOwner {
         let owner = self.clone();
         self.shared.runtime.spawn(async move {
             let catalog = &owner.shared.catalog;
+            let mut completed = true;
             for source_id in file_sources(&owner.shared.settings.load()) {
                 if let Err(error) = catalog.queue_file_ratings(&source_id).await {
+                    completed = false;
                     owner.shared.warn_nonfatal(&error.to_string());
                 }
             }
@@ -2388,8 +2388,21 @@ impl SourceOwner {
                         .map_err(|error| error.to_string())
                 };
                 if let Err(error) = written.await {
+                    completed = false;
                     warn!(%error, "could not write stored measured tags");
                 }
+            }
+            // The row that started the run says how it ended.
+            let run = crate::settings::StoredTagsRun {
+                ended_unix_seconds: time::OffsetDateTime::now_utc().unix_timestamp(),
+                completed,
+            };
+            match owner.shared.settings.update(|stored| {
+                stored.sources.stored_tags_run = Some(run);
+                Ok(())
+            }) {
+                Ok(()) => owner.shared.configured(),
+                Err(error) => owner.shared.warn_nonfatal(&error.to_string()),
             }
         });
     }
@@ -3869,6 +3882,7 @@ fn configured_sources(
         sources: sources.into(),
         selected_source_id: stored.sources.selected_source_id.clone(),
         ratings_waiting: ratings_waiting.values().sum(),
+        stored_tags_run: stored.sources.stored_tags_run,
         local_folders: local_folders.into(),
         local_excluded_folders: stored
             .sources
@@ -5142,4 +5156,13 @@ impl SourceOwner {
             })
             .transpose()
     }
+}
+
+/// Lyrics an edit saved for a track.
+#[derive(Clone)]
+pub(crate) struct EditedLyrics {
+    pub uri: String,
+    pub text: String,
+    /// The video subtitle file the lyrics were saved as.
+    pub subtitle_file: Option<String>,
 }

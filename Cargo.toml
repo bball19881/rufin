@@ -65,7 +65,7 @@ block2 = "0.6.2"
 blurhash = { version = "0.2.3", default-features = false }
 bytes = "1"
 chromaprint-next = "0.1.0"
-digest_auth = "0.3.1"
+digest_auth = "0.4.0"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["server", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio", "service"] }
@@ -95,13 +95,13 @@ jxl = "0.8.0"
 jxl-image-rs-integration = "0.8.0"
 gif = "0.14.2"
 fast_image_resize = { version = "6.1.0", features = ["image"] }
-if-addrs = "0.15.0"
+if-addrs = "0.16.0"
 mdns-sd = { version = "0.21.0", default-features = false }
 ksni = "0.3.4"
 keyring-core = "1.0.0"
 lofty = "0.26.0"
 md5_digest = { package = "md-5", version = "0.11" }
-mpris-server = "0.10.0"
+mpris-server = "0.11.0"
 notify = "8.2.0"
 objc2 = "0.6.4"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [

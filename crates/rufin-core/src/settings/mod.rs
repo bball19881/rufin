@@ -9,7 +9,8 @@ pub use app::{
 pub(crate) use player::BIT_PERFECT_PROCESSING_OFF;
 pub use player::{
     AnalysisTexts, BitPerfectChoice, ExternalLyricsProvider, PlaybackRows, PlayerPreferenceOptions,
-    PlayerPreferences, SettingsError, analysis_texts, bit_perfect_choice, playback_rows,
+    PlayerPreferences, SettingsError, TransitionTexts, analysis_texts, bit_perfect_choice,
+    playback_rows, transition_texts,
 };
 pub use preferences::{CommittedPreferences, PreferenceSubscription};
 pub use rufin_connect::IrohRelay;
@@ -139,6 +140,18 @@ pub(crate) struct SourceSettings {
     /// featured artists stand apart. None is the grouping of settings that never chose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) file_grouping: Option<[bool; 2]>,
+    /// How the last run of "Write stored values" on this device ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) stored_tags_run: Option<StoredTagsRun>,
+}
+
+/// A run that wrote the values Rufin holds into the files: when it ended, and whether it got
+/// through all of them.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct StoredTagsRun {
+    pub ended_unix_seconds: i64,
+    pub completed: bool,
 }
 
 impl SourceSettings {
@@ -1141,7 +1154,8 @@ fn save_settings_key(secrets: &dyn SecretStore, keys: &[AgeKey]) -> Result<(), S
 }
 
 /// The settings key: the post-quantum key credentials are sealed to first, then the X25519 key
-/// older credentials were sealed to, kept until they are resealed.
+/// older credentials were sealed to. That key is never dropped: a copy of the settings written
+/// before they were resealed, a backup or another process can bring them back.
 fn settings_key(secrets: &dyn SecretStore, create: bool) -> Result<Vec<AgeKey>, String> {
     match load_settings_key(secrets)? {
         Some(keys) if !create || keys.first().is_some_and(AgeKey::is_post_quantum) => {
@@ -1345,8 +1359,7 @@ pub(crate) fn load_scrobbling_settings(
     }
 }
 
-/// Reseals credentials sealed to the settings key's X25519 key under its post-quantum key, then
-/// drops the X25519 key. Until then the saved key holds both, so every step can be interrupted.
+/// Reseals credentials sealed to the settings key's X25519 key under its post-quantum key.
 fn reseal_credentials(file: &SettingsFile, secrets: &dyn SecretStore) -> Result<(), String> {
     let Some(keys) = load_settings_key(secrets)? else {
         return Ok(());
@@ -1354,7 +1367,6 @@ fn reseal_credentials(file: &SettingsFile, secrets: &dyn SecretStore) -> Result<
     if keys.iter().all(AgeKey::is_post_quantum) {
         return Ok(());
     }
-    let keys = settings_key(secrets, true)?;
     let mut resealed = std::collections::BTreeMap::new();
     let stored = file.load();
     let sealed = stored
@@ -1393,21 +1405,7 @@ fn reseal_credentials(file: &SettingsFile, secrets: &dyn SecretStore) -> Result<
             }
         }
         Ok(())
-    })?;
-    let stored = file.load();
-    let pending = stored
-        .sources
-        .connections()
-        .filter_map(|source| source.credential.as_ref())
-        .chain(stored.scrobbling_credentials.values())
-        .any(|credential| {
-            matches!(credential, Credential::Sealed { encrypted, .. }
-                if sealed_to_x25519(encrypted) && !resealed.contains_key(encrypted))
-        });
-    if pending {
-        return Ok(());
-    }
-    save_settings_key(secrets, &keys[..1])
+    })
 }
 
 /// Seals credentials saved before they were sealed, and reseals those sealed to an X25519 key.
@@ -2251,7 +2249,12 @@ mod tests {
         migrate_credentials(&file, &secrets).unwrap();
 
         let keys = load_settings_key(&secrets).unwrap().unwrap();
-        assert!(keys.len() == 1 && keys[0].is_post_quantum());
+        assert!(keys.len() == 2 && keys[0].is_post_quantum());
+        // A copy of the settings from before the migration still opens.
+        assert_eq!(
+            load_provider_secret(&secrets, &sealed).unwrap().as_deref(),
+            Some("token")
+        );
         let credential = file.load().scrobbling_credentials["listenbrainz"].clone();
         assert!(!sealed_to_x25519(credential.as_str()));
         assert_eq!(

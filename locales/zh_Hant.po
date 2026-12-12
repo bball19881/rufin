@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-12 13:49+0000\n"
+"PO-Revision-Date: 2026-12-12 23:05+0000\n"
 "Last-Translator: ByronJY <byronjy@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hant/>\n"
@@ -91,6 +91,10 @@ msgid ""
 "ending is not faded, and tracks that run into each other stay joined. Tracks "
 "that are not analyzed yet use the fixed fade."
 msgstr ""
+"每次淡入淡出皆配合音樂進行。當前曲目音量降至其平均以下時，開始交叉淡入淡出。"
+"若曲目結尾長度超過最長的交叉淡入淡出時間，則會被截短。突然結束的曲目不會進行"
+"淡出處理，而接續的曲目則會保持連貫。尚未分析的曲目將採用「固定淡入淡出」效果"
+"。"
 
 msgid ""
 "Files without an album artist tag form one album per folder instead of one "
@@ -135,7 +139,7 @@ msgstr ""
 msgid ""
 "Measures every track in the background. This can use significant CPU, "
 "battery, and network bandwidth for a long time"
-msgstr ""
+msgstr "在背景中分析每首曲目。這可能會在長時間內消耗大量 CPU 資源、電池電量及網路頻寬"
 
 msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
@@ -333,6 +337,8 @@ msgid ""
 "While crossfade is on, skipping to another track fades too. On a bit-perfect "
 "output, only tracks of the same format fade into each other."
 msgstr ""
+"啟用交叉淡入淡出功能後，切換到另一首曲目時也會淡入淡出。在 bit-perfect 輸出模"
+"式下，只有相同格式的曲目才會淡入淡出。"
 
 msgid ""
 "While this is on nothing else is needed: “Write stored values” is only for "
@@ -425,7 +431,7 @@ msgid "About bit-perfect playback"
 msgstr "關於 bit-perfect 播放"
 
 msgid "About crossfade behavior"
-msgstr ""
+msgstr "關於交叉淡入淡出"
 
 msgid "About the public relays"
 msgstr "關於公共中繼"
@@ -772,11 +778,8 @@ msgstr "封面儲存"
 msgid "Artwork"
 msgstr "封面"
 
-#, fuzzy
-#| msgid "{count} play"
-#| msgid_plural "{count} plays"
 msgid "As you play"
-msgstr "{count} 次播放"
+msgstr "播放時"
 
 msgid "Ascending"
 msgstr "生序"
@@ -785,7 +788,7 @@ msgid "Asked in this order."
 msgstr "按此順序查詢。"
 
 msgid "Audio analysis"
-msgstr ""
+msgstr "音訊分析"
 
 msgid "Audio effects"
 msgstr "音效"
@@ -1040,7 +1043,7 @@ msgid "Casting"
 msgstr "投放"
 
 msgid "Center"
-msgstr "置中"
+msgstr "中間"
 
 msgid "Centered bars"
 msgstr "居中條形"
@@ -1074,7 +1077,7 @@ msgid "Changes apply to {count} tracks"
 msgstr "套用變更到 {count} 首曲目"
 
 msgid "Changes take effect after restarting Rufin"
-msgstr "更動將在重啟 Rufin 後生效"
+msgstr "變更將在重啟 Rufin 後生效"
 
 msgid "Channels"
 msgstr "聲道"
@@ -1561,10 +1564,8 @@ msgstr "將 feat. 或 ft. 後的藝人視為單獨的藝人"
 msgid "Credits"
 msgstr "鳴謝"
 
-#, fuzzy
-#| msgid "Crossfade duration"
 msgid "Crossfade behavior"
-msgstr "交叉淡入淡出時間"
+msgstr "交叉淡入淡出"
 
 msgid "Crossfade duration"
 msgstr "交叉淡入淡出時間"
@@ -1813,7 +1814,7 @@ msgstr "不加密"
 
 msgid "Do you want to apply metadata changes to {count} track?"
 msgid_plural "Do you want to apply metadata changes to {count} tracks?"
-msgstr[0] ""
+msgstr[0] "是否將元資料變更套用至 {count} 曲目？"
 
 msgid "Do you want to use the existing configuration?"
 msgstr ""
@@ -1921,10 +1922,10 @@ msgid "Each plays whole"
 msgstr "整張播放"
 
 msgid "Each track fades into the next over the duration you set."
-msgstr ""
+msgstr "每首曲目都會依您設定的長度交叉淡入淡出，過渡到下一首。"
 
 msgid "Each track plays to its end, then the next one starts."
-msgstr ""
+msgstr "曲目播放完畢後，下一首才開始。"
 
 msgid "Earlier"
 msgstr "提前"
@@ -2263,7 +2264,7 @@ msgid "Fixed position"
 msgstr "固定位置"
 
 msgid "Fixed"
-msgstr ""
+msgstr "固定"
 
 msgid "Flat"
 msgstr "平坦"
@@ -2989,7 +2990,7 @@ msgid "Lyrics offset (ms)"
 msgstr "歌詞延遲 (ms)"
 
 msgid "Lyrics on the picture"
-msgstr "歌詞在圖片上"
+msgstr "歌詞在影片上"
 
 msgid "Lyrics storage"
 msgstr "歌詞儲存"
@@ -3052,7 +3053,7 @@ msgid "May {year}"
 msgstr "{year} 年 5 月"
 
 msgid "Measures the playing track and the next few"
-msgstr ""
+msgstr "分析當前曲目及接下來的幾首"
 
 msgid "Members can control playback"
 msgstr "成員可控制播放"
@@ -3141,7 +3142,7 @@ msgid "Mono"
 msgstr "單聲道"
 
 msgid "Month"
-msgstr "月份"
+msgstr "月"
 
 msgid "Monthly"
 msgstr "月度"
@@ -3571,7 +3572,7 @@ msgid "Off only for a server you control"
 msgstr ""
 
 msgid "Off plays videos as audio and hides the pairing entries"
-msgstr ""
+msgstr "將影片設為僅播放音訊，並隱藏配對功能"
 
 msgid "Off"
 msgstr "關閉"
@@ -3724,10 +3725,10 @@ msgid "Original: {value}"
 msgstr "原始：{value}"
 
 msgid "Other lines opacity (%)"
-msgstr ""
+msgstr "其他行透明度 (%)"
 
 msgid "Other lines size (%)"
-msgstr ""
+msgstr "其他行大小 (%)"
 
 msgid "Other releases"
 msgstr "其他版本"
@@ -3753,13 +3754,11 @@ msgstr "總覽"
 msgid "Page links"
 msgstr "網頁連結"
 
-#, fuzzy
-#| msgid "Favorite tracks"
 msgid "Pair with a track"
-msgstr "最愛的曲目"
+msgstr "配對曲目"
 
 msgid "Pair with a video"
-msgstr ""
+msgstr "配對影片"
 
 msgid "Parametric"
 msgstr "參數"
@@ -3804,7 +3803,7 @@ msgid "Peak"
 msgstr "峰值"
 
 msgid "Percent the volume changes per scroll or volume shortcut"
-msgstr ""
+msgstr "每次捲動或按下音量快捷鍵的音量變化百分比"
 
 msgid "Perceptual for a finer control at low volume; Linear for a direct scale"
 msgstr "「感知」在低音量時控制更精細；「線性」為等比例變化"
@@ -4353,16 +4352,16 @@ msgid "Rename"
 msgstr "重新命名"
 
 msgid "Repeat all"
-msgstr "重複播放全部"
+msgstr "全部循環"
 
 msgid "Repeat off"
-msgstr "重複播放關閉"
+msgstr "不循環"
 
 msgid "Repeat one"
-msgstr "重複播放單曲"
+msgstr "單曲循環"
 
 msgid "Repeat"
-msgstr "重複播放"
+msgstr "循環播放"
 
 msgid "Replace file contents"
 msgstr "覆蓋檔案內容"
@@ -4622,7 +4621,7 @@ msgid "Scanning tracks"
 msgstr "正在掃描曲目"
 
 msgid "Schedule"
-msgstr ""
+msgstr "頻率"
 
 msgid "Scheduled Backup Failed"
 msgstr "自動備份失敗"
@@ -4950,7 +4949,7 @@ msgid "Show star ratings"
 msgstr "顯示星級評分"
 
 msgid "Show tray icon"
-msgstr "顯示托盤圖示"
+msgstr "顯示系統匣圖示"
 
 msgid "Show video in sidebar"
 msgstr "顯示影片於側邊欄"
@@ -5276,7 +5275,7 @@ msgid "Subtitles and audio"
 msgstr ""
 
 msgid "Subtitles"
-msgstr "副標題"
+msgstr "字幕"
 
 msgid "Suggested stations"
 msgstr "推薦電台"
@@ -5309,7 +5308,7 @@ msgid "Switching library..."
 msgstr "正在切換媒體庫..."
 
 msgid "Symbolic"
-msgstr ""
+msgstr "黑白"
 
 msgid "Sync folder"
 msgstr "同步資料夾"
@@ -5630,7 +5629,7 @@ msgid "Transparent background"
 msgstr "透明背景"
 
 msgid "Tray icon"
-msgstr ""
+msgstr "系統匣圖示"
 
 msgid "Treble"
 msgstr "高音"
@@ -5642,10 +5641,10 @@ msgid "Tuesday"
 msgstr "週二"
 
 msgid "Turn On Audio Analysis?"
-msgstr ""
+msgstr "開啟音訊分析？"
 
 msgid "Turn On"
-msgstr ""
+msgstr "開啟"
 
 msgid "Turn off only for a server you control"
 msgstr ""
@@ -5684,7 +5683,7 @@ msgid "Unavailable"
 msgstr "不可用"
 
 msgid "Under the cover"
-msgstr ""
+msgstr "封面下方"
 
 msgid "Undo"
 msgstr ""
@@ -5828,7 +5827,7 @@ msgid "Video previews"
 msgstr "影片預覽"
 
 msgid "Video"
-msgstr ""
+msgstr "影片"
 
 msgid "Videos"
 msgstr "影片"
@@ -5840,7 +5839,7 @@ msgid "View"
 msgstr "視圖"
 
 msgid "Visible"
-msgstr ""
+msgstr "開啟"
 
 msgid "Visualizer"
 msgstr "頻譜"
@@ -5855,7 +5854,7 @@ msgid "Volume scale"
 msgstr "音量曲線"
 
 msgid "Volume step"
-msgstr ""
+msgstr "音量步幅"
 
 msgid "Volume {}"
 msgstr ""
@@ -5973,7 +5972,7 @@ msgid "Write"
 msgstr "寫入"
 
 msgid "Year"
-msgstr "年份"
+msgstr "年"
 
 msgid "Yearly"
 msgstr "年度"
@@ -6256,7 +6255,7 @@ msgid "{low}–{high}"
 msgstr ""
 
 msgid "{minutes} min"
-msgstr ""
+msgstr "{minutes} 分"
 
 msgid "{name} added {count} songs"
 msgstr "{name} 新增了 {count} 首曲目"
@@ -6345,7 +6344,7 @@ msgstr ""
 "Emby 伺服器；以及本機資料夾、WebDAV (支援 Nextcloud 網頁端快捷登入)、Samba "
 "和 NAS 共享。\n"
 "\n"
-"此安裝程式將您的電腦上安裝 Rufin。\n"
+"此安裝程式將在您的電腦上安裝 Rufin。\n"
 "\n"
 "點擊「下一步」繼續。"
 
@@ -6373,7 +6372,7 @@ msgstr "關閉 {app_name}，然後重試解除安裝。"
 #. Windows installer: FinishTitle.
 msgctxt "Windows installer"
 msgid "Completing Rufin Setup"
-msgstr "正在完成 Rufin 安裝"
+msgstr "完成 Rufin 安裝"
 
 #. Windows installer: DesktopShortcut.
 msgctxt "Windows installer"
@@ -6398,7 +6397,7 @@ msgstr "{app_name} 自動更新選項無效。"
 #. Windows installer: WelcomeTitle.
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
-msgstr "歡迎使用 Rufin 安裝程序"
+msgstr "歡迎使用 Rufin 安裝程式"
 
 #~ msgid "Clear waveform cache"
 #~ msgstr "清除波形圖快取"

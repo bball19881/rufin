@@ -997,6 +997,11 @@ msgstr "BPM"
 
 #, fuzzy
 #| msgid "Back"
+msgid "Back 10 seconds"
+msgstr "Zpět"
+
+#, fuzzy
+#| msgid "Back"
 msgid "Back 2 s"
 msgstr "Zpět"
 
@@ -1269,6 +1274,14 @@ msgstr ""
 #| msgid "Change"
 msgid "Channels"
 msgstr "Změnit"
+
+#, fuzzy
+#| msgid "Track number"
+msgid "Chapter {number}"
+msgstr "Číslo skladby"
+
+msgid "Chapters"
+msgstr ""
 
 #, fuzzy
 #| msgid "{count} day ago"
@@ -2492,6 +2505,9 @@ msgstr ""
 msgid "Ends around {time}"
 msgstr ""
 
+msgid "Ends at {time}"
+msgstr ""
+
 msgid "Enter a name and URL."
 msgstr ""
 
@@ -2757,6 +2773,11 @@ msgstr ""
 msgid "Files"
 msgstr "Přejmenovat"
 
+#, fuzzy
+#| msgid "Toggle Fullscreen"
+msgid "Fill the screen"
+msgstr "Přepnout do režimu celé obrazovky"
+
 msgid "Filled spectrum"
 msgstr ""
 
@@ -2856,6 +2877,11 @@ msgstr ""
 
 msgid "Format"
 msgstr ""
+
+#, fuzzy
+#| msgid "Forward"
+msgid "Forward 10 seconds"
+msgstr "Vpřed"
 
 #, fuzzy
 #| msgid "Forward"
@@ -3614,6 +3640,11 @@ msgid "Lock delay"
 msgstr "Uzamknout metadata"
 
 msgid "Lock metadata"
+msgstr "Uzamknout metadata"
+
+#, fuzzy
+#| msgid "Lock metadata"
+msgid "Lock rotation"
 msgstr "Uzamknout metadata"
 
 msgid "Logarithmic"
@@ -4894,9 +4925,6 @@ msgstr "Pop"
 
 msgid "Port"
 msgstr ""
-
-msgid "Position"
-msgstr "Pozice"
 
 msgid "Preamp"
 msgstr ""
@@ -7085,6 +7113,9 @@ msgstr "Maximální rok"
 msgid "Untitled"
 msgstr "Název skladby"
 
+msgid "Up next"
+msgstr ""
+
 msgid "Update check interval"
 msgstr ""
 
@@ -7810,6 +7841,14 @@ msgstr ""
 msgid "{name}'s room"
 msgstr ""
 
+#, fuzzy
+#| msgid "Number of songs"
+msgid "{number} of {count}"
+msgid_plural "{number} of {count}"
+msgstr[0] "Počet skladeb"
+msgstr[1] "Počet skladeb"
+msgstr[2] "Počet skladeb"
+
 msgid "{n} lines have no time yet"
 msgstr ""
 
@@ -7923,6 +7962,9 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#~ msgid "Position"
+#~ msgstr "Pozice"
 
 #, fuzzy
 #~| msgid "Search Lyrics"

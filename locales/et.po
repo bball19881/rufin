@@ -955,6 +955,11 @@ msgstr ""
 msgid "BPM"
 msgstr "BPM (lööki minutis)"
 
+#, fuzzy
+#| msgid "Peak hold (seconds)"
+msgid "Back 10 seconds"
+msgstr "Tipumarkeri kuvamine (sekundites)"
+
 msgid "Back 2 s"
 msgstr "Keri tagasi 2 sek"
 
@@ -1176,6 +1181,14 @@ msgstr "Muudatused jõustuvad Rufini uuesti käivitamisel"
 
 msgid "Channels"
 msgstr "Kanaleid"
+
+#, fuzzy
+#| msgid "Track number"
+msgid "Chapter {number}"
+msgstr "Loo number"
+
+msgid "Chapters"
+msgstr ""
 
 #, fuzzy
 #| msgid "{count} play"
@@ -2188,6 +2201,11 @@ msgstr ""
 msgid "Ends around {time}"
 msgstr "Lõppeb umbes {time}"
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "Ends at {time}"
+msgstr "Lõppeb umbes {time}"
+
 msgid "Enter a name and URL."
 msgstr "Sisesta nimi ja võrguaadress."
 
@@ -2397,6 +2415,11 @@ msgstr ""
 msgid "Files"
 msgstr "Failid"
 
+#, fuzzy
+#| msgid "Fullscreen"
+msgid "Fill the screen"
+msgstr "Täisekraanivaade"
+
 msgid "Filled spectrum"
 msgstr "Täidetud spekter"
 
@@ -2486,6 +2509,11 @@ msgstr "Vorming pole toetatud"
 
 msgid "Format"
 msgstr "Vorming"
+
+#, fuzzy
+#| msgid "Forward 2 s"
+msgid "Forward 10 seconds"
+msgstr "Keri edasi 2 sek"
 
 msgid "Forward 2 s"
 msgstr "Keri edasi 2 sek"
@@ -3154,6 +3182,11 @@ msgid "Lock delay"
 msgstr "Lukusta metateave"
 
 msgid "Lock metadata"
+msgstr "Lukusta metateave"
+
+#, fuzzy
+#| msgid "Lock metadata"
+msgid "Lock rotation"
 msgstr "Lukusta metateave"
 
 msgid "Logarithmic"
@@ -4259,9 +4292,6 @@ msgstr "Popmuusika"
 
 msgid "Port"
 msgstr "Port"
-
-msgid "Position"
-msgstr "Asukoht"
 
 msgid "Preamp"
 msgstr "Eelvõimendus"
@@ -6236,6 +6266,9 @@ msgstr "Aprill {year}"
 msgid "Untitled"
 msgstr "Ilma pealkirjata"
 
+msgid "Up next"
+msgstr ""
+
 msgid "Update check interval"
 msgstr "Uuenduste olemasolu kontrolli välp"
 
@@ -6916,6 +6949,13 @@ msgstr ""
 msgid "{name}'s room"
 msgstr ""
 
+#, fuzzy
+#| msgid "Number of songs"
+msgid "{number} of {count}"
+msgid_plural "{number} of {count}"
+msgstr[0] "Lugude arv"
+msgstr[1] "Lugude arv"
+
 msgid "{n} lines have no time yet"
 msgstr ""
 
@@ -7035,6 +7075,9 @@ msgstr "Rakenduse automaatse uuenduse seadistus on vigane: {app_name}."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
+
+#~ msgid "Position"
+#~ msgstr "Asukoht"
 
 #~ msgid "Clear waveform cache"
 #~ msgstr "Tühjenda helilainete puhver"

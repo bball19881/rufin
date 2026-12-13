@@ -996,6 +996,11 @@ msgstr "BPM"
 
 #, fuzzy
 #| msgid "Back"
+msgid "Back 10 seconds"
+msgstr "Indietro"
+
+#, fuzzy
+#| msgid "Back"
 msgid "Back 2 s"
 msgstr "Indietro"
 
@@ -1233,6 +1238,14 @@ msgstr "I cambiamenti avranno effetto una volta riaperto Rufin"
 #| msgid "Change"
 msgid "Channels"
 msgstr "Modifica"
+
+#, fuzzy
+#| msgid "Disc {number}"
+msgid "Chapter {number}"
+msgstr "Disco {number}"
+
+msgid "Chapters"
+msgstr ""
 
 #, fuzzy
 #| msgid "Connection failed"
@@ -2366,6 +2379,9 @@ msgstr ""
 msgid "Ends around {time}"
 msgstr ""
 
+msgid "Ends at {time}"
+msgstr ""
+
 msgid "Enter a name and URL."
 msgstr ""
 
@@ -2593,6 +2609,11 @@ msgstr ""
 msgid "Files"
 msgstr ""
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Fill the screen"
+msgstr "Aggiungi cartella"
+
 msgid "Filled spectrum"
 msgstr ""
 
@@ -2683,6 +2704,9 @@ msgid "Format not supported"
 msgstr ""
 
 msgid "Format"
+msgstr ""
+
+msgid "Forward 10 seconds"
 msgstr ""
 
 msgid "Forward 2 s"
@@ -3356,6 +3380,9 @@ msgid "Lock delay"
 msgstr ""
 
 msgid "Lock metadata"
+msgstr ""
+
+msgid "Lock rotation"
 msgstr ""
 
 msgid "Logarithmic"
@@ -4456,11 +4483,6 @@ msgstr ""
 
 msgid "Port"
 msgstr ""
-
-#, fuzzy
-#| msgid "Collection"
-msgid "Position"
-msgstr "Collezione"
 
 msgid "Preamp"
 msgstr ""
@@ -6385,6 +6407,9 @@ msgstr ""
 msgid "Untitled"
 msgstr ""
 
+msgid "Up next"
+msgstr ""
+
 msgid "Update check interval"
 msgstr ""
 
@@ -7032,6 +7057,11 @@ msgstr ""
 msgid "{name}'s room"
 msgstr ""
 
+msgid "{number} of {count}"
+msgid_plural "{number} of {count}"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{n} lines have no time yet"
 msgstr ""
 
@@ -7138,6 +7168,11 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#, fuzzy
+#~| msgid "Collection"
+#~ msgid "Position"
+#~ msgstr "Collezione"
 
 #, fuzzy
 #~| msgid "Clear artist"

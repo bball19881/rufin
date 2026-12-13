@@ -848,6 +848,9 @@ msgstr ""
 msgid "BPM"
 msgstr ""
 
+msgid "Back 10 seconds"
+msgstr ""
+
 msgid "Back 2 s"
 msgstr ""
 
@@ -1058,6 +1061,12 @@ msgid "Changes take effect after restarting Rufin"
 msgstr ""
 
 msgid "Channels"
+msgstr ""
+
+msgid "Chapter {number}"
+msgstr ""
+
+msgid "Chapters"
 msgstr ""
 
 msgid "Chat ({count})"
@@ -1995,6 +2004,9 @@ msgstr ""
 msgid "Ends around {time}"
 msgstr ""
 
+msgid "Ends at {time}"
+msgstr ""
+
 msgid "Enter a name and URL."
 msgstr ""
 
@@ -2202,6 +2214,9 @@ msgstr ""
 msgid "Files"
 msgstr ""
 
+msgid "Fill the screen"
+msgstr ""
+
 msgid "Filled spectrum"
 msgstr ""
 
@@ -2284,6 +2299,9 @@ msgid "Format not supported"
 msgstr ""
 
 msgid "Format"
+msgstr ""
+
+msgid "Forward 10 seconds"
 msgstr ""
 
 msgid "Forward 2 s"
@@ -2903,6 +2921,9 @@ msgid "Lock delay"
 msgstr ""
 
 msgid "Lock metadata"
+msgstr ""
+
+msgid "Lock rotation"
 msgstr ""
 
 msgid "Logarithmic"
@@ -3936,9 +3957,6 @@ msgid "Pop"
 msgstr ""
 
 msgid "Port"
-msgstr ""
-
-msgid "Position"
 msgstr ""
 
 msgid "Preamp"
@@ -5685,6 +5703,9 @@ msgstr ""
 msgid "Untitled"
 msgstr ""
 
+msgid "Up next"
+msgstr ""
+
 msgid "Update check interval"
 msgstr ""
 
@@ -6267,6 +6288,10 @@ msgstr ""
 
 msgid "{name}'s room"
 msgstr ""
+
+msgid "{number} of {count}"
+msgid_plural "{number} of {count}"
+msgstr[0] ""
 
 msgid "{n} lines have no time yet"
 msgstr ""

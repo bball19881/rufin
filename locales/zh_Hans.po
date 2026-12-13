@@ -897,6 +897,11 @@ msgid "BPM"
 msgstr "BPM"
 
 #, fuzzy
+#| msgid "Peak hold (seconds)"
+msgid "Back 10 seconds"
+msgstr "峰值保持 (秒)"
+
+#, fuzzy
 #| msgid "Back"
 msgid "Back 2 s"
 msgstr "返回"
@@ -1120,6 +1125,14 @@ msgstr "重启 Rufin 后生效"
 
 msgid "Channels"
 msgstr "声道"
+
+#, fuzzy
+#| msgid "Track number"
+msgid "Chapter {number}"
+msgstr "曲目编号"
+
+msgid "Chapters"
+msgstr ""
 
 #, fuzzy
 #| msgid "{count} play"
@@ -2092,6 +2105,11 @@ msgstr ""
 msgid "Ends around {time}"
 msgstr "约在 {time} 结束"
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "Ends at {time}"
+msgstr "约在 {time} 结束"
+
 msgid "Enter a name and URL."
 msgstr "请输入名称和 URL。"
 
@@ -2301,6 +2319,11 @@ msgstr "文件需包含情绪或 BPM 标签。Jellyfin 不支持"
 msgid "Files"
 msgstr "文件大小"
 
+#, fuzzy
+#| msgid "Fullscreen"
+msgid "Fill the screen"
+msgstr "全屏"
+
 msgid "Filled spectrum"
 msgstr "填充频谱"
 
@@ -2388,6 +2411,11 @@ msgstr "不支持的格式"
 
 msgid "Format"
 msgstr "格式"
+
+#, fuzzy
+#| msgid "Forward"
+msgid "Forward 10 seconds"
+msgstr "前进"
 
 #, fuzzy
 #| msgid "Forward"
@@ -3038,6 +3066,11 @@ msgid "Lock delay"
 msgstr "锁定元数据"
 
 msgid "Lock metadata"
+msgstr "锁定元数据"
+
+#, fuzzy
+#| msgid "Lock metadata"
+msgid "Lock rotation"
 msgstr "锁定元数据"
 
 msgid "Logarithmic"
@@ -4118,11 +4151,6 @@ msgstr "流行"
 
 msgid "Port"
 msgstr "端口"
-
-#, fuzzy
-#| msgid "Motion"
-msgid "Position"
-msgstr "动效"
 
 msgid "Preamp"
 msgstr "前级"
@@ -5937,6 +5965,9 @@ msgstr "{year} 年 4 月"
 msgid "Untitled"
 msgstr "无标题"
 
+msgid "Up next"
+msgstr ""
+
 msgid "Update check interval"
 msgstr "更新检查间隔"
 
@@ -6570,6 +6601,12 @@ msgstr "{name} 的房间"
 msgid "{name}'s room"
 msgstr "{name} 的房间"
 
+#, fuzzy
+#| msgid "Number of songs"
+msgid "{number} of {count}"
+msgid_plural "{number} of {count}"
+msgstr[0] "曲目数量"
+
 msgid "{n} lines have no time yet"
 msgstr ""
 
@@ -6690,6 +6727,11 @@ msgstr "{app_name} 的自动更新选项不可用。"
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "欢迎使用 Rufin 安装程序"
+
+#, fuzzy
+#~| msgid "Motion"
+#~ msgid "Position"
+#~ msgstr "动效"
 
 #~ msgid "Clear waveform cache"
 #~ msgstr "清除波形图缓存"

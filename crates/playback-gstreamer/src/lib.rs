@@ -10,11 +10,12 @@ use audio_processing::{
 use gst::glib;
 use gst::prelude::*;
 use gstreamer as gst;
+use parking_lot::Mutex;
 use playback::*;
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 use tracing::{debug, error, info, instrument, warn};
@@ -136,12 +137,6 @@ fn failure_kind(
         None if has_class("Network") => FailureKind::Connection,
         None => FailureKind::Unclassified,
     }
-}
-
-fn lock_recover<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 #[cfg(test)]

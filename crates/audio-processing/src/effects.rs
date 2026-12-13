@@ -3,9 +3,10 @@
 use gstreamer as gst;
 use gstreamer_audio as audio;
 use gstreamer_controller::{self as controller, prelude::*};
+use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::f64::consts::PI;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use svf::{Design, Svf, SvfEqualizer};
 
 mod svf;
@@ -429,7 +430,7 @@ impl EffectsBin {
                 let Some(state) = weak.upgrade() else {
                     return gst::PadProbeReturn::Remove;
                 };
-                let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
+                let mut state = state.lock();
                 if let Some(event) = probe.event() {
                     match event.view() {
                         gst::EventView::Caps(caps) => {
@@ -547,7 +548,7 @@ impl EffectsBin {
     }
     pub fn reset(&mut self) -> Result<(), String> {
         {
-            let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            let mut state = self.state.lock();
             state.info = None;
             state.started = false;
             state.frontier = gst::ClockTime::ZERO;
@@ -565,7 +566,7 @@ impl EffectsBin {
     }
     fn prepare(&self, config: &ProcessingConfig) -> Result<(), String> {
         let (info, mut stages) = {
-            let state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            let state = self.state.lock();
             let stages = state.pending.as_ref().map_or(&state.stages, |p| &p.stages);
             (state.info.clone(), stages.clone())
         };
@@ -620,7 +621,7 @@ impl EffectsBin {
             preamp_db,
             rate,
         };
-        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        let mut state = self.state.lock();
         if state.info != info {
             return Ok(());
         }
@@ -651,7 +652,7 @@ impl EffectsBin {
                 self.input
                     .add_probe(gst::PadProbeType::BLOCK_DOWNSTREAM, move |pad, _| {
                         if let Some(state) = weak.upgrade() {
-                            let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
+                            let mut state = state.lock();
                             if let Some(prepared) = state.pending.take() {
                                 let time = state.frontier;
                                 install(&mut state, prepared, &slots, &mono, &equalizer, time);
@@ -670,7 +671,7 @@ impl EffectsBin {
     /// Called by the existing backend or transcoder worker, never by an audio probe.
     pub fn poll(&mut self) -> Result<Option<(ProcessingConfig, Option<u32>, f64)>, String> {
         let changed = {
-            let state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            let state = self.state.lock();
             state.info.as_ref().map(audio::AudioInfo::rate) != state.prepared_rate
                 || state.block.is_some()
         };
@@ -682,12 +683,7 @@ impl EffectsBin {
             }
             return Err(error);
         }
-        Ok(self
-            .state
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .applied
-            .take())
+        Ok(self.state.lock().applied.take())
     }
     pub fn is_change_message(message: &gst::MessageRef) -> bool {
         message.type_() == gst::MessageType::Application
@@ -696,7 +692,7 @@ impl EffectsBin {
                 .is_some_and(|structure| structure.name() == CHANGED)
     }
     pub fn meter_message(&self, message: &gst::MessageRef) -> Option<Vec<f64>> {
-        let state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        let state = self.state.lock();
         let level = state.stages[1].as_ref()?;
         if message.src() != Some(level.upcast_ref()) {
             return None;

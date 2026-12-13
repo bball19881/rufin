@@ -11,11 +11,12 @@ mod usbfs;
 
 use gstreamer as gst;
 use gstreamer::prelude::*;
+use parking_lot::Mutex;
 use playback::{BackendFailure, OutputTuple};
 use std::io;
 use std::os::fd::{BorrowedFd, OwnedFd};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use uac::{Entity, Function, Stream, Version};
 use usbfs::UsbFile;
@@ -603,7 +604,7 @@ impl UsbAudio {
     }
 
     fn readback(&self) -> Result<Option<OutputTuple>, String> {
-        let Some(tuple) = *super::lock_recover(&self.active) else {
+        let Some(tuple) = *self.active.lock() else {
             return Ok(None);
         };
         if self.quirks.no_rate_readback {

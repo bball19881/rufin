@@ -1,10 +1,11 @@
 //! Who may use the controller: the API token, the browser sessions it and Quick Connect sign
 //! in, and the requests Quick Connect keeps until a signed-in device approves them.
 
+use parking_lot::Mutex;
 use std::collections::VecDeque;
 use std::net::{IpAddr, SocketAddr};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use axum::{
@@ -353,7 +354,7 @@ impl Authorization {
         cookies: &mut Vec<(&'static str, String, u64)>,
     ) -> Result<QuickConnect, Error> {
         let now = Instant::now();
-        let mut pending = self.pending.lock().expect("quick connect requests");
+        let mut pending = self.pending.lock();
         pending.retain(|request| now.duration_since(request.created) < QUICK_CONNECT_AGE);
         let waiting = cookie(headers, QUICK_CONNECT)
             .map(hash)
@@ -424,7 +425,7 @@ impl Authorization {
     /// The browser waiting with `code`.
     pub fn quick_connect_request(&self, code: &str) -> Option<QuickConnectRequest> {
         let code = digits(code);
-        let pending = self.pending.lock().expect("quick connect requests");
+        let pending = self.pending.lock();
         pending
             .iter()
             .find(|request| request.code == code && request.created.elapsed() < QUICK_CONNECT_AGE)
@@ -437,7 +438,7 @@ impl Authorization {
     /// Lets the browser waiting with `code` sign in.
     pub fn approve(&self, code: &str) -> bool {
         let code = digits(code);
-        let mut pending = self.pending.lock().expect("quick connect requests");
+        let mut pending = self.pending.lock();
         pending
             .iter_mut()
             .find(|request| request.code == code && request.created.elapsed() < QUICK_CONNECT_AGE)
@@ -452,7 +453,7 @@ impl Authorization {
         now: Instant,
     ) -> Result<(), Box<Response<Body>>> {
         let window = Duration::from_secs(60);
-        let mut failures = self.failures.lock().expect("authentication failures");
+        let mut failures = self.failures.lock();
         failures.retain(|(_, start, _)| now.duration_since(*start) < window);
         let previous = failures.iter().position(|(ip, _, _)| *ip == address);
         if let Some(index) = previous {

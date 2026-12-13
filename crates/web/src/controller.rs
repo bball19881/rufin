@@ -92,7 +92,7 @@ pub struct Controller {
     runtime: tokio::runtime::Handle,
     settings: rufin_core::SettingsHandle,
     /// Who may use the running controller; none while it is off.
-    access: Arc<std::sync::Mutex<Option<Arc<super::Authorization>>>>,
+    access: Arc<parking_lot::Mutex<Option<Arc<super::Authorization>>>>,
 }
 
 impl Controller {
@@ -111,7 +111,7 @@ impl Controller {
             settings: changes.borrow().ui.web_controller.clone(),
             ..Default::default()
         });
-        let access = Arc::new(std::sync::Mutex::new(None::<Arc<super::Authorization>>));
+        let access = Arc::new(parking_lot::Mutex::new(None::<Arc<super::Authorization>>));
         let running = access.clone();
         let task = products.runtime.clone().spawn(async move {
             let mut current = wanted(&changes.borrow_and_update());
@@ -156,7 +156,7 @@ impl Controller {
                         settings: config.clone(),
                         ..Default::default()
                     });
-                    *running.lock().expect("controller access") = Some(authorization.clone());
+                    *running.lock() = Some(authorization.clone());
                     let mut sessions = authorization.sessions();
                     let listed = async {
                         loop {
@@ -182,7 +182,7 @@ impl Controller {
                     }
                 };
                 // The approvals and removals the apps send need the running server.
-                *running.lock().expect("controller access") = None;
+                *running.lock() = None;
                 if let Some(result) = finished {
                     if let Err(error) = result {
                         tracing::warn!(%error, "web controller stopped");
@@ -302,7 +302,6 @@ impl Controller {
     fn running(&self) -> Result<Arc<super::Authorization>, rufin_core::settings::SettingsError> {
         self.access
             .lock()
-            .expect("controller access")
             .clone()
             .ok_or_else(|| localization::tr("Controller is not running").into())
     }

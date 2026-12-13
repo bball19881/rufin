@@ -1,8 +1,9 @@
 //! Committed changes shown in the rows a client read earlier: the one owner of shown-row
 //! updates on every surface (GTK pages, Home, Search and headers, Android pages).
 
+use parking_lot::Mutex;
 use std::future::Future;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use library::{ReadCancellation, ShowsState};
 
@@ -127,7 +128,7 @@ impl ShownChanges {
             )
         });
         let generation = {
-            let mut pending = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut pending = self.0.lock();
             if let Some((cancel, task)) = pending.read.take() {
                 cancel.cancel();
                 task.abort();
@@ -148,7 +149,7 @@ impl ShownChanges {
                     }
                     Err(_) => return None,
                 };
-                let mut pending = pending.lock().unwrap_or_else(PoisonError::into_inner);
+                let mut pending = pending.lock();
                 (pending.generation == generation).then(|| {
                     pending.read = None;
                     read

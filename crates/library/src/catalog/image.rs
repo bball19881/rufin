@@ -453,7 +453,7 @@ fn decode(bytes: &[u8]) -> Option<Snapshot> {
 /// Catalog is released once the image is in the page cache, before it is flushed to disk.
 pub(crate) fn write(
     store: &Path,
-    snapshot: std::sync::RwLockReadGuard<'_, Snapshot>,
+    snapshot: parking_lot::RwLockReadGuard<'_, Snapshot>,
     stamp: &Stamp,
 ) -> std::io::Result<()> {
     let target = path(store);

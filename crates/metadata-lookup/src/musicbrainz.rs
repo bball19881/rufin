@@ -4,7 +4,7 @@ pub use search::{
     MetadataCandidate, MetadataLookup, MetadataMatchKind, lookup_metadata, search_metadata,
 };
 
-use std::sync::Mutex;
+use parking_lot::Mutex;
 use std::time::{Duration, Instant};
 
 use reqwest::Url;

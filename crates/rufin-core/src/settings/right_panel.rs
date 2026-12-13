@@ -84,16 +84,14 @@ impl RightPanelSettings {
         else {
             return false;
         };
-        let from = self
-            .order
-            .iter()
-            .position(|candidate| *candidate == panel)
-            .unwrap();
-        let to = self
-            .order
-            .iter()
-            .position(|candidate| candidate == neighbor)
-            .unwrap();
+        let (Some(from), Some(to)) = (
+            self.order.iter().position(|candidate| *candidate == panel),
+            self.order
+                .iter()
+                .position(|candidate| candidate == neighbor),
+        ) else {
+            return false;
+        };
         self.order.swap(from, to);
         true
     }

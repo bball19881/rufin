@@ -41,12 +41,7 @@ impl RufinPlayback {
 
     pub(super) fn cancel(&self) {
         self.cancelled.store(true, Ordering::Release);
-        if let Some(task) = self
-            .observer
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .take()
-        {
+        if let Some(task) = self.observer.lock().take() {
             task.abort();
         }
     }
@@ -54,7 +49,7 @@ impl RufinPlayback {
     /// Shows a frame of the receiver's state here. The queue window around its current entry
     /// is read again when its queue or current entry changed.
     async fn mirror(&self, frame: Observed) -> Result<(), String> {
-        let shown = *self.window.lock().unwrap_or_else(|p| p.into_inner());
+        let shown = *self.window.lock();
         let (queue, offset) = match shown {
             Some((revision, current, offset))
                 if revision == frame.revision && current == frame.current =>
@@ -126,8 +121,7 @@ impl RufinPlayback {
                 refill_threshold: self.auto_dj_refill_threshold,
             })
             .map_err(string_error)?;
-        *self.window.lock().unwrap_or_else(|p| p.into_inner()) =
-            Some((frame.revision, frame.current, offset));
+        *self.window.lock() = Some((frame.revision, frame.current, offset));
         self.playing.store(frame.playing, Ordering::Release);
         Ok(())
     }
@@ -185,7 +179,7 @@ impl RufinPlayback {
                 break;
             }
         });
-        *self.observer.lock().unwrap_or_else(|p| p.into_inner()) = Some(task);
+        *self.observer.lock() = Some(task);
     }
 
     /// Sends a command to the receiver, after the volume requests that wait.
@@ -193,8 +187,7 @@ impl RufinPlayback {
         let receiver = Arc::clone(self);
         runtime.spawn(async move {
             let _command = receiver.commands.lock().await;
-            let pending =
-                std::mem::take(&mut *receiver.volume.lock().unwrap_or_else(|p| p.into_inner()));
+            let pending = std::mem::take(&mut *receiver.volume.lock());
             let controls = pending
                 .value
                 .map(|value| Control::Volume { value })
@@ -302,7 +295,7 @@ impl PlaybackOwner {
     /// The whole queue in play order as the queue panel shows it: this device's, or that of
     /// the Rufin receiver it casts to.
     pub(crate) async fn queue_entries(&self) -> Result<Vec<library::QueueEntry>, String> {
-        let receiver = self.rufin.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        let receiver = self.rufin.lock().clone();
         if let Some(receiver) = receiver {
             return receiver.connection()?.queue(&receiver.peer).await;
         }
@@ -320,7 +313,7 @@ impl PlaybackOwner {
         filter: String,
     ) -> Result<crate::playback::QueuePage, String> {
         let limit = limit.min(library::QUEUE_CONTEXT_LIMIT as u32);
-        let receiver = self.rufin.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        let receiver = self.rufin.lock().clone();
         if let Some(receiver) = receiver {
             let (entries, total, window_offset) = receiver
                 .connection()?
@@ -461,8 +454,8 @@ impl PlaybackOwner {
             Ok::<_, String>(observing)
         })?;
         receiver.follow(&self.runtime, observing);
-        *self.rufin.lock().unwrap_or_else(|p| p.into_inner()) = Some(receiver);
-        *self.output.lock().unwrap_or_else(|p| p.into_inner()) = output;
+        *self.rufin.lock() = Some(receiver);
+        *self.output.lock() = output;
         Ok(())
     }
 
@@ -475,7 +468,6 @@ impl PlaybackOwner {
         let receiver = self
             .rufin
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
             .clone()
             .ok_or("The Rufin device is not selected")?;
         let playing = receiver.playing.load(Ordering::Acquire);
@@ -493,7 +485,7 @@ impl PlaybackOwner {
     }
 
     pub(super) fn play_rufin(&self, request: &PlayRequest) -> bool {
-        let Some(receiver) = self.rufin.lock().unwrap_or_else(|p| p.into_inner()).clone() else {
+        let Some(receiver) = self.rufin.lock().clone() else {
             return false;
         };
         let request = request.clone();
@@ -507,7 +499,7 @@ impl PlaybackOwner {
     }
 
     pub(super) fn radio_rufin(&self, request: &RadioPlayRequest) -> bool {
-        let Some(receiver) = self.rufin.lock().unwrap_or_else(|p| p.into_inner()).clone() else {
+        let Some(receiver) = self.rufin.lock().clone() else {
             return false;
         };
         let request = request.clone();
@@ -538,7 +530,7 @@ impl PlaybackOwner {
     }
 
     pub(super) fn send_rufin(&self, command: Command) -> Option<Command> {
-        let Some(receiver) = self.rufin.lock().unwrap_or_else(|p| p.into_inner()).clone() else {
+        let Some(receiver) = self.rufin.lock().clone() else {
             return Some(command);
         };
         if let Command::Insert { input, target } = command {
@@ -565,20 +557,12 @@ impl PlaybackOwner {
             Command::Previous => Control::Previous,
             Command::Seek(millis) => Control::Seek { millis },
             Command::SetVolume(value) => {
-                receiver
-                    .volume
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner())
-                    .value = Some(value);
+                receiver.volume.lock().value = Some(value);
                 receiver.control(&self.runtime, None);
                 return None;
             }
             Command::PersistVolume(value) => {
-                receiver
-                    .volume
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner())
-                    .persist = Some(value);
+                receiver.volume.lock().persist = Some(value);
                 receiver.control(&self.runtime, None);
                 return None;
             }

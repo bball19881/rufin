@@ -1,4 +1,5 @@
 use futures_util::future::BoxFuture;
+use parking_lot::Mutex;
 use rufin_connect::{
     ConnectNetwork, Credentials, NetworkConfig, NetworkEvent, Profile, Store,
     network::{INCOMPATIBLE, REMOVED_FROM_PROFILE},
@@ -8,7 +9,7 @@ use rufin_connect::{
 use std::{
     collections::HashMap,
     path::Path,
-    sync::{Arc, Mutex},
+    sync::Arc,
     time::{Duration, Instant},
 };
 use tokio::{io::AsyncReadExt as _, sync::mpsc};
@@ -22,7 +23,7 @@ struct Items(Mutex<HashMap<String, serde_json::Value>>);
 impl Values for Items {
     fn encode<'a>(&'a self, rows: &'a mut [Row]) -> BoxFuture<'a, Result<(), String>> {
         Box::pin(async move {
-            let items = self.0.lock().unwrap();
+            let items = self.0.lock();
             for row in rows
                 .iter_mut()
                 .filter(|row| !row.deleted && row.value.is_none())
@@ -226,7 +227,7 @@ async fn enrollment_records_media_and_removal() {
         let (b, mut b_events) = node("Home PC", Credentials::generate()).await;
         let a_items = Arc::new(Items::default());
         let display = serde_json::json!({"content": "x".repeat(128 * 1024)});
-        a_items.0.lock().unwrap().insert("setting:preference:display".into(), display.clone());
+        a_items.0.lock().insert("setting:preference:display".into(), display.clone());
         let (profile, a_store) = host(&a, a_dir.path(), a_items).await;
         a_store.write(vec![
             change("setting:preference:display", None),

@@ -5,6 +5,7 @@ use gstreamer as gst;
 use gstreamer_app as gst_app;
 use gstreamer_audio::gst_base::{BaseTransform, prelude::BaseTransformExt};
 use gstreamer_controller::{self as controller, prelude::*};
+use parking_lot::Mutex;
 use playback::TrackLoudness;
 use playback::{
     AudioOutput, BackendAudioSettings, BackendFailure, DEFAULT_PLAYBACK_RATE, FailureKind,
@@ -12,7 +13,7 @@ use playback::{
 };
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 const AUDIO_OUTPUT_DEVICE_PREFIX: &str = "gst-device:";
@@ -178,10 +179,7 @@ impl AudioGraph {
             tags: gst::TagList::new(),
             pending: None,
         }));
-        state
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .apply_loudness();
+        state.lock().apply_loudness();
         install_loudness_boundary(&convert_in, Arc::clone(&state), queued_loudness)?;
         // A ramp starts with a block, in the thread that hands the gain its blocks: one
         // started between two would leave the block that passed meanwhile at the old gain.
@@ -193,7 +191,7 @@ impl AudioGraph {
                 let Some(state) = ramping.upgrade() else {
                     return gst::PadProbeReturn::Remove;
                 };
-                let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
+                let mut state = state.lock();
                 if let Some(to) = state.ramp
                     && let Some(start) = info.buffer().and_then(|buffer| buffer.pts())
                     && let Some(segment) = pad.sticky_event::<gst::event::Segment>(0)
@@ -263,7 +261,7 @@ impl AudioGraph {
     /// The stream that plays was measured while it is heard: its gain moves to what
     /// `loudness` gives over a few seconds, from the stream's next block on.
     pub(super) fn ramp_loudness(&self, loudness: Option<TrackLoudness>) {
-        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        let mut state = self.state.lock();
         state.current_loudness = loudness;
         state.ramp = Some(10_f64.powf(state.loudness_gain() / 20.0).clamp(0.0, 10.0));
     }
@@ -280,7 +278,7 @@ impl AudioGraph {
     pub(super) fn clear_stream(&mut self) {
         self.transition_frontier.store(0, Ordering::Release);
         self.clear_transition();
-        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        let mut state = self.state.lock();
         state.tags = gst::TagList::new();
         state.current_loudness = None;
     }
@@ -418,7 +416,7 @@ impl AudioGraph {
         settings: &BackendAudioSettings,
         playback_rate: f64,
     ) -> Result<(), String> {
-        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        let mut state = self.state.lock();
         let available = state
             .tempo
             .clone()
@@ -449,7 +447,7 @@ impl AudioGraph {
                     let Some(_root) = root.upgrade() else {
                         return gst::PadProbeReturn::Remove;
                     };
-                    let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
+                    let mut state = state.lock();
                     let Some((settings, tempo)) = state.pending.take() else {
                         return gst::PadProbeReturn::Remove;
                     };
@@ -707,16 +705,14 @@ fn install_loudness_boundary(
         };
         match event.view() {
             gst::EventView::StreamStart(_) => {
-                let loudness = loudness
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
-                let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
+                let loudness = loudness.lock();
+                let mut state = state.lock();
                 state.current_loudness = loudness.clone();
                 state.tags = gst::TagList::new();
                 state.apply_loudness();
             }
             gst::EventView::Tag(tag) => {
-                let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
+                let mut state = state.lock();
                 state
                     .tags
                     .make_mut()
@@ -876,7 +872,7 @@ pub fn available_audio_outputs() -> Vec<AudioOutput> {
     if ensure_gstreamer_initialized().is_err() {
         return Vec::new();
     }
-    let outputs = super::lock_recover(&OUTPUTS).list();
+    let outputs = OUTPUTS.lock().list();
     outputs_changed();
     outputs
         .into_iter()
@@ -917,7 +913,8 @@ fn audio_output_device_selector(id: &str) -> Option<&str> {
 
 pub(super) fn audio_output_is_available(selected: &str) -> bool {
     audio_output_device_selector(selected).is_none()
-        || super::lock_recover(&OUTPUTS)
+        || OUTPUTS
+            .lock()
             .listed()
             .into_iter()
             .any(|output| output.id == selected)
@@ -1022,7 +1019,8 @@ impl Outputs {
         #[cfg(target_os = "linux")]
         let outputs = {
             let mut outputs = outputs;
-            if let Some(held) = super::lock_recover(&HELD)
+            if let Some(held) = HELD
+                .lock()
                 .as_ref()
                 .filter(|held| !held.ended.load(Ordering::Acquire))
                 && !outputs.iter().any(|output| output.id == held.output.id)
@@ -1041,7 +1039,7 @@ static OUTPUTS: LazyLock<Mutex<Outputs>> = LazyLock::new(Mutex::default);
 static OUTPUT_WATCHERS: Mutex<Vec<(u64, Box<dyn Fn() + Send>)>> = Mutex::new(Vec::new());
 
 fn outputs_changed() {
-    for (_, changed) in super::lock_recover(&OUTPUT_WATCHERS).iter() {
+    for (_, changed) in OUTPUT_WATCHERS.lock().iter() {
         changed();
     }
 }
@@ -1073,7 +1071,8 @@ impl OutputWatch {
     pub(super) fn start(changed: impl Fn() + Send + 'static) -> Self {
         static NEXT_ID: AtomicU64 = AtomicU64::new(0);
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-        let seen = super::lock_recover(&OUTPUTS)
+        let seen = OUTPUTS
+            .lock()
             .listed()
             .into_iter()
             .map(|output| output.id)
@@ -1082,7 +1081,7 @@ impl OutputWatch {
         watch_default_output();
         // The first check reports the default device.
         changed();
-        super::lock_recover(&OUTPUT_WATCHERS).push((id, Box::new(changed)));
+        OUTPUT_WATCHERS.lock().push((id, Box::new(changed)));
         Self {
             id,
             seen,
@@ -1092,7 +1091,7 @@ impl OutputWatch {
 
     /// What happened to the `selected` output since the engine last asked.
     pub(super) fn change(&mut self, selected: Option<&str>) -> OutputChange {
-        let listed = super::lock_recover(&OUTPUTS).listed();
+        let listed = OUTPUTS.lock().listed();
         let default = listed
             .iter()
             .find(|output| output.default)
@@ -1122,7 +1121,7 @@ impl OutputWatch {
 
 impl Drop for OutputWatch {
     fn drop(&mut self) {
-        super::lock_recover(&OUTPUT_WATCHERS).retain(|(id, _)| *id != self.id);
+        OUTPUT_WATCHERS.lock().retain(|(id, _)| *id != self.id);
     }
 }
 
@@ -1144,7 +1143,7 @@ fn watch_default_output() {
         _: *mut c_void,
     ) -> i32 {
         // The provider tells which device is the default as it lists them.
-        super::lock_recover(&OUTPUTS).list();
+        OUTPUTS.lock().list();
         outputs_changed();
         0
     }
@@ -1294,11 +1293,11 @@ static HELD: Mutex<Option<Held>> = Mutex::new(None);
 /// Whether `holder` already holds the output `selected` names, as `full_mode` asks.
 pub(super) fn holds(selected: Option<&str>, holder: usize, full_mode: bool) -> bool {
     #[cfg(test)]
-    if super::lock_recover(&TEST_DIRECT_DEVICE).is_some() {
+    if TEST_DIRECT_DEVICE.lock().is_some() {
         return true;
     }
     selected.is_some_and(|selected| {
-        super::lock_recover(&HELD)
+        HELD.lock()
             .as_ref()
             .is_some_and(|held| held.is(selected, holder, full_mode))
     })
@@ -1311,14 +1310,15 @@ pub(super) fn direct_device(
     full_mode: bool,
 ) -> Result<Arc<dyn super::direct::DirectDevice>, BackendFailure> {
     #[cfg(test)]
-    if let Some(device) = super::lock_recover(&TEST_DIRECT_DEVICE).clone() {
+    if let Some(device) = TEST_DIRECT_DEVICE.lock().clone() {
         return Ok(device);
     }
     let unavailable = |reason: String| BackendFailure::with_kind(FailureKind::Output, reason);
     let selected = selected
         .filter(|selected| audio_output_device_selector(selected).is_some())
         .ok_or_else(|| unavailable("Bit-perfect playback needs a chosen output".into()))?;
-    if let Some(held) = super::lock_recover(&HELD)
+    if let Some(held) = HELD
+        .lock()
         .as_ref()
         .filter(|held| held.is(selected, holder, full_mode))
     {
@@ -1326,7 +1326,7 @@ pub(super) fn direct_device(
     }
     // One output at a time, and one engine plays to it: the last one goes back first, its
     // thread joined outside the lock. The same output in its other mode is taken on directly.
-    let released = super::lock_recover(&HELD).take();
+    let released = HELD.lock().take();
     if let Some(held) = &released
         && held.holder == holder
         && held.output.id == selected
@@ -1334,7 +1334,8 @@ pub(super) fn direct_device(
         held.device.hand_over();
     }
     drop(released);
-    let output = super::lock_recover(&OUTPUTS)
+    let output = OUTPUTS
+        .lock()
         .listed()
         .into_iter()
         .find(|output| output.id == selected)
@@ -1397,7 +1398,7 @@ pub(super) fn direct_device(
     )))]
     let device = Err(format!("{selected} can't be held for bit-perfect playback"));
     let device = device.map_err(unavailable)?;
-    *super::lock_recover(&HELD) = Some(Held {
+    *HELD.lock() = Some(Held {
         holder,
         output,
         device: Arc::clone(&device),
@@ -1410,7 +1411,7 @@ pub(super) fn direct_device(
 
 /// Whether another application asked for the output `holder` holds, since it last looked.
 pub(super) fn take_release_request(holder: usize) -> bool {
-    super::lock_recover(&HELD)
+    HELD.lock()
         .as_ref()
         .filter(|held| held.holder == holder)
         .is_some_and(|held| held.release_requested.swap(false, Ordering::AcqRel))
@@ -1419,7 +1420,7 @@ pub(super) fn take_release_request(holder: usize) -> bool {
 /// Gives back the output `holder` held, before it opens an output shared: the held card may
 /// be that output, or the system default.
 pub(super) fn release_direct_device(holder: usize) {
-    let mut held = super::lock_recover(&HELD);
+    let mut held = HELD.lock();
     if held.as_ref().is_some_and(|held| held.holder == holder) {
         // The hold's thread is joined outside the lock.
         let released = held.take();
@@ -1428,7 +1429,8 @@ pub(super) fn release_direct_device(holder: usize) {
         // The audio server lists the card again once it has taken it back.
         let started = Instant::now();
         while started.elapsed() < Duration::from_secs(3)
-            && !super::lock_recover(&OUTPUTS)
+            && !OUTPUTS
+                .lock()
                 .listed()
                 .iter()
                 .any(|output| Some(&output.id) == released.as_ref())
@@ -1446,7 +1448,8 @@ pub(super) fn make_audio_output(
         None => Ok(make_element(default_audio_output_factory(), name)?),
         Some(selected) => {
             if audio_output_device_selector(selected).is_some() {
-                let output = super::lock_recover(&OUTPUTS)
+                let output = OUTPUTS
+                    .lock()
                     .listed()
                     .into_iter()
                     .find(|output| output.id == selected)
@@ -1617,7 +1620,7 @@ fn make_element(factory: &str, name: &str) -> Result<gst::Element, String> {
 /// build Rufin ships has it.
 pub(super) fn hold_pulse_loop() {
     static HOLDER: Mutex<Option<gst::Element>> = Mutex::new(None);
-    let mut holder = super::lock_recover(&HOLDER);
+    let mut holder = HOLDER.lock();
     if holder.is_some() {
         return;
     }
@@ -1664,10 +1667,7 @@ mod tests {
         playback_rate: f64,
         stream: SharedQueuedLoudness,
     ) -> Result<AudioGraph, BackendFailure> {
-        let current_loudness = stream
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .clone();
+        let current_loudness = stream.lock().clone();
         // A player's part ends in the floating-point format its feed takes.
         let format = make_element("capsfilter", "rufin-test-feed-format")?;
         let end = make_audio_output(settings.audio_output.as_deref(), "rufin-test-audio-output")?;
@@ -1860,11 +1860,11 @@ mod tests {
             album: Some(Box::new(measurement(-33.0, Some(0.1)))),
         };
         {
-            let mut state = graph.state.lock().unwrap();
+            let mut state = graph.state.lock();
             state.current_loudness = Some(measured.clone());
             state.apply_loudness();
         }
-        *stream.lock().unwrap() = Some(measured);
+        *stream.lock() = Some(measured);
         assert!((volume.property::<f64>("volume") - 10_f64.powf(5.0 / 20.0)).abs() < 0.001);
 
         let album = BackendAudioSettings {
@@ -2017,7 +2017,7 @@ mod tests {
         };
         let observed = observe_direct_gains(&graph, move |index| {
             if index == 0 {
-                *stream.lock().expect("prepared loudness") = Some(next.clone());
+                *stream.lock() = Some(next.clone());
             }
         });
         assert!(observed.len() >= 2, "observed gains: {observed:?}");
@@ -2045,7 +2045,7 @@ mod tests {
         });
         let graph = test_graph(&settings, DEFAULT_PLAYBACK_RATE, Arc::clone(&stream))
             .expect("normalization graph");
-        *stream.lock().expect("prepared loudness") = Some(TrackLoudness {
+        *stream.lock() = Some(TrackLoudness {
             track: Some(Box::new(measurement(-18.0, Some(1.0)))),
             album: None,
         });
@@ -2080,7 +2080,7 @@ mod tests {
             .expect("loudness normalization output pad")
             .add_probe(gst::PadProbeType::BUFFER, move |_, _| {
                 let index = {
-                    let mut observed = observed_for_probe.lock().expect("observed gains");
+                    let mut observed = observed_for_probe.lock();
                     let index = observed.len();
                     observed.push(volume_for_probe.property::<f64>("volume"));
                     index
@@ -2106,7 +2106,7 @@ mod tests {
         pipeline
             .set_state(gst::State::Null)
             .expect("stop test normalization pipeline");
-        let values = observed.lock().expect("observed gains").clone();
+        let values = observed.lock().clone();
         values
     }
 
@@ -2145,7 +2145,7 @@ mod tests {
             .add_probe(gst::PadProbeType::BUFFER, move |pad, _| {
                 let index = index.fetch_add(1, Ordering::Relaxed);
                 if index > 0 {
-                    *stream.lock().unwrap() = if index == 1 || index == 3 {
+                    *stream.lock() = if index == 1 || index == 3 {
                         Some(TrackLoudness::default())
                     } else {
                         Some(loudness.clone())

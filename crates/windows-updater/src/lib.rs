@@ -137,7 +137,7 @@ impl PreviousUpdateResult {
 #[derive(Clone, Debug)]
 pub struct InstalledUpdater {
     cache_dir: PathBuf,
-    prepared: std::sync::Arc<std::sync::Mutex<Option<PreparedUpdate>>>,
+    prepared: std::sync::Arc<parking_lot::Mutex<Option<PreparedUpdate>>>,
 }
 
 #[derive(Debug)]
@@ -187,11 +187,7 @@ impl InstalledUpdater {
             let version = normalize_version(version).map_err(|error| error.to_string())?;
             let installer = download_installer(&version, &update_root(&self.cache_dir))
                 .map_err(|error| error.to_string())?;
-            *self
-                .prepared
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) =
-                Some(PreparedUpdate { version, installer });
+            *self.prepared.lock() = Some(PreparedUpdate { version, installer });
             Ok(())
         }
     }
@@ -199,7 +195,6 @@ impl InstalledUpdater {
     pub fn ready_version(&self) -> Option<String> {
         self.prepared
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .as_ref()
             .map(|update| update.version.clone())
     }
@@ -208,10 +203,7 @@ impl InstalledUpdater {
     pub fn install_ready(&self, relaunch: bool) -> Result<(), String> {
         #[cfg(target_os = "windows")]
         {
-            let mut prepared = self
-                .prepared
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut prepared = self.prepared.lock();
             if let Some(update) = prepared.as_ref() {
                 let result = result_path(&self.cache_dir);
                 // Keep a failure result even if setup exits before its callbacks run.

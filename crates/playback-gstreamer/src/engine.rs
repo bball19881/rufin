@@ -66,7 +66,7 @@ fn route_audio_warnings(route: AudioWarningRoute) {
             }
         }
     });
-    lock_recover(&AUDIO_WARNING_ROUTES).push(route);
+    AUDIO_WARNING_ROUTES.lock().push(route);
 }
 
 fn collect_audio_warning(
@@ -84,7 +84,7 @@ fn collect_audio_warning(
         return;
     };
     let element = object.map(|object| object.to_string());
-    let routes = lock_recover(&AUDIO_WARNING_ROUTES);
+    let routes = AUDIO_WARNING_ROUTES.lock();
     let Some(route) = element
         .as_deref()
         .and_then(|element| {
@@ -97,7 +97,7 @@ fn collect_audio_warning(
         return;
     };
     let now = Instant::now();
-    let mut bursts = lock_recover(&route.warnings);
+    let mut bursts = route.warnings.lock();
     let first = bursts.is_empty();
     match bursts
         .iter_mut()
@@ -336,12 +336,12 @@ impl PlaybackBackend for GStreamerPlaybackBackend {
     }
 
     fn drain_events(&mut self) -> Vec<BackendEvent> {
-        lock_recover(&self.events).drain()
+        self.events.lock().drain()
     }
 
     fn set_event_waker(&mut self, waker: EventWaker) {
         let pending = {
-            let mut events = lock_recover(&self.events);
+            let mut events = self.events.lock();
             events.waker = Some(Arc::clone(&waker));
             !events.is_empty()
         };
@@ -750,8 +750,8 @@ impl GstEngine {
         join: Join,
     ) -> Result<PipelineId, BackendFailure> {
         let id = self.next_pipeline_id();
-        let previous_id = lock_recover(&self.shared).pipeline_id(slot);
-        lock_recover(&self.shared).set_pipeline_id(slot, Some(id));
+        let previous_id = self.shared.lock().pipeline_id(slot);
+        self.shared.lock().set_pipeline_id(slot, Some(id));
         let result = self.pipeline_for_slot_mut(slot).play_item(
             id,
             slot,
@@ -766,7 +766,7 @@ impl GstEngine {
             join,
         );
         if result.is_err() {
-            let mut shared = lock_recover(&self.shared);
+            let mut shared = self.shared.lock();
             if shared.pipeline_id(slot) == Some(id) {
                 shared.set_pipeline_id(slot, previous_id);
             }
@@ -775,7 +775,7 @@ impl GstEngine {
     }
 
     fn stop_pipeline(&mut self, slot: Slot) {
-        lock_recover(&self.shared).set_pipeline_id(slot, None);
+        self.shared.lock().set_pipeline_id(slot, None);
         self.pipeline_for_slot_mut(slot).stop();
     }
 
@@ -822,9 +822,9 @@ impl GstEngine {
         }
         let overlapping = self.overlap().is_some();
         let several_streams = (self.active_pipeline().gapless())
-            .is_some_and(|gapless| lock_recover(gapless).several_streams);
+            .is_some_and(|gapless| gapless.lock().several_streams);
         let context = (|| {
-            let shared = lock_recover(&self.shared);
+            let shared = self.shared.lock();
             if overlapping {
                 return None;
             }
@@ -974,7 +974,7 @@ impl GstEngine {
             return false;
         }
         let (from, old_run) = {
-            let shared = lock_recover(&self.shared);
+            let shared = self.shared.lock();
             let Some(old_run) = shared.current.as_ref().map(|current| current.run) else {
                 return false;
             };
@@ -1015,7 +1015,7 @@ impl GstEngine {
             return false;
         };
         let (still_current, target_is_live) = {
-            let shared = lock_recover(&self.shared);
+            let shared = self.shared.lock();
             let target_is_live = shared.pipeline_is_live(slot, id);
             (
                 shared.active == pending.from
@@ -1103,7 +1103,7 @@ impl GstEngine {
         self.pipeline_for_slot(slot)
             .set_output_volume(volume, muted);
         let visualizer_enabled = {
-            let mut shared = lock_recover(&self.shared);
+            let mut shared = self.shared.lock();
             shared.active = slot;
             shared.current = Some(PreparedRun::from_next(&incoming.item));
             shared.next = None;
@@ -1144,7 +1144,7 @@ impl GstEngine {
         let to = incoming.slot;
         let new_run = incoming.item.run;
         let visualizer_enabled = {
-            let mut shared = lock_recover(&self.shared);
+            let mut shared = self.shared.lock();
             shared.next = None;
             shared.active = to;
             shared.current = Some(PreparedRun::from_next(&incoming.item));
@@ -1175,7 +1175,7 @@ impl GstEngine {
     /// two tracks begin or cease to play together.
     fn report_held_output(&mut self) {
         let slot = self.active_slot();
-        let id = lock_recover(&self.shared).pipeline_id(slot);
+        let id = self.shared.lock().pipeline_id(slot);
         if let Some(id) = id {
             self.report_direct_output(slot, id, None);
         }
@@ -1258,7 +1258,7 @@ impl GstEngine {
                 skip_fade_millis,
                 fade_in_millis,
             } => {
-                lock_recover(&self.shared).playback_rate = sanitize_playback_rate(playback_rate);
+                self.shared.lock().playback_rate = sanitize_playback_rate(playback_rate);
                 self.play_prepared(
                     PreparedRun {
                         run,
@@ -1306,7 +1306,7 @@ impl GstEngine {
                         && !audio_output_is_available(selected)
                     {
                         let failure = selected_output_unavailable(selected);
-                        lock_recover(&self.shared).settings = settings;
+                        self.shared.lock().settings = settings;
                         self.fail_playback(command_run, failure);
                         return;
                     }
@@ -1330,8 +1330,8 @@ impl GstEngine {
                             self.push_state(BackendState::Paused);
                         }
                     }
-                    let reopen = output_changed && lock_recover(&self.shared).current.is_some();
-                    lock_recover(&self.shared).settings = settings.clone();
+                    let reopen = output_changed && self.shared.lock().current.is_some();
+                    self.shared.lock().settings = settings.clone();
                     if reopen {
                         ended_run = self.reopen_output()?;
                     } else {
@@ -1367,7 +1367,7 @@ impl GstEngine {
                 } else {
                     let _ = self.primary.configure_audio(&previous_settings);
                     let _ = self.secondary.configure_audio(&previous_settings);
-                    lock_recover(&self.shared).settings = previous_settings;
+                    self.shared.lock().settings = previous_settings;
                     let (gain, muted) = self.output_gain_state();
                     self.apply_output_gain_to_pipelines(gain, muted);
                 }
@@ -1384,7 +1384,7 @@ impl GstEngine {
                     1.0
                 };
                 {
-                    let mut shared = lock_recover(&self.shared);
+                    let mut shared = self.shared.lock();
                     shared.settings.volume = volume;
                     shared.settings.volume_scale = volume_scale;
                     shared.settings.muted = muted;
@@ -1397,7 +1397,7 @@ impl GstEngine {
             BackendCommand::SetLoudness { run, loudness } => {
                 // A run that waits to play takes what it is prepared with.
                 if self.timing_run_id() == Some(run) {
-                    if let Some(current) = lock_recover(&self.shared).current.as_mut() {
+                    if let Some(current) = self.shared.lock().current.as_mut() {
                         current.stream.loudness = loudness.clone();
                     }
                     self.active_pipeline_mut().set_loudness(loudness);
@@ -1502,7 +1502,7 @@ impl GstEngine {
                 skip_fade,
                 fade_in,
             };
-            lock_recover(&self.shared).current = Some(item);
+            self.shared.lock().current = Some(item);
             self.push_state(BackendState::Buffering);
             return Ok(());
         }
@@ -1513,7 +1513,7 @@ impl GstEngine {
             .filter(|slot| {
                 fades
                     && self.pipeline_for_slot(*slot).sounds()
-                    && lock_recover(&self.shared).pipeline_id(*slot).is_some()
+                    && self.shared.lock().pipeline_id(*slot).is_some()
             })
             .zip(self.timing_run_id());
         let fading = self.overlap().filter(|_| fades);
@@ -1527,7 +1527,7 @@ impl GstEngine {
                 .pipeline_for_slot(current)
                 .overlap(MAKE_WAY_FADE, MAKE_WAY_FADE);
             {
-                let mut shared = lock_recover(&self.shared);
+                let mut shared = self.shared.lock();
                 shared.set_pipeline_id(current, None);
                 shared.current = Some(item.clone());
                 shared.next = None;
@@ -1574,7 +1574,7 @@ impl GstEngine {
         let start_millis =
             SourceClock::from_stream(&item.stream).physical_seek(start_position_millis);
         let visualizer_enabled = {
-            let mut shared = lock_recover(&self.shared);
+            let mut shared = self.shared.lock();
             shared.settings = settings.clone();
             shared.current = Some(item.clone());
             shared.next = next;
@@ -1695,10 +1695,7 @@ impl GstEngine {
     /// A held output plays two streams together only in one format, and converts none to
     /// make an overlap: the stream that follows plays in another, so it follows without one.
     fn refuse_overlap(&mut self) {
-        let Some((run, planned)) = self
-            .timing_run_id()
-            .zip(lock_recover(&self.shared).next.clone())
-        else {
+        let Some((run, planned)) = self.timing_run_id().zip(self.shared.lock().next.clone()) else {
             return;
         };
         debug!(
@@ -1714,19 +1711,15 @@ impl GstEngine {
     /// Tells the player that plays where its stream's sound ends before the stream that
     /// follows, and where that one's begins, as the join between them plans.
     fn apply_join_bounds(&self) {
-        let (out_end, next_start) =
-            lock_recover(&self.shared)
-                .next
-                .as_ref()
-                .map_or((None, 0), |next| {
-                    // The stream that follows is cut in its file's time, where a track of a
-                    // longer file does not start at zero.
-                    (
-                        next.transition.out_end_millis,
-                        SourceClock::from_stream(&next.stream)
-                            .physical_seek(next.transition.in_start_millis),
-                    )
-                });
+        let (out_end, next_start) = self.shared.lock().next.as_ref().map_or((None, 0), |next| {
+            // The stream that follows is cut in its file's time, where a track of a
+            // longer file does not start at zero.
+            (
+                next.transition.out_end_millis,
+                SourceClock::from_stream(&next.stream)
+                    .physical_seek(next.transition.in_start_millis),
+            )
+        });
         self.active_pipeline().set_join_bounds(out_end, next_start);
     }
 
@@ -1751,7 +1744,7 @@ impl GstEngine {
 
         let ended_run = self.cancel_handoff_for_replan();
         if let Some(ended_run) = ended_run {
-            let mut shared = lock_recover(&self.shared);
+            let mut shared = self.shared.lock();
             shared.next = Some(next);
             drop(shared);
             self.emit_ended(ended_run);
@@ -1769,7 +1762,7 @@ impl GstEngine {
         if self.incoming().is_some() || self.activating().is_some() || self.overlap().is_some() {
             return;
         }
-        let Some(next) = lock_recover(&self.shared).next.clone() else {
+        let Some(next) = self.shared.lock().next.clone() else {
             return;
         };
         if self.join_is_near(&next) {
@@ -1798,10 +1791,10 @@ impl GstEngine {
     /// Takes `next` as the stream that follows and where the two are cut.
     fn set_next(&self, next: &PreparedNext) {
         {
-            let mut shared = lock_recover(&self.shared);
+            let mut shared = self.shared.lock();
             shared.next = Some(next.clone());
             if let Some(gapless) = self.pipeline_for_slot(shared.active).gapless() {
-                lock_recover(gapless).next_needed = None;
+                gapless.lock().next_needed = None;
             }
         }
         self.apply_join_bounds();
@@ -1835,10 +1828,10 @@ impl GstEngine {
     fn clear_prepared_next(&mut self) {
         let ended_run = self.cancel_handoff_for_replan();
         {
-            let mut shared = lock_recover(&self.shared);
+            let mut shared = self.shared.lock();
             shared.next = None;
             if let Some(gapless) = self.pipeline_for_slot(shared.active).gapless() {
-                let mut gapless = lock_recover(gapless);
+                let mut gapless = gapless.lock();
                 gapless.about_to_finish_pending = false;
                 gapless.next_needed = None;
             }
@@ -1951,9 +1944,9 @@ impl GstEngine {
     }
 
     fn cancel_gapless_pending(&self) -> Option<(PreparedRun, PreparedNext)> {
-        let shared = lock_recover(&self.shared);
+        let shared = self.shared.lock();
         let gapless = self.pipeline_for_slot(shared.active).gapless()?;
-        let mut gapless = lock_recover(gapless);
+        let mut gapless = gapless.lock();
         let pending = gapless.pending.take()?;
         let current = shared.current.clone()?;
         gapless.about_to_finish_pending = false;
@@ -1965,7 +1958,7 @@ impl GstEngine {
         let ended = self.handoff_outgoing_ended(&pending);
         self.stop_pipeline(pending.incoming.slot);
         if ended {
-            lock_recover(&self.shared).current.clone()
+            self.shared.lock().current.clone()
         } else {
             None
         }
@@ -1976,7 +1969,8 @@ impl GstEngine {
     }
 
     fn current_item(&self) -> Result<PreparedRun, BackendFailure> {
-        lock_recover(&self.shared)
+        self.shared
+            .lock()
             .current
             .clone()
             .ok_or_else(|| "No current playback item is active".into())
@@ -2043,7 +2037,7 @@ impl GstEngine {
     /// Plays what plays on from where it is, on its output opened anew. Returns the run
     /// that a handoff in progress ended.
     fn reopen_output(&mut self) -> Result<Option<RunId>, BackendFailure> {
-        let Some(current) = lock_recover(&self.shared).current.clone() else {
+        let Some(current) = self.shared.lock().current.clone() else {
             return Ok(None);
         };
         let position_millis = self.restart_position_millis();
@@ -2103,7 +2097,7 @@ impl GstEngine {
         }
         let current = self.current_item()?;
         let allowed = {
-            let shared = lock_recover(&self.shared);
+            let shared = self.shared.lock();
             passthrough_allowed(
                 &format,
                 &shared.settings,
@@ -2131,7 +2125,7 @@ impl GstEngine {
     }
 
     fn session_context(&self) -> (BackendAudioSettings, f64, bool, f64, bool, Slot) {
-        let shared = lock_recover(&self.shared);
+        let shared = self.shared.lock();
         (
             shared.settings.clone(),
             shared.settings.output_gain(),
@@ -2155,7 +2149,7 @@ impl GstEngine {
             );
             return;
         }
-        lock_recover(&self.shared).processing = Some(request.clone());
+        self.shared.lock().processing = Some(request.clone());
         let mut applied = true;
         if let Err(message) = self.active_pipeline_mut().configure_processing(&request) {
             applied = false;
@@ -2173,7 +2167,7 @@ impl GstEngine {
         }
         // Without effects in use, nothing else reports neutral processing applied.
         let graph_unused = self.active_pipeline().plays_unaltered();
-        if applied && (graph_unused || lock_recover(&self.shared).current.is_none()) {
+        if applied && (graph_unused || self.shared.lock().current.is_none()) {
             let rate = 48_000;
             let preamp_db = request.config.equalizer.as_ref().map_or(0.0, |p| {
                 audio_processing::effects::effective_preamp_db(p, rate)
@@ -2358,7 +2352,9 @@ impl GstEngine {
 
     /// The next time the worker must act without a new input.
     fn next_deadline(&self) -> Option<Duration> {
-        let warnings = lock_recover(&self.audio_warnings)
+        let warnings = self
+            .audio_warnings
+            .lock()
             .iter()
             .map(|burst| AUDIO_WARNING_WINDOW.saturating_sub(burst.first_at.elapsed()))
             .min();
@@ -2379,7 +2375,7 @@ impl GstEngine {
         if self
             .active_pipeline()
             .gapless()
-            .is_some_and(|gapless| lock_recover(gapless).about_to_finish_pending)
+            .is_some_and(|gapless| gapless.lock().about_to_finish_pending)
         {
             return Some(STEP);
         }
@@ -2395,7 +2391,9 @@ impl GstEngine {
     }
 
     fn crossfade_start_wait(&self) -> Option<Duration> {
-        let overlap = lock_recover(&self.shared)
+        let overlap = self
+            .shared
+            .lock()
             .next
             .as_ref()
             .map(|next| next.transition.overlap_millis)
@@ -2418,7 +2416,7 @@ impl GstEngine {
     /// stream as it accepted it fails playback: a hardware rate or format other than the one
     /// negotiated would play at the wrong pitch.
     fn report_direct_output(&mut self, slot: Slot, id: PipelineId, caps: Option<&gst::Caps>) {
-        let live = lock_recover(&self.shared).pipeline_is_live(slot, id);
+        let live = self.shared.lock().pipeline_is_live(slot, id);
         if !live || !self.is_active_slot(slot) {
             return;
         }
@@ -2503,7 +2501,7 @@ impl GstEngine {
 
     fn log_audio_warnings(&self) {
         let bursts = {
-            let mut bursts = lock_recover(&self.audio_warnings);
+            let mut bursts = self.audio_warnings.lock();
             if bursts
                 .iter()
                 .all(|burst| burst.first_at.elapsed() < AUDIO_WARNING_WINDOW)
@@ -2559,7 +2557,7 @@ impl GstEngine {
     }
 
     fn handle_message(&mut self, slot: Slot, id: PipelineId, message: &gst::Message) {
-        if !lock_recover(&self.shared).pipeline_is_live(slot, id) {
+        if !self.shared.lock().pipeline_is_live(slot, id) {
             return;
         }
         use gst::MessageView;
@@ -2902,7 +2900,7 @@ impl GstEngine {
             return false;
         };
         let first = {
-            let shared = lock_recover(&self.shared);
+            let shared = self.shared.lock();
             // A pending item alone cannot identify the failing stream, including repeat.
             if shared
                 .current
@@ -2913,7 +2911,7 @@ impl GstEngine {
             }
             // The failed item can report again while its drain is under way.
             !self.pipeline_for_slot(slot).draining() && {
-                let gapless = lock_recover(self.pipeline_for_slot(slot).gapless().unwrap());
+                let gapless = self.pipeline_for_slot(slot).gapless().unwrap().lock();
                 if gapless
                     .pending
                     .as_ref()
@@ -2928,7 +2926,7 @@ impl GstEngine {
             let Some((current, pending)) = self.cancel_gapless_pending() else {
                 return false;
             };
-            let mut shared = lock_recover(&self.shared);
+            let mut shared = self.shared.lock();
             if shared.next.as_ref() == Some(&pending) {
                 shared.next = None;
             }
@@ -2977,9 +2975,9 @@ impl GstEngine {
 
     fn handle_stream_start(&mut self) {
         let started = (|| {
-            let mut shared = lock_recover(&self.shared);
+            let mut shared = self.shared.lock();
             let gapless = self.pipeline_for_slot(shared.active).gapless()?;
-            let mut gapless = lock_recover(gapless);
+            let mut gapless = gapless.lock();
             let item = gapless.pending.take()?;
             let old_run = shared.current.as_ref()?.run;
             if shared.next.as_ref() == Some(&item) {
@@ -3035,7 +3033,7 @@ impl GstEngine {
         }
         // A held output keeps its caps when the next stream decodes the same way.
         let slot = self.active_slot();
-        let id = lock_recover(&self.shared).pipeline_id(slot);
+        let id = self.shared.lock().pipeline_id(slot);
         if let Some(id) = id {
             if let Some((_, _, caps)) = self
                 .queued_caps
@@ -3231,7 +3229,7 @@ impl GstEngine {
     }
 
     fn handle_end(&mut self, slot: Slot) {
-        let pipeline_id = lock_recover(&self.shared).pipeline_id(slot);
+        let pipeline_id = self.shared.lock().pipeline_id(slot);
         debug!(
             ?slot,
             pipeline_id = pipeline_id.map(|id| id.0),
@@ -3444,7 +3442,7 @@ impl GstEngine {
     fn status_fade_gain_settings(&self) -> (f64, bool, bool) {
         // Compressed audio and held outputs have no gain to fade.
         let one_stream = self.active_pipeline().plays_unaltered();
-        let shared = lock_recover(&self.shared);
+        let shared = self.shared.lock();
         (
             shared.settings.output_gain(),
             shared.settings.muted,
@@ -3476,7 +3474,7 @@ impl GstEngine {
             self.continue_segment();
         }
         if self.active_pipeline().gapless().is_some_and(|gapless| {
-            let gapless = lock_recover(gapless);
+            let gapless = gapless.lock();
             gapless.about_to_finish_pending && gapless.pending.is_none()
         }) && self.desired_playing
             && self.active_pipeline().is_playing()
@@ -3488,11 +3486,11 @@ impl GstEngine {
                 .is_some_and(|position| position > gst::ClockTime::ZERO)
         {
             let deferred_preload = {
-                let mut shared = lock_recover(&self.shared);
+                let mut shared = self.shared.lock();
                 self.pipeline_for_slot(shared.active)
                     .gapless()
                     .and_then(|gapless| {
-                        let mut gapless = lock_recover(gapless);
+                        let mut gapless = gapless.lock();
                         if !gapless.about_to_finish_pending || shared.next.is_none() {
                             return None;
                         }
@@ -3514,7 +3512,7 @@ impl GstEngine {
                             "preloading late gapless next stream"
                         );
                         if let Some(gapless) = self.active_pipeline().gapless() {
-                            lock_recover(gapless).queued = Some(item.run);
+                            gapless.lock().queued = Some(item.run);
                         }
                     }
                     // What plays has ended: its end starts the next stream in a new session.
@@ -3531,14 +3529,14 @@ impl GstEngine {
         let next_needed = self
             .active_pipeline()
             .gapless()
-            .and_then(|gapless| lock_recover(gapless).next_needed.take());
+            .and_then(|gapless| gapless.lock().next_needed.take());
         if let Some(run) = next_needed {
             push_event(&self.events, BackendEvent::NextNeeded { run });
         }
         let queued = self
             .active_pipeline()
             .gapless()
-            .and_then(|gapless| lock_recover(gapless).queued.take());
+            .and_then(|gapless| gapless.lock().queued.take());
         if let Some(run) = queued {
             push_event(&self.events, BackendEvent::NextQueued { run });
         }
@@ -3628,7 +3626,7 @@ impl GstEngine {
     fn continue_segment(&mut self) {
         let one_stream = self.active_pipeline().takes_one_stream();
         let next = {
-            let shared = lock_recover(&self.shared);
+            let shared = self.shared.lock();
             let Some(gapless) = self.pipeline_for_slot(shared.active).gapless() else {
                 return;
             };
@@ -3644,7 +3642,7 @@ impl GstEngine {
                 })
                 .cloned();
             if let Some(next) = next.as_ref() {
-                lock_recover(gapless).pending = Some(next.clone());
+                gapless.lock().pending = Some(next.clone());
             }
             next
         };
@@ -3705,14 +3703,11 @@ impl GstEngine {
     }
 
     fn timing_run_id(&self) -> Option<RunId> {
-        lock_recover(&self.shared)
-            .current
-            .as_ref()
-            .map(|item| item.run)
+        self.shared.lock().current.as_ref().map(|item| item.run)
     }
 
     fn duration_run_id(&self) -> Option<RunId> {
-        let shared = lock_recover(&self.shared);
+        let shared = self.shared.lock();
         if self.pipeline_for_slot(shared.active).has_pending_gapless() {
             return None;
         }
@@ -3729,7 +3724,9 @@ impl GstEngine {
         if !self.desired_playing || self.seek_busy() || self.overlap().is_some() {
             return;
         }
-        let Some(next) = lock_recover(&self.shared)
+        let Some(next) = self
+            .shared
+            .lock()
             .next
             .clone()
             .filter(|next| next.transition.overlaps())
@@ -3822,24 +3819,24 @@ impl GstEngine {
     }
 
     fn settings(&self) -> BackendAudioSettings {
-        lock_recover(&self.shared).settings.clone()
+        self.shared.lock().settings.clone()
     }
 
     fn playback_rate(&self) -> f64 {
-        lock_recover(&self.shared).playback_rate
+        self.shared.lock().playback_rate
     }
 
     fn set_playback_rate(&mut self, rate: f64) -> Result<(), BackendFailure> {
         let rate = sanitize_playback_rate(rate);
         // A held output plays at the rate core gives it; passthrough ends when it can't.
         if self.active_pipeline().takes_one_stream() {
-            lock_recover(&self.shared).playback_rate = rate;
+            self.shared.lock().playback_rate = rate;
             return self.end_passthrough_if_needed();
         }
         // Rebuilding players under a crossfade would lose its curves; the change ends it.
         self.finish_overlap();
         let (active, settings) = {
-            let shared = lock_recover(&self.shared);
+            let shared = self.shared.lock();
             (shared.active, shared.settings.clone())
         };
         let handoff_in_progress = self.activating().is_some();
@@ -3899,7 +3896,7 @@ impl GstEngine {
                         .or(incoming.map(|incoming| incoming.item.run))
                         .ok_or("No playback item is active")?;
                     let previous_rate = self.playback_rate();
-                    lock_recover(&self.shared).playback_rate = rate;
+                    self.shared.lock().playback_rate = rate;
                     let state = if self.desired_playing && (slot == active || handoff_in_progress) {
                         gst::State::Playing
                     } else {
@@ -3925,7 +3922,7 @@ impl GstEngine {
                     ) {
                         Ok(id) => id,
                         Err(error) => {
-                            lock_recover(&self.shared).playback_rate = previous_rate;
+                            self.shared.lock().playback_rate = previous_rate;
                             return Err(error);
                         }
                     };
@@ -3961,7 +3958,7 @@ impl GstEngine {
             )?;
             let seeking = self.pipeline_for_slot(slot).seek_in_progress();
             if slot == active {
-                lock_recover(&self.shared).playback_rate = rate;
+                self.shared.lock().playback_rate = rate;
                 if seek_started {
                     self.seek = SeekState {
                         in_flight: seek_position.filter(|_| seeking),
@@ -3986,7 +3983,7 @@ impl GstEngine {
     }
 
     fn output_gain_state(&self) -> (f64, bool) {
-        let shared = lock_recover(&self.shared);
+        let shared = self.shared.lock();
         (shared.settings.output_gain(), shared.settings.muted)
     }
 
@@ -4013,7 +4010,7 @@ impl GstEngine {
     }
 
     fn visualizer_enabled(&self) -> bool {
-        lock_recover(&self.shared).visualizer_enabled
+        self.shared.lock().visualizer_enabled
     }
 
     fn visualizer_tap(&self, slot: Slot, enabled: bool) -> Option<VisualizerTap> {
@@ -4021,7 +4018,7 @@ impl GstEngine {
             return None;
         }
         let (pipeline_id, run, ignore_volume) = (|| {
-            let shared = lock_recover(&self.shared);
+            let shared = self.shared.lock();
             if shared.active != slot {
                 return None;
             }
@@ -4035,7 +4032,9 @@ impl GstEngine {
     }
 
     fn sync_processing_taps(&mut self) {
-        let output = lock_recover(&self.shared)
+        let output = self
+            .shared
+            .lock()
             .processing
             .as_ref()
             .filter(|request| request.spectrum)
@@ -4051,7 +4050,7 @@ impl GstEngine {
                             == Some(*output)
                 })
                 .and_then(|output| {
-                    let shared = lock_recover(&self.shared);
+                    let shared = self.shared.lock();
                     let pipeline_id = shared.pipeline_id(slot)?;
                     let run = shared.current.as_ref()?.run;
                     Some(
@@ -4073,7 +4072,7 @@ impl GstEngine {
 
     fn set_visualizer_enabled(&mut self, enabled: bool) -> Result<(), BackendFailure> {
         let changed = {
-            let mut shared = lock_recover(&self.shared);
+            let mut shared = self.shared.lock();
             let changed = shared.visualizer_enabled != enabled;
             shared.visualizer_enabled = enabled;
             changed
@@ -4107,7 +4106,9 @@ impl GstEngine {
     /// Tells the host and the run's owner which picture plays and which tracks the file has,
     /// when that changed.
     fn sync_picture(&mut self) {
-        let run = lock_recover(&self.shared)
+        let run = self
+            .shared
+            .lock()
             .current
             .as_ref()
             .map(|current| current.run);
@@ -4163,7 +4164,7 @@ impl GstEngine {
     }
 
     fn active_slot(&self) -> Slot {
-        lock_recover(&self.shared).active
+        self.shared.lock().active
     }
 
     fn is_active_slot(&self, slot: Slot) -> bool {
@@ -4180,7 +4181,7 @@ impl GstEngine {
         {
             return Some(old_run);
         }
-        let shared = lock_recover(&self.shared);
+        let shared = self.shared.lock();
         (shared.active == slot)
             .then(|| shared.current.as_ref().map(|current| current.run))
             .flatten()
@@ -4206,7 +4207,7 @@ impl GstEngine {
         self.stop_pipeline(Slot::Primary);
         self.stop_pipeline(Slot::Secondary);
         {
-            let mut shared = lock_recover(&self.shared);
+            let mut shared = self.shared.lock();
             shared.current = None;
             shared.next = None;
             shared.active = Slot::Primary;
@@ -4237,7 +4238,8 @@ impl GstEngine {
 
 impl Drop for GstEngine {
     fn drop(&mut self) {
-        lock_recover(&AUDIO_WARNING_ROUTES)
+        AUDIO_WARNING_ROUTES
+            .lock()
             .retain(|route| !Arc::ptr_eq(&route.warnings, &self.audio_warnings));
     }
 }
@@ -4292,7 +4294,7 @@ pub(super) fn handle_about_to_finish(
     slot: Slot,
     id: PipelineId,
 ) -> Option<PreparedStream> {
-    if !about_to_finish_may_query(&lock_recover(shared), slot, id) {
+    if !about_to_finish_may_query(&shared.lock(), slot, id) {
         return None;
     }
     let has_position = pipeline
@@ -4303,8 +4305,8 @@ pub(super) fn handle_about_to_finish(
         current == gst::State::Playing || pending == gst::State::Playing
     };
     let action = about_to_finish_action_for_pipeline(
-        &mut lock_recover(shared),
-        &mut lock_recover(gapless),
+        &mut shared.lock(),
+        &mut gapless.lock(),
         slot,
         id,
         can_preload,
@@ -4465,7 +4467,7 @@ fn stream_info(tags: &gst::TagListRef) -> Option<playback::StreamInfo> {
 }
 
 pub(super) fn push_event(events: &Arc<Mutex<EventMailbox>>, event: BackendEvent) {
-    let waker = lock_recover(events).push(event);
+    let waker = events.lock().push(event);
     if let Some(waker) = waker {
         waker();
     }
@@ -4525,7 +4527,7 @@ mod tests {
             };
             let next = PreparedNext::new(next_run, next_stream, transition);
             {
-                let mut shared = lock_recover(&engine.shared);
+                let mut shared = engine.shared.lock();
                 shared.current = Some(PreparedRun {
                     run: old_run,
                     stream: current_stream.into(),
@@ -4560,14 +4562,16 @@ mod tests {
         }
 
         fn current_run(&self) -> Option<RunId> {
-            lock_recover(&self.engine.shared)
+            self.engine
+                .shared
+                .lock()
                 .current
                 .as_ref()
                 .map(|item| item.run)
         }
 
         fn drain(&self) -> Vec<BackendEvent> {
-            lock_recover(&self.events).drain()
+            self.events.lock().drain()
         }
     }
 
@@ -4662,7 +4666,7 @@ mod tests {
 
     #[test]
     fn held_output_plays_decoded_samples_unchanged_in_the_resolved_tuple() {
-        let _device = lock_recover(&super::audio::TEST_DIRECT_DEVICE_USE);
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
         use super::direct::TestDevice;
         ensure_gstreamer_initialized().unwrap();
         let directory = tempfile::tempdir().unwrap();
@@ -4685,14 +4689,14 @@ mod tests {
             channels: 1,
             channel_mask: None,
         };
-        *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = Some(Arc::new(TestDevice {
+        *super::audio::TEST_DIRECT_DEVICE.lock() = Some(Arc::new(TestDevice {
             tuples: vec![tuple(SampleFormat::S16), tuple(SampleFormat::S32)],
             dsd: Vec::new(),
             paced: false,
         }));
         let events = Arc::new(Mutex::new(EventMailbox::default()));
         let mut engine = GstEngine::new(Arc::clone(&events), None);
-        lock_recover(&engine.shared).settings = BackendAudioSettings {
+        engine.shared.lock().settings = BackendAudioSettings {
             bit_perfect: true,
             ..BackendAudioSettings::default()
         };
@@ -4719,7 +4723,7 @@ mod tests {
         while output.len() < source.len() {
             engine.poll_bus();
             engine.tick();
-            reported.extend(lock_recover(&events).drain());
+            reported.extend(events.lock().drain());
             if let Some(error) = reported
                 .iter()
                 .find(|event| matches!(event, BackendEvent::Error { .. }))
@@ -4741,9 +4745,9 @@ mod tests {
             );
             std::thread::sleep(Duration::from_millis(1));
         }
-        *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = None;
+        *super::audio::TEST_DIRECT_DEVICE.lock() = None;
         engine.poll_bus();
-        reported.extend(lock_recover(&events).drain());
+        reported.extend(events.lock().drain());
         engine.shutdown();
 
         // The deepest format at the stream's rate, and every sample only padded.
@@ -4766,7 +4770,7 @@ mod tests {
 
     #[test]
     fn held_output_passes_what_the_receiver_decodes_as_iec61937_bursts() {
-        let _device = lock_recover(&super::audio::TEST_DIRECT_DEVICE_USE);
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
         use super::direct::TestDevice;
         ensure_gstreamer_initialized().unwrap();
         // 12 E-AC3 5.1 frames at 48 kHz: bursts at four times the rate.
@@ -4799,7 +4803,7 @@ mod tests {
             pipeline.set_state(gst::State::Null).unwrap();
             framed
         };
-        *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = Some(Arc::new(TestDevice {
+        *super::audio::TEST_DIRECT_DEVICE.lock() = Some(Arc::new(TestDevice {
             tuples: vec![bursts],
             dsd: Vec::new(),
             paced: false,
@@ -4829,7 +4833,7 @@ mod tests {
         {
             engine.poll_bus();
             engine.tick();
-            reported.extend(lock_recover(&events).drain());
+            reported.extend(events.lock().drain());
             if let Some(error) = reported
                 .iter()
                 .find(|event| matches!(event, BackendEvent::Error { .. }))
@@ -4853,7 +4857,7 @@ mod tests {
             );
             std::thread::sleep(Duration::from_millis(1));
         }
-        *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = None;
+        *super::audio::TEST_DIRECT_DEVICE.lock() = None;
         engine.shutdown();
 
         assert!(!framed.is_empty());
@@ -4936,7 +4940,7 @@ mod tests {
         {
             engine.poll_bus();
             engine.tick();
-            reported.extend(lock_recover(&events).drain());
+            reported.extend(events.lock().drain());
             if let Some(error) = reported
                 .iter()
                 .find(|event| matches!(event, BackendEvent::Error { .. }))
@@ -5055,7 +5059,7 @@ mod tests {
         while output.len() < expected {
             engine.poll_bus();
             engine.tick();
-            reported.extend(lock_recover(&events).drain());
+            reported.extend(events.lock().drain());
             if let Some(error) = reported
                 .iter()
                 .find(|event| matches!(event, BackendEvent::Error { .. }))
@@ -5081,14 +5085,14 @@ mod tests {
             std::thread::sleep(Duration::from_millis(1));
         }
         engine.poll_bus();
-        reported.extend(lock_recover(&events).drain());
+        reported.extend(events.lock().drain());
         engine.shutdown();
         (caps.expect("output caps"), output, reported)
     }
 
     #[test]
     fn held_output_takes_dsd_as_it_is_and_goes_on_into_the_same_dsd() {
-        let _device = lock_recover(&super::audio::TEST_DIRECT_DEVICE_USE);
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
         use super::direct::TestDevice;
         ensure_gstreamer_initialized().unwrap();
         let directory = tempfile::tempdir().unwrap();
@@ -5119,7 +5123,7 @@ mod tests {
             rate: 2_822_400,
             channels: 2,
         };
-        *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = Some(Arc::new(TestDevice {
+        *super::audio::TEST_DIRECT_DEVICE.lock() = Some(Arc::new(TestDevice {
             tuples: vec![OutputTuple {
                 format: SampleFormat::S32,
                 valid_bits: 32,
@@ -5140,7 +5144,7 @@ mod tests {
             Some(&second),
             expected.len(),
         );
-        *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = None;
+        *super::audio::TEST_DIRECT_DEVICE.lock() = None;
 
         assert_eq!(caps.structure(0).unwrap().name(), "audio/x-dsd");
         assert_eq!(output.len(), expected.len());
@@ -5177,7 +5181,7 @@ mod tests {
 
     #[test]
     fn held_output_that_takes_only_pcm_gets_dsd_packed_as_dop() {
-        let _device = lock_recover(&super::audio::TEST_DIRECT_DEVICE_USE);
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
         use super::direct::TestDevice;
         ensure_gstreamer_initialized().unwrap();
         let directory = tempfile::tempdir().unwrap();
@@ -5209,7 +5213,7 @@ mod tests {
             tuple(SampleFormat::S32, 352_800),
         ];
         let play = |dop| {
-            *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = Some(Arc::new(TestDevice {
+            *super::audio::TEST_DIRECT_DEVICE.lock() = Some(Arc::new(TestDevice {
                 tuples: tuples.clone(),
                 dsd: Vec::new(),
                 paced: false,
@@ -5225,7 +5229,7 @@ mod tests {
                 None,
                 expected.len(),
             );
-            *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = None;
+            *super::audio::TEST_DIRECT_DEVICE.lock() = None;
             rendered
         };
         let layout = |caps: &gst::Caps| {
@@ -5262,7 +5266,7 @@ mod tests {
 
     #[test]
     fn held_output_continues_gaplessly_only_in_the_same_tuple() {
-        let _device = lock_recover(&super::audio::TEST_DIRECT_DEVICE_USE);
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
         use super::direct::TestDevice;
         ensure_gstreamer_initialized().unwrap();
         let directory = tempfile::tempdir().unwrap();
@@ -5289,7 +5293,7 @@ mod tests {
             channels: 1,
             channel_mask: None,
         };
-        *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = Some(Arc::new(TestDevice {
+        *super::audio::TEST_DIRECT_DEVICE.lock() = Some(Arc::new(TestDevice {
             tuples: vec![tuple(8_000), tuple(16_000)],
             dsd: Vec::new(),
             paced: false,
@@ -5326,7 +5330,7 @@ mod tests {
                     );
                     engine.poll_bus();
                     engine.tick();
-                    let drained = lock_recover(&events).drain();
+                    let drained = events.lock().drain();
                     for event in drained {
                         match event {
                             BackendEvent::Transitioned { .. } => transitions += 1,
@@ -5372,7 +5376,7 @@ mod tests {
         );
         // The output plays the first file out, then opens for the second one's tuple.
         let (samples, rates, transitions) = render(&faster);
-        *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = None;
+        *super::audio::TEST_DIRECT_DEVICE.lock() = None;
         assert_eq!((rates, transitions), (vec![8_000, 16_000], 1));
         let expected = (0..4_000).chain(20_000..24_000).collect::<Vec<i16>>();
         assert_eq!(
@@ -5399,7 +5403,7 @@ mod tests {
             channels: 1,
             channel_mask: None,
         };
-        *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = Some(Arc::new(TestDevice {
+        *super::audio::TEST_DIRECT_DEVICE.lock() = Some(Arc::new(TestDevice {
             tuples: vec![tuple(8_000), tuple(16_000)],
             dsd: Vec::new(),
             paced: true,
@@ -5431,7 +5435,7 @@ mod tests {
             );
             engine.poll_bus();
             engine.tick();
-            let drained = lock_recover(&events).drain();
+            let drained = events.lock().drain();
             for event in drained {
                 match event {
                     // Each run's verdict, as often as it changes.
@@ -5469,7 +5473,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(1));
         }
         engine.shutdown();
-        *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = None;
+        *super::audio::TEST_DIRECT_DEVICE.lock() = None;
         (samples, rates, told)
     }
 
@@ -5477,7 +5481,7 @@ mod tests {
     /// as the file has them while it plays alone, and more than either where they overlap.
     #[test]
     fn a_held_output_overlaps_two_tracks_of_one_format() {
-        let _device = lock_recover(&super::audio::TEST_DIRECT_DEVICE_USE);
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
         let directory = tempfile::tempdir().unwrap();
         let first = wave_of(directory.path(), "first.wav", &[8_192; 24_000]);
         let second = wave_of(directory.path(), "second.wav", &[4_096; 24_000]);
@@ -5504,7 +5508,7 @@ mod tests {
     /// the one that plays follows it whole, after the output played the first one out.
     #[test]
     fn a_held_output_does_not_overlap_two_formats() {
-        let _device = lock_recover(&super::audio::TEST_DIRECT_DEVICE_USE);
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
         let directory = tempfile::tempdir().unwrap();
         let first = wave_of(directory.path(), "first.wav", &[8_192; 24_000]);
         let second = {
@@ -5593,7 +5597,7 @@ mod tests {
                 audio_output: Some("appsink".to_string()),
                 ..BackendAudioSettings::default()
             };
-            lock_recover(&engine.shared).settings = settings;
+            engine.shared.lock().settings = settings;
 
             engine
                 .play_prepared(
@@ -5647,7 +5651,7 @@ mod tests {
         let uri = gst::glib::filename_to_uri(&path, None).expect("playback fixture URI");
         let events = Arc::new(Mutex::new(EventMailbox::default()));
         let mut engine = GstEngine::new(Arc::clone(&events), None);
-        lock_recover(&engine.shared).settings = BackendAudioSettings {
+        engine.shared.lock().settings = BackendAudioSettings {
             audio_output: Some("fakesink".to_string()),
             ..BackendAudioSettings::default()
         };
@@ -5665,7 +5669,7 @@ mod tests {
             )
             .expect("start playback with a saved position");
         assert!(engine.primary.has_or_targets_state(gst::State::Paused));
-        assert!(lock_recover(&events).drain().iter().any(|event| matches!(
+        assert!(events.lock().drain().iter().any(|event| matches!(
             event,
             BackendEvent::State {
                 state: BackendState::Buffering,
@@ -5688,7 +5692,7 @@ mod tests {
         }
         engine.poll_bus();
         assert!(engine.primary.is_playing());
-        assert!(lock_recover(&events).drain().iter().any(|event| matches!(
+        assert!(events.lock().drain().iter().any(|event| matches!(
             event,
             BackendEvent::State {
                 state: BackendState::Playing,
@@ -5705,7 +5709,7 @@ mod tests {
         let mut engine = GstEngine::new(Arc::clone(&events), None);
         let run = RunId::new(1);
         {
-            let mut shared = lock_recover(&engine.shared);
+            let mut shared = engine.shared.lock();
             shared.current = Some(PreparedRun {
                 run,
                 stream: ResolvedStream::new("file:///music/current.flac").into(),
@@ -5717,9 +5721,9 @@ mod tests {
             .set_visualizer_enabled(true)
             .expect("enable visualizer");
 
-        assert!(lock_recover(&engine.shared).visualizer_enabled);
+        assert!(engine.shared.lock().visualizer_enabled);
         assert!(matches!(
-            lock_recover(&events).drain().as_slice(),
+            events.lock().drain().as_slice(),
             [BackendEvent::Visualizer {
                 run: emitted_run,
                 levels,
@@ -5731,7 +5735,7 @@ mod tests {
     fn seeks_wait_for_the_running_seek_and_keep_only_the_latest_target() {
         let events = Arc::new(Mutex::new(EventMailbox::default()));
         let mut engine = GstEngine::new(events, None);
-        lock_recover(&engine.shared).current = Some(PreparedRun {
+        engine.shared.lock().current = Some(PreparedRun {
             run: RunId::new(1),
             stream: ResolvedStream::new("file:///music/current.flac").into(),
         });
@@ -5780,7 +5784,7 @@ mod tests {
             )
             .expect("start paused output");
         {
-            let mut shared = lock_recover(&engine.shared);
+            let mut shared = engine.shared.lock();
             shared.settings = settings.clone();
             shared.current = Some(current);
             shared.set_pipeline_id(Slot::Primary, Some(pipeline_id));
@@ -5791,7 +5795,7 @@ mod tests {
         changed.audio_output = Some("appsink".to_string());
         engine.handle_command(BackendCommand::ConfigureAudio(changed));
 
-        let applied = lock_recover(&events).drain();
+        let applied = events.lock().drain();
         assert!(engine.desired_playing);
         assert_eq!(
             engine.primary.audio_output_factory().as_deref(),
@@ -5799,7 +5803,7 @@ mod tests {
         );
         engine.handle_state_changed(BackendState::Playing);
 
-        let resumed_events = lock_recover(&events).drain();
+        let resumed_events = events.lock().drain();
         assert!(
             resumed_events.iter().any(|event| matches!(
                 event,
@@ -5845,7 +5849,7 @@ mod tests {
             )
             .expect("start paused output");
         {
-            let mut shared = lock_recover(&engine.shared);
+            let mut shared = engine.shared.lock();
             shared.settings = settings.clone();
             shared.current = Some(current);
             shared.set_pipeline_id(Slot::Primary, Some(pipeline_id));
@@ -5859,13 +5863,10 @@ mod tests {
         assert!(!engine.desired_playing);
         assert!(!engine.primary.has_session());
         assert_eq!(
-            lock_recover(&engine.shared)
-                .settings
-                .audio_output
-                .as_deref(),
+            engine.shared.lock().settings.audio_output.as_deref(),
             Some("gst-device:unavailable")
         );
-        assert!(lock_recover(&events).drain().iter().any(|event| matches!(
+        assert!(events.lock().drain().iter().any(|event| matches!(
             event,
             BackendEvent::Error { run, error }
                 if *run == RunId::new(1) && error.kind() == FailureKind::Output
@@ -5906,7 +5907,7 @@ mod tests {
             )
             .expect("start paused output");
         {
-            let mut shared = lock_recover(&engine.shared);
+            let mut shared = engine.shared.lock();
             shared.settings = settings.clone();
             shared.current = Some(current);
             shared.set_pipeline_id(Slot::Primary, Some(pipeline_id));
@@ -5916,7 +5917,7 @@ mod tests {
         changed.preserve_pitch = false;
         engine.handle_command(BackendCommand::ConfigureAudio(changed));
 
-        let shared = lock_recover(&engine.shared);
+        let shared = engine.shared.lock();
         assert!(!shared.settings.preserve_pitch);
         assert_eq!(shared.pipeline_id(Slot::Primary), Some(pipeline_id));
         drop(shared);
@@ -5968,7 +5969,7 @@ mod tests {
                 .confirm_handoff(Slot::Secondary, INCOMING_PIPELINE)
         );
 
-        let shared = lock_recover(&fixture.engine.shared);
+        let shared = fixture.engine.shared.lock();
         assert_eq!(
             shared.current.as_ref().map(|item| item.run),
             Some(fixture.next_run)
@@ -6003,7 +6004,7 @@ mod tests {
             fixture.engine.overlap(),
             Some((Slot::Primary, fixture.old_run))
         );
-        let shared = lock_recover(&fixture.engine.shared);
+        let shared = fixture.engine.shared.lock();
         assert_eq!(shared.active, Slot::Secondary);
         assert_eq!(
             shared.current.as_ref().map(|item| item.run),
@@ -6031,7 +6032,7 @@ mod tests {
             "incoming activation failed".into(),
         );
 
-        let shared = lock_recover(&fixture.engine.shared);
+        let shared = fixture.engine.shared.lock();
         assert!(shared.current.is_none());
         assert!(shared.next.is_none());
         drop(shared);
@@ -6124,10 +6125,7 @@ mod tests {
             (incoming.id, incoming.item.transition),
             (INCOMING_PIPELINE, next.transition)
         );
-        assert_eq!(
-            lock_recover(&fixture.engine.shared).next.as_ref(),
-            Some(&next)
-        );
+        assert_eq!(fixture.engine.shared.lock().next.as_ref(), Some(&next));
 
         // A plan that starts the stream elsewhere is one the player was not built for.
         next.transition.in_start_millis = 400;
@@ -6202,10 +6200,10 @@ mod tests {
             )
             .expect("start inert GStreamer session");
         {
-            let mut shared = lock_recover(&engine.shared);
+            let mut shared = engine.shared.lock();
             shared.settings = settings.clone();
             shared.current = Some(current);
-            lock_recover(engine.primary.gapless().unwrap()).pending = Some(next);
+            engine.primary.gapless().unwrap().lock().pending = Some(next);
             shared.active = Slot::Primary;
             shared.set_pipeline_id(Slot::Primary, Some(pipeline_id));
         }
@@ -6222,13 +6220,13 @@ mod tests {
         assert_eq!(preserved_fade.slot, original_fade.slot);
         assert_eq!(preserved_fade.target, StatusFadeTarget::Pause);
 
-        lock_recover(&events).drain();
+        events.lock().drain();
         let mut unavailable_settings = settings.clone();
         unavailable_settings.audio_output = Some("rufin-test-missing-output".to_string());
         engine.handle_command(BackendCommand::ConfigureAudio(unavailable_settings));
         assert!(!engine.desired_playing);
         assert!(engine.status_fade.is_none());
-        let failed_events = lock_recover(&events).drain();
+        let failed_events = events.lock().drain();
         let paused = failed_events
             .iter()
             .position(|event| {
@@ -6252,7 +6250,7 @@ mod tests {
         engine.handle_command(BackendCommand::ConfigureAudio(configured_settings));
         assert!(!engine.desired_playing);
         assert!(engine.status_fade.is_none());
-        assert!(lock_recover(&events).drain().iter().any(|event| matches!(
+        assert!(events.lock().drain().iter().any(|event| matches!(
             event,
             BackendEvent::State {
                 run,
@@ -6344,7 +6342,7 @@ mod tests {
                             .map(|bytes| f32::from_le_bytes(bytes.try_into().unwrap())),
                     );
                 }
-                for event in lock_recover(&events).drain() {
+                for event in events.lock().drain() {
                     match event {
                         BackendEvent::Transitioned { old_run, new_run } => {
                             assert_eq!((old_run, new_run), (RunId::new(1), RunId::new(2)));
@@ -6486,7 +6484,7 @@ mod tests {
                         rendered.formats.push(format);
                     }
                 }
-                let drained = lock_recover(&events).drain();
+                let drained = events.lock().drain();
                 for event in drained {
                     match event {
                         BackendEvent::Transitioned { .. } => rendered.transitions += 1,
@@ -6622,7 +6620,7 @@ mod tests {
                             peak[index].max(f32::from_le_bytes(bytes.try_into().unwrap()).abs());
                     }
                 }
-                for event in lock_recover(&events).drain() {
+                for event in events.lock().drain() {
                     match event {
                         BackendEvent::Ended { run: finished } => {
                             assert_eq!(finished, run);
@@ -6733,7 +6731,7 @@ mod tests {
                             .map(|bytes| f32::from_le_bytes(bytes.try_into().unwrap())),
                     );
                 }
-                for event in lock_recover(&events).drain() {
+                for event in events.lock().drain() {
                     match event {
                         BackendEvent::NextNeeded { run } => {
                             engine.handle_command(BackendCommand::PrepareNext {
@@ -6923,7 +6921,7 @@ mod tests {
                         down.push(level);
                     }
                 }
-                for event in lock_recover(&events).drain() {
+                for event in events.lock().drain() {
                     match event {
                         BackendEvent::Position { millis, .. } => {
                             assert!(
@@ -7100,7 +7098,7 @@ mod tests {
         );
         let incoming_id = PipelineId(8);
         {
-            let mut shared = lock_recover(&engine.shared);
+            let mut shared = engine.shared.lock();
             shared.current = Some(PreparedRun {
                 run: current_run,
                 stream: ResolvedStream::new("https://music.example/current.flac").into(),
@@ -7118,7 +7116,7 @@ mod tests {
 
         engine.fail_incoming(Slot::Secondary, incoming_id, "next stream failed".into());
 
-        let shared = lock_recover(&engine.shared);
+        let shared = engine.shared.lock();
         assert_eq!(
             shared.current.as_ref().map(|item| item.run),
             Some(current_run)
@@ -7127,7 +7125,7 @@ mod tests {
         assert_eq!(shared.pipeline_id(Slot::Secondary), None);
         drop(shared);
         assert!(matches!(
-            lock_recover(&events).drain().as_slice(),
+            events.lock().drain().as_slice(),
             [BackendEvent::NextPreparationFailed {
                 current_run: failed_current,
                 next_run: failed_next,
@@ -7149,7 +7147,7 @@ mod tests {
             NextTransition::crossfade(5_000),
         );
         {
-            let mut shared = lock_recover(&engine.shared);
+            let mut shared = engine.shared.lock();
             shared.current = Some(PreparedRun {
                 run: current_run,
                 stream: ResolvedStream::new("https://music.example/current.flac").into(),
@@ -7164,7 +7162,7 @@ mod tests {
         // The join comes near: the next stream is given its player.
         engine.prepare_incoming(&next);
 
-        let shared = lock_recover(&engine.shared);
+        let shared = engine.shared.lock();
         assert_eq!(
             shared.current.as_ref().map(|item| item.run),
             Some(current_run)
@@ -7172,7 +7170,7 @@ mod tests {
         assert_eq!(shared.next, Some(next));
         assert_eq!(shared.pipeline_id(Slot::Primary), Some(current_pipeline));
         drop(shared);
-        let events = lock_recover(&events).drain();
+        let events = events.lock().drain();
         assert!(
             events
                 .iter()
@@ -7256,9 +7254,9 @@ mod tests {
                 NextTransition::GAPLESS,
             );
             {
-                let mut shared = lock_recover(&engine.shared);
+                let mut shared = engine.shared.lock();
                 shared.current = Some(current);
-                lock_recover(engine.primary.gapless().unwrap()).pending = Some(next);
+                engine.primary.gapless().unwrap().lock().pending = Some(next);
             }
             let details = gst::Structure::builder("message-details")
                 .field_if_some("uri", failed_uri)
@@ -7268,12 +7266,12 @@ mod tests {
                 .build();
             engine.handle_message(Slot::Primary, pipeline, &message);
 
-            let reported = lock_recover(&events).drain();
+            let reported = events.lock().drain();
             if next_failed {
                 // The current run keeps its session and ends with its own end.
                 assert!(engine.primary.has_session() && engine.primary.draining());
                 assert_eq!(
-                    lock_recover(&engine.shared).pipeline_id(Slot::Primary),
+                    engine.shared.lock().pipeline_id(Slot::Primary),
                     Some(pipeline)
                 );
                 assert!(matches!(
@@ -7286,9 +7284,9 @@ mod tests {
                 ));
                 // Its repeated report changes nothing, also while a state change is under way.
                 engine.handle_message(Slot::Primary, pipeline, &message);
-                assert!(lock_recover(&events).drain().is_empty());
+                assert!(events.lock().drain().is_empty());
                 assert_eq!(
-                    lock_recover(&engine.shared).pipeline_id(Slot::Primary),
+                    engine.shared.lock().pipeline_id(Slot::Primary),
                     Some(pipeline)
                 );
             } else {
@@ -7561,7 +7559,7 @@ mod tests {
         let drain = {
             let levels = Arc::clone(levels);
             move |sink: &gstreamer_app::AppSink| {
-                let mut levels = lock_recover(&levels);
+                let mut levels = levels.lock();
                 while let Some(sample) = sink.try_pull_sample(gst::ClockTime::ZERO) {
                     let map = sample.buffer().unwrap().map_readable().unwrap();
                     let values = map
@@ -7615,7 +7613,7 @@ mod tests {
         let full = 0.25_f32;
         let levels = Arc::new(Mutex::new(Vec::<f32>::new()));
         let mut sink = None;
-        let rendered = || lock_recover(&levels).len();
+        let rendered = || levels.lock().len();
         let mut overlapping_from = None;
         let mut held: Option<(Instant, PipelineId, usize)> = None;
         let mut released = false;
@@ -7623,14 +7621,15 @@ mod tests {
         while Instant::now() < deadline
             && !(released
                 && engine.overlap().is_none()
-                && lock_recover(&levels)
+                && levels
+                    .lock()
                     .last()
                     .is_some_and(|level| (*level - full).abs() <= full * 0.01))
         {
             record_levels(&engine.primary, &levels, &mut sink);
             engine.poll_bus();
             engine.tick();
-            for event in lock_recover(&events).drain() {
+            for event in events.lock().drain() {
                 if let BackendEvent::Error { error, .. } = event {
                     panic!("{error:?}");
                 }
@@ -7642,9 +7641,7 @@ mod tests {
                 && overlapping_from.is_some_and(|from| rendered() >= from + 10)
                 && engine.overlap().is_some()
             {
-                let id = lock_recover(&engine.shared)
-                    .pipeline_id(Slot::Secondary)
-                    .unwrap();
+                let id = engine.shared.lock().pipeline_id(Slot::Secondary).unwrap();
                 // A refilling incoming stream holds both halves of the crossfade.
                 engine.handle_buffering(Slot::Secondary, id, 50, gst::BufferingMode::Stream);
                 held = Some((Instant::now(), id, rendered()));
@@ -7661,7 +7658,7 @@ mod tests {
         }
         engine.shutdown();
         assert!(released, "the crossfade never started");
-        let levels: Vec<f32> = lock_recover(&levels).clone();
+        let levels: Vec<f32> = levels.lock().clone();
         // One stream fades out as the other fades in, at equal power: together they are
         // never quieter than one alone, and louder than one in the middle of the overlap.
         assert!(
@@ -7758,7 +7755,7 @@ mod tests {
                                 let raw = sample.caps().unwrap().structure(0).unwrap().name()
                                     == "audio/x-raw";
                                 if raw != bitstream {
-                                    *lock_recover(&rendered) += if raw {
+                                    *rendered.lock() += if raw {
                                         sample.buffer().unwrap().size() / 4
                                     } else {
                                         1
@@ -7781,7 +7778,7 @@ mod tests {
                 }
                 engine.poll_bus();
                 engine.tick();
-                for event in lock_recover(&events).drain() {
+                for event in events.lock().drain() {
                     match event {
                         BackendEvent::Bitstream { active: true, .. } => passed = true,
                         BackendEvent::NextPreparationFailed { error, .. } => {
@@ -7803,7 +7800,7 @@ mod tests {
             assert!(failed, "the queued URI did not fail: {case:?}");
             assert!(ended, "the current track never ended: {case:?}");
             assert_eq!(passed, bitstream);
-            assert_eq!(*lock_recover(&rendered), expected, "{case:?}");
+            assert_eq!(*rendered.lock(), expected, "{case:?}");
         }
     }
 
@@ -7882,7 +7879,7 @@ mod tests {
                         .map(|bytes| f32::from_le_bytes(bytes.try_into().unwrap())),
                 );
             }
-            for event in lock_recover(&events).drain() {
+            for event in events.lock().drain() {
                 match event {
                     BackendEvent::Transitioned { .. } => {
                         assert!(cleared, "next track started before the test issued removal");
@@ -7939,9 +7936,9 @@ mod tests {
             )
             .expect("create inactive session");
         {
-            let mut shared = lock_recover(&engine.shared);
+            let mut shared = engine.shared.lock();
             shared.current = Some(current);
-            lock_recover(engine.primary.gapless().unwrap()).pending = Some(PreparedNext::new(
+            engine.primary.gapless().unwrap().lock().pending = Some(PreparedNext::new(
                 next_run,
                 ResolvedStream::new("file:///music/next.flac"),
                 NextTransition::GAPLESS,
@@ -7949,13 +7946,13 @@ mod tests {
         }
 
         engine.push_duration(240_000);
-        assert!(lock_recover(&events).drain().is_empty());
+        assert!(events.lock().drain().is_empty());
 
         engine.handle_stream_start();
-        lock_recover(&events).drain();
+        events.lock().drain();
         engine.push_duration(240_000);
         assert_eq!(
-            lock_recover(&events).drain(),
+            events.lock().drain(),
             vec![BackendEvent::Duration {
                 run: next_run,
                 millis: 240_000,
@@ -8048,7 +8045,7 @@ mod tests {
                         );
                     }
                 }
-                for event in lock_recover(&self.events).drain() {
+                for event in self.events.lock().drain() {
                     if let BackendEvent::Error { error, .. } = &event {
                         panic!("{what}: {error:?}");
                     }

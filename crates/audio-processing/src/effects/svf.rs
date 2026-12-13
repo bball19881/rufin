@@ -6,8 +6,9 @@ use gstreamer as gst;
 use gstreamer_audio as gst_audio;
 use gstreamer_audio::gst_base::subclass::prelude::*;
 use gstreamer_audio::subclass::prelude::*;
+use parking_lot::Mutex;
 use std::f64::consts::{FRAC_1_SQRT_2, PI};
-use std::sync::{LazyLock, Mutex};
+use std::sync::LazyLock;
 
 /// Settings glide, and layouts crossfade, over this long.
 const GLIDE_MS: u64 = 50;
@@ -350,7 +351,7 @@ impl SvfEqualizer {
     /// Glides to `design` when its layout matches what runs, and crossfades otherwise.
     /// `None` crossfades to the input, which then passes through untouched.
     pub(super) fn set_design(&self, design: Option<Design>) {
-        let mut state = self.imp().state.lock().unwrap_or_else(|p| p.into_inner());
+        let mut state = self.imp().state.lock();
         state.target = design;
         state.apply();
     }
@@ -395,7 +396,7 @@ mod imp {
         const TRANSFORM_IP_ON_PASSTHROUGH: bool = false;
 
         fn stop(&self) -> Result<(), gst::ErrorMessage> {
-            let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            let mut state = self.state.lock();
             state.running = false;
             state.apply();
             Ok(())
@@ -405,7 +406,7 @@ mod imp {
             &self,
             buffer: &mut gst::BufferRef,
         ) -> Result<gst::FlowSuccess, gst::FlowError> {
-            let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            let mut state = self.state.lock();
             state.running = true;
             let glide = state.glide();
             if state.fading.is_none() && state.current.is_identity(glide) {
@@ -428,7 +429,7 @@ mod imp {
         }
 
         fn setup(&self, info: &gst_audio::AudioInfo) -> Result<(), gst::LoggableError> {
-            let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            let mut state = self.state.lock();
             let channels = info.channels() as usize;
             if state.rate != info.rate() || state.channels != channels {
                 state.rate = info.rate();

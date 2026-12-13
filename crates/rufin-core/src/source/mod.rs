@@ -14,11 +14,12 @@ pub use integrations::FileIntegration;
 pub use pins::Pinned;
 
 use crate::string_error;
+use parking_lot::Mutex;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Weak};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::downloads::Downloads;
@@ -110,7 +111,7 @@ pub(crate) struct Shared {
     /// Where Quick mix's shuffles start, and how many times each entry's rules were pressed
     /// since: an entry's next press plays the shuffle of both, which its page lists.
     quick_mix_seed: i64,
-    quick_mix_presses: std::sync::Mutex<std::collections::HashMap<u64, i64>>,
+    quick_mix_presses: parking_lot::Mutex<std::collections::HashMap<u64, i64>>,
     pub(crate) artwork: Artwork,
     pub(crate) catalog: Arc<Catalog>,
     downloads: Downloads,
@@ -157,11 +158,7 @@ pub(crate) struct Shared {
 
 impl Shared {
     pub(crate) fn cached_source_counts(&self, source: &SourceId) -> Option<(usize, usize)> {
-        self.catalog_counts
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .get(source)
-            .copied()
+        self.catalog_counts.lock().get(source).copied()
     }
 
     async fn load_source_counts(&self) -> Result<(), String> {
@@ -170,10 +167,7 @@ impl Shared {
             .all_source_counts()
             .await
             .map_err(string_error)?;
-        *self
-            .catalog_counts
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = counts;
+        *self.catalog_counts.lock() = counts;
         Ok(())
     }
 
@@ -181,10 +175,7 @@ impl Shared {
         &self,
         selected: Option<&SelectedLibrary>,
     ) -> ConfiguredSources {
-        let clients = self
-            .clients
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let clients = self.clients.lock();
         let unreachable = clients
             .iter()
             .filter(|(_, cached)| cached.source.is_unreachable())
@@ -199,19 +190,10 @@ impl Shared {
         configured_sources(
             &self.settings.load(),
             selected,
-            &self
-                .catalog_counts
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner()),
+            &self.catalog_counts.lock(),
             &unreachable,
-            &self
-                .ratings_waiting
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner()),
-            &self
-                .local_folders
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner()),
+            &self.ratings_waiting.lock(),
+            &self.local_folders.lock(),
             &unwatched,
         )
     }
@@ -224,10 +206,7 @@ impl Shared {
             Err(error) => return self.warn_nonfatal(&error.to_string()),
         };
         let changed = {
-            let mut held = self
-                .ratings_waiting
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut held = self.ratings_waiting.lock();
             let changed = *held != waiting;
             *held = waiting;
             changed
@@ -238,10 +217,7 @@ impl Shared {
     }
 
     pub(crate) fn selected(&self) -> Option<SelectedLibrary> {
-        self.selected
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clone()
+        self.selected.lock().clone()
     }
 
     pub(crate) async fn send(&self, event: SourceEvent) {
@@ -275,7 +251,7 @@ impl Shared {
     async fn retire_changed_clients(&self, credentials_replaced: bool) -> Result<(), String> {
         let current = self.settings.load();
         let retired = {
-            let mut clients = self.clients.lock().unwrap_or_else(|p| p.into_inner());
+            let mut clients = self.clients.lock();
             let ids = clients
                 .iter()
                 .filter(|(id, cached)| {
@@ -309,10 +285,7 @@ impl Shared {
     fn begin_selection(&self) -> Arc<AtomicBool> {
         self.cancel_selection();
         let cancelled = Arc::new(AtomicBool::new(false));
-        *self
-            .selection_intent
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Arc::downgrade(&cancelled);
+        *self.selection_intent.lock() = Arc::downgrade(&cancelled);
         cancelled
     }
 
@@ -321,18 +294,12 @@ impl Shared {
             && self
                 .selection_intent
                 .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
                 .upgrade()
                 .is_some_and(|active| Arc::ptr_eq(&active, cancelled))
     }
 
     fn cancel_selection(&self) {
-        if let Some(cancelled) = self
-            .selection_intent
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .upgrade()
-        {
+        if let Some(cancelled) = self.selection_intent.lock().upgrade() {
             cancelled.store(true, Ordering::Release);
         }
     }
@@ -343,7 +310,7 @@ impl Shared {
         replace: bool,
         visible: bool,
     ) -> Option<Arc<AtomicBool>> {
-        let mut clients = self.clients.lock().unwrap_or_else(|p| p.into_inner());
+        let mut clients = self.clients.lock();
         let cached = clients.get_mut(source_id)?;
         if let Some(previous) = &cached.refresh {
             if !replace && !previous.cancelled.load(Ordering::Acquire) {
@@ -365,7 +332,6 @@ impl Shared {
             && self
                 .clients
                 .lock()
-                .unwrap_or_else(|p| p.into_inner())
                 .get(source_id)
                 .and_then(|cached| cached.refresh.as_ref())
                 .is_some_and(|refresh| Arc::ptr_eq(&refresh.cancelled, token))
@@ -374,7 +340,6 @@ impl Shared {
     fn is_refreshing(&self, source_id: &SourceId) -> bool {
         self.clients
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
             .get(source_id)
             .and_then(|cached| cached.refresh.as_ref())
             .is_some_and(|refresh| !refresh.cancelled.load(Ordering::Acquire))
@@ -384,7 +349,6 @@ impl Shared {
         let progress = self
             .clients
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
             .get(source_id)
             .and_then(|cached| cached.refresh.as_ref())
             .filter(|refresh| refresh.visible)
@@ -406,7 +370,7 @@ impl Shared {
         progress: SourceProgress,
     ) {
         {
-            let mut clients = self.clients.lock().unwrap_or_else(|p| p.into_inner());
+            let mut clients = self.clients.lock();
             let Some(refresh) = clients
                 .get_mut(source_id)
                 .and_then(|cached| cached.refresh.as_mut())
@@ -511,7 +475,7 @@ impl SourceOwner {
                 home_showcase_position: std::sync::atomic::AtomicI64::new(home_variation),
                 home_explore_variation: std::sync::atomic::AtomicI64::new(home_variation),
                 quick_mix_seed: home_variation,
-                quick_mix_presses: std::sync::Mutex::default(),
+                quick_mix_presses: parking_lot::Mutex::default(),
                 artwork,
                 catalog,
                 downloads,
@@ -721,11 +685,7 @@ impl SourceOwner {
                 .retain(|entry| &entry.source_id != extra);
             Ok(())
         })?;
-        self.shared
-            .clients
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .remove(kept);
+        self.shared.clients.lock().remove(kept);
         self.remove_source_resources(extra, None).await;
         self.shared.configured();
         Ok(())
@@ -734,11 +694,7 @@ impl SourceOwner {
     pub(crate) async fn close_storage(&self) {
         self.shared.started.store(false, Ordering::Release);
         self.release_selected().await;
-        self.shared
-            .clients
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clear();
+        self.shared.clients.lock().clear();
     }
 
     pub(crate) async fn restore_user_state<F, Work, T>(
@@ -815,16 +771,8 @@ impl SourceOwner {
         source_id: &SourceId,
         credential: Option<crate::settings::Credential>,
     ) {
-        self.shared
-            .clients
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .remove(source_id);
-        self.shared
-            .catalog_counts
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .remove(source_id);
+        self.shared.clients.lock().remove(source_id);
+        self.shared.catalog_counts.lock().remove(source_id);
         self.shared.downloads.clear(source_id.clone(), false);
         if let Err(error) = self.shared.artwork.invalidate_source(source_id) {
             self.shared.warn_nonfatal(&error.to_string());
@@ -842,11 +790,7 @@ impl SourceOwner {
                         && source.credential.as_ref() == Some(&reference)
                 })
         {
-            let mut logins = self
-                .shared
-                .plex_logins
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut logins = self.shared.plex_logins.lock();
             logins.remove(reference.as_str());
             drop(logins);
             if let crate::settings::Credential::Legacy(reference) = reference {
@@ -869,11 +813,7 @@ impl SourceOwner {
         playlist: library::PlaylistKey,
     ) -> tokio::sync::OwnedMutexGuard<()> {
         let edit = {
-            let mut edits = self
-                .shared
-                .playlist_edits
-                .lock()
-                .unwrap_or_else(|p| p.into_inner());
+            let mut edits = self.shared.playlist_edits.lock();
             edits.retain(|_, edit| Arc::strong_count(edit) > 1);
             Arc::clone(edits.entry(playlist).or_default())
         };
@@ -923,7 +863,6 @@ impl SourceOwner {
             .shared
             .clients
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
             .get(&source_id)
             .is_some_and(|cached| cached.observer.is_some())
         {
@@ -990,11 +929,7 @@ impl SourceOwner {
                 });
             }
         });
-        *self
-            .shared
-            .connection
-            .lock()
-            .unwrap_or_else(|p| p.into_inner()) = Some(task.abort_handle());
+        *self.shared.connection.lock() = Some(task.abort_handle());
         Ok(())
     }
 
@@ -1041,11 +976,7 @@ impl SourceOwner {
         }
         self.cancel_selected_jobs();
         source = source.map(|source| self.cache_connected(&configured, source));
-        *self
-            .shared
-            .selected
-            .lock()
-            .unwrap_or_else(|p| p.into_inner()) = Some(selected.clone());
+        *self.shared.selected.lock() = Some(selected.clone());
         self.shared.settings.update(|stored| {
             stored.sources.selected_source_id = Some(selected.source_id.clone());
             Ok(())
@@ -1063,13 +994,7 @@ impl SourceOwner {
     async fn release_selected(&self) {
         self.shared.cancel_selection();
         self.cancel_selected_jobs();
-        let released = self
-            .shared
-            .selected
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .take()
-            .is_some();
+        let released = self.shared.selected.lock().take().is_some();
         if released {
             self.shared.configured();
             self.notice(feed::Notice::Scope);
@@ -1078,7 +1003,7 @@ impl SourceOwner {
 
     fn cancel_selected_jobs(&self) {
         let job = &self.shared.connection;
-        if let Some(job) = job.lock().unwrap_or_else(|p| p.into_inner()).take() {
+        if let Some(job) = job.lock().take() {
             job.abort();
         }
     }
@@ -1086,11 +1011,7 @@ impl SourceOwner {
     /// Asks MusicBrainz for the release types of the albums no source typed, unless that
     /// runs: it asks until none is left.
     fn fill_release_types(&self) {
-        let mut active = self
-            .shared
-            .album_release
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+        let mut active = self.shared.album_release.lock();
         if active.as_ref().is_none_or(|task| task.is_finished()) {
             let task = self
                 .shared
@@ -1109,11 +1030,7 @@ impl SourceOwner {
         source: Arc<Source>,
         initial_scan_pending: bool,
     ) -> bool {
-        let mut clients = self
-            .shared
-            .clients
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+        let mut clients = self.shared.clients.lock();
         let Some(cached) = clients.get_mut(&selected.source_id) else {
             return false;
         };
@@ -1260,11 +1177,7 @@ impl SourceOwner {
             self.check_local_folders().await;
         }
         {
-            let mut clients = self
-                .shared
-                .clients
-                .lock()
-                .unwrap_or_else(|p| p.into_inner());
+            let mut clients = self.shared.clients.lock();
             if let Some(cached) = clients.get_mut(source_id)
                 && cached
                     .refresh
@@ -1278,7 +1191,6 @@ impl SourceOwner {
             .shared
             .clients
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
             .get(source_id)
             .and_then(|cached| {
                 cached
@@ -1345,7 +1257,6 @@ impl SourceOwner {
                     self.shared
                         .plex_logins
                         .lock()
-                        .unwrap_or_else(|p| p.into_inner())
                         .get(reference.as_str())
                         .cloned()
                 });
@@ -1508,11 +1419,7 @@ impl SourceOwner {
 
     fn cache_connected(&self, configured: &ConfiguredSource, source: Arc<Source>) -> Arc<Source> {
         let device = self.shared.settings.load().jellyfin_device_id.clone();
-        let mut clients = self
-            .shared
-            .clients
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+        let mut clients = self.shared.clients.lock();
         if let Some(cached) = clients.get(&configured.configuration.source_id)
             && cached.matches(configured, &device)
         {
@@ -1604,13 +1511,9 @@ impl SourceOwner {
             Ok(())
         })?;
         let device = self.shared.settings.load().jellyfin_device_id.clone();
-        self.shared
-            .clients
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .retain(|id, cached| {
-                id != &configured.configuration.source_id || cached.matches(&configured, &device)
-            });
+        self.shared.clients.lock().retain(|id, cached| {
+            id != &configured.configuration.source_id || cached.matches(&configured, &device)
+        });
         Ok(configured)
     }
 
@@ -1647,11 +1550,7 @@ impl SourceOwner {
                         .invalidate_source_observation(&source_id)
                         .await
                         .map_err(string_error)?;
-                    self.shared
-                        .clients
-                        .lock()
-                        .unwrap_or_else(|p| p.into_inner())
-                        .remove(&source_id);
+                    self.shared.clients.lock().remove(&source_id);
                 }
                 self.shared.settings.update(|stored| {
                     if let Some(item) = stored
@@ -1703,11 +1602,7 @@ impl SourceOwner {
     /// The shuffle these Quick mix rules' next press plays, which their page lists.
     pub(crate) fn quick_mix_seed(&self, definition: &library::SmartPlaylistDefinition) -> i64 {
         let rules = quick_mix_rules(definition);
-        let presses = self
-            .shared
-            .quick_mix_presses
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let presses = self.shared.quick_mix_presses.lock();
         (self.shared.quick_mix_seed ^ rules as i64)
             .wrapping_add(presses.get(&rules).copied().unwrap_or_default())
     }
@@ -1718,7 +1613,6 @@ impl SourceOwner {
             .shared
             .quick_mix_presses
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .entry(quick_mix_rules(definition))
             .or_default() += 1;
     }
@@ -2266,7 +2160,6 @@ impl SourceOwner {
             .shared
             .clients
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
             .values()
             .map(|cached| Arc::clone(&cached.source))
             .collect::<Vec<_>>();
@@ -2533,12 +2426,7 @@ impl SourceOwner {
                 if let Err(error) = owner.shared.retire_changed_clients(true).await {
                     owner.shared.warn_nonfatal(&error);
                 }
-                owner
-                    .shared
-                    .plex_logins
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner())
-                    .clear();
+                owner.shared.plex_logins.lock().clear();
                 owner.release_selected().await;
                 if let Some(selected) = owner
                     .shared
@@ -3065,11 +2953,7 @@ impl SourceOwner {
             .shared
             .selected()
             .is_some_and(|selected| selected.source_id == source_id);
-        self.shared
-            .clients
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .remove(&source_id);
+        self.shared.clients.lock().remove(&source_id);
         if selected {
             self.shared.cancel_selection();
         }
@@ -3134,11 +3018,7 @@ impl SourceOwner {
 
 impl SourceOwner {
     pub(crate) fn install_connect(&self, connect: &Arc<crate::connect::ConnectOwner>) {
-        *self
-            .shared
-            .connect
-            .lock()
-            .unwrap_or_else(|p| p.into_inner()) = Arc::downgrade(connect);
+        *self.shared.connect.lock() = Arc::downgrade(connect);
     }
 
     pub(crate) fn server_controls(
@@ -3158,11 +3038,7 @@ impl SourceOwner {
     }
 
     pub(crate) fn connect(&self) -> Option<Arc<crate::connect::ConnectOwner>> {
-        self.shared
-            .connect
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .upgrade()
+        self.shared.connect.lock().upgrade()
     }
 
     pub fn download_media(
@@ -3352,7 +3228,6 @@ impl SourceOwner {
                     .shared
                     .selected
                     .lock()
-                    .unwrap_or_else(|p| p.into_inner())
                     .as_mut()
                     .filter(|selected| selected.source_key == source_key)
                 {
@@ -3498,12 +3373,7 @@ impl SourceOwner {
             .find(|s| &s.configuration.source_id == source_id)
             .cloned()
             .ok_or("The connection no longer exists")?;
-        if let Some(cached) = self
-            .shared
-            .clients
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .get(source_id)
+        if let Some(cached) = self.shared.clients.lock().get(source_id)
             && cached.matches(&configured, &stored.jellyfin_device_id)
         {
             return Ok(cached.source.clone());
@@ -3515,12 +3385,7 @@ impl SourceOwner {
             .transpose()?
             .flatten();
 
-        let connect = self
-            .shared
-            .connect
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clone();
+        let connect = self.shared.connect.lock().clone();
         let mut source = Source::open(
             configured.configuration.clone(),
             credential.clone(),
@@ -3530,11 +3395,7 @@ impl SourceOwner {
         .map_err(string_error)?;
         self.bind_plex_login(&configured, &mut source)?;
         let source = Arc::new(source);
-        let mut clients = self
-            .shared
-            .clients
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+        let mut clients = self.shared.clients.lock();
         let current = self.shared.settings.load();
         if current.jellyfin_device_id == stored.jellyfin_device_id
             && current
@@ -3582,7 +3443,6 @@ impl SourceOwner {
         self.shared
             .clients
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
             .get(source_id)
             .map(|cached| cached.source.clone())
     }
@@ -3599,11 +3459,7 @@ impl SourceOwner {
             .credential
             .as_ref()
             .ok_or("Plex credentials are missing")?;
-        let mut logins = self
-            .shared
-            .plex_logins
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut logins = self.shared.plex_logins.lock();
         if let Some(existing) = logins.get(reference.as_str()) {
             source.bind_plex_login(Arc::clone(existing));
             return Ok(());
@@ -3616,13 +3472,8 @@ impl SourceOwner {
             .map_err(string_error)?
             .bind_save(Arc::new(move |secret| {
                 let shared = shared.upgrade().ok_or(SourceError::Cancelled)?;
-                let mut logins = shared
-                    .plex_logins
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
-                let mut previous = saved_reference
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                let mut logins = shared.plex_logins.lock();
+                let mut previous = saved_reference.lock();
                 let next = seal_credential(shared.secrets.as_ref(), &secret)
                     .map_err(SourceError::Other)?;
                 let changed = shared
@@ -3653,7 +3504,6 @@ impl SourceOwner {
                 for cached in shared
                     .clients
                     .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner())
                     .values_mut()
                     .filter(|cached| cached.credential.as_ref() == Some(&previous))
                 {
@@ -4147,7 +3997,7 @@ mod source_tests {
             Err(SourceError::Cancelled)
         ));
         assert!(owner.shared.settings.load().sources.configured.is_empty());
-        assert!(owner.shared.plex_logins.lock().unwrap().is_empty());
+        assert!(owner.shared.plex_logins.lock().is_empty());
     }
 
     #[tokio::test]
@@ -4327,13 +4177,13 @@ mod source_tests {
         };
         let client = owner.client(&source_id).unwrap();
         assert!(owner.start_observer(selected_library.clone(), client.clone(), false));
-        let observer = owner.shared.clients.lock().unwrap()[&source_id]
+        let observer = owner.shared.clients.lock()[&source_id]
             .observer
             .as_ref()
             .unwrap()
             .0
             .clone();
-        *owner.shared.selected.lock().unwrap() = Some(selected_library.clone());
+        *owner.shared.selected.lock() = Some(selected_library.clone());
         owner.release_selected().await;
         assert!(!observer.cancellation().load(Ordering::Acquire));
         assert!(!owner.start_observer(selected_library.clone(), client, false));
@@ -4473,7 +4323,7 @@ mod source_tests {
                     .unwrap()
                     .catalog_complete
             );
-            owner.shared.clients.lock().unwrap().clear();
+            owner.shared.clients.lock().clear();
             owner.shared.cancel_selection();
         }
     }
@@ -4487,7 +4337,7 @@ mod source_tests {
         impl SecretStore for HeldSecrets {
             fn load_secret(&self, _: &secrets::SecretKey) -> secrets::SecretResult<Option<String>> {
                 let _ = self.started.try_send(());
-                let _ = self.release.lock().unwrap().recv();
+                let _ = self.release.lock().recv();
                 Ok(Some("salt:token".into()))
             }
             fn save_secret(&self, _: &secrets::SecretKey, _: &str) -> secrets::SecretResult<()> {
@@ -4621,14 +4471,7 @@ mod source_tests {
                 .unwrap()
                 .unwrap();
             assert!(owner.cached_client(&source_id).is_none());
-            let connection = owner
-                .shared
-                .connection
-                .lock()
-                .unwrap()
-                .as_ref()
-                .unwrap()
-                .clone();
+            let connection = owner.shared.connection.lock().as_ref().unwrap().clone();
             let favorite =
                 FavoriteTarget::Album(library::source_entity_uri(&source_id, "album", "album"));
             for value in [true, false] {
@@ -4935,7 +4778,7 @@ mod source_tests {
             assert_eq!(owner.list_sources().sources.len(), 1);
             assert!(owner.shared.selected().is_none());
             assert!(catalog.source_key(&second).is_none());
-            owner.shared.clients.lock().unwrap().clear();
+            owner.shared.clients.lock().clear();
             owner.shared.cancel_selection();
 
             owner.forget_source(second.clone()).await.unwrap();

@@ -1,11 +1,12 @@
 //! The log's records: the recent ones in memory for a client to show, and all of them in a file
 //! that grows by appending and is cut back to its newer half when it is full.
 
+use parking_lot::{Condvar, Mutex, MutexGuard};
 use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::Arc;
 use std::time::Duration;
 
 use super::record::{self, SESSION, STOPPED};
@@ -70,7 +71,7 @@ impl Store {
     }
 
     fn ring(&self) -> MutexGuard<'_, Ring> {
-        self.ring.lock().unwrap_or_else(|p| p.into_inner())
+        self.ring.lock()
     }
 
     pub(super) fn append(&self, text: String) {
@@ -84,7 +85,7 @@ impl Store {
     /// Starts writing the log to its file, from the first record this session logged. Only the
     /// process that owns the profile does: a second launch hands over to it and leaves.
     pub(super) fn open(self: &Arc<Self>) {
-        let mut writer = self.writer.lock().unwrap_or_else(|p| p.into_inner());
+        let mut writer = self.writer.lock();
         if writer.is_some() {
             return;
         }
@@ -118,11 +119,7 @@ impl Store {
             let Some(left) = deadline.checked_duration_since(std::time::Instant::now()) else {
                 return;
             };
-            ring = self
-                .drained
-                .wait_timeout(ring, left)
-                .unwrap_or_else(|p| p.into_inner())
-                .0;
+            self.drained.wait_for(&mut ring, left);
         }
     }
 
@@ -139,7 +136,7 @@ impl Store {
             ring.closed = true;
         }
         self.ready.notify_all();
-        let writer = self.writer.lock().unwrap_or_else(|p| p.into_inner()).take();
+        let writer = self.writer.lock().take();
         if let Some(writer) = writer {
             let _ = writer.join();
         }
@@ -177,7 +174,7 @@ impl Store {
             let (text, end) = {
                 let mut ring = self.ring();
                 while ring.written == ring.end() && !ring.closed {
-                    ring = self.ready.wait(ring).unwrap_or_else(|p| p.into_inner());
+                    self.ready.wait(&mut ring);
                 }
                 if ring.written == ring.end() {
                     ring.writing = false;

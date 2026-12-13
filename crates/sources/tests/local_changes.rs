@@ -1,8 +1,9 @@
+use parking_lot::Mutex;
 use std::fs;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
-use library::{Collection, Catalog, MemberRead, ReadCancellation};
+use library::{Catalog, Collection, MemberRead, ReadCancellation};
 use lofty::config::WriteOptions;
 use lofty::file::{AudioFile, TaggedFileExt};
 use lofty::prelude::{Accessor, ItemKey};
@@ -48,13 +49,23 @@ async fn unavailable_local_root_preserves_catalog_and_can_retry() {
     fs::rename(&root, &offline).unwrap();
     assert!(matches!(
         source
-            .acquire_catalog(&catalog, &|_| {}, cancelled.clone(), sources::Refresh::Changed)
+            .acquire_catalog(
+                &catalog,
+                &|_| {},
+                cancelled.clone(),
+                sources::Refresh::Changed
+            )
             .await,
         Err(sources::SourceError::Other(_))
     ));
     fs::rename(&offline, &root).unwrap();
     source
-        .acquire_catalog(&catalog, &|_| {}, cancelled.clone(), sources::Refresh::Changed)
+        .acquire_catalog(
+            &catalog,
+            &|_| {},
+            cancelled.clone(),
+            sources::Refresh::Changed,
+        )
         .await
         .unwrap();
     let initial = sources::published(&mut updates).expect("catalog update");
@@ -73,14 +84,24 @@ async fn unavailable_local_root_preserves_catalog_and_can_retry() {
     fs::rename(&root, &offline).unwrap();
     assert!(
         source
-            .acquire_catalog(&catalog, &|_| {}, cancelled.clone(), sources::Refresh::Changed)
+            .acquire_catalog(
+                &catalog,
+                &|_| {},
+                cancelled.clone(),
+                sources::Refresh::Changed
+            )
             .await
             .is_err()
     );
     assert_eq!(track_count(&catalog, &initial).await, 1);
     assert!(
         source
-            .acquire_catalog(&catalog, &|_| {}, cancelled.clone(), sources::Refresh::Changed)
+            .acquire_catalog(
+                &catalog,
+                &|_| {},
+                cancelled.clone(),
+                sources::Refresh::Changed
+            )
             .await
             .is_err()
     );
@@ -220,7 +241,8 @@ async fn local_image_change_updates_artwork_without_changing_metadata() {
     )
     .await[0]
         .album_key;
-    let before = album_view(&catalog, album, "initial Album artwork").await
+    let before = album_view(&catalog, album, "initial Album artwork")
+        .await
         .row
         .artwork_binding
         .clone();
@@ -245,7 +267,8 @@ async fn local_image_change_updates_artwork_without_changing_metadata() {
         Ok(_) | Err(sources::SourceError::Cancelled)
     ));
     assert_eq!(
-        album_view(&catalog, album, "Album cover after cancelled discovery").await
+        album_view(&catalog, album, "Album cover after cancelled discovery")
+            .await
             .row
             .artwork_binding,
         before
@@ -267,7 +290,8 @@ async fn local_image_change_updates_artwork_without_changing_metadata() {
             .intersects(sources::Shown::PLAYLIST | sources::Shown::HOME)
     );
     assert_ne!(
-        album_view(&catalog, album, "Album row").await
+        album_view(&catalog, album, "Album row")
+            .await
             .row
             .artwork_binding,
         before
@@ -354,11 +378,15 @@ async fn restart_catch_up_detects_an_in_place_file_edit() {
             )
             .await
             .unwrap();
-        let observation = stored_files(&catalog, configuration.source_id.as_str()).await
+        let observation = stored_files(&catalog, configuration.source_id.as_str())
+            .await
             .into_iter()
             .find(|file| file.kind == library::LocalFileKind::Media)
             .unwrap();
-        assert_eq!(observation.parse_version, Some(sources::LOCAL_PARSER_VERSION));
+        assert_eq!(
+            observation.parse_version,
+            Some(sources::LOCAL_PARSER_VERSION)
+        );
         assert_eq!(observation.state, library::LocalFileState::Accepted);
         catalog.close().await.unwrap();
     }
@@ -371,13 +399,13 @@ async fn restart_catch_up_detects_an_in_place_file_edit() {
     source
         .acquire_catalog(
             &catalog,
-            &|update| progress.lock().unwrap().push(update),
+            &|update| progress.lock().push(update),
             Arc::new(std::sync::atomic::AtomicBool::new(false)),
             sources::Refresh::Changed,
         )
         .await
         .expect("restart catch-up");
-    let progress = progress.into_inner().unwrap();
+    let progress = progress.into_inner();
     assert!(progress.iter().any(|update| {
         update.stage == sources::SourceProgressStage::Tracks && update.completed > 0
     }));
@@ -444,10 +472,10 @@ async fn restart_catch_up_detects_an_in_place_file_edit() {
         .into_owned()];
     assert_eq!(
         stored_files(&catalog, configuration.source_id.as_str())
-                .await
-                .into_iter()
-                .find(|file| file.path == paths[0])
-                .unwrap()
+            .await
+            .into_iter()
+            .find(|file| file.path == paths[0])
+            .unwrap()
             .state,
         library::LocalFileState::Rejected
     );
@@ -487,10 +515,10 @@ async fn restart_catch_up_detects_an_in_place_file_edit() {
         .unwrap();
     assert_eq!(
         stored_files(&catalog, configuration.source_id.as_str())
-                .await
-                .into_iter()
-                .find(|file| file.path == paths[0])
-                .unwrap()
+            .await
+            .into_iter()
+            .find(|file| file.path == paths[0])
+            .unwrap()
             .state,
         library::LocalFileState::Accepted
     );
@@ -582,9 +610,12 @@ async fn restart_catch_up_publishes_folder_changes_without_reparsing_tracks() {
         Err(sources::SourceError::Cancelled)
     ));
     assert!(
-        { catalog.loaded().await; catalog.cached_source(configuration.source_id.as_str()) }
-            .unwrap()
-            .catalog_complete
+        {
+            catalog.loaded().await;
+            catalog.cached_source(configuration.source_id.as_str())
+        }
+        .unwrap()
+        .catalog_complete
     );
     catalog.close().await.unwrap();
     let catalog = Catalog::open(&database_path).await.unwrap();
@@ -613,7 +644,7 @@ async fn restart_catch_up_publishes_folder_changes_without_reparsing_tracks() {
     source
         .acquire_catalog(
             &catalog,
-            &|update| progress.lock().unwrap().push(update),
+            &|update| progress.lock().push(update),
             Arc::new(std::sync::atomic::AtomicBool::new(false)),
             sources::Refresh::Changed,
         )
@@ -623,7 +654,7 @@ async fn restart_catch_up_publishes_folder_changes_without_reparsing_tracks() {
         sources::published(&mut updates).is_none(),
         "unchanged directories stay quiet"
     );
-    assert!(progress.into_inner().unwrap().is_empty());
+    assert!(progress.into_inner().is_empty());
 }
 
 #[tokio::test]
@@ -839,8 +870,12 @@ async fn encoded_local_paths_publish_folder_art_and_watcher_replacements() {
         .await
         .unwrap();
     let update = sources::published(&mut updates).expect("catalog update");
-    assert!(update.1.contains(sources::Shown::CATALOG)
-            && !update.1.intersects(sources::Shown::PLAYLIST | sources::Shown::HOME));
+    assert!(
+        update.1.contains(sources::Shown::CATALOG)
+            && !update
+                .1
+                .intersects(sources::Shown::PLAYLIST | sources::Shown::HOME)
+    );
     let changed = catalog
         .tracks_by_uris(&([(&uri).to_string()]), &ReadCancellation::new())
         .await
@@ -1057,8 +1092,12 @@ async fn local_artist_cover_keeps_album_order_across_point_updates() {
             .await
             .unwrap();
         let update = sources::published(&mut updates).expect("catalog update");
-        assert!(update.1.contains(sources::Shown::CATALOG)
-            && !update.1.intersects(sources::Shown::PLAYLIST | sources::Shown::HOME));
+        assert!(
+            update.1.contains(sources::Shown::CATALOG)
+                && !update
+                    .1
+                    .intersects(sources::Shown::PLAYLIST | sources::Shown::HOME)
+        );
         let current = catalog
             .artist(&artist.media_uri, false, false, &ReadCancellation::new())
             .await
@@ -1152,20 +1191,26 @@ async fn stored_tracks_regroup_from_their_tags_when_the_grouping_changes() {
         folder_albums: true,
         ..tags
     });
-    assert!(sources::regroup_file_source(&catalog, &configuration.source_id)
-        .await
-        .unwrap());
+    assert!(
+        sources::regroup_file_source(&catalog, &configuration.source_id)
+            .await
+            .unwrap()
+    );
     let by_folder = albums().await;
     assert_eq!(by_folder.len(), 1, "{by_folder:?}");
     assert_eq!(by_folder[0].1, 2);
-    assert!(!sources::regroup_file_source(&catalog, &configuration.source_id)
-        .await
-        .unwrap());
+    assert!(
+        !sources::regroup_file_source(&catalog, &configuration.source_id)
+            .await
+            .unwrap()
+    );
 
     sources::set_file_grouping(tags);
-    assert!(sources::regroup_file_source(&catalog, &configuration.source_id)
-        .await
-        .unwrap());
+    assert!(
+        sources::regroup_file_source(&catalog, &configuration.source_id)
+            .await
+            .unwrap()
+    );
     assert_eq!(albums().await, by_artist);
 }
 
@@ -1176,7 +1221,14 @@ async fn local_refresh_after_a_deleted_album_track_removes_it() {
     fs::create_dir(&directory).unwrap();
     let deleted = directory.join("1 first.wav");
     write_tagged_wav(&deleted, "First", "Artist", "Album", "Rock").unwrap();
-    write_tagged_wav(&directory.join("2 second.wav"), "Second", "Artist", "Album", "Rock").unwrap();
+    write_tagged_wav(
+        &directory.join("2 second.wav"),
+        "Second",
+        "Artist",
+        "Album",
+        "Rock",
+    )
+    .unwrap();
     let store = tempfile::tempdir().unwrap();
     let catalog = Catalog::open(store.path().join("library.sqlite"))
         .await
@@ -1224,9 +1276,22 @@ async fn local_refresh_after_a_deleted_album_track_removes_it() {
 #[tokio::test]
 async fn a_folder_edit_walks_only_the_folder_it_changed() {
     let (kept, edited) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    write_tagged_wav(&kept.path().join("kept.wav"), "Kept", "Artist", "One", "Rock").unwrap();
-    write_tagged_wav(&edited.path().join("edited.wav"), "Edited", "Artist", "Two", "Rock")
-        .unwrap();
+    write_tagged_wav(
+        &kept.path().join("kept.wav"),
+        "Kept",
+        "Artist",
+        "One",
+        "Rock",
+    )
+    .unwrap();
+    write_tagged_wav(
+        &edited.path().join("edited.wav"),
+        "Edited",
+        "Artist",
+        "Two",
+        "Rock",
+    )
+    .unwrap();
     let store = tempfile::tempdir().unwrap();
     let catalog = Catalog::open(store.path().join("library.sqlite"))
         .await
@@ -1268,7 +1333,11 @@ async fn a_folder_edit_walks_only_the_folder_it_changed() {
     assert_eq!(media().await, ["edited.wav", "kept.wav"]);
     for (roots, expected, read) in [
         (vec![kept.path()], &["kept.wav"][..], 0),
-        (vec![kept.path(), edited.path()], &["edited.wav", "kept.wav"][..], 1),
+        (
+            vec![kept.path(), edited.path()],
+            &["edited.wav", "kept.wav"][..],
+            1,
+        ),
     ] {
         let edit = Source::edit(
             configuration.clone(),
@@ -1301,14 +1370,14 @@ async fn a_folder_edit_walks_only_the_folder_it_changed() {
             .acquire_folders(
                 &catalog,
                 &folders,
-                &|value| progress.lock().unwrap().push(value.completed),
+                &|value| progress.lock().push(value.completed),
                 Arc::new(std::sync::atomic::AtomicBool::new(false)),
             )
             .await
             .unwrap();
         assert_eq!(media().await, expected);
         // The kept folder is not walked again: only the edited folder's track is counted.
-        assert_eq!(progress.lock().unwrap().iter().max().copied().unwrap_or(0), read);
+        assert_eq!(progress.lock().iter().max().copied().unwrap_or(0), read);
         configuration = next;
     }
 }
@@ -1342,8 +1411,22 @@ async fn a_walk_follows_links_out_of_the_folder_once_and_skips_what_it_cannot_us
     let outside = base.join("Outside");
     fs::create_dir_all(&album).unwrap();
     fs::create_dir_all(&outside).unwrap();
-    write_tagged_wav(&album.join("1 first.wav"), "First", "Artist", "Album", "Rock").unwrap();
-    write_tagged_wav(&outside.join("2 second.wav"), "Second", "Artist", "Other", "Rock").unwrap();
+    write_tagged_wav(
+        &album.join("1 first.wav"),
+        "First",
+        "Artist",
+        "Album",
+        "Rock",
+    )
+    .unwrap();
+    write_tagged_wav(
+        &outside.join("2 second.wav"),
+        "Second",
+        "Artist",
+        "Other",
+        "Rock",
+    )
+    .unwrap();
     symlink(&outside, root.join("Linked")).unwrap();
     // A second way to the same place, a way back into the folder, loops, and a dead end.
     symlink(&outside, root.join("Linked again")).unwrap();
@@ -1399,8 +1482,22 @@ async fn a_walk_follows_links_out_of_the_folder_once_and_skips_what_it_cannot_us
 
     // A change the watcher of the linked folder reports by its real path, and one a watcher
     // of the root reports through the link.
-    write_tagged_wav(&outside.join("3 third.wav"), "Third", "Artist", "Other", "Rock").unwrap();
-    write_tagged_wav(&outside.join("4 fourth.wav"), "Fourth", "Artist", "Other", "Rock").unwrap();
+    write_tagged_wav(
+        &outside.join("3 third.wav"),
+        "Third",
+        "Artist",
+        "Other",
+        "Rock",
+    )
+    .unwrap();
+    write_tagged_wav(
+        &outside.join("4 fourth.wav"),
+        "Fourth",
+        "Artist",
+        "Other",
+        "Rock",
+    )
+    .unwrap();
     apply_paths(
         &source,
         &catalog,
@@ -1585,8 +1682,12 @@ async fn local_borrowed_album_cover_follows_replacement_and_removal() {
             .await
             .unwrap();
         let update = sources::published(&mut updates).expect("catalog update");
-        assert!(update.1.contains(sources::Shown::CATALOG)
-            && !update.1.intersects(sources::Shown::PLAYLIST | sources::Shown::HOME));
+        assert!(
+            update.1.contains(sources::Shown::CATALOG)
+                && !update
+                    .1
+                    .intersects(sources::Shown::PLAYLIST | sources::Shown::HOME)
+        );
         let borrower = catalog
             .tracks_by_uris(&([(&borrower_uri).to_string()]), &ReadCancellation::new())
             .await
@@ -1802,7 +1903,13 @@ async fn local_metadata_save_publishes_album_identity_changes() {
             Some("1995-07-08"),
             Some(1995),
         ),
-        ("2001-02-03", "2004-05-06", "", Some("2001-02-03"), Some(2001)),
+        (
+            "2001-02-03",
+            "2004-05-06",
+            "",
+            Some("2001-02-03"),
+            Some(2001),
+        ),
         ("", "2004-05-06", "", Some("2004-05-06"), Some(2004)),
         ("", "", "1995-07-08", Some("1995-07-08"), Some(1995)),
         ("", "", "", None, None),
@@ -2151,9 +2258,14 @@ async fn explicit_rename_preserves_track_identity_without_native_file_identity()
         .expect("remove native identity enrichment");
     stored.close().await.unwrap();
     fs::rename(&old, &new).expect("rename file");
-    apply_paths(&source, &catalog, vec![old.clone(), new.clone()], Some((old, new)))
-        .await
-        .expect("exact rename");
+    apply_paths(
+        &source,
+        &catalog,
+        vec![old.clone(), new.clone()],
+        Some((old, new)),
+    )
+    .await
+    .expect("exact rename");
     let changed = sources::published(&mut updates).expect("catalog update");
     let changed_order = catalog
         .selected_track_uris(
@@ -2265,13 +2377,13 @@ async fn initial_local_walk_reports_real_total_free_file_progress() {
             source
                 .acquire_catalog(
                     &catalog,
-                    &|update| progress.lock().unwrap().push(update),
+                    &|update| progress.lock().push(update),
                     Arc::new(std::sync::atomic::AtomicBool::new(false)),
                     sources::Refresh::Changed,
                 )
                 .await
                 .unwrap();
-            let progress = progress.into_inner().unwrap();
+            let progress = progress.into_inner();
             assert!(progress.iter().all(|update| {
                 update.stage == sources::SourceProgressStage::Tracks && update.total.is_none()
             }));
@@ -2355,7 +2467,8 @@ async fn album_view(catalog: &Catalog, album: library::AlbumKey, read: &str) -> 
 }
 
 async fn album_genres(catalog: &Catalog, album: library::AlbumKey) -> Vec<String> {
-    album_view(&catalog, album, "Album row").await
+    album_view(&catalog, album, "Album row")
+        .await
         .row
         .links
         .genres
@@ -2470,7 +2583,11 @@ async fn cue_folder_rename_keeps_favorites() {
     .unwrap()
     .into_parts();
     catalog
-        .reconcile_source(&configuration.source_id, &configuration.kind, &configuration.name)
+        .reconcile_source(
+            &configuration.source_id,
+            &configuration.kind,
+            &configuration.name,
+        )
         .await
         .unwrap();
     let refresh = async || {
@@ -2511,5 +2628,8 @@ async fn cue_folder_rename_keeps_favorites() {
     .await
     .unwrap();
     assert_eq!(rows.len(), 2);
-    assert!(rows.iter().all(|(uri, favorite)| !uris.contains(uri) && *favorite == Some(1)));
+    assert!(
+        rows.iter()
+            .all(|(uri, favorite)| !uris.contains(uri) && *favorite == Some(1))
+    );
 }

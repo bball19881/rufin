@@ -911,10 +911,8 @@ pub(crate) async fn refresh_links(owner: &SourceOwner, source: Option<&SourceId>
         else {
             break;
         };
-        if page.is_empty() {
-            break;
-        }
-        after = page.last().unwrap().playlist;
+        let Some(last) = page.last() else { break };
+        after = last.playlist;
         for link in page {
             if source.is_some() && link.source_id.as_ref() != source {
                 continue;

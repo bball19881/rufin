@@ -1,9 +1,10 @@
 //! What each record kind encodes from the Store and settings, the diff that records this
 //! device's changes, and the apply of rows other devices wrote. A row holds its value only
 //! for kinds that live nowhere else; the others are encoded again when a row leaves.
+use parking_lot::Mutex;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
-    sync::{Arc, Mutex, Weak},
+    sync::{Arc, Weak},
 };
 
 use base64::Engine as _;
@@ -358,7 +359,7 @@ impl Records {
                 Some((row.id.strip_prefix("device:")?.to_owned(), value))
             })
             .collect();
-        *self.devices.lock().unwrap_or_else(|p| p.into_inner()) = devices;
+        *self.devices.lock() = devices;
         Ok(())
     }
 
@@ -373,28 +374,21 @@ impl Records {
 
     /// When this device was last paired, as its own record says.
     pub(super) fn paired(&self) -> i64 {
-        let devices = self.devices.lock().unwrap_or_else(|p| p.into_inner());
+        let devices = self.devices.lock();
         devices.get(&self.device).map_or(0, |value| value.paired)
     }
 
     pub(super) fn add_device(&self, device: &str, value: DeviceValue) {
-        self.devices
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .insert(device.to_owned(), value);
+        self.devices.lock().insert(device.to_owned(), value);
     }
 
     /// Every device of the profile, whether it is trusted and when it was last paired, this
     /// one included.
     pub(super) fn trusted(&self) -> HashMap<String, (bool, i64)> {
         let paired = self.paired();
-        let mut trusted = (self
-            .devices
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .iter())
-        .map(|(device, value)| (device.clone(), (value.trusted, value.paired)))
-        .collect::<HashMap<_, _>>();
+        let mut trusted = (self.devices.lock().iter())
+            .map(|(device, value)| (device.clone(), (value.trusted, value.paired)))
+            .collect::<HashMap<_, _>>();
         trusted.insert(self.device.clone(), (true, paired));
         trusted
     }
@@ -403,7 +397,6 @@ impl Records {
     pub(super) fn devices(&self) -> BTreeMap<String, String> {
         self.devices
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
             .iter()
             .filter(|(device, value)| value.trusted && **device != self.device)
             .map(|(device, value)| (device.clone(), value.name.clone()))
@@ -437,7 +430,6 @@ impl Records {
         let value = self
             .devices
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
             .get(device)
             .cloned()
             .ok_or("The device is not paired")?;
@@ -450,7 +442,7 @@ impl Records {
     /// Takes a device's access away: its record says it is no longer trusted.
     pub(super) async fn remove_device(&self, device: &str) -> Result<Option<i64>, String> {
         {
-            let mut devices = self.devices.lock().unwrap_or_else(|p| p.into_inner());
+            let mut devices = self.devices.lock();
             let Some(value) = devices.get_mut(device).filter(|value| value.trusted) else {
                 return Ok(None);
             };
@@ -1521,7 +1513,7 @@ impl Records {
     ) -> Result<(Vec<(String, Row)>, Vec<(String, Row)>), String> {
         let present = match kind {
             "device" => {
-                let devices = self.devices.lock().unwrap_or_else(|p| p.into_inner());
+                let devices = self.devices.lock();
                 let rows = rows
                     .into_iter()
                     .filter(|(_, row)| {
@@ -1987,7 +1979,7 @@ impl Records {
     fn apply_devices(&self, rows: &[&Row]) -> Result<(), String> {
         let mut removed = false;
         {
-            let mut devices = self.devices.lock().unwrap_or_else(|p| p.into_inner());
+            let mut devices = self.devices.lock();
             for row in rows {
                 let device = object(row, "device:")?;
                 let value: DeviceValue = decode(row)?;

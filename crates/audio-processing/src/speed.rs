@@ -7,7 +7,8 @@ use gst::prelude::*;
 use gst::subclass::prelude::*;
 use gstreamer as gst;
 use gstreamer_audio as gst_audio;
-use std::sync::{LazyLock, Mutex};
+use parking_lot::Mutex;
+use std::sync::LazyLock;
 
 const NS: u128 = 1_000_000_000;
 
@@ -86,8 +87,8 @@ mod imp {
     }
 
     impl PlainSpeed {
-        fn state(&self) -> std::sync::MutexGuard<'_, State> {
-            self.state.lock().unwrap_or_else(|p| p.into_inner())
+        fn state(&self) -> parking_lot::MutexGuard<'_, State> {
+            self.state.lock()
         }
 
         fn sink_event(&self, pad: &gst::Pad, event: gst::Event) -> bool {

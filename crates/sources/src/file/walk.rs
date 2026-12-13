@@ -1,10 +1,11 @@
 //! One walker for file sources. It merge-joins each name-sorted directory listing with the
 //! source's stored rows, read in walk order, and stages only new, changed and vanished files.
 
+use parking_lot::Mutex;
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use futures_util::{StreamExt, stream};
@@ -30,20 +31,19 @@ pub(crate) struct Walked(Mutex<Option<Instant>>);
 
 impl Walked {
     pub(crate) fn mark(&self) {
-        *self.0.lock().unwrap_or_else(|error| error.into_inner()) = Some(Instant::now());
+        *self.0.lock() = Some(Instant::now());
     }
 
     /// Takes the last whole walk of the client an edit replaced: an edit walks what it changed.
     pub(crate) fn continue_from(&self, previous: &Self) {
-        let walked = *previous.0.lock().unwrap_or_else(|error| error.into_inner());
-        *self.0.lock().unwrap_or_else(|error| error.into_inner()) = walked;
+        let walked = *previous.0.lock();
+        *self.0.lock() = walked;
     }
 
     /// Whether the source has gone an hour without a whole walk.
     pub(crate) fn due(&self) -> bool {
         self.0
             .lock()
-            .unwrap_or_else(|error| error.into_inner())
             .is_none_or(|walked| walked.elapsed() >= RESCAN_INTERVAL)
     }
 }
@@ -1258,10 +1258,7 @@ pub(crate) struct ArtworkState(Mutex<BTreeSet<String>>);
 
 impl ArtworkState {
     pub(crate) fn defer(&self, mut directories: BTreeSet<String>) {
-        self.0
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .append(&mut directories);
+        self.0.lock().append(&mut directories);
     }
 
     /// The folder-artwork pass for the directories a walk changed and those still owed. A
@@ -1274,7 +1271,7 @@ impl ArtworkState {
         resync: bool,
         cancelled: &(dyn Fn() -> bool + Send + Sync),
     ) -> SourceResult<()> {
-        directories.append(&mut self.0.lock().unwrap_or_else(|error| error.into_inner()));
+        directories.append(&mut self.0.lock());
         if !resync && directories.is_empty() {
             return Ok(());
         }

@@ -282,7 +282,7 @@ async fn runtime_queue_edits_publish_restorable_bounded_snapshots() {
             Arc::downgrade(&owner),
         )
         .unwrap();
-    *owner.active.lock().unwrap() = Some(playback.clone());
+    *owner.active.lock() = Some(playback.clone());
     let (started, blocked) = mpsc::sync_channel(1);
     let (release, resume) = mpsc::sync_channel(1);
     playback.downgrade().post(move |_, _| {

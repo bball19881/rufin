@@ -3,13 +3,14 @@
 //! file grows by appending and drops its older half when it is full; each run of the app is a session in it,
 //! from a record that names the build to one that says it stopped.
 
+use parking_lot::Mutex;
 use std::backtrace::Backtrace;
 use std::collections::HashMap;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 use std::sync::{
-    Arc, Mutex, OnceLock,
+    Arc, OnceLock,
     atomic::{AtomicBool, Ordering},
 };
 
@@ -215,7 +216,7 @@ impl Sinks {
     fn native_times(&self, domain: &str, message: &str) -> Option<u32> {
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         (domain, message).hash(&mut hasher);
-        let mut counts = self.native.lock().unwrap_or_else(|p| p.into_inner());
+        let mut counts = self.native.lock();
         if counts.len() >= NATIVE_MESSAGES {
             counts.clear();
         }

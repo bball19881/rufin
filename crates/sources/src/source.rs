@@ -1,10 +1,11 @@
 //! Provider operations write canonical catalog data directly.
 //! Source owns native client lifetimes and publishes committed changes.
 
+use parking_lot::Mutex;
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
 
 use crate::{AudioQuality, ResolvedDownload};
 use async_channel::{Receiver, Sender};
@@ -222,10 +223,7 @@ impl SelectedFeed {
     }
 
     fn keep(&self, incoming: SelectedFeedChange) {
-        let mut pending = self
-            .pending
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut pending = self.pending.lock();
         *pending = Some(match pending.take() {
             Some(current) => current.merge(incoming),
             None => incoming,
@@ -258,12 +256,7 @@ impl SelectedFeedChange {
 impl SelectedFeed {
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::Release);
-        if let Some(task) = self
-            .remote_task
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .take()
-        {
+        if let Some(task) = self.remote_task.lock().take() {
             task.abort();
         }
         let _ = self.wake.try_send(());
@@ -285,12 +278,7 @@ impl SelectedFeed {
             if self.cancelled.load(Ordering::Acquire) {
                 return false;
             }
-            if self
-                .pending
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .is_some()
-            {
+            if self.pending.lock().is_some() {
                 return true;
             }
         }
@@ -300,7 +288,6 @@ impl SelectedFeed {
     pub fn pending_listing(&self) -> bool {
         self.pending
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
             .as_ref()
             .is_some_and(SelectedFeedChange::lists)
     }
@@ -318,7 +305,6 @@ impl SelectedFeed {
         let change = self
             .pending
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
             .take()
             .ok_or(SourceError::InvalidRequest(
                 "Selected feed has no pending change",
@@ -1753,10 +1739,7 @@ impl Source {
                 }
                 let partial = self.unheld_collections(catalog, &batch);
                 changes.apply_catalog(&(batch), true).await?;
-                self.partial
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner())
-                    .extend(partial);
+                self.partial.lock().extend(partial);
                 let keys = catalog
                     .search_keys_by_objects(
                         changes.source,
@@ -3043,12 +3026,7 @@ impl Source {
         media_uri: &str,
     ) -> SourceResult<()> {
         self.reach(async {
-            if !self
-                .partial
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .contains(media_uri)
-            {
+            if !self.partial.lock().contains(media_uri) {
                 return Ok(());
             }
             let Some((_, kind, object_id)) = library::source_entity_parts(media_uri) else {
@@ -3087,10 +3065,7 @@ impl Source {
                 Ok::<_, SourceError>(())
             })
             .await?;
-            self.partial
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .remove(media_uri);
+            self.partial.lock().remove(media_uri);
             Ok(())
         })
         .await
@@ -3185,8 +3160,7 @@ impl Source {
                         source.listen_library_changes(ready, changed).await;
                     }
                 });
-                *feed.remote_task.lock().unwrap_or_else(|p| p.into_inner()) =
-                    Some(task.abort_handle());
+                *feed.remote_task.lock() = Some(task.abort_handle());
             }
             Implementation::JellyfinEmby(_) => {
                 let producer = Arc::clone(&feed);
@@ -3222,10 +3196,7 @@ impl Source {
                     }
                     producer.submit(SelectedFeedChange::Remote(RemoteItemChange::BoundaryLost));
                 });
-                *feed
-                    .remote_task
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(task.abort_handle());
+                *feed.remote_task.lock() = Some(task.abort_handle());
             }
             Implementation::Files(files) if files.has_notifications() => {
                 let producer = Arc::clone(&feed);
@@ -3236,8 +3207,7 @@ impl Source {
                             .await;
                     }
                 });
-                *feed.remote_task.lock().unwrap_or_else(|p| p.into_inner()) =
-                    Some(task.abort_handle());
+                *feed.remote_task.lock() = Some(task.abort_handle());
             }
             Implementation::OpenSubsonic(source) if source.has_navidrome_library() => {
                 let producer = Arc::clone(&feed);
@@ -3253,8 +3223,7 @@ impl Source {
                         }
                     }
                 });
-                *feed.remote_task.lock().unwrap_or_else(|p| p.into_inner()) =
-                    Some(task.abort_handle());
+                *feed.remote_task.lock() = Some(task.abort_handle());
             }
             Implementation::Peer(_) => {
                 let producer = Arc::clone(&feed);
@@ -3272,8 +3241,7 @@ impl Source {
                         source.listen_changes(ready, changed).await;
                     }
                 });
-                *feed.remote_task.lock().unwrap_or_else(|p| p.into_inner()) =
-                    Some(task.abort_handle());
+                *feed.remote_task.lock() = Some(task.abort_handle());
             }
             // No feed: the first check runs now unless a listing does, the next ones on the
             // owner's interval.

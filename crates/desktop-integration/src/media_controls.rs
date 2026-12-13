@@ -730,11 +730,12 @@ mod freedesktop {
 
 #[cfg(target_os = "windows")]
 mod windows {
+    use parking_lot::Mutex;
     use std::cell::{Cell, RefCell};
     use std::ffi::c_void;
     use std::rc::Rc;
+    use std::sync::Arc;
     use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
-    use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
     use playback::{PlaybackView, PositionDiscontinuity, QueueRepeatMode, TransportStatus};
@@ -982,12 +983,8 @@ mod windows {
             let (startup_tx, startup_rx) = mpsc::channel();
             let queued = queue
                 .TryEnqueue(&DispatcherQueueHandler::new(move || {
-                    let result = create_windows_context(event_tx.clone()).and_then(|created| {
-                        let mut context = context_for_startup.lock().map_err(|_| {
-                            "failed to lock Windows media controls during startup".to_string()
-                        })?;
-                        *context = Some(created);
-                        Ok(())
+                    let result = create_windows_context(event_tx.clone()).map(|created| {
+                        *context_for_startup.lock() = Some(created);
                     });
                     let _sent = startup_tx.send(result);
                     Ok(())
@@ -1003,12 +1000,12 @@ mod windows {
                 controller,
                 queue,
                 context,
-                event_rx: std::sync::Mutex::new(Some(event_rx)),
+                event_rx: parking_lot::Mutex::new(Some(event_rx)),
             })
         }
 
         fn take_event_rx(&self) -> Option<Receiver<WindowsMediaEvent>> {
-            self.event_rx.lock().ok()?.take()
+            self.event_rx.lock().take()
         }
 
         fn update(&self, state: Option<WindowsMediaState>) {
@@ -1022,9 +1019,7 @@ mod windows {
         fn send(&self, command: WindowsMediaCommand) {
             let context = Arc::clone(&self.context);
             match self.queue.TryEnqueue(&DispatcherQueueHandler::new(move || {
-                let Ok(mut context) = context.lock() else {
-                    return Ok(());
-                };
+                let mut context = context.lock();
                 let Some(context) = context.as_mut() else {
                     return Ok(());
                 };
@@ -1053,9 +1048,7 @@ mod windows {
         fn shut_down(&mut self) {
             let context = Arc::clone(&self.context);
             if let Err(error) = self.queue.TryEnqueue(&DispatcherQueueHandler::new(move || {
-                if let Ok(mut context) = context.lock() {
-                    context.take();
-                }
+                context.lock().take();
                 Ok(())
             })) {
                 warn!(%error, "failed to clear Windows media controls");

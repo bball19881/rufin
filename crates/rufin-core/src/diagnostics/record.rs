@@ -4,8 +4,8 @@
 //! them. A message of several lines goes on, each further line after a tab of its own, so a line
 //! that starts without one starts a record.
 
+use parking_lot::Mutex;
 use std::fmt::Write as _;
-use std::sync::Mutex;
 
 use time::format_description::well_known::Rfc3339;
 use time::{OffsetDateTime, UtcOffset};
@@ -68,7 +68,7 @@ pub(super) fn now() -> OffsetDateTime {
     let now = OffsetDateTime::now_utc();
     let minute = now.unix_timestamp().div_euclid(60);
     let seconds = {
-        let mut offset = OFFSET.lock().unwrap_or_else(|p| p.into_inner());
+        let mut offset = OFFSET.lock();
         if offset.0 != minute {
             *offset = (
                 minute,

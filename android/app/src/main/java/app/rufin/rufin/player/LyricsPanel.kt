@@ -145,14 +145,17 @@ internal class LyricsTools {
     fun done() { syncStart = null }
 }
 
-/** The lyrics view's two tools: Search, and the offset where the lines are timed. "No lyrics available."
- *  carries its own Search. */
+/** The lyrics view's tools, as GTK's pane: Search, Edit where the lyrics can be written, and the offset where the
+ *  lines are timed. "No lyrics available." carries its own Search. */
 @Composable
 internal fun LyricsToolButtons(player: PlayerConnection, tools: LyricsTools) {
     val current = player.currentLyrics
     val document = current?.document
     if (player.lyricsToken != null && (document != null || current?.loading == true || current?.instrumental == true))
         ToolButton("rufin-lyrics-search-symbolic", "Search lyrics", enabled = player.settings?.application?.privateMode != true) { tools.search = true }
+    if (document != null && current.writable) player.lyricsToken?.let { token ->
+        ToolButton("rufin-document-edit-symbolic", "Edit Lyrics") { tools.edit = token }
+    }
     if (document?.lines?.any { it.startMillis != null } == true)
         ToolButton("rufin-preferences-system-time-symbolic", "Lyrics offset (ms)") { tools.sync(player) }
 }
@@ -181,7 +184,7 @@ internal fun LyricsSheets(player: PlayerConnection, tools: LyricsTools) {
             }
         }
     }
-    if (tools.search && token != null) LyricsSearchSheet(player, token, onEdit = { tools.search = false; tools.edit = token },
+    if (tools.search && token != null) LyricsSearchSheet(player, token,
         onSave = { tools.search = false; tools.save() }) { tools.search = false }
     // The editor closes with the track it was open on, and stays open while it plays again.
     LaunchedEffect(token?.mediaUri) { if (tools.edit?.mediaUri != token?.mediaUri) tools.edit = null }
@@ -763,7 +766,7 @@ private fun LyricsText(text: String, reading: AndroidLyricsReading?, preferences
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LyricsSearchSheet(player: PlayerConnection, token: CurrentMediaId, onEdit: () -> Unit, onSave: () -> Unit, onDismiss: () -> Unit) {
+private fun LyricsSearchSheet(player: PlayerConnection, token: CurrentMediaId, onSave: () -> Unit, onDismiss: () -> Unit) {
     val current = player.currentLyrics
     val document = current?.document
     var artist by rememberSaveable(token) { mutableStateOf(player.currentItem?.metadata?.artist.orEmpty()) }
@@ -773,11 +776,9 @@ private fun LyricsSearchSheet(player: PlayerConnection, token: CurrentMediaId, o
     RufinSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(translate("Search Lyrics"), style = MaterialTheme.typography.titleLarge)
-            // The track's other lyrics actions: its editor, Save Lyrics, and dropping what was fetched.
+            // The track's other lyrics actions: Save Lyrics, and dropping what was fetched.
             val shade = MaterialTheme.colorScheme.onSurface.copy(alpha = .08f)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PlayerMenuTile("rufin-document-edit-symbolic", translate("Edit Lyrics"), Modifier.weight(1f),
-                    enabled = document != null && current.writable, container = shade, onClick = onEdit)
                 PlayerMenuTile("rufin-download-symbolic", translate("Save Lyrics"), Modifier.weight(1f),
                     enabled = document != null, container = shade, onClick = onSave)
                 PlayerMenuTile("rufin-process-stop-symbolic", translate("Clear"), Modifier.weight(1f),

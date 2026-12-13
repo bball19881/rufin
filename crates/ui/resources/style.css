@@ -1793,6 +1793,11 @@ headerbar.preferences-header:backdrop,
   background-color: color-mix(in srgb, var(--accent-bg-color) 15%, transparent);
 }
 
+/* The picked match where the matches open from it: a row's height, its text to the start. */
+.metadata-match-button > button {
+  padding: 8px 12px;
+}
+
 .preferences-header:backdrop > windowhandle {
   filter: none;
 }

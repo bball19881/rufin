@@ -163,57 +163,89 @@
                                     <property name="wrap">true</property>
                                   </object>
                                 </child>
+                                <!-- Where the matches do not fit beside the comparison, the picked
+                                     one stands here and the matches open from it; Rust moves the
+                                     list into the popover and back. -->
+                                <child><object class="GtkMenuButton" id="match_button">
+                                  <property name="visible">false</property>
+                                  <property name="always-show-arrow">true</property>
+                                  <property name="popover"><object class="GtkPopover" id="match_popover"/></property>
+                                  <property name="child"><object class="GtkBox">
+                                    <property name="spacing">10</property>
+                                    <child><object class="GtkBox">
+                                      <property name="orientation">vertical</property><property name="spacing">2</property><property name="hexpand">true</property>
+                                      <child><object class="GtkLabel" id="match_title"><property name="xalign">0</property><property name="ellipsize">end</property></object></child>
+                                      <child><object class="GtkLabel" id="match_detail"><property name="xalign">0</property><property name="ellipsize">end</property><style><class name="caption"/><class name="dim-label"/></style></object></child>
+                                    </object></child>
+                                    <child><object class="GtkLabel" id="match_position"><property name="valign">center</property><style><class name="caption"/><class name="dim-label"/></style></object></child>
+                                  </object></property>
+                                  <style><class name="metadata-match-button"/></style>
+                                </object></child>
                                 <child>
-                                  <object class="GtkScrolledWindow">
-                                    <property name="hscrollbar-policy">never</property>
-                                    <property name="min-content-height">100</property>
-                                    <property name="max-content-height">210</property>
-                                    <property name="propagate-natural-height">true</property>
-                                    <property name="child">
-                                      <object class="GtkListBox" id="matches">
-                                        <property name="selection-mode">single</property>
-                                        <style>
-                                          <class name="boxed-list-separate" />
-                                        </style>
-                                      </object>
-                                    </property>
-                                  </object>
-                                </child>
-                                <child>
-                                  <object class="GtkCheckButton" id="fill_missing">
-                                    <property name="label" translatable="yes">Only fill missing information</property>
-                                  </object>
-                                </child>
-                                <child>
-                                  <object class="GtkScrolledWindow">
+                                  <object class="GtkBox" id="review_columns">
+                                    <property name="spacing">16</property>
                                     <property name="vexpand">true</property>
-                                    <property name="child">
-                                      <object class="GtkColumnView" id="comparison">
-                                        <style>
-                                          <class name="metadata-comparison" />
-                                        </style>
+                                    <child>
+                                      <object class="GtkScrolledWindow" id="matches_scroller">
+                                        <property name="hscrollbar-policy">never</property>
+                                        <property name="width-request">290</property>
+                                        <property name="max-content-height">420</property>
+                                        <property name="child">
+                                          <object class="GtkListBox" id="matches">
+                                            <property name="selection-mode">single</property>
+                                            <property name="valign">start</property>
+                                            <style>
+                                              <class name="boxed-list-separate" />
+                                            </style>
+                                          </object>
+                                        </property>
+                                      </object>
+                                    </child>
+                                    <child><object class="GtkSeparator" id="columns_separator"><property name="orientation">vertical</property></object></child>
+                                    <child>
+                                      <object class="GtkBox">
+                                        <property name="orientation">vertical</property>
+                                        <property name="spacing">8</property>
+                                        <property name="hexpand">true</property>
                                         <child>
-                                          <object class="GtkColumnViewColumn" id="field_column">
-                                            <property name="title" translatable="yes">Field</property>
-                                            <property name="resizable">true</property>
+                                          <object class="GtkCheckButton" id="fill_missing">
+                                            <property name="label" translatable="yes">Only fill missing information</property>
                                           </object>
                                         </child>
                                         <child>
-                                          <object class="GtkColumnViewColumn" id="original_column">
-                                            <property name="title" translatable="yes">Original</property>
-                                            <property name="expand">true</property>
-                                            <property name="resizable">true</property>
-                                          </object>
-                                        </child>
-                                        <child>
-                                          <object class="GtkColumnViewColumn" id="suggested_column">
-                                            <property name="title" translatable="yes">Suggested</property>
-                                            <property name="expand">true</property>
-                                            <property name="resizable">true</property>
+                                          <object class="GtkScrolledWindow">
+                                            <property name="vexpand">true</property>
+                                            <property name="child">
+                                              <object class="GtkColumnView" id="comparison">
+                                                <style>
+                                                  <class name="metadata-comparison" />
+                                                </style>
+                                                <child>
+                                                  <object class="GtkColumnViewColumn" id="field_column">
+                                                    <property name="title" translatable="yes">Field</property>
+                                                    <property name="resizable">true</property>
+                                                  </object>
+                                                </child>
+                                                <child>
+                                                  <object class="GtkColumnViewColumn" id="original_column">
+                                                    <property name="title" translatable="yes">Original</property>
+                                                    <property name="expand">true</property>
+                                                    <property name="resizable">true</property>
+                                                  </object>
+                                                </child>
+                                                <child>
+                                                  <object class="GtkColumnViewColumn" id="suggested_column">
+                                                    <property name="title" translatable="yes">Suggested</property>
+                                                    <property name="expand">true</property>
+                                                    <property name="resizable">true</property>
+                                                  </object>
+                                                </child>
+                                              </object>
+                                            </property>
                                           </object>
                                         </child>
                                       </object>
-                                    </property>
+                                    </child>
                                   </object>
                                 </child>
                               </object>

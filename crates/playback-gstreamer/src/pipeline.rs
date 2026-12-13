@@ -122,6 +122,11 @@ struct PictureState {
     size: Option<PictureSize>,
     /// Its stream's tags turn it on its side.
     turned: bool,
+    /// The stream's segment as it came, which the sink is handed later by `delay`.
+    segment: Option<gst::Event>,
+    /// How much later than its own time the picture shows, so it meets the sound heard; in
+    /// nanoseconds.
+    delay: i64,
 }
 
 pub(super) struct PlayerPipeline {
@@ -183,8 +188,6 @@ pub(super) struct PlayerPipeline {
     /// The held output decoded streams play to through the mixer, and the tuples it may
     /// play: they decide which queued stream passes undecoded instead.
     held_output: HeldWatch,
-    /// How much later than its own time says the picture shows, so it meets the sound.
-    picture_delay: Cell<i64>,
 }
 
 /// A held output and the tuples it may play. The output is held weakly: GStreamer keeps a
@@ -266,7 +269,6 @@ impl PlayerPipeline {
             direct_output: None,
             bitstream_request: Arc::new(Mutex::new(None)),
             held_output: Arc::default(),
-            picture_delay: Cell::new(0),
         }
     }
 
@@ -752,12 +754,52 @@ impl PlayerPipeline {
             .and_then(|sink| sink.static_pad("sink"))
         {
             let (state, inputs) = (Arc::clone(&self.picture_state), self.inputs.clone());
-            pad.add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, move |_, info| {
-                let Some(event) = info.event() else {
+            let feed = Arc::clone(self.feed());
+            let probed = gst::PadProbeType::EVENT_DOWNSTREAM
+                | gst::PadProbeType::EVENT_UPSTREAM
+                | gst::PadProbeType::BUFFER;
+            pad.add_probe(probed, move |pad, info| {
+                if info.buffer().is_some() {
+                    // A picture that comes before any of its player's sound is heard waits
+                    // for it, as on an output that is its own clock.
+                    while feed.sound_unheard()
+                        && !pad.pad_flags().contains(gst::PadFlags::FLUSHING)
+                        && (pad.parent_element())
+                            .is_some_and(|sink| sink.current_state() == gst::State::Playing)
+                    {
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                    time_picture(pad, &state, &feed);
+                    return gst::PadProbeReturn::Ok;
+                }
+                let Some(event) = info.event().cloned() else {
                     return gst::PadProbeReturn::Ok;
                 };
                 let mut state = state.lock();
                 match event.view() {
+                    // The sink is handed the picture's time later rather than told to wait
+                    // longer with its offset: its sink class drops every frame that comes
+                    // earlier than its offset after the stream started. What it tells the
+                    // decoder of a late picture goes back in the stream's own time, as a
+                    // pad's offset has it.
+                    gst::EventView::Qos(_) => {
+                        let mut event = event;
+                        let qos = event.make_mut();
+                        qos.set_running_time_offset(qos.running_time_offset() - state.delay);
+                        info.data = Some(gst::PadProbeData::Event(event));
+                        return gst::PadProbeReturn::Ok;
+                    }
+                    gst::EventView::Segment(segment) => {
+                        let mut later = segment.segment().clone();
+                        let _ = later.offset_running_time(state.delay);
+                        state.segment = Some(event.clone());
+                        info.data = Some(gst::PadProbeData::Event(
+                            gst::event::Segment::builder(&later)
+                                .seqnum(event.seqnum())
+                                .build(),
+                        ));
+                        return gst::PadProbeReturn::Ok;
+                    }
                     gst::EventView::StreamStart(_) => state.turned = false,
                     gst::EventView::Tag(tags) => {
                         if let Some(orientation) = tags.tag().get::<gst::tags::ImageOrientation>() {
@@ -1806,16 +1848,16 @@ impl PlayerPipeline {
     }
 
     /// Where this stream's sound ends before the one that follows, and where that one's
-    /// begins, both in the tracks' own time. The feed ends this stream there, and starts a
-    /// stream queued on this player where its sound begins.
-    pub(super) fn set_join_bounds(&self, out_end: Option<u64>, next_start: u64) {
+    /// begins when it follows on this player, both in the tracks' own time. The feed ends
+    /// this stream there, and starts a stream queued on this player where its sound begins.
+    pub(super) fn set_join_bounds(&self, out_end: Option<u64>, next_start: Option<u64>) {
         let clock = self.clock();
         let out_end = out_end.map(|end| clock.physical_seek(end));
         self.out_end.set(out_end);
         if let Some(feed) = self.feed.get() {
             feed.set_join(
                 out_end.map(gst::ClockTime::from_mseconds),
-                gst::ClockTime::from_mseconds(next_start),
+                next_start.map(gst::ClockTime::from_mseconds),
             );
         }
     }
@@ -1825,18 +1867,55 @@ impl PlayerPipeline {
     /// last `fade` of it. Returns the session frame the overlap starts on, where the other
     /// stream should start, and how long the overlap lasts in the output's time.
     pub(super) fn overlap(&self, overlap: Duration, fade: Duration) -> (Option<u64>, Duration) {
+        self.overlap_from(None, overlap, fade)
+    }
+
+    /// The overlap a join plans: it ends where this stream's sound does and starts `overlap`
+    /// before that, however early it is set up, or from the next sample on once that passed.
+    pub(super) fn planned_overlap(
+        &self,
+        overlap: Duration,
+        fade: Duration,
+    ) -> (Option<u64>, Duration) {
+        let lasts = gst::ClockTime::try_from(overlap.mul_f64(self.playback_rate)).ok();
+        let from = self
+            .end()
+            .zip(lasts)
+            .map(|(end, lasts)| end.saturating_sub(lasts));
+        self.overlap_from(from, overlap, fade)
+    }
+
+    fn overlap_from(
+        &self,
+        from: Option<gst::ClockTime>,
+        overlap: Duration,
+        fade: Duration,
+    ) -> (Option<u64>, Duration) {
         let Some(graph) = self.audio_graph.as_ref() else {
             return (None, overlap);
         };
         let (start, lasts) = graph.overlap(
+            from,
             overlap.mul_f64(self.playback_rate),
             fade.mul_f64(self.playback_rate),
             self.end(),
         );
+        let feed = self.feed.get();
+        if let Some(feed) = feed {
+            feed.nothing_follows();
+        }
         (
-            self.feed.get().and_then(|feed| feed.frame_at(start)),
+            feed.and_then(|feed| feed.frame_at(start)),
             Duration::from(lasts).div_f64(self.playback_rate),
         )
+    }
+
+    /// Whether the output took the first frame of the stream this player hands to the mixer,
+    /// where it hands one on.
+    pub(super) fn reached_output(&self) -> bool {
+        (self.feed.get())
+            .filter(|_| self.mixes())
+            .is_none_or(|feed| feed.reached_output())
     }
 
     /// The fade-in that waits at this player's start lasts no longer than `duration` of the
@@ -1888,54 +1967,6 @@ impl PlayerPipeline {
     /// Whether a picture plays with the sound.
     pub(super) fn shows_picture(&self) -> bool {
         self.video_sink.is_some() && self.played.lock().picture
-    }
-
-    /// Times the picture by the sound that is heard. The player's sound leaves through the
-    /// output session, whose device has a clock of its own; the picture's sink follows the
-    /// player's. So the sink shows each picture later by as much as the player's time is
-    /// ahead of what the output plays of it, measured again as the two clocks drift.
-    pub(super) fn sync_picture(&self) {
-        let (Some(sink), Some((pipeline, _))) = (&self.video_sink, &self.native) else {
-            return;
-        };
-        let delay = if self.mixes() {
-            if !self.shows_picture() || pipeline.current_state() != gst::State::Playing {
-                return;
-            }
-            let (Some(heard), Some(own)) = (
-                self.feed.get().and_then(|feed| feed.heard_running()),
-                pipeline.current_running_time(),
-            ) else {
-                return;
-            };
-            i64::try_from(own.nseconds()).unwrap_or(i64::MAX) - heard
-        } else {
-            // The player's own output is its clock.
-            0
-        };
-        // A step the eye cannot see is not worth one.
-        if (delay - self.picture_delay.get()).abs() < 1_000_000 {
-            return;
-        }
-        debug!(
-            delay_micros = delay / 1_000,
-            "the picture is timed by the sound heard"
-        );
-        self.picture_delay.set(delay);
-        let timed = |element: &gst::Element| {
-            if element.find_property("ts-offset").is_some() {
-                element.set_property("ts-offset", delay);
-            }
-        };
-        match sink.downcast_ref::<gst::Bin>() {
-            Some(bin) => {
-                let mut sinks = bin.iterate_sinks();
-                while let Ok(Some(element)) = sinks.next() {
-                    timed(&element);
-                }
-            }
-            None => timed(sink),
-        }
     }
 
     /// Whether the player was asked to hold its stream, prepared, rather than to play it.
@@ -2075,10 +2106,15 @@ impl PlayerPipeline {
         };
         let (pipeline, _) = self.native()?;
         self.last_error.lock().take();
-        // The output stops with a player that holds, before the player does; it plays again
-        // once the player does.
-        if self.mixes() && state != gst::State::Playing {
-            self.feed().set_running(false)?;
+        // The output holds or plays with the player, told before the player is: a stream that
+        // plays can reach its end before the player's state change returns, and the output
+        // would never play it. A player that prepared its stream apart from the mixer joins
+        // as it plays.
+        if self.mixes() {
+            if state == gst::State::Playing {
+                self.feed().attach(None)?;
+            }
+            self.feed().set_running(state == gst::State::Playing)?;
         }
         let result = pipeline.set_state(state).map_err(|error| {
             self.last_error
@@ -2106,13 +2142,11 @@ impl PlayerPipeline {
                 return self.apply_requested_state();
             }
         }
-        if self.mixes() && state == gst::State::Playing {
-            // A player that prepared its stream apart from the mixer joins as it plays.
-            self.feed().attach(None)?;
-            self.feed().set_running(true)?;
-            if let Some(graph) = &self.audio_graph {
-                graph.heard();
-            }
+        if self.mixes()
+            && state == gst::State::Playing
+            && let Some(graph) = &self.audio_graph
+        {
+            graph.heard();
         }
         // A prepared handoff must wait for Playing, even if pausing to refill
         // completed synchronously.
@@ -2554,6 +2588,49 @@ fn played_streams(
         .chain(of(gst::StreamType::VIDEO).next().filter(|_| picture))
         .chain(subtitle.filter(|_| picture))
         .collect()
+}
+
+/// Times the picture that reaches the sink at `pad` by the sound heard, as each one comes.
+/// The player's sound leaves through the output session, whose device has a clock of its
+/// own, and a player in the mixer runs ahead of what is heard of it by as much as the output
+/// holds: a stream that joins, by all the output holds at that moment. Where that moved, as
+/// it does when a stream joins and as the two clocks drift, the sink is handed the stream's
+/// segment again, later by as much.
+fn time_picture(pad: &gst::Pad, state: &Mutex<PictureState>, feed: &Feed) {
+    let Some(delay) = picture_delay(pad, feed) else {
+        return;
+    };
+    let segment = {
+        let mut state = state.lock();
+        // A step the eye cannot see is not worth one.
+        if (delay - state.delay).abs() < 1_000_000 {
+            return;
+        }
+        state.delay = delay;
+        state.segment.clone()
+    };
+    debug!(
+        delay_micros = delay / 1_000,
+        "the picture is timed by the sound heard"
+    );
+    if let Some(segment) = segment {
+        pad.send_event(segment);
+    }
+}
+
+/// How much later than its own time the picture at `pad` shows, so it meets its sound. None
+/// while that cannot be told: the player does not play, or nothing it handed on is heard.
+fn picture_delay(pad: &gst::Pad, feed: &Feed) -> Option<i64> {
+    // The player's own output is its clock.
+    if !feed.is_attached() {
+        return Some(0);
+    }
+    let sink = pad.parent_element()?;
+    if sink.current_state() != gst::State::Playing {
+        return None;
+    }
+    let own = sink.current_running_time()?;
+    Some(i64::try_from(own.nseconds()).unwrap_or(i64::MAX) - feed.heard_running()?)
 }
 
 /// A picture's size as it shows: its pixels are not always square.

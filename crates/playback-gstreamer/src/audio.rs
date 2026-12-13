@@ -317,17 +317,20 @@ impl AudioGraph {
         self.fade_in_waits.store(false, Ordering::Release);
     }
 
-    /// A stream begins to play over this one at the next sample the fade takes in, for
-    /// `overlap` of the stream's time and no longer than to `end`. This stream fades out at
-    /// equal power over the last `fade` of that, from the level it has; no fade leaves it
-    /// as it is. Returns the stream's time the overlap starts at and how long it lasts.
+    /// A stream begins to play over this one at `from`, or at the next sample the fade takes
+    /// in where that has passed or none is planned, for `overlap` of the stream's time and no
+    /// longer than to `end`. This stream fades out at equal power over the last `fade` of
+    /// that, from the level it has; no fade leaves it as it is. Returns the stream's time the
+    /// overlap starts at and how long it lasts.
     pub(super) fn overlap(
         &self,
+        from: Option<gst::ClockTime>,
         overlap: Duration,
         fade: Duration,
         end: Option<gst::ClockTime>,
     ) -> (gst::ClockTime, gst::ClockTime) {
-        let start = gst::ClockTime::from_nseconds(self.transition_frontier.load(Ordering::Acquire));
+        let frontier = self.transition_frontier();
+        let start = from.map_or(frontier, |from| from.max(frontier));
         let overlap = gst::ClockTime::try_from(overlap).expect("overlap duration");
         let lasts = end
             .map_or(overlap, |end| overlap.min(end.saturating_sub(start)))

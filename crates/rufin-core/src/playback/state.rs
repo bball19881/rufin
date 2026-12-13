@@ -874,12 +874,6 @@ impl Player {
             dirty
         }
     }
-    pub(super) fn accepts_queue(&self, id: u64) -> bool {
-        self.pending_queue
-            .as_ref()
-            .is_some_and(|(pending, _, _)| *pending == id)
-    }
-
     pub(super) fn playback_output(&self) -> &PlaybackOutput {
         &self.playback_output
     }
@@ -2246,10 +2240,11 @@ impl Player {
         result: Result<super::commands::QueueBatch, String>,
         sample: &ClockSample,
     ) -> Result<bool, SequenceError> {
-        if !self.accepts_queue(id) {
+        let Some((_, completion, task)) =
+            self.pending_queue.take_if(|(pending, _, _)| *pending == id)
+        else {
             return Ok(false);
-        }
-        let (_, completion, task) = self.pending_queue.take().unwrap();
+        };
         task.abort();
         match result {
             Err(error) => {

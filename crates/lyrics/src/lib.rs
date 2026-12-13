@@ -7,11 +7,11 @@
 uniffi::setup_scaffolding!();
 
 use lindera::segmenter::Segmenter;
+use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::Mutex;
 use wana_kana::ConvertJapanese;
 
 mod prepared;
@@ -1178,11 +1178,11 @@ fn japanese_reader_needed(
 }
 
 pub fn release_japanese_reader() {
-    *JAPANESE_READER.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *JAPANESE_READER.lock() = None;
 }
 
 pub fn clear_japanese_dictionary(directory: &Path) -> std::io::Result<()> {
-    let mut reader = JAPANESE_READER.lock().unwrap_or_else(|e| e.into_inner());
+    let mut reader = JAPANESE_READER.lock();
     *reader = None;
     // Keep readers closed until deletion finishes, including mapped files on Windows.
     match std::fs::remove_dir_all(directory) {
@@ -1746,7 +1746,7 @@ mod tests {
         assert!(japanese_reading("한국어 가사", Some("ko"), true, true, None, None).is_none());
         assert!(japanese_reading("中文歌词", Some("zh"), true, true, None, None).is_none());
         assert!(japanese_reading("君の名は", Some("ja"), false, false, None, None).is_none());
-        assert!(JAPANESE_READER.lock().unwrap().is_none());
+        assert!(JAPANESE_READER.lock().is_none());
     }
 
     fn document(role: LyricsRole, language: Option<&str>, text: &str) -> LyricsDocument {

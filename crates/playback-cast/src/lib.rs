@@ -11,10 +11,11 @@ mod upnp;
 mod upnp_transport;
 mod visualizer;
 
+use parking_lot::Mutex;
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
-use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -61,19 +62,12 @@ impl CastManager {
     }
 
     pub fn set_network_interface(&self, network_interface: Option<String>) {
-        *self
-            .network_interface
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = network_interface;
+        *self.network_interface.lock() = network_interface;
     }
 
     pub fn discover(&self) -> Result<Vec<RemoteOutput>, String> {
         let started = Instant::now();
-        let network_interface = self
-            .network_interface
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .clone();
+        let network_interface = self.network_interface.lock().clone();
         let local_address = network_interface
             .as_deref()
             .map(network_address)
@@ -138,10 +132,7 @@ impl CastManager {
             elapsed_ms = started.elapsed().as_millis(),
             "completed network output discovery"
         );
-        *self
-            .targets
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = discovered
+        *self.targets.lock() = discovered
             .into_iter()
             .map(|target| (target.output().id.clone(), target))
             .collect();
@@ -156,15 +147,10 @@ impl CastManager {
         let target = self
             .targets
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
             .get(&output.id)
             .cloned()
             .ok_or_else(|| format!("{} is no longer available", output.name))?;
-        let network_interface = self
-            .network_interface
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .clone();
+        let network_interface = self.network_interface.lock().clone();
         CastPlaybackBackend::new(
             target,
             Arc::clone(&self.proxy_media),
@@ -262,21 +248,12 @@ impl PlaybackBackend for CastPlaybackBackend {
     }
 
     fn drain_events(&mut self) -> Vec<BackendEvent> {
-        std::mem::take(
-            &mut self
-                .events
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .ready,
-        )
+        std::mem::take(&mut self.events.lock().ready)
     }
 
     fn set_event_waker(&mut self, waker: EventWaker) {
         let pending = {
-            let mut events = self
-                .events
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut events = self.events.lock();
             events.waker = Some(Arc::clone(&waker));
             !events.ready.is_empty()
         };
@@ -477,9 +454,7 @@ fn publish(events: &Mutex<Mailbox>, mut update: Vec<BackendEvent>) {
         return;
     }
     let waker = {
-        let mut events = events
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut events = events.lock();
         let wake = events.ready.is_empty();
         events.ready.append(&mut update);
         wake.then(|| events.waker.clone()).flatten()

@@ -336,7 +336,7 @@ impl PlayerPipeline {
                 self.release_output();
                 release_direct_device(holder);
                 // The output that plays goes on until the one chosen has opened.
-                let processing = lock_recover(&self.shared).processing.clone();
+                let processing = self.shared.lock().processing.clone();
                 self.output_session.open(settings, processing.as_ref())?;
                 OutputMode::Graph
             }
@@ -344,7 +344,7 @@ impl PlayerPipeline {
         self.stop();
         self.initialize()?;
         {
-            let mut gapless = lock_recover(&self.gapless);
+            let mut gapless = self.gapless.lock();
             gapless.one_stream = mode.takes_one_stream();
             gapless.ends_with_stream = false;
         }
@@ -361,7 +361,7 @@ impl PlayerPipeline {
         self.queued_tracks = MediaTracks::default();
         self.queued_several_streams = false;
         self.playback_rate = sanitize_playback_rate(playback_rate);
-        lock_recover(&self.segment).time_reopened = item.stream.time_offset_millis().is_some();
+        self.segment.lock().time_reopened = item.stream.time_offset_millis().is_some();
         self.connect_about_to_finish(id, slot, Arc::clone(&self.shared));
         let result = (|| {
             self.configure_audio(settings)?;
@@ -369,7 +369,7 @@ impl PlayerPipeline {
                 .is_some_and(|picture| picture.wanted.load(Ordering::Acquire));
             let (picture, subtitle) =
                 stream_kinds(wanted && self.video_sink.is_some(), &item.stream);
-            lock_recover(&self.played).picture = picture;
+            self.played.lock().picture = picture;
             let pipeline = &self.native()?.0;
             set_playbin_kinds(pipeline, picture, subtitle);
             if self.mixes() {
@@ -397,7 +397,7 @@ impl PlayerPipeline {
     /// The sink this session's picture plays in and its size as it shows.
     pub(super) fn picture(&self) -> Option<(&gst::Element, PictureSize)> {
         self.id?;
-        let state = lock_recover(&self.picture_state);
+        let state = self.picture_state.lock();
         let size = state.size?;
         let size = if state.turned {
             PictureSize {
@@ -432,7 +432,7 @@ impl PlayerPipeline {
         if self.has_pending_gapless() {
             self.queued_several_streams = several;
         } else {
-            lock_recover(&self.gapless).several_streams = several;
+            self.gapless.lock().several_streams = several;
         }
         let tracks = self.told_tracks();
         let before = std::mem::take(tracks);
@@ -511,7 +511,7 @@ impl PlayerPipeline {
             .streams()
             .any(|stream| stream.stream_type().contains(gst::StreamType::VIDEO))
         {
-            lock_recover(&self.picture_state).size = None;
+            self.picture_state.lock().size = None;
         }
     }
 
@@ -520,11 +520,7 @@ impl PlayerPipeline {
     }
 
     pub(super) fn has_pending_gapless(&self) -> bool {
-        self.gapless
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .pending
-            .is_some()
+        self.gapless.lock().pending.is_some()
     }
 
     #[cfg(test)]
@@ -623,7 +619,7 @@ impl PlayerPipeline {
     }
 
     pub(super) fn segment_done(&self, seqnum: gst::Seqnum) {
-        let mut segment = self.segment.lock().unwrap_or_else(|p| p.into_inner());
+        let mut segment = self.segment.lock();
         // Some parsers use a fresh sequence number for SEGMENT_DONE.
         if segment.seek.is_some_and(|seek| seqnum >= seek) {
             segment.done = true;
@@ -631,7 +627,7 @@ impl PlayerPipeline {
     }
 
     pub(super) fn take_segment_done(&self) -> bool {
-        std::mem::take(&mut self.segment.lock().unwrap_or_else(|p| p.into_inner()).done)
+        std::mem::take(&mut self.segment.lock().done)
     }
 
     pub(super) fn continue_segment(
@@ -639,10 +635,7 @@ impl PlayerPipeline {
         next: Option<&PreparedStream>,
     ) -> Result<(), BackendFailure> {
         let (start, end, flags) = if let Some(next) = next {
-            *self
-                .queued_loudness
-                .lock()
-                .unwrap_or_else(|p| p.into_inner()) = next.loudness.clone();
+            *self.queued_loudness.lock() = next.loudness.clone();
             let flags = if next.end_millis().is_some() {
                 gst::SeekFlags::ACCURATE | gst::SeekFlags::SEGMENT
             } else {
@@ -675,16 +668,13 @@ impl PlayerPipeline {
 
     pub(super) fn activate_stream(&mut self, stream: &PreparedStream) {
         self.current_stream = Some(stream.clone());
-        *self
-            .queued_loudness
-            .lock()
-            .unwrap_or_else(|p| p.into_inner()) = stream.loudness.clone();
+        *self.queued_loudness.lock() = stream.loudness.clone();
         // A part of the same file tells of nothing again.
         let queued = std::mem::take(&mut self.queued_tracks);
         let several = std::mem::take(&mut self.queued_several_streams);
         if self.tracks_of != stream.uri() {
             self.tracks = queued;
-            lock_recover(&self.gapless).several_streams = several;
+            self.gapless.lock().several_streams = several;
             self.tracks_of = stream.uri().to_owned();
         }
     }
@@ -714,7 +704,7 @@ impl PlayerPipeline {
     }
 
     pub(super) fn bitstream_request(&self) -> Option<gst::Caps> {
-        lock_recover(&self.bitstream_request).clone()
+        self.bitstream_request.lock().clone()
     }
 
     fn output(&self) -> Option<gst::Element> {
@@ -766,7 +756,7 @@ impl PlayerPipeline {
                 let Some(event) = info.event() else {
                     return gst::PadProbeReturn::Ok;
                 };
-                let mut state = lock_recover(&state);
+                let mut state = state.lock();
                 match event.view() {
                     gst::EventView::StreamStart(_) => state.turned = false,
                     gst::EventView::Tag(tags) => {
@@ -790,7 +780,7 @@ impl PlayerPipeline {
             // The first error names the cause: an element that fails to start posts its own,
             // then the base class posts a generic one.
             if message.type_() == gst::MessageType::Error {
-                lock_recover(&last_error).get_or_insert_with(|| message.clone());
+                last_error.lock().get_or_insert_with(|| message.clone());
             }
             // The player's sink has a stream's start or its end before the output has played
             // up to it: the feed passes the word on once the output has.
@@ -835,10 +825,10 @@ impl PlayerPipeline {
                     return gst::PadProbeReturn::Ok;
                 };
                 match event {
-                    gst::EventType::Eos => *lock_recover(&output_ended) = true,
+                    gst::EventType::Eos => *output_ended.lock() = true,
                     // A queued stream that starts, or a seek, plays on past the end.
                     gst::EventType::StreamStart | gst::EventType::FlushStop => {
-                        *lock_recover(&output_ended) = false;
+                        *output_ended.lock() = false;
                     }
                     _ => {}
                 }
@@ -992,7 +982,7 @@ impl PlayerPipeline {
                             }) {
                                 return gst::PadProbeReturn::Ok;
                             }
-                            let mut times = lock_recover(&times);
+                            let mut times = times.lock();
                             if let Some(gst::PadProbeData::Event(event)) = info.data.as_mut() {
                                 match event.view() {
                                     gst::EventView::Seek(seek) => {
@@ -1150,7 +1140,7 @@ impl PlayerPipeline {
                     &played,
                     &next,
                 );
-                let mut gapless = lock_recover(&gapless);
+                let mut gapless = gapless.lock();
                 if queued {
                     gapless.queued = gapless.pending.as_ref().map(|pending| pending.run);
                 } else {
@@ -1189,13 +1179,13 @@ impl PlayerPipeline {
         // A stream passed undecoded before: every stream decodes again.
         let undecoded =
             self.bitstream_output.take().is_some() | self.direct_output.take().is_some();
-        let request = lock_recover(&self.shared).processing.clone();
+        let request = self.shared.lock().processing.clone();
         let held = self.direct_device().cloned();
         match &held {
             Some(device) => self.output_session.open_held(device, settings)?,
             None => self.output_session.open(settings, request.as_ref())?,
         }
-        *lock_recover(&self.held_output) = held.as_ref().map(|device| {
+        *self.held_output.lock() = held.as_ref().map(|device| {
             (
                 OutputTuple::allowed(device.tuples(), &settings.bit_perfect_left_out),
                 Arc::downgrade(device),
@@ -1243,7 +1233,7 @@ impl PlayerPipeline {
                 }
                 // The worker learns what each stream decodes to before a held output gets
                 // it; that stream's start made its run current already.
-                if lock_recover(&direct).is_some() {
+                if direct.lock().is_some() {
                     let id = PipelineId(session.load(Ordering::Acquire));
                     let _ = inputs.send(WorkerInput::DirectCaps(slot, id, caps.clone()));
                 }
@@ -1275,7 +1265,7 @@ impl PlayerPipeline {
         }
         self.stop();
         self.output_session.release_held();
-        *lock_recover(&self.held_output) = None;
+        *self.held_output.lock() = None;
         self.mode = OutputMode::Graph;
         if let Some((playbin, _)) = self.native.as_ref() {
             playbin.set_property("audio-sink", None::<&gst::Element>);
@@ -1326,7 +1316,7 @@ impl PlayerPipeline {
             }
             None => output.clone(),
         };
-        lock_recover(&self.gapless).ends_with_stream = bursts.is_some();
+        self.gapless.lock().ends_with_stream = bursts.is_some();
         let watched = output.downgrade();
         self.watch_stream_boundaries(
             &sink.static_pad("sink").expect("output input"),
@@ -1380,7 +1370,7 @@ impl PlayerPipeline {
         playbin.set_property("audio-sink", output.element());
         self.set_undecoded_format(Some(format))?;
         // Bursts are packed for one stream; DSD goes on into a stream of the same DSD.
-        lock_recover(&self.gapless).ends_with_stream = matches!(undecoded, Undecoded::Bursts(_));
+        self.gapless.lock().ends_with_stream = matches!(undecoded, Undecoded::Bursts(_));
         self.direct_output = Some(output);
         Ok(())
     }
@@ -1448,15 +1438,15 @@ impl PlayerPipeline {
                 _ => None,
             };
             if let Some(format) = started {
-                let direct = lock_recover(&direct).clone();
+                let direct = direct.lock().clone();
                 // A short source can queue its next item before its own stream starts.
                 let queued = format.is_none() || {
                     let id = session.load(Ordering::Acquire);
                     started_session.swap(id, Ordering::AcqRel) == id
                 };
                 let (removed, allowed, held, active) = {
-                    let shared = lock_recover(&shared);
-                    let gapless = lock_recover(&gapless);
+                    let shared = shared.lock();
+                    let gapless = gapless.lock();
                     let loudness = match (&gapless.pending, queued) {
                         (Some(pending), true) => pending.stream.loudness.clone(),
                         _ => shared
@@ -1532,12 +1522,12 @@ impl PlayerPipeline {
                     // preload, or one for the other output mode, can reach the sink.
                     *event = gst::event::Eos::new();
                 } else if switch && undecoded && passthrough.is_none() && active {
-                    *lock_recover(&request) = format;
+                    *request.lock() = format;
                     // Until the restart stops this session, nothing after this stream
                     // start plays decoded or lets a queued item begin.
                     let held = Arc::clone(&request);
                     pad.add_probe(gst::PadProbeType::BLOCK_DOWNSTREAM, move |_, _| {
-                        if lock_recover(&held).is_some() {
+                        if held.lock().is_some() {
                             gst::PadProbeReturn::Ok
                         } else {
                             gst::PadProbeReturn::Remove
@@ -1548,7 +1538,7 @@ impl PlayerPipeline {
             }
             if matches!(event.view(), gst::EventView::Segment(_)) {
                 let (starts_stream, time_reopened) = {
-                    let mut segment = segment.lock().unwrap_or_else(|p| p.into_inner());
+                    let mut segment = segment.lock();
                     (
                         segment.seek == Some(event.seqnum())
                             && std::mem::take(&mut segment.starts_stream),
@@ -1560,7 +1550,7 @@ impl PlayerPipeline {
                     && let Some(current) = current.segment().downcast_ref::<gst::ClockTime>()
                 {
                     let mut current = current.clone();
-                    current.set_rate(lock_recover(&shared).playback_rate);
+                    current.set_rate(shared.lock().playback_rate);
                     *event = gst::event::Segment::builder(&current)
                         .seqnum(event.seqnum())
                         .build();
@@ -1897,7 +1887,7 @@ impl PlayerPipeline {
 
     /// Whether a picture plays with the sound.
     pub(super) fn shows_picture(&self) -> bool {
-        self.video_sink.is_some() && lock_recover(&self.played).picture
+        self.video_sink.is_some() && self.played.lock().picture
     }
 
     /// Times the picture by the sound that is heard. The player's sound leaves through the
@@ -2084,14 +2074,15 @@ impl PlayerPipeline {
             requested
         };
         let (pipeline, _) = self.native()?;
-        lock_recover(&self.last_error).take();
+        self.last_error.lock().take();
         // The output stops with a player that holds, before the player does; it plays again
         // once the player does.
         if self.mixes() && state != gst::State::Playing {
             self.feed().set_running(false)?;
         }
         let result = pipeline.set_state(state).map_err(|error| {
-            lock_recover(&self.last_error)
+            self.last_error
+                .lock()
                 .take()
                 .and_then(|message| {
                     let output = self.audio_output_factory();
@@ -2168,18 +2159,18 @@ impl PlayerPipeline {
         self.session.store(0, Ordering::Release);
         self.initial_stream_started = false;
         self.current_stream = None;
-        *lock_recover(&self.queued_loudness) = None;
-        *lock_recover(&self.gapless) = GaplessPlayback::default();
-        *lock_recover(&self.segment) = SegmentPlayback::default();
+        *self.queued_loudness.lock() = None;
+        *self.gapless.lock() = GaplessPlayback::default();
+        *self.segment.lock() = SegmentPlayback::default();
         self.buffering_percent.set(None);
-        *lock_recover(&self.picture_state) = PictureState::default();
+        *self.picture_state.lock() = PictureState::default();
         self.requested_state.set(gst::State::Null);
         self.live.set(false);
         self.held.set(false);
         self.draining.store(false, Ordering::Release);
         self.out_end.set(None);
-        *lock_recover(&self.output_ended) = false;
-        *lock_recover(&self.bitstream_request) = None;
+        *self.output_ended.lock() = false;
+        *self.bitstream_request.lock() = None;
         self.direct_output = None;
         if let Some(graph) = self.audio_graph.as_mut() {
             graph.clear_stream();
@@ -2239,7 +2230,7 @@ impl PlayerPipeline {
             },
             end,
         );
-        *self.segment.lock().unwrap_or_else(|p| p.into_inner()) = SegmentPlayback {
+        *self.segment.lock() = SegmentPlayback {
             seek: Some(event.seqnum()),
             done: false,
             starts_stream,
@@ -2262,10 +2253,7 @@ impl PlayerPipeline {
             match result {
                 Ok(gst::StateChangeSuccess::NoPreroll) => self.live.set(true),
                 Err(error) => {
-                    self.segment
-                        .lock()
-                        .unwrap_or_else(|p| p.into_inner())
-                        .progress = SeekProgress::Ready;
+                    self.segment.lock().progress = SeekProgress::Ready;
                     return Err(error.into());
                 }
                 _ => {}
@@ -2300,13 +2288,7 @@ impl PlayerPipeline {
     }
 
     pub(super) fn seek_in_progress(&self) -> bool {
-        !matches!(
-            self.segment
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-                .progress,
-            SeekProgress::Ready
-        )
+        !matches!(self.segment.lock().progress, SeekProgress::Ready)
     }
 
     pub(super) fn has_prerolled(&self) -> bool {
@@ -2327,7 +2309,7 @@ impl PlayerPipeline {
         }
         let pipeline = &self.native()?.0;
         let progress = {
-            let mut segment = self.segment.lock().unwrap_or_else(|p| p.into_inner());
+            let mut segment = self.segment.lock();
             match std::mem::take(&mut segment.progress) {
                 SeekProgress::Pausing(event) => {
                     segment.progress = SeekProgress::Preroll;
@@ -2339,20 +2321,14 @@ impl PlayerPipeline {
         };
         if let Some(event) = progress {
             if !pipeline.send_event(event) {
-                self.segment
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner())
-                    .progress = SeekProgress::Ready;
+                self.segment.lock().progress = SeekProgress::Ready;
                 let _ = self.apply_requested_state();
                 return Err("GStreamer segment seek failed".into());
             }
             // Live sources cannot preroll. Other sinks can finish the flush
             // synchronously, so neither case needs another bus message.
             if self.live.get() || self.has_prerolled() {
-                self.segment
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner())
-                    .progress = SeekProgress::Ready;
+                self.segment.lock().progress = SeekProgress::Ready;
                 self.apply_requested_state()?;
             }
         } else {
@@ -2465,9 +2441,9 @@ fn queue_stream(
     played: &Mutex<Played>,
     stream: &PreparedStream,
 ) {
-    *lock_recover(loudness) = stream.loudness.clone();
+    *loudness.lock() = stream.loudness.clone();
     trust_invalid_certificate.store(stream.trust_invalid_certificate(), Ordering::SeqCst);
-    lock_recover(played).tracks = stream.tracks.clone();
+    played.lock().tracks = stream.tracks.clone();
     set_playbin_stream(pipeline, stream);
 }
 
@@ -2482,7 +2458,7 @@ fn queue_following_stream(
     played: &Mutex<Played>,
     stream: &PreparedStream,
 ) -> bool {
-    let ended = lock_recover(output_ended);
+    let ended = output_ended.lock();
     if *ended {
         return false;
     }
@@ -2653,7 +2629,7 @@ fn configure_playbin(
         decoder.connect("select-stream", false, move |values| {
             let streams = values[1].get::<gst::StreamCollection>().ok()?;
             let stream = values[2].get::<gst::Stream>().ok()?;
-            let played = lock_recover(&played);
+            let played = played.lock();
             let plays = played_streams(&streams, played.picture, &played.tracks).contains(&stream);
             Some(i32::from(plays).to_value())
         });
@@ -2918,7 +2894,7 @@ mod tests {
             uris.push(glib::filename_to_uri(&path, None).unwrap());
         }
         let shared = Arc::new(Mutex::new(SharedBackendState::new()));
-        lock_recover(&shared).processing = Some(ProcessingRequest {
+        shared.lock().processing = Some(ProcessingRequest {
             config: audio_processing::effects::ProcessingConfig {
                 equalizer: Some(audio_processing::effects::EqProfile::default()),
                 ..Default::default()

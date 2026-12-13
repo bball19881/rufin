@@ -4,9 +4,10 @@
 //! one selected waveform, takes the outline analysis stored for its audio, and rejects
 //! work from a replaced Track or source session. The UI only receives matching peaks.
 
+use parking_lot::Mutex;
 use std::path::Path;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
 
 use crate::runtime::WaveformProjection;
 use async_channel::Sender;
@@ -115,11 +116,7 @@ impl WaveformOwner {
     /// outline the seekbar found none stored of is analysed for the editor.
     pub(crate) fn hold(self: &Arc<Self>, held: bool) {
         if self.held.swap(held, Ordering::AcqRel) != held {
-            let playing = self
-                .playing
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .clone();
+            let playing = self.playing.lock().clone();
             let track = (playing.as_ref()).map(|input| input.media.row.track.track_key);
             self.settings_changed(playing);
             if let Some(track) = track.filter(|_| held) {
@@ -138,10 +135,7 @@ impl WaveformOwner {
     }
 
     pub(crate) fn current_changed(self: &Arc<Self>, input: Option<WaveformMedia>) {
-        *self
-            .playing
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = input.clone();
+        *self.playing.lock() = input.clone();
         let Some(input) = input.filter(|_| self.enabled()) else {
             self.clear();
             return;
@@ -153,10 +147,7 @@ impl WaveformOwner {
         let request;
         let projection;
         {
-            let mut current = self
-                .current
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut current = self.current.lock();
             if let Some(selected) = current.as_mut().filter(|selected| selected.key == key) {
                 let replaced_run = selected.media_id != media_id;
                 if !replaced_run {
@@ -199,20 +190,13 @@ impl WaveformOwner {
     /// playing one's is read again while none shows. A read of what is stored starts over,
     /// since it may have missed what was just stored.
     pub(crate) fn read_again(self: &Arc<Self>, track: library::TrackKey) {
-        let playing = self
-            .playing
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .clone();
+        let playing = self.playing.lock().clone();
         let Some(input) = playing.filter(|input| input.media.row.track.track_key == track) else {
             return;
         };
         let key = WaveformKey::for_media(&input.media);
         let request = {
-            let mut current = self
-                .current
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut current = self.current.lock();
             let Some(selected) = current.as_mut().filter(|selected| {
                 selected.key == key
                     && selected.peaks.is_none()
@@ -229,10 +213,7 @@ impl WaveformOwner {
 
     fn clear(&self) {
         self.next_request.fetch_add(1, Ordering::AcqRel);
-        self.current
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .take();
+        self.current.lock().take();
         self.publish(WaveformProjection::default());
     }
 
@@ -245,7 +226,6 @@ impl WaveformOwner {
         let cancelled = self
             .current
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
             .as_mut()
             .map(|selected| {
                 selected.analyzes = analyzes;
@@ -283,10 +263,7 @@ impl WaveformOwner {
     }
 
     fn attach_task(&self, request: u64, key: &WaveformKey, task: tokio::task::AbortHandle) {
-        let mut current = self
-            .current
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut current = self.current.lock();
         if let Some(selected) = current.as_mut().filter(|selected| {
             selected.running && selected.request == request && &selected.key == key
         }) {
@@ -301,10 +278,7 @@ impl WaveformOwner {
 
     fn accept_peaks(&self, request: u64, key: &WaveformKey, peaks: Arc<Vec<f64>>) {
         let projection = {
-            let mut current = self
-                .current
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut current = self.current.lock();
             let Some(selected) = current
                 .as_mut()
                 .filter(|selected| selected.request == request && &selected.key == key)
@@ -320,10 +294,7 @@ impl WaveformOwner {
     }
 
     fn finish_failed(&self, request: u64, key: &WaveformKey) {
-        let mut current = self
-            .current
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut current = self.current.lock();
         if let Some(selected) = current
             .as_mut()
             .filter(|selected| selected.request == request && &selected.key == key)
@@ -336,7 +307,6 @@ impl WaveformOwner {
     fn matches(&self, request: u64, key: &WaveformKey) -> bool {
         self.current
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
             .as_ref()
             .is_some_and(|selected| selected.request == request && &selected.key == key)
     }

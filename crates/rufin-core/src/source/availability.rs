@@ -66,12 +66,7 @@ impl SourceOwner {
         }
         let documents = self.document_roots().unwrap_or_default();
         if !documents.is_empty() {
-            let known = self
-                .shared
-                .local_folders
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .clone();
+            let known = self.shared.local_folders.lock().clone();
             let looked = tokio::task::spawn_blocking(move || {
                 documents
                     .into_iter()
@@ -92,11 +87,7 @@ impl SourceOwner {
             found.extend(looked);
         }
         {
-            let mut folders = self
-                .shared
-                .local_folders
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut folders = self.shared.local_folders.lock();
             if *folders == found {
                 return;
             }

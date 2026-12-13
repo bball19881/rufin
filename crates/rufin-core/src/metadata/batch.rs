@@ -1,12 +1,13 @@
 use super::editor::Editing;
 use super::{MetadataEditor, MetadataItemId};
 use crate::source::SourceOwner;
+use parking_lot::Mutex;
 use sources::{ArtworkChange, MetadataDraft, SourceEntityKind, SourceMetadataError as Error};
 use std::{
     collections::{HashMap, HashSet},
     fs::File,
     io::{Read, Seek, SeekFrom, Write},
-    sync::{Arc, Mutex},
+    sync::Arc,
 };
 
 fn error(error: impl std::fmt::Display) -> Error {
@@ -112,11 +113,7 @@ pub(super) struct BatchScope {
 
 impl BatchScope {
     pub(super) fn changed_count(&self) -> usize {
-        let records = self
-            .batch
-            .records
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
+        let records = self.batch.records.lock();
         if self.indices.len() == self.batch.len() {
             records.changed.len()
         } else {
@@ -281,12 +278,7 @@ impl MetadataBatch {
         self.len() as u64
     }
     pub fn has_changes(&self) -> bool {
-        !self
-            .records
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .changed
-            .is_empty()
+        !self.records.lock().changed.is_empty()
     }
 
     pub async fn tracks(
@@ -394,12 +386,7 @@ impl MetadataBatch {
 
 impl MetadataBatch {
     pub(super) async fn save(self: &Arc<Self>, selected: &[usize]) -> Result<(), Error> {
-        let changed = self
-            .records
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .changed_in(selected)
-            .collect::<Vec<_>>();
+        let changed = self.records.lock().changed_in(selected).collect::<Vec<_>>();
         let mut failures = Vec::new();
         let mut groups = HashMap::<_, Vec<usize>>::new();
         for index in changed {
@@ -528,7 +515,9 @@ impl MetadataBatch {
         let artwork_changed = edit.as_ref().is_some_and(|edit| edit.artwork.is_some());
         let artist_scope = edit
             .as_ref()
-            .is_some_and(|edit| edit.kind == SourceEntityKind::Artist);
+            .filter(|edit| edit.kind == SourceEntityKind::Artist)
+            .and(self.scope.as_ref())
+            .map(|scope| scope.title.as_str());
         let followups = Mutex::new(Vec::new());
         let since = tokio::time::Instant::now();
         let mut invalidated = false;
@@ -583,18 +572,12 @@ impl MetadataBatch {
                             record.state.artwork.is_some() || record.scope_artwork;
                         let lyrics = record.state.lyrics.take();
                         if artwork_changed || lyrics.is_some() {
-                            pending
-                                .lock()
-                                .unwrap_or_else(|e| e.into_inner())
-                                .push((index, artwork_changed));
+                            pending.lock().push((index, artwork_changed));
                         }
-                        if artist_scope {
+                        if let Some(title) = artist_scope {
                             let values = sources::FileEditSession::scope_values(
                                 SourceEntityKind::Artist,
-                                record
-                                    .scope_artist
-                                    .as_deref()
-                                    .unwrap_or(&self.scope.as_ref().unwrap().title),
+                                record.scope_artist.as_deref().unwrap_or(title),
                                 &record.draft.values(),
                                 &record.state.values(),
                             );
@@ -620,7 +603,7 @@ impl MetadataBatch {
             }
         }
         let mut failures = Vec::new();
-        for (index, artwork_changed) in followups.into_inner().unwrap_or_else(|e| e.into_inner()) {
+        for (index, artwork_changed) in followups.into_inner() {
             let mut record = self.read(index).await?;
             match self.session(index).await {
                 Ok((session, draft)) => {
@@ -727,9 +710,11 @@ impl MetadataBatch {
                         combined = Some(draft);
                     }
                 }
-                let draft = combined.ok_or(Error::Unavailable)?;
+                let (Some(originals), Some(draft)) = (originals, combined) else {
+                    return Err(Error::Unavailable);
+                };
                 Ok((
-                    originals.unwrap(),
+                    originals,
                     draft,
                     identified,
                     artwork.flatten(),
@@ -852,11 +837,7 @@ impl MetadataBatch {
             session,
             title: artist,
         }));
-        batch
-            .records
-            .get_mut()
-            .unwrap_or_else(|e| e.into_inner())
-            .scope = Some(Record {
+        batch.records.get_mut().scope = Some(Record {
             state: Editing::new(&draft),
             draft,
             failure: None,
@@ -874,9 +855,7 @@ impl MetadataBatch {
         self.source
             .shared
             .runtime
-            .spawn_blocking(move || {
-                work(&mut batch.records.lock().unwrap_or_else(|e| e.into_inner()))
-            })
+            .spawn_blocking(move || work(&mut batch.records.lock()))
             .await
             .map_err(error)?
     }
@@ -1139,8 +1118,11 @@ impl MetadataBatch {
         Ok(())
     }
 
-    pub(super) async fn stage(self: &Arc<Self>, editor: &MetadataEditor) -> Result<(), Error> {
-        let scope = editor.batch.as_ref().unwrap();
+    pub(super) async fn stage(
+        self: &Arc<Self>,
+        editor: &MetadataEditor,
+        scope: &BatchScope,
+    ) -> Result<(), Error> {
         let scoped = editor.draft.kind != SourceEntityKind::Track;
         let artwork_changed = scoped
             && (editor.state().artwork != scope.artwork || editor.state().storage != scope.storage);

@@ -7,7 +7,8 @@ use gst::prelude::*;
 use gst::subclass::prelude::*;
 use gstreamer as gst;
 use gstreamer_audio as gst_audio;
-use std::sync::{LazyLock, Mutex};
+use parking_lot::Mutex;
+use std::sync::LazyLock;
 
 const MARKERS: [u8; 2] = [0x05, 0xfa];
 /// DSD's idle pattern: zero bytes are not silence.
@@ -99,8 +100,8 @@ mod imp {
     }
 
     impl DopPacker {
-        pub(super) fn state(&self) -> std::sync::MutexGuard<'_, State> {
-            self.state.lock().unwrap_or_else(|p| p.into_inner())
+        pub(super) fn state(&self) -> parking_lot::MutexGuard<'_, State> {
+            self.state.lock()
         }
 
         fn chain(&self, buffer: gst::Buffer) -> Result<gst::FlowSuccess, gst::FlowError> {

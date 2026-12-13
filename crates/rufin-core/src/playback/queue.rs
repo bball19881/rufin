@@ -79,7 +79,7 @@ impl Sequence {
             if window.ids.len() != window.entries.len() {
                 return Err(SequenceError::InvalidEntryIds);
             }
-            next_id = next_id.max(window.ids.iter().max().unwrap() + 1);
+            next_id = window.ids.iter().fold(next_id, |next, id| next.max(id + 1));
             window.ids.iter().copied().map(OccurrenceId).collect()
         };
         let order = window
@@ -858,8 +858,10 @@ fn move_entries(
         .collect::<Vec<_>>();
     let target = target_position;
     let at = target - positions.partition_point(|i| *i < target);
-    let start = positions[0];
-    let end = positions.last().copied().unwrap() + 1;
+    let (Some(&start), Some(&last)) = (positions.first(), positions.last()) else {
+        return None;
+    };
+    let end = last + 1;
     if start == at && end - start == moving.len() && &order[start..end] == moving {
         return None;
     }

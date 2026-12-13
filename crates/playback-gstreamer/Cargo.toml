@@ -20,6 +20,7 @@ gstreamer-controller = { workspace = true, features = ["v1_26"] }
 playback.workspace = true
 process-memory.workspace = true
 tracing.workspace = true
+parking_lot.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 alsa.workspace = true

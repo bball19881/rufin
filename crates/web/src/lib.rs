@@ -43,13 +43,14 @@ use futures_util::StreamExt;
 use http_body_util::{BodyExt, StreamBody};
 use hyper::{Request, Response, StatusCode, body::Frame};
 use hyper_util::{rt::TokioIo, service::TowerToHyperService};
+use parking_lot::Mutex;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
 use tokio::task::JoinSet;
@@ -1253,7 +1254,7 @@ impl Pages {
         token: &page::PageToken,
     ) -> Option<(u64, u64, bool)> {
         let stream = headers.get("x-rufin-events")?.to_str().ok()?.parse().ok()?;
-        let mut pages = self.0.lock().expect("event pages");
+        let mut pages = self.0.lock();
         let (reads, shown) = pages.get_mut(&stream)?;
         *reads += 1;
         Some((
@@ -1266,7 +1267,7 @@ impl Pages {
     }
 
     fn show(&self, (stream, place, _): (u64, u64, bool), token: page::PageToken, page: Reads) {
-        let mut pages = self.0.lock().expect("event pages");
+        let mut pages = self.0.lock();
         if let Some((reads, shown)) = pages.get_mut(&stream)
             && *reads == place
         {
@@ -1275,7 +1276,7 @@ impl Pages {
     }
 
     fn page(&self, stream: u64) -> Option<Reads> {
-        let pages = self.0.lock().expect("event pages");
+        let pages = self.0.lock();
         pages
             .get(&stream)
             .and_then(|(_, shown)| Some(shown.as_ref()?.1.clone()))
@@ -1290,7 +1291,7 @@ struct Stream {
 
 impl Drop for Stream {
     fn drop(&mut self) {
-        self.pages.0.lock().expect("event pages").remove(&self.id);
+        self.pages.0.lock().remove(&self.id);
     }
 }
 
@@ -1316,7 +1317,7 @@ async fn events(
             .map(|opened| (opened.token, Reads::View(opened.view))),
         Err(_) => None,
     };
-    pages.0.lock().expect("event pages").insert(id, (0, page));
+    pages.0.lock().insert(id, (0, page));
     let stream = Stream { id, pages };
     let receivers = (
         products.playback.updates.subscribe(),

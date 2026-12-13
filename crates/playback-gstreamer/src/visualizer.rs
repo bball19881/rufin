@@ -1,17 +1,17 @@
 //! Live visualizer sampling and bounded spectrum analysis.
 
 use super::engine::{EventMailbox, PipelineId, SharedBackendState, Slot, push_event};
-use super::lock_recover;
 #[cfg(test)]
 use audio_processing::copy_audio_samples;
 use audio_processing::{VisualizerFft, copy_visualizer_samples};
 use gst::prelude::*;
 use gstreamer as gst;
 use gstreamer_audio as gst_audio;
+use parking_lot::Mutex;
 use playback::{BackendEvent, RunId};
 use std::collections::VecDeque;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TrySendError, sync_channel};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 use tracing::{debug, warn};
@@ -82,7 +82,7 @@ impl VisualizerTap {
             .and_then(|caps| gst_audio::AudioInfo::from_caps(&caps).ok());
         let pool = Arc::new(Mutex::new(Vec::<Vec<f32>>::new()));
         if let Some(info) = &info {
-            *lock_recover(&pool) = (0..BLOCKS_AHEAD)
+            *pool.lock() = (0..BLOCKS_AHEAD)
                 .map(|_| Vec::with_capacity(MEASUREMENT_COPY_FRAMES * info.channels() as usize))
                 .collect();
         }
@@ -90,13 +90,13 @@ impl VisualizerTap {
         pad.add_probe(
             gst::PadProbeType::EVENT_DOWNSTREAM | gst::PadProbeType::BUFFER,
             move |pad, probe| {
-                let mut info = lock_recover(&info);
+                let mut info = info.lock();
                 if let Some(event) = probe.event()
                     && let gst::EventView::Caps(caps) = event.view()
                 {
                     *info = gst_audio::AudioInfo::from_caps(caps.caps()).ok();
                     if let Some(info) = info.as_ref() {
-                        *lock_recover(&pool) = (0..BLOCKS_AHEAD)
+                        *pool.lock() = (0..BLOCKS_AHEAD)
                             .map(|_| {
                                 Vec::with_capacity(
                                     MEASUREMENT_COPY_FRAMES * info.channels() as usize,
@@ -111,7 +111,7 @@ impl VisualizerTap {
                 let Some(info) = info.as_ref() else {
                     return gst::PadProbeReturn::Ok;
                 };
-                let Some(mut samples) = pool.try_lock().ok().and_then(|mut pool| pool.pop()) else {
+                let Some(mut samples) = pool.try_lock().and_then(|mut pool| pool.pop()) else {
                     return gst::PadProbeReturn::Ok;
                 };
                 if samples.capacity() < MEASUREMENT_COPY_FRAMES * info.channels() as usize {
@@ -159,7 +159,7 @@ impl VisualizerTap {
                     let frame = match error {
                         TrySendError::Full(frame) | TrySendError::Disconnected(frame) => frame,
                     };
-                    lock_recover(&pool).push(frame.samples);
+                    pool.lock().push(frame.samples);
                 }
                 gst::PadProbeReturn::Ok
             },
@@ -284,7 +284,7 @@ fn run_visualizer_worker(
     shared: Arc<Mutex<SharedBackendState>>,
 ) {
     let meter_is_live = |slot, pipeline_id, run, output: &str| {
-        let shared = lock_recover(&shared);
+        let shared = shared.lock();
         shared.pipeline_is_current(slot, pipeline_id)
             && shared
                 .current
@@ -350,7 +350,7 @@ fn run_visualizer_worker(
                         frame.duration,
                     ));
                 }
-                let mut available = lock_recover(&pool);
+                let mut available = pool.lock();
                 if available.len() < BLOCKS_AHEAD {
                     available.push(frame.samples);
                 }
@@ -367,7 +367,7 @@ fn run_visualizer_worker(
                     fft.clear();
                     current_stream = Some(stream);
                 }
-                fft.set_size(lock_recover(&shared).settings.visualizer_fft_size as usize);
+                fft.set_size(shared.lock().settings.visualizer_fft_size as usize);
                 fft.push_samples(&frame.samples);
                 visualizer = Some(Playing::new(
                     (frame.slot, frame.pipeline_id, frame.run, frame.sample_rate),
@@ -437,7 +437,7 @@ pub(super) fn visualizer_pipeline_is_live(
     pipeline_id: PipelineId,
     run: RunId,
 ) -> bool {
-    let shared = lock_recover(shared);
+    let shared = shared.lock();
     shared.visualizer_enabled
         && shared.pipeline_is_current(slot, pipeline_id)
         && shared

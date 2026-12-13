@@ -1,7 +1,8 @@
 //! AutoEQ's recommended headphone profiles: the list, its search and a profile's filters.
 
+use parking_lot::Mutex;
 use serde::Serialize;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 const RESULTS: &str = "https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results";
@@ -85,7 +86,7 @@ async fn fetch(url: &str, private: bool) -> Result<String, String> {
 /// The list, read once per run from a week-old copy at most; AutoEQ's own copy otherwise,
 /// and the old one when AutoEQ cannot be reached or private mode is on.
 async fn list(private: bool) -> Result<Arc<Vec<Entry>>, String> {
-    if let Some(list) = LIST.lock().unwrap_or_else(|e| e.into_inner()).clone() {
+    if let Some(list) = LIST.lock().clone() {
         return Ok(list);
     }
     let file = crate::paths::project_cache_dir().map(|cache| cache.join(CACHE_FILE));
@@ -115,7 +116,7 @@ async fn list(private: bool) -> Result<Arc<Vec<Entry>>, String> {
     if list.is_empty() {
         return Err("AutoEQ's headphone list could not be read".into());
     }
-    *LIST.lock().unwrap_or_else(|e| e.into_inner()) = Some(list.clone());
+    *LIST.lock() = Some(list.clone());
     Ok(list)
 }
 

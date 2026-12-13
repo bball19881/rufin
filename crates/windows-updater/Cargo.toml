@@ -20,6 +20,7 @@ directories.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+parking_lot.workspace = true
 
 [target.'cfg(target_os = "windows")'.dependencies]
 reqwest = { workspace = true, features = ["blocking", "json"] }

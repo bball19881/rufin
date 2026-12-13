@@ -5,7 +5,7 @@
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, PoisonError};
+use std::sync::Arc;
 
 use sqlx::SqliteConnection;
 
@@ -2717,10 +2717,8 @@ fn masked(stamps: [u64; 5], depends: Depends) -> [u64; 5] {
 }
 
 impl Catalog {
-    pub(crate) fn views(&self) -> std::sync::MutexGuard<'_, Views> {
-        self.views_lock()
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+    pub(crate) fn views(&self) -> parking_lot::MutexGuard<'_, Views> {
+        self.views_lock().lock()
     }
 
     /// Totals without plays and borrowed pictures of the current facts, in music folder

@@ -3,8 +3,9 @@ use super::{
 };
 use localization::{msgid, tr};
 use metadata_lookup::{CacheMode, LookupCache};
+use parking_lot::Mutex;
 use sources::{SourceEntityKind, SourceMetadataError as Error};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
@@ -46,6 +47,7 @@ enum Items {
     Single {
         original: Arc<MetadataEditor>,
         working: Arc<MetadataEditor>,
+        uri: String,
     },
     Batch(Arc<MetadataBatch>),
 }
@@ -77,6 +79,12 @@ impl MetadataLookupReview {
             let mut draft = editor.draft.as_ref().clone();
             state.apply_values(&mut draft);
             state.begin_lookup();
+            let uri = editor
+                .session
+                .as_ref()
+                .ok_or(Error::Unavailable)?
+                .media_uri
+                .clone();
             let working = Arc::new(MetadataEditor {
                 draft: Arc::new(draft),
                 source: editor.source.clone(),
@@ -88,6 +96,7 @@ impl MetadataLookupReview {
                 Items::Single {
                     original: editor,
                     working,
+                    uri,
                 },
                 1,
             ))
@@ -123,10 +132,7 @@ impl MetadataLookupReview {
     }
 
     pub fn progress(&self) -> MetadataLookupProgress {
-        self.progress
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
+        self.progress.lock().clone()
     }
 
     pub async fn next_update(&self) -> Option<MetadataLookupProgress> {
@@ -156,7 +162,7 @@ impl MetadataLookupReview {
             return;
         }
         {
-            let mut progress = self.progress.lock().unwrap_or_else(|e| e.into_inner());
+            let mut progress = self.progress.lock();
             progress.completed = 0;
             progress.cached = 0;
             progress.restoring_cache = true;
@@ -185,7 +191,6 @@ impl MetadataLookupReview {
                 Err(error) => {
                     self.progress
                         .lock()
-                        .unwrap_or_else(|e| e.into_inner())
                         .failure = Some(error.to_string());
                     break;
                 }
@@ -204,7 +209,6 @@ impl MetadataLookupReview {
                 {
                     self.progress
                         .lock()
-                        .unwrap_or_else(|e| e.into_inner())
                         .failure = Some(Error::Unavailable.to_string());
                     self.cancelled.cancel();
                     break;
@@ -218,7 +222,7 @@ impl MetadataLookupReview {
                     Ok(Discovery::Missing)
                 };
                 {
-                    let mut progress = self.progress.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut progress = self.progress.lock();
                     progress.active_track = Some(index);
                     if matches!(outcome, Ok(Discovery::Cached)) {
                         progress.completed += 1;
@@ -234,7 +238,6 @@ impl MetadataLookupReview {
         }
         self.progress
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
             .restoring_cache = false;
         let _ = self.updates.0.try_send(());
         for index in pending {
@@ -251,7 +254,6 @@ impl MetadataLookupReview {
             {
                 self.progress
                     .lock()
-                    .unwrap_or_else(|e| e.into_inner())
                     .failure = Some(Error::Unavailable.to_string());
                 break;
             }
@@ -265,7 +267,7 @@ impl MetadataLookupReview {
                 _ = self.cancelled.cancelled() => break,
                 result = self.discover(index, String::new(), report, CacheMode::Use) => result,
             };
-            let mut progress = self.progress.lock().unwrap_or_else(|e| e.into_inner());
+            let mut progress = self.progress.lock();
             progress.completed += 1;
             match outcome {
                 Ok(Discovery::Cached) => progress.cached += 1,
@@ -279,7 +281,7 @@ impl MetadataLookupReview {
             let _ = self.updates.0.try_send(());
         }
         {
-            let mut progress = self.progress.lock().unwrap_or_else(|e| e.into_inner());
+            let mut progress = self.progress.lock();
             progress.finished = true;
             progress.active_track = None;
             progress.stage.clear();
@@ -422,7 +424,9 @@ impl MetadataLookupReview {
             let _run = self.run_lock.lock().await;
             match &self.items {
                 Items::Batch(batch) => batch.accept_lookup(fill_missing).await,
-                Items::Single { original, working } => {
+                Items::Single {
+                    original, working, ..
+                } => {
                     let mut state = working.state().clone();
                     if state.lookup_choice.is_some() {
                         state.apply_lookup_choice(&working.draft, fill_missing);
@@ -461,7 +465,7 @@ impl MetadataLookupReview {
             return;
         }
         {
-            let mut progress = self.progress.lock().unwrap_or_else(|e| e.into_inner());
+            let mut progress = self.progress.lock();
             if progress.finished {
                 return;
             }
@@ -614,7 +618,7 @@ impl MetadataLookupReview {
     fn uri(&self, index: u64) -> &str {
         match &self.items {
             Items::Batch(batch) => batch.uri(index as usize),
-            Items::Single { working, .. } => &working.session.as_ref().unwrap().media_uri,
+            Items::Single { uri, .. } => uri,
         }
     }
 

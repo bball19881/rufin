@@ -6,10 +6,11 @@
 
 mod install;
 
+use parking_lot::Mutex;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use crate::runtime::{ReleaseHistory, ReleaseNote, ReleaseUpdate};
@@ -103,9 +104,9 @@ impl ReleaseUpdateOwner {
     }
 
     pub fn initial_history(&self) -> ReleaseHistory {
-        let installed_version = mutex_lock(&self.effective_installed_version).clone();
+        let installed_version = self.effective_installed_version.lock().clone();
         release_history(
-            &mutex_lock(&self.cache),
+            &self.cache.lock(),
             self.installer.is_some(),
             self.automatic_updates_supported(),
             &installed_version,
@@ -119,11 +120,11 @@ impl ReleaseUpdateOwner {
     }
 
     fn publish_previous_update_result(&self) {
-        let Some(result) = mutex_lock(&self.previous_update_result).take() else {
+        let Some(result) = self.previous_update_result.lock().take() else {
             return;
         };
         let target_version = result.version().to_string();
-        let installed_version = mutex_lock(&self.effective_installed_version).clone();
+        let installed_version = self.effective_installed_version.lock().clone();
         if let Some(update) = previous_update_feedback(result, &installed_version) {
             mark_release_notification_seen_best_effort(&self.settings, &target_version);
             let _ = self.events.try_send(update);
@@ -148,7 +149,7 @@ impl ReleaseUpdateOwner {
             return;
         }
         {
-            let mut refresh = mutex_lock(&self.refresh);
+            let mut refresh = self.refresh.lock();
             if let Some(request) = refresh.as_mut() {
                 request.automatically_update |= automatically_update;
                 request.feedback.extend(feedback);
@@ -188,17 +189,17 @@ impl ReleaseUpdateOwner {
             };
             let success = fetched.is_some();
             let refreshed = {
-                let previous = mutex_lock(&cache).clone();
+                let previous = cache.lock().clone();
                 release_cache_after_check(previous, fetched)
             };
             if let Err(error) = write_release_cache(&cache_path, &refreshed) {
                 debug!(%error, path = %cache_path.display(), "could not cache release history");
             }
-            *mutex_lock(&cache) = refreshed.clone();
+            *cache.lock() = refreshed.clone();
 
             let current_settings = settings.load();
-            let installed_version = mutex_lock(&effective_installed_version).clone();
-            let request = mutex_lock(&refresh).take().expect("active release check");
+            let installed_version = effective_installed_version.lock().clone();
+            let request = refresh.lock().take().expect("active release check");
             let automatic_update = request
                 .automatically_update
                 .then(|| {
@@ -267,9 +268,9 @@ impl ReleaseUpdateOwner {
             let _ = self.events.try_send(update);
             return;
         }
-        let installed_version = mutex_lock(&self.effective_installed_version).clone();
+        let installed_version = self.effective_installed_version.lock().clone();
         let available = release_update_available(
-            &mutex_lock(&self.cache),
+            &self.cache.lock(),
             self.installer.is_some(),
             &installed_version,
         ) == Some(version.as_str());
@@ -330,7 +331,7 @@ fn run_update(
             .and_then(|result| result);
         let update = match result {
             Ok(InstallOutcome::Updated { restart_required }) => {
-                *mutex_lock(&effective_installed_version) = version.clone();
+                *effective_installed_version.lock() = version.clone();
                 ReleaseUpdate::Updated {
                     version,
                     restart_required,
@@ -345,12 +346,6 @@ fn run_update(
             update_in_flight.store(false, Ordering::Release);
         }
     });
-}
-
-fn mutex_lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 fn previous_update_feedback(

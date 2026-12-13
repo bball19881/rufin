@@ -1,9 +1,10 @@
 //! Document providers keep their own opaque identifiers and file handles.
 
+use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
-use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::sync::{Arc, OnceLock, Weak};
 
 use serde::{Deserialize, Serialize};
 
@@ -680,14 +681,14 @@ impl DocumentAccess {
             self.resolve(document)?.uri
         };
         {
-            let mut opened = self.opened.lock().unwrap_or_else(|p| p.into_inner());
+            let mut opened = self.opened.lock();
             opened.retain(|_, lease| lease.strong_count() > 0);
             if let Some(lease) = opened.get(&uri).and_then(Weak::upgrade) {
                 return Ok(lease);
             }
         }
         let lease = Arc::new(DocumentLease::open(&uri)?);
-        let mut opened = self.opened.lock().unwrap_or_else(|p| p.into_inner());
+        let mut opened = self.opened.lock();
         if let Some(lease) = opened.get(&uri).and_then(Weak::upgrade) {
             return Ok(lease);
         }

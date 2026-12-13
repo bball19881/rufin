@@ -342,20 +342,20 @@ impl SubsonicSource {
                 let body: Value = self
                     .get_json("getArtist", &[("id", raw_item_id(id).to_string())])
                     .await?;
-                json::items(&body["artist"]["album"])
-                    .iter()
-                    .filter(|album| json::id(&album["id"]).is_some())
-                    .cloned()
-                    .collect()
+                json::items(&body["artist"]["album"]).to_vec()
             }
         };
         for mut album in albums {
-            let album_id = json::id(&album["id"]).expect("album identity");
+            let Some(album_id) = json::id(&album["id"]) else {
+                continue;
+            };
             let mut body = self
                 .get_json("getAlbum", &[("id", album_id.clone())])
                 .await?;
-            if let Value::Object(detail) = body["album"].take() {
-                album.as_object_mut().expect("album summary").extend(detail);
+            if let (Value::Object(summary), Value::Object(detail)) =
+                (&mut album, body["album"].take())
+            {
+                summary.extend(detail);
             }
             let metadata = self
                 .read_albums(source_id, std::slice::from_ref(&album))

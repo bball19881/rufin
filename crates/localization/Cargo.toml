@@ -19,3 +19,4 @@ gettext-rs.workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]
 spiritless_po.workspace = true
+parking_lot.workspace = true

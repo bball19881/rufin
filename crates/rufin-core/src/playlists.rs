@@ -801,8 +801,9 @@ async fn generate_artwork(
     if images.is_empty() {
         return Ok(None);
     }
-    if images.len() == 1 {
-        let bytes = images.pop().unwrap();
+    if images.len() == 1
+        && let Some(bytes) = images.pop()
+    {
         return Ok(Some(Arc::new(sources::ImageBytes {
             content_type: artwork::image_mime(&bytes).map(str::to_owned),
             bytes,

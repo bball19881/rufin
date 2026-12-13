@@ -12,12 +12,13 @@ use crate::{
 };
 use async_channel::Receiver;
 use gio::prelude::*;
+use parking_lot::Mutex;
 use secrets::SecretStore;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     fs,
-    sync::{Arc, Mutex},
+    sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -144,7 +145,7 @@ impl BackupOwner {
                 if let Some(error) = &error {
                     tracing::warn!(%error, "scheduled backup failed");
                 }
-                *status.lock().unwrap_or_else(|p| p.into_inner()) = error;
+                *status.lock() = error;
             }
         });
     }
@@ -597,10 +598,7 @@ impl BackupOwner {
     }
 
     pub fn schedule_error(&self) -> Option<String> {
-        self.schedule_error
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clone()
+        self.schedule_error.lock().clone()
     }
 
     /// Encrypts scheduled backups with `passphrase`, which is saved for them, or stops
@@ -1105,7 +1103,6 @@ mod tests {
                 self.writing.send(()).unwrap();
                 self.resume
                     .lock()
-                    .unwrap()
                     .recv_timeout(Duration::from_secs(5))
                     .unwrap();
                 self.inner.save_secret(key, value)

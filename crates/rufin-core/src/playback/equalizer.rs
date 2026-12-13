@@ -729,7 +729,7 @@ impl EqSubscription {
     }
     pub fn set_measurement(&self, meter: bool, spectrum: bool) {
         if let Some(owner) = self.owner.upgrade() {
-            let mut state = owner.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+            let mut state = owner.equalizer.lock();
             if let Some(o) = state.observers.iter_mut().find(|o| o.id == self.id) {
                 o.meter = meter;
                 o.spectrum = spectrum;
@@ -741,7 +741,7 @@ impl EqSubscription {
 impl Drop for EqSubscription {
     fn drop(&mut self) {
         if let Some(owner) = self.owner.upgrade() {
-            let mut state = owner.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+            let mut state = owner.equalizer.lock();
             state.observers.retain(|o| o.id != self.id);
             state.refresh_measurement();
         }
@@ -752,8 +752,8 @@ impl Drop for EqSubscription {
 impl PlaybackOwner {
     /// `name` is the route's device name, which AutoEQ offers are matched on.
     pub fn observe_local_output(&self, route: Option<String>, name: Option<String>) {
-        let selection = self.output.lock().unwrap_or_else(|e| e.into_inner());
-        let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+        let selection = self.output.lock();
+        let mut state = self.equalizer.lock();
         state.observed_name = name;
         if state.observed_route == route {
             return;
@@ -771,13 +771,10 @@ impl PlaybackOwner {
         self.look_up_autoeq_offer();
     }
     pub fn equalizer_view(&self, output: String) -> EqView {
-        self.equalizer
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .view(&output, &self.settings)
+        self.equalizer.lock().view(&output, &self.settings)
     }
     pub fn subscribe_equalizer(self: Arc<Self>, output: String) -> Arc<EqSubscription> {
-        let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.equalizer.lock();
         let view = state.view(&output, &self.settings);
         let (sender, receiver) = watch::channel(view);
         let id = state.next_observer;
@@ -810,7 +807,7 @@ impl PlaybackOwner {
         )
     }
     pub fn equalizer_presets(&self) -> Vec<EqPresetSummary> {
-        let state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+        let state = self.equalizer.lock();
         BUILTINS
             .iter()
             .map(|(id, name, _)| EqPresetSummary {
@@ -826,7 +823,7 @@ impl PlaybackOwner {
             .collect()
     }
     pub fn preview_equalizer(&self, output: String, edit: EqEdit) -> Result<(), PlaybackError> {
-        let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.equalizer.lock();
         let output = state.resolve(&output);
         if !output_available(&output) {
             return Err(error("Equalizer is controlled by the receiver"));
@@ -966,7 +963,7 @@ impl PlaybackOwner {
     }
     pub async fn commit_equalizer(&self, output: String) -> Result<(), PlaybackError> {
         let receiver = {
-            let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+            let mut state = self.equalizer.lock();
             let _ = state.resolve(&output);
             self.queue_equalizer_write(&mut state)?
         };
@@ -981,7 +978,7 @@ impl PlaybackOwner {
         preset: Option<String>,
     ) -> Result<(), PlaybackError> {
         let done = {
-            let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+            let mut state = self.equalizer.lock();
             let output = state.resolve(&output);
             if let Some(id) = &preset
                 && state.preferences.preset(id).is_none()
@@ -1002,7 +999,7 @@ impl PlaybackOwner {
     ) -> Result<String, PlaybackError> {
         let name = name.map(|name| checked_name(&name)).transpose()?;
         let (id, done) = {
-            let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+            let mut state = self.equalizer.lock();
             let output = state.resolve(&output);
             let active = state.current_output.clone();
             let previous_processing = state.preferences.config(&active);
@@ -1055,7 +1052,7 @@ impl PlaybackOwner {
     ) -> Result<String, PlaybackError> {
         let name = checked_name(&name)?;
         let (id, done) = {
-            let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+            let mut state = self.equalizer.lock();
             let output = state.resolve(&output);
             let (_, profile) = state
                 .preset_profile(&output, &id)
@@ -1081,7 +1078,7 @@ impl PlaybackOwner {
     ) -> Result<(), PlaybackError> {
         let name = checked_name(&name)?;
         let done = {
-            let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+            let mut state = self.equalizer.lock();
             state
                 .preferences
                 .presets
@@ -1096,7 +1093,7 @@ impl PlaybackOwner {
     }
     pub async fn delete_equalizer_preset(&self, id: String) -> Result<(), PlaybackError> {
         let done = {
-            let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+            let mut state = self.equalizer.lock();
             let preset = state
                 .preferences
                 .presets
@@ -1129,7 +1126,7 @@ impl PlaybackOwner {
         assigned: bool,
     ) -> Result<(), PlaybackError> {
         let done = {
-            let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+            let mut state = self.equalizer.lock();
             let output = state.resolve(&output);
             if assigned {
                 let entry = state.preferences.default_output.clone();
@@ -1148,7 +1145,7 @@ impl PlaybackOwner {
         await_write(done).await
     }
     pub fn apply_equalizer(&self, output: String) -> Result<(), PlaybackError> {
-        let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.equalizer.lock();
         let output = state.resolve(&output);
         if let Some(f) = state.facts.get_mut(&output) {
             f.error = None;
@@ -1190,7 +1187,7 @@ impl PlaybackOwner {
     }
     pub async fn dismiss_autoeq(&self, output: String) -> Result<(), PlaybackError> {
         let done = {
-            let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+            let mut state = self.equalizer.lock();
             let output = state.resolve(&output);
             state.preferences.autoeq_dismissed.insert(output);
             state.publish(&self.settings);
@@ -1207,7 +1204,7 @@ impl PlaybackOwner {
     ) -> Result<String, PlaybackError> {
         let view = self.equalizer_view(output);
         let (name, profile) = {
-            let state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+            let state = self.equalizer.lock();
             state
                 .preset_profile(&view.output, &id)
                 .ok_or_else(|| error("Choose a preset"))?
@@ -1236,7 +1233,7 @@ impl PlaybackOwner {
     ) -> Result<String, PlaybackError> {
         profile.validate().map_err(error)?;
         let (id, done) = {
-            let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+            let mut state = self.equalizer.lock();
             let output = state.resolve(&output);
             let id = identity();
             state.preferences.presets.push(SavedPreset {
@@ -1278,7 +1275,7 @@ impl PlaybackOwner {
     ) -> Result<(), PlaybackError> {
         preferences.validate().map_err(error)?;
         let done = {
-            let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+            let mut state = self.equalizer.lock();
             state.preferences = preferences;
             let output = state.current_output.clone();
             state.submit(&output, false);
@@ -1292,7 +1289,7 @@ impl PlaybackOwner {
         output: &PlaybackOutput,
     ) -> watch::Receiver<ProcessingRequest> {
         let device = self.settings.load().ui.playback.audio_output.clone();
-        let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.equalizer.lock();
         state.local_device = device;
         let id = output_id(output, state.device());
         let (tx, rx) = watch::channel(state.request(&id));
@@ -1301,8 +1298,8 @@ impl PlaybackOwner {
         rx
     }
     pub(super) fn equalizer_output_changed(&self, local: Option<&str>) {
-        let selection = self.output.lock().unwrap_or_else(|e| e.into_inner());
-        let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+        let selection = self.output.lock();
+        let mut state = self.equalizer.lock();
         let changed_device = state.local_device.as_deref() != local;
         state.local_device = local.map(str::to_string);
         let id = output_id(&selection, state.device());
@@ -1318,7 +1315,7 @@ impl PlaybackOwner {
     }
     pub(super) fn default_output_changed(&self, device: Option<String>) {
         {
-            let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+            let mut state = self.equalizer.lock();
             state.default_device = device.clone();
             // The equalizer the default output had before it followed its device goes to the
             // device it plays to now.
@@ -1336,7 +1333,7 @@ impl PlaybackOwner {
     /// output names a device.
     fn look_up_autoeq_offer(&self) {
         let (output, device) = {
-            let state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+            let state = self.equalizer.lock();
             let output = state.current_output.clone();
             if state.observers.is_empty()
                 || !state.offers_autoeq(&output)
@@ -1376,7 +1373,7 @@ impl PlaybackOwner {
                 }
             };
             let Some(owner) = owner.upgrade() else { return };
-            let mut state = owner.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+            let mut state = owner.equalizer.lock();
             if state.current_output == output {
                 state.autoeq_offer = Some((output, known.then_some(name)));
                 state.publish(&owner.settings);
@@ -1390,7 +1387,7 @@ impl PlaybackOwner {
         sample_rate: Option<u32>,
         preamp_db: f64,
     ) {
-        let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.equalizer.lock();
         let matches_request = state
             .processing
             .get(&backend_key(&output))
@@ -1405,12 +1402,12 @@ impl PlaybackOwner {
         state.publish(&self.settings);
     }
     pub(super) fn equalizer_failed(&self, output: String, message: String) {
-        let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.equalizer.lock();
         state.facts.entry(output).or_default().error = Some(message);
         state.publish(&self.settings);
     }
     pub(super) fn equalizer_meter(&self, output: String, peak_db: Vec<f64>, spectrum_db: Vec<f64>) {
-        let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.equalizer.lock();
         let facts = state.facts.entry(output).or_default();
         if !peak_db.is_empty() {
             facts.peak_db = peak_db;
@@ -1421,7 +1418,7 @@ impl PlaybackOwner {
         state.publish(&self.settings);
     }
     pub(super) fn equalizer_write_finished(&self, result: &Result<(), String>) {
-        let mut state = self.equalizer.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = self.equalizer.lock();
         state.write_error = result.as_ref().err().cloned();
         state.publish(&self.settings);
     }

@@ -5,9 +5,10 @@
 //! outline, a fingerprint to look up). The audio is a copy on this device when there is one,
 //! else the source's stream.
 
+use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Weak};
 
 use audio_processing::{
     ANALYSIS_PASS, AudioAnalysis, ContentFailure, DecodeError, FINGERPRINT_VERSION, GatingBlocks,
@@ -140,7 +141,7 @@ impl Default for Analysis {
 
 impl Analysis {
     fn gate(&self, hash: [u8; 32]) -> Arc<tokio::sync::Mutex<()>> {
-        let mut gates = self.gates.lock().unwrap_or_else(|p| p.into_inner());
+        let mut gates = self.gates.lock();
         gates.retain(|_, gate| Arc::strong_count(gate) > 1);
         Arc::clone(gates.entry(hash).or_default())
     }
@@ -221,7 +222,7 @@ impl SourceOwner {
     /// The playing track and the ones after it: each is analysed while analysis is on.
     pub(crate) fn analyze_near(&self, tracks: Vec<TrackKey>) {
         let analysis = &self.shared.analysis;
-        *analysis.near.lock().unwrap_or_else(|p| p.into_inner()) = tracks;
+        *analysis.near.lock() = tracks;
         self.analyze_near_again();
     }
 
@@ -231,9 +232,7 @@ impl SourceOwner {
         if !near_wanted(&self.shared.settings.load().ui) {
             return;
         }
-        let near = (self.shared.analysis.near.lock())
-            .unwrap_or_else(|p| p.into_inner())
-            .clone();
+        let near = (self.shared.analysis.near.lock()).clone();
         for track in near {
             let owner = self.clone();
             self.shared.runtime.spawn(async move {
@@ -254,7 +253,7 @@ impl SourceOwner {
         let cancelled = Arc::new(AtomicBool::new(false));
         let analysis = &self.shared.analysis;
         {
-            let mut active = analysis.library.lock().unwrap_or_else(|p| p.into_inner());
+            let mut active = analysis.library.lock();
             if active
                 .as_ref()
                 .is_some_and(|current| current.source_key == source_key)
@@ -280,7 +279,7 @@ impl SourceOwner {
             owner.finish_library_analysis(&task_cancelled);
         });
         let abort = task.abort_handle();
-        let mut active = analysis.library.lock().unwrap_or_else(|p| p.into_inner());
+        let mut active = analysis.library.lock();
         if let Some(current) = active
             .as_mut()
             .filter(|current| Arc::ptr_eq(&current.cancelled, &cancelled))
@@ -304,7 +303,7 @@ impl SourceOwner {
             return;
         };
         let analysis = &self.shared.analysis;
-        let mut active = analysis.library.lock().unwrap_or_else(|p| p.into_inner());
+        let mut active = analysis.library.lock();
         if let Some(current) = active
             .as_mut()
             .filter(|current| current.source_key == selected.source_key)
@@ -318,17 +317,14 @@ impl SourceOwner {
 
     pub(crate) fn cancel_library_analysis(&self) {
         let analysis = &self.shared.analysis;
-        if let Some(active) = (analysis.library.lock())
-            .unwrap_or_else(|p| p.into_inner())
-            .take()
-        {
+        if let Some(active) = (analysis.library.lock()).take() {
             active.cancel();
         }
     }
 
     fn finish_library_analysis(&self, cancelled: &Arc<AtomicBool>) {
         let analysis = &self.shared.analysis;
-        let mut active = analysis.library.lock().unwrap_or_else(|p| p.into_inner());
+        let mut active = analysis.library.lock();
         let completed = active
             .as_ref()
             .is_some_and(|current| Arc::ptr_eq(&current.cancelled, cancelled))

@@ -1,8 +1,9 @@
 //! Owners that follow the change feed, and the features that run only while they are wanted.
 
+use parking_lot::Mutex;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use library::{Catalog, Change, Scope};
@@ -126,7 +127,7 @@ impl Runner {
         restart: impl Fn(&dyn Feature) -> bool,
     ) {
         let settings = self.settings.load();
-        let mut running = self.running.lock().unwrap_or_else(|p| p.into_inner());
+        let mut running = self.running.lock();
         for (feature, task) in running.iter_mut() {
             if !concerned(feature.as_ref()) {
                 continue;

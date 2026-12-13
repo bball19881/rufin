@@ -45,7 +45,8 @@ pub fn seek_preview_matches_position(target_millis: u64, position_millis: u64) -
 }
 
 use crate::string_error;
-use std::sync::{Arc, Mutex};
+use parking_lot::Mutex;
+use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::features::follow;
@@ -206,7 +207,7 @@ fn enqueue_queue_save(
     sender: &async_channel::Sender<PlaybackStoreWork>,
     update: QueueUpdate,
 ) {
-    let mut pending = pending.lock().unwrap_or_else(|p| p.into_inner());
+    let mut pending = pending.lock();
     if let Some(current) = pending.as_mut() {
         current.coalesce(update);
     } else {
@@ -220,7 +221,7 @@ async fn save_pending_queue(
     pending: &Mutex<Option<QueueUpdate>>,
     failed: &mut Option<QueueUpdate>,
 ) -> library::LibraryResult<()> {
-    let pending = pending.lock().unwrap_or_else(|p| p.into_inner()).take();
+    let pending = pending.lock().take();
     let update = match (failed.take(), pending) {
         (Some(mut older), Some(newer)) => {
             older.coalesce(newer);
@@ -542,7 +543,7 @@ impl PlaybackOwner {
     /// loaded, so the first rows come first. The backend starts then, or for the first play.
     pub(crate) fn start(self: &Arc<Self>) {
         let (playback, receiver) = actor::channel();
-        *self.active.lock().unwrap_or_else(|p| p.into_inner()) = Some(playback.clone());
+        *self.active.lock() = Some(playback.clone());
         let owner = Arc::downgrade(self);
         let catalog = Arc::clone(&self.catalog);
         self.runtime.spawn(async move {
@@ -594,7 +595,7 @@ impl PlaybackOwner {
     }
 
     fn take_active(&self) -> Option<Playback> {
-        let active = self.active.lock().unwrap_or_else(|p| p.into_inner()).take();
+        let active = self.active.lock().take();
         self.source.cancel_library_analysis();
         self.publish_current_media(None);
         self.updates.clear();
@@ -1178,10 +1179,7 @@ impl PlaybackOwner {
     }
 
     fn active(&self) -> Option<Playback> {
-        self.active
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clone()
+        self.active.lock().clone()
     }
 
     /// The songs the playing radio station announced since it was tuned in, newest first.
@@ -1204,14 +1202,7 @@ impl PlaybackOwner {
         let Some(binding) = library::station_song_cover(&song.0, &song.1) else {
             return;
         };
-        if self
-            .sought_cover
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .replace(song.clone())
-            .as_ref()
-            == Some(&song)
-        {
+        if self.sought_cover.lock().replace(song.clone()).as_ref() == Some(&song) {
             return;
         }
         let artwork = self.source.artwork().clone();
@@ -1237,10 +1228,7 @@ impl PlaybackOwner {
                 let stream = library::station_stream(&media.id.media_uri)?;
                 Some((media.id.run?, sources::listen_moe_feed(&stream)?))
             });
-        let mut followed = self
-            .station_feed
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut followed = self.station_feed.lock();
         if followed.as_ref().map(|(run, _)| *run) == wanted.map(|(run, _)| run) {
             return;
         }
@@ -1311,11 +1299,7 @@ impl PlaybackOwner {
                 ))),
             };
         }
-        if self
-            .rufin
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .is_some()
+        if self.rufin.lock().is_some()
             && let Some(projection) = self.current_projection()
         {
             self.send_cast_auto_dj(enabled.unwrap_or(!projection.view.controls.auto_dj_enabled));
@@ -1399,15 +1383,10 @@ impl PlaybackOwner {
         selected: playback::PlaybackOutput,
         cancelled: Arc<std::sync::atomic::AtomicBool>,
     ) -> Result<(), String> {
-        if *self.output.lock().unwrap_or_else(|p| p.into_inner()) == selected {
+        if *self.output.lock() == selected {
             return Ok(());
         }
-        if self
-            .rufin
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .is_some()
-        {
+        if self.rufin.lock().is_some() {
             self.leave_rufin(cancelled.clone())?;
             if selected.is_local() {
                 self.equalizer_output_changed(
@@ -1419,12 +1398,7 @@ impl PlaybackOwner {
         if matches!(&selected, playback::PlaybackOutput::Remote(output) if output.protocol == playback::RemoteOutputProtocol::RufinConnect)
         {
             // The Plex player's queue comes back here first, and goes on from here.
-            if self
-                .plex
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-                .is_some()
-            {
+            if self.plex.lock().is_some() {
                 self.leave_plex(cancelled.clone())?;
             }
             self.select_rufin(selected, cancelled)?;
@@ -1437,12 +1411,7 @@ impl PlaybackOwner {
             self.equalizer_output_changed(self.settings.load().ui.playback.audio_output.as_deref());
             return Ok(());
         }
-        if self
-            .plex
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .is_some()
-        {
+        if self.plex.lock().is_some() {
             self.leave_plex(cancelled)?;
             if selected.is_local() {
                 self.equalizer_output_changed(
@@ -1458,7 +1427,7 @@ impl PlaybackOwner {
         active
             .replace_backend(selected.clone(), backend)
             .map_err(string_error)?;
-        *self.output.lock().unwrap_or_else(|p| p.into_inner()) = selected;
+        *self.output.lock() = selected;
         self.equalizer_output_changed(self.settings.load().ui.playback.audio_output.as_deref());
         Ok(())
     }
@@ -1786,10 +1755,7 @@ impl PlaybackOwner {
         self.cast.available_networks().unwrap_or_default()
     }
     pub fn playback_output(&self) -> playback::PlaybackOutput {
-        self.output
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clone()
+        self.output.lock().clone()
     }
     pub fn discover_remote_outputs(&self) -> Result<Vec<playback::RemoteOutput>, String> {
         let mut outputs = self.cast.discover().unwrap_or_else(|error| {
@@ -1814,10 +1780,10 @@ impl PlaybackOwner {
         self.select_output(output, cancelled)
     }
     pub fn shutdown(&self) {
-        if let Some(receiver) = self.rufin.lock().unwrap_or_else(|p| p.into_inner()).take() {
+        if let Some(receiver) = self.rufin.lock().take() {
             receiver.cancel();
         }
-        if let Some(plex) = self.plex.lock().unwrap_or_else(|p| p.into_inner()).take() {
+        if let Some(plex) = self.plex.lock().take() {
             plex.cancel();
         }
         if let Some(active) = self.active() {

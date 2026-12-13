@@ -1,7 +1,8 @@
 use crate::http::{client, decode_json, wait_for_slot};
 use crate::{MetadataCandidate, MetadataMatchKind};
+use parking_lot::Mutex;
 use serde_json::Value;
-use std::{sync::Mutex, time::Duration};
+use std::time::Duration;
 
 const CLIENT_KEY: &str = "Bz6ACWI5Hm";
 

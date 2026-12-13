@@ -1,10 +1,11 @@
 //! Download queue ownership, command handling, and bounded transfer execution.
 
+use parking_lot::Mutex;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Weak};
 use std::task::Poll;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -1814,7 +1815,7 @@ impl Actor {
         {
             attachment_error = Some(error);
         }
-        (self.events.counts.lock().unwrap_or_else(|p| p.into_inner())).insert(group.clone(), None);
+        (self.events.counts.lock()).insert(group.clone(), None);
         let mut jobs = if let Some(jobs) = self.jobs.get(&group) {
             jobs.clone()
         } else {
@@ -2088,14 +2089,13 @@ impl Actor {
                 .download_files_page(Some(source_id.as_str()), &after, Some(&owner_key))
                 .await
             {
-                Ok(records) if records.is_empty() => break,
                 Ok(records) => records,
                 Err(error) => {
                     warn!(%error, %source_id, "could not read rule downloads");
                     return;
                 }
             };
-            let last = records.last().unwrap();
+            let Some(last) = records.last() else { break };
             after = last.media_uri.clone();
             for mut record in records {
                 if desired.contains(&record.media_uri) {
@@ -3096,14 +3096,13 @@ impl Actor {
                 .download_files_page(Some(source_id.as_str()), &after, Some(&owner_key))
                 .await
             {
-                Ok(records) if records.is_empty() => break,
                 Ok(records) => records,
                 Err(error) => {
                     warn!(%error, %source_id, "could not read download ownership");
                     return;
                 }
             };
-            let last = records.last().unwrap();
+            let Some(last) = records.last() else { break };
             after = last.media_uri.clone();
             for mut record in records {
                 if media_ids.is_some_and(|ids| !ids.contains(&record.media_uri)) {
@@ -3274,7 +3273,7 @@ impl Actor {
             .iter()
             .find(|queue| queue.source_id == group)
             .map(|queue| queue.downloaded_tracks);
-        let change = (self.events.counts.lock().unwrap_or_else(|p| p.into_inner())).remove(&group);
+        let change = (self.events.counts.lock()).remove(&group);
         let downloaded_tracks = match (previous, change) {
             (Some(previous), None) => previous,
             (Some(previous), Some(Some(change))) => previous.saturating_add_signed(change),
@@ -4321,7 +4320,7 @@ impl DownloadEvents {
         let before = before.map(|file| file.source_id.clone());
         // A record saved without a source keeps the one it had.
         let after = after.map(|file| file.source_id.clone().or(before.clone().flatten()));
-        let mut counts = self.counts.lock().unwrap_or_else(|p| p.into_inner());
+        let mut counts = self.counts.lock();
         for (source, change) in [(before, -1), (after, 1)] {
             if let Some(source) = source
                 && let Some(count) = counts.entry(source.map(SourceId::new)).or_insert(Some(0))

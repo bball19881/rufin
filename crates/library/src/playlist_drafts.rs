@@ -3,7 +3,7 @@
 //! editor saves it, and closing it lets the changes go.
 
 use std::collections::HashSet;
-use std::sync::{Arc, PoisonError};
+use std::sync::Arc;
 
 use crate::{Catalog, PlaylistEntryKey, PlaylistKey, PlaylistMove, moved_order};
 
@@ -100,9 +100,7 @@ impl Catalog {
             .collect()
     }
 
-    fn drafts(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<i64, Arc<[i64]>>> {
-        self.drafts_lock()
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+    fn drafts(&self) -> parking_lot::MutexGuard<'_, std::collections::HashMap<i64, Arc<[i64]>>> {
+        self.drafts_lock().lock()
     }
 }

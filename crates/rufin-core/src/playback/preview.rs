@@ -43,7 +43,7 @@ impl PlaybackOwner {
         if playing || self.holds_output.load(std::sync::atomic::Ordering::Acquire) {
             return;
         }
-        let mut preview = self.preview.lock().unwrap_or_else(|p| p.into_inner());
+        let mut preview = self.preview.lock();
         let previous = preview.stop();
         let generation = preview.generation;
         let stream = self.track_stream(track, None, false, StreamRequest::original(media_uri));
@@ -72,11 +72,7 @@ impl PlaybackOwner {
     }
 
     pub fn stop_preview(&self) {
-        let backend = self
-            .preview
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .stop();
+        let backend = self.preview.lock().stop();
         shut_down(backend);
     }
 }
@@ -123,7 +119,7 @@ impl PlaybackOwner {
         ]
         .into_iter()
         .try_for_each(|command| backend.send(command));
-        let mut preview = self.preview.lock().unwrap_or_else(|p| p.into_inner());
+        let mut preview = self.preview.lock();
         if started.is_err() || preview.generation != generation {
             drop(preview);
             shut_down(Some(backend));
@@ -138,7 +134,7 @@ impl PlaybackOwner {
 
     /// The preview ends with its track or a failure.
     fn preview_events(&self, generation: u64) {
-        let mut preview = self.preview.lock().unwrap_or_else(|p| p.into_inner());
+        let mut preview = self.preview.lock();
         if preview.generation != generation {
             return;
         }

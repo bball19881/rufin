@@ -1,4 +1,5 @@
-use std::sync::{Arc, Mutex, OnceLock};
+use parking_lot::Mutex;
+use std::sync::{Arc, OnceLock};
 
 use glib::{subclass::prelude::*, translate::*};
 use gstreamer::{self as gst, prelude::*, subclass::prelude::*};
@@ -23,9 +24,7 @@ pub struct AndroidBurstFormat {
 /// RufinService's list of what the route takes undecoded, each time the route changes.
 #[uniffi::export]
 pub fn set_burst_formats(formats: Vec<AndroidBurstFormat>) {
-    *BURSTS
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner()) = formats;
+    *BURSTS.lock() = formats;
 }
 
 /// Android's `AudioFormat` encodings.
@@ -141,7 +140,7 @@ mod imp {
         /// their codec so only a stream packed for it matches.
         fn caps(&self, filter: Option<&gst::Caps>) -> Option<gst::Caps> {
             let mut caps = self.obj().static_pad("sink")?.pad_template_caps();
-            for format in BURSTS.lock().unwrap_or_else(|p| p.into_inner()).iter() {
+            for format in BURSTS.lock().iter() {
                 let codec = match format.codec {
                     playback::ReceiverCodec::Ac3 => "ac3",
                     playback::ReceiverCodec::Eac3 => "eac3",
@@ -203,11 +202,11 @@ mod imp {
             let segment_frames = spec.segsize() as u32 / info.bpf();
             let segments = (frames as u32).div_ceil(segment_frames) as i32;
             spec.set_segtotal(spec.segtotal().max(segments));
-            *self.device.lock().unwrap() = Some(Arc::new(track));
+            *self.device.lock() = Some(Arc::new(track));
             Ok(())
         }
         fn unprepare(&self) -> Result<(), gst::LoggableError> {
-            let device = self.device.lock().unwrap().take();
+            let device = self.device.lock().take();
             if let Some(device) = device {
                 JavaVM::singleton()
                     .and_then(|vm| {
@@ -275,7 +274,7 @@ mod imp {
             &self,
             action: impl FnOnce(&mut Env<'_>, &Global<JObject<'static>>) -> jni::errors::Result<T>,
         ) -> jni::errors::Result<Option<T>> {
-            let device = self.device.lock().unwrap().clone();
+            let device = self.device.lock().clone();
             device
                 .map(|device| {
                     JavaVM::singleton()?.attach_current_thread(|env| action(env, &device))

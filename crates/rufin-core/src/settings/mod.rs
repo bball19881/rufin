@@ -56,10 +56,11 @@ pub use sidebar::{
     SidebarPin, SidebarRouteItem, SidebarRouteItemSettings, SidebarSettings,
 };
 
+use parking_lot::Mutex;
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock, mpsc};
+use std::sync::{Arc, OnceLock, mpsc};
 
 use crate::scrobbling::Settings as ScrobblingSettings;
 use app::Settings as UiSettings;
@@ -568,7 +569,7 @@ impl SettingsFile {
         } else {
             None
         };
-        let _writing = self.writing.lock().unwrap_or_else(|p| p.into_inner());
+        let _writing = self.writing.lock();
         let current = self.load();
         let mut next = StoredSettings::clone(&current);
         let output = operation(&mut next)?;
@@ -594,13 +595,13 @@ impl SettingsFile {
         &self,
         operation: impl FnOnce(&mut StoredSettings) -> Result<T, String>,
     ) -> Result<T, String> {
-        let _writing = self.writing.lock().unwrap_or_else(|p| p.into_inner());
+        let _writing = self.writing.lock();
         let current = self.load();
         let mut next = StoredSettings::clone(&current);
         let output = operation(&mut next)?;
         next.prepare()?;
         {
-            let mut saved = self.persistence.lock().unwrap_or_else(|p| p.into_inner());
+            let mut saved = self.persistence.lock();
             if next != *saved {
                 self.persist(&saved, &next)?;
                 *saved = next.clone();
@@ -613,7 +614,7 @@ impl SettingsFile {
     }
 
     pub(crate) fn flush(&self) -> Result<(), String> {
-        let mut saved = self.persistence.lock().unwrap_or_else(|p| p.into_inner());
+        let mut saved = self.persistence.lock();
         let result = (|| {
             let next = self.load();
             if *next != *saved {
@@ -1166,9 +1167,7 @@ fn settings_key(secrets: &dyn SecretStore, create: bool) -> Result<Vec<AgeKey>, 
         _ => {}
     }
     static CREATION: Mutex<()> = Mutex::new(());
-    let _creation = CREATION
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _creation = CREATION.lock();
     let mut keys = load_settings_key(secrets)?.unwrap_or_default();
     if !keys.first().is_some_and(AgeKey::is_post_quantum) {
         keys.insert(0, AgeKey::generate());

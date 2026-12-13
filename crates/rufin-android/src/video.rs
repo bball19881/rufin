@@ -1,7 +1,8 @@
 //! The picture of what plays: each player's GL sink, and the one that draws into the
 //! surface Kotlin holds.
 
-use std::sync::{Arc, Mutex, OnceLock};
+use parking_lot::Mutex;
+use std::sync::{Arc, OnceLock};
 
 use gstreamer::{self as gst, prelude::*};
 use gstreamer_gl::prelude::*;
@@ -77,7 +78,7 @@ impl playback_gstreamer::PictureHost for Pictures {
     }
 
     fn show(&self, sink: Option<&gst::Element>) {
-        let mut state = self.0.lock().unwrap_or_else(|state| state.into_inner());
+        let mut state = self.0.lock();
         state.shown = sink.cloned();
         Self::hand_over(&mut state);
     }
@@ -107,7 +108,7 @@ fn set_picture_surface<'local>(
         ANativeWindow_fromSurface(env.get_raw().cast(), surface.as_raw().cast()) as usize
     };
     let pictures = host();
-    let mut state = pictures.0.lock().unwrap_or_else(|state| state.into_inner());
+    let mut state = pictures.0.lock();
     let previous = std::mem::replace(&mut state.window, 0);
     Pictures::hand_over(&mut state);
     if previous != 0 {
@@ -134,12 +135,7 @@ fn redraw_picture<'local>(
     _env: &mut Env<'local>,
     _this: JObject<'local>,
 ) -> jni::errors::Result<()> {
-    let drawing = host()
-        .0
-        .lock()
-        .unwrap_or_else(|state| state.into_inner())
-        .drawing
-        .clone();
+    let drawing = host().0.lock().drawing.clone();
     // A playing video draws its next frame at the surface's size by itself. Drawing here
     // holds the main thread, where its decoder hears of each frame it gave out.
     if let Some(overlay) = drawing

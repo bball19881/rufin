@@ -115,7 +115,7 @@ const ROUTES: usize = 8;
 
 /// The routes this device knows to others, newest first. Iroh looks devices up here.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Routes(Arc<std::sync::Mutex<HashMap<EndpointId, Vec<TransportAddr>>>>);
+pub(crate) struct Routes(Arc<parking_lot::Mutex<HashMap<EndpointId, Vec<TransportAddr>>>>);
 
 /// A device's routes as saved, newest first. An `EndpointAddr` keeps its routes sorted, so
 /// the saved list keeps the order that decides which fall off.
@@ -137,13 +137,7 @@ impl Routes {
     /// True when the routes kept changed.
     pub(crate) fn hear(&self, address: EndpointAddr) -> bool {
         let address = canonical_address(address);
-        let known = self
-            .0
-            .lock()
-            .unwrap()
-            .get(&address.id)
-            .cloned()
-            .unwrap_or_default();
+        let known = self.0.lock().get(&address.id).cloned().unwrap_or_default();
         let new = address
             .addrs
             .into_iter()
@@ -153,7 +147,7 @@ impl Routes {
     }
 
     fn put(&self, peer: EndpointId, mut taken: Vec<TransportAddr>) -> bool {
-        let mut routes = self.0.lock().unwrap();
+        let mut routes = self.0.lock();
         let kept = routes.entry(peer).or_default();
         let before = kept.iter().cloned().collect::<BTreeSet<_>>();
         kept.retain(|route| !taken.contains(route));
@@ -172,7 +166,7 @@ impl Routes {
 
     /// The routes to a device as saved, newest first.
     fn saved(&self, peer: EndpointId) -> Result<Option<String>> {
-        let routes = self.0.lock().unwrap();
+        let routes = self.0.lock();
         let Some(addrs) = routes.get(&peer).filter(|addrs| !addrs.is_empty()) else {
             return Ok(None);
         };
@@ -185,7 +179,7 @@ impl Routes {
     /// The routes to a device. An in-flight lookup can predate a newly learned route, so
     /// connections name them directly.
     pub(crate) fn get(&self, peer: EndpointId) -> EndpointAddr {
-        let routes = self.0.lock().unwrap();
+        let routes = self.0.lock();
         EndpointAddr::from_parts(peer, routes.get(&peer).into_iter().flatten().cloned())
     }
 }
@@ -286,7 +280,7 @@ pub struct ConnectNetwork {
     pub(crate) name: RwLock<String>,
     pub(crate) profile: RwLock<Option<Arc<Profile>>>,
     // Device id and whether it is trusted, from Connect's device records.
-    devices: std::sync::RwLock<HashMap<String, (bool, i64)>>,
+    devices: parking_lot::RwLock<HashMap<String, (bool, i64)>>,
     pub(crate) approvals: Mutex<HashMap<String, watch::Sender<Option<bool>>>>,
     pub(crate) events: mpsc::Sender<NetworkEvent>,
     routes: Routes,
@@ -296,10 +290,10 @@ pub struct ConnectNetwork {
     router: Mutex<Option<Router>>,
     pub(crate) pairing_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
     // The devices already reported as incompatible.
-    incompatible: std::sync::Mutex<BTreeSet<EndpointId>>,
+    incompatible: parking_lot::Mutex<BTreeSet<EndpointId>>,
     // The devices whose last media request found no path that may carry media, and when one
     // of their requests waits for a path again.
-    media_refused: std::sync::Mutex<HashMap<EndpointId, Instant>>,
+    media_refused: parking_lot::Mutex<HashMap<EndpointId, Instant>>,
 }
 
 impl ConnectNetwork {
@@ -340,7 +334,7 @@ impl ConnectNetwork {
             endpoint,
             name: RwLock::new(config.name),
             profile: RwLock::new(None),
-            devices: std::sync::RwLock::new(HashMap::new()),
+            devices: parking_lot::RwLock::new(HashMap::new()),
             approvals: Mutex::new(HashMap::new()),
             events,
             routes,
@@ -475,11 +469,11 @@ impl ConnectNetwork {
     /// The profile's devices, whether each is trusted and when it was last paired, from
     /// Connect's device records.
     pub fn set_devices(&self, devices: HashMap<String, (bool, i64)>) {
-        *self.devices.write().unwrap() = devices;
+        *self.devices.write() = devices;
     }
 
     fn device(&self, peer: EndpointId) -> Option<(bool, i64)> {
-        self.devices.read().unwrap().get(&peer.to_string()).copied()
+        self.devices.read().get(&peer.to_string()).copied()
     }
 
     fn trusted(&self, peer: EndpointId) -> Option<bool> {
@@ -490,7 +484,6 @@ impl ConnectNetwork {
         let identity = self.identity();
         self.devices
             .read()
-            .unwrap()
             .iter()
             .filter(|(peer, (trusted, _))| *trusted && **peer != identity)
             .map(|(peer, _)| peer.clone())
@@ -532,7 +525,7 @@ impl ConnectNetwork {
     /// this one once for each such device, the other when it connects to this one in turn.
     async fn incompatible(&self, peer: EndpointId) -> String {
         let notice = localization::tr(INCOMPATIBLE);
-        if self.incompatible.lock().unwrap().insert(peer) {
+        if self.incompatible.lock().insert(peer) {
             let _ = self.events.send(NetworkEvent::Error(notice.clone())).await;
         }
         notice
@@ -756,7 +749,7 @@ impl ConnectNetwork {
 
     /// How long a media response to `peer` waits for a path that may carry it.
     fn media_wait(&self, peer: EndpointId) -> Duration {
-        let mut refused = self.media_refused.lock().unwrap_or_else(|p| p.into_inner());
+        let mut refused = self.media_refused.lock();
         let now = Instant::now();
         match refused.get_mut(&peer) {
             Some(retry) if *retry > now => Duration::ZERO,
@@ -769,7 +762,7 @@ impl ConnectNetwork {
     }
 
     fn media_answered(&self, peer: EndpointId, carried: bool) {
-        let mut refused = self.media_refused.lock().unwrap_or_else(|p| p.into_inner());
+        let mut refused = self.media_refused.lock();
         if carried {
             refused.remove(&peer);
         } else {

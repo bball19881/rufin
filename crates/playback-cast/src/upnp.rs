@@ -1545,10 +1545,11 @@ fn xml_escape(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use parking_lot::Mutex;
     use std::fs::File;
     use std::io::Write;
     use std::sync::atomic::AtomicBool;
-    use std::sync::{Arc, Mutex, mpsc};
+    use std::sync::{Arc, mpsc};
 
     use url::Url;
     use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -1605,7 +1606,7 @@ mod tests {
                 let body = String::from_utf8(request.body.clone()).expect("SOAP body");
                 sent.send((action.clone(), body.clone()))
                     .expect("record SOAP request");
-                match respond.lock().unwrap()(&action, &body) {
+                match respond.lock()(&action, &body) {
                     Ok(values) => ResponseTemplate::new(200).set_body_string(format!(
                             r#"<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:Response xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">{values}</u:Response></s:Body></s:Envelope>"#,
                         )),

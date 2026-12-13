@@ -2,7 +2,8 @@
 //! itself, as RufinService lists them. The engine finds them as GStreamer devices; one Android
 //! lets Rufin use carries its open connection's descriptor.
 
-use std::sync::{Mutex, OnceLock};
+use parking_lot::Mutex;
+use std::sync::OnceLock;
 
 use glib::subclass::prelude::*;
 use gstreamer::{self as gst, prelude::*, subclass::prelude::*};
@@ -31,10 +32,8 @@ static LISTING: Mutex<Listing> = Mutex::new(Listing {
     started: None,
 });
 
-fn listing() -> std::sync::MutexGuard<'static, Listing> {
-    LISTING
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+fn listing() -> parking_lot::MutexGuard<'static, Listing> {
+    LISTING.lock()
 }
 
 /// RufinService's list of the outputs Rufin can hold, each time it changes.

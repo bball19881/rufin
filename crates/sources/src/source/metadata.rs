@@ -801,13 +801,14 @@ impl FileEditSession {
         }) {
             return Err(Error::Unavailable);
         }
-        let mut observation = match &self.source {
-            Some(source) => Some(
+        let mut store = match &self.source {
+            Some(source) => Some((
+                source,
                 catalog
                     .observe(source.source_id().as_str())
                     .await
                     .map_err(failure)?,
-            ),
+            )),
             None => None,
         };
         let cancelled = || {
@@ -825,13 +826,7 @@ impl FileEditSession {
             .source
             .as_ref()
             .is_some_and(|source| matches!(source.implementation, Implementation::OpenSubsonic(_)));
-        let folder_changed = edits.iter().any(|(edit, artist, hint)| {
-            edit.artwork
-                .as_ref()
-                .is_some_and(|art| art.storage == crate::ArtworkStorage::Folder)
-                || tags::artist_image_needs_rename(edit, artist, hint.as_deref().map(Path::new))
-        });
-        let mut work = (mapped || folder_changed).then(SaveWork::default);
+        let mut work = mapped.then(SaveWork::default);
         let scope_tags_changed = edits.iter().any(|(edit, _, _)| {
             !edit.changes.is_empty()
                 || edit
@@ -867,7 +862,7 @@ impl FileEditSession {
                     ordinal += 1;
                 }
                 if mapped {
-                    work.as_mut().unwrap().members.extend(
+                    work.get_or_insert_default().members.extend(
                         page.iter()
                             .filter_map(|(_, file)| file.as_ref().ok()?.1.clone()),
                     );
@@ -885,15 +880,6 @@ impl FileEditSession {
                         let mut edits = edits.clone();
                         if !track_edit.changes.is_empty() || track_edit.artwork.is_some() {
                             edits.push((track_edit, String::new(), hint));
-                        }
-                        let folder_changed = folder_changed
-                            || edits.iter().any(|(edit, _, _)| {
-                                edit.artwork
-                                    .as_ref()
-                                    .is_some_and(|art| art.storage == crate::ArtworkStorage::Folder)
-                            });
-                        if folder_changed && work.is_none() {
-                            work = Some(SaveWork::default());
                         }
                         if tags_changed {
                             let prepared =
@@ -917,7 +903,7 @@ impl FileEditSession {
                                 Ok(committed) => committed,
                                 Err(error @ Error::PartiallySaved { .. }) => {
                                     saved = true;
-                                    if !mapped && self.source.is_some() {
+                                    if !mapped && let Some((source, observation)) = store.as_mut() {
                                         let path = match &file.location {
                                             FileLocation::Native(path) => {
                                                 path.to_string_lossy().into_owned()
@@ -925,10 +911,9 @@ impl FileEditSession {
                                             FileLocation::Document { uri, .. } => uri.clone(),
                                             FileLocation::Remote { path, .. } => path.clone(),
                                         };
-                                        let source = self.source.as_ref().unwrap();
                                         let refresh = source
                                             .acquire_paths(
-                                                observation.as_mut().unwrap(),
+                                                observation,
                                                 &[path],
                                                 &[],
                                                 &|_| {},
@@ -964,19 +949,10 @@ impl FileEditSession {
                             {
                                 rated.push(file.media_uri.clone());
                             }
-                            if !mapped && let Some(source) = &self.source {
-                                pending.push(
-                                    committed
-                                        .read_catalog(source, observation.as_ref().unwrap())
-                                        .await?,
-                                );
+                            if !mapped && let Some((source, observation)) = store.as_mut() {
+                                pending.push(committed.read_catalog(source, observation).await?);
                                 if pending.len() == 128 {
-                                    publish_saved_files(
-                                        source,
-                                        observation.as_mut().unwrap(),
-                                        &mut pending,
-                                    )
-                                    .await?;
+                                    publish_saved_files(source, observation, &mut pending).await?;
                                 }
                             } else if self.source.is_none() {
                                 file.publish_direct(catalog).await.map_err(|error| {
@@ -998,7 +974,7 @@ impl FileEditSession {
                                 continue;
                             }
                             let directory = file.folder_identity(hint.as_deref())?;
-                            if work.as_mut().unwrap().folders.insert(format!(
+                            if work.get_or_insert_default().folders.insert(format!(
                                 "{}:{directory}:{}",
                                 edit.kind.as_str(),
                                 if edit.kind == SourceEntityKind::Track {
@@ -1017,11 +993,12 @@ impl FileEditSession {
                                     Ok(paths) => paths,
                                     Err(error @ Error::PartiallySaved { .. }) => {
                                         saved = true;
-                                        if !mapped && self.source.is_some() {
-                                            let source = self.source.as_ref().unwrap();
+                                        if !mapped
+                                            && let Some((source, observation)) = store.as_mut()
+                                        {
                                             let refresh = source
                                                 .acquire_paths(
-                                                    observation.as_mut().unwrap(),
+                                                    observation,
                                                     &[directory],
                                                     &[],
                                                     &|_| {},
@@ -1043,17 +1020,12 @@ impl FileEditSession {
                                     Err(error) => return Err(error),
                                 };
                                 saved = true;
-                                if !mapped && self.source.is_some() && !paths.is_empty() {
-                                    self.source
-                                        .as_ref()
-                                        .unwrap()
-                                        .acquire_paths(
-                                            observation.as_mut().unwrap(),
-                                            &paths,
-                                            &[],
-                                            &|_| {},
-                                            &|| false,
-                                        )
+                                if !mapped
+                                    && !paths.is_empty()
+                                    && let Some((source, observation)) = store.as_mut()
+                                {
+                                    source
+                                        .acquire_paths(observation, &paths, &[], &|_| {}, &|| false)
                                         .await
                                         .map_err(|error| {
                                             Error::SavedRefreshFailed(error.to_string())
@@ -1085,15 +1057,11 @@ impl FileEditSession {
             Error::combine(failures)
         }
         .await;
-        let publication = if !pending.is_empty() {
-            publish_saved_files(
-                self.source.as_deref().unwrap(),
-                observation.as_mut().unwrap(),
-                &mut pending,
-            )
-            .await
-        } else {
-            Ok(())
+        let publication = match store.as_mut() {
+            Some((source, observation)) => {
+                publish_saved_files(source, observation, &mut pending).await
+            }
+            None => Ok(()),
         };
         // The files hold these ratings now, and the publication above shows them.
         let publication = publication.and(
@@ -1102,11 +1070,11 @@ impl FileEditSession {
                 .await
                 .map_err(|error| Error::SavedRefreshFailed(error.to_string())),
         );
-        if mapped && saved {
-            self.source
-                .as_ref()
-                .unwrap()
-                .refresh_metadata_after_write(catalog, work.take());
+        if mapped
+            && saved
+            && let Some((source, _)) = &store
+        {
+            source.refresh_metadata_after_write(catalog, work.take());
         }
         crate::finish_metadata_save(result, publication, saved)
     }

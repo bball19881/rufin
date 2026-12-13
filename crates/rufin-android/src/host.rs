@@ -1,4 +1,5 @@
-use std::sync::{Arc, Mutex, OnceLock};
+use parking_lot::Mutex;
+use std::sync::{Arc, OnceLock};
 
 use crate::media_session::AndroidPlaybackSubscription;
 use gstreamer::{self as gst, prelude::*};
@@ -512,7 +513,6 @@ impl AndroidRuntime {
         let runtime = self
             .runtime
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
             .take()
             .ok_or_else(|| error("Rufin is shutting down"))?;
         let closed = self.products.shutdown(true);
@@ -529,12 +529,7 @@ impl Drop for AndroidRuntime {
         if let Err(error) = self.products.shutdown(false) {
             tracing::warn!(%error, "could not finish saving settings");
         }
-        if let Some(runtime) = self
-            .runtime
-            .get_mut()
-            .unwrap_or_else(|p| p.into_inner())
-            .take()
-        {
+        if let Some(runtime) = self.runtime.get_mut().take() {
             runtime.shutdown_timeout(std::time::Duration::from_secs(1));
         }
     }

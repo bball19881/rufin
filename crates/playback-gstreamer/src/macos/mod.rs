@@ -7,8 +7,9 @@ mod coreaudio;
 use gstreamer as gst;
 use gstreamer::prelude::*;
 use objc2_core_audio::AudioObjectID;
+use parking_lot::Mutex;
 pub(super) use playback::{OutputTuple, SampleFormat};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// How long a playing sink may hold the stream without playing any of it.
@@ -167,7 +168,7 @@ impl Control {
             }
             (tuple, result)
         });
-        *super::lock_recover(&self.applied) = applied;
+        *self.applied.lock() = applied;
     }
 
     /// The tuple `caps` carry, and the setting that plays it.
@@ -266,7 +267,7 @@ impl super::direct::DirectDevice for HeldDevice {
                 ));
             }
         }
-        let Some((tuple, setting)) = super::lock_recover(&control.applied).clone() else {
+        let Some((tuple, setting)) = control.applied.lock().clone() else {
             return Ok(None);
         };
         let setting = setting.map_err(|reason| {

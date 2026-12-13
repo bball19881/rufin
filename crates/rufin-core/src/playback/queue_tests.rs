@@ -2,8 +2,8 @@ use super::queue::Sequence;
 use super::{PlaybackStoreWork, enqueue_queue_save, save_pending_queue};
 use crate::playback::QueueSelection;
 use library::{Catalog, QueueRestore};
+use parking_lot::Mutex;
 use playback::QueueRepeatMode;
-use std::sync::Mutex;
 
 async fn replace_queue(
     sequence: &mut Sequence,
@@ -63,7 +63,7 @@ async fn paused_queue_writer_retains_only_latest_membership_and_one_wakeup() {
         enqueue_queue_save(&pending, &sender, update);
 
         assert_eq!(work.len(), 1, "a pending save needs only one Store wakeup");
-        let pending = pending.lock().unwrap();
+        let pending = pending.lock();
         let update = pending.as_ref().unwrap();
         assert_eq!(update.entries.len(), 511);
         let current = sequence.snapshot();
@@ -84,7 +84,7 @@ async fn paused_queue_writer_retains_only_latest_membership_and_one_wakeup() {
     save_pending_queue(&catalog, &pending, &mut None)
         .await
         .unwrap();
-    assert!(pending.lock().unwrap().is_none());
+    assert!(pending.lock().is_none());
     assert!(work.is_empty());
     assert_restored_state(&catalog.restore_queue(false).await.unwrap(), &expected);
 }
@@ -126,7 +126,7 @@ async fn queue_save_coalesces_membership_order_and_latest_scalar_state() {
     enqueue_queue_save(&pending, &sender, sequence.take_persistence().unwrap());
     assert_eq!(work.len(), 1);
     {
-        let pending = pending.lock().unwrap();
+        let pending = pending.lock();
         let update = pending.as_ref().unwrap();
         assert!(update.replace);
         assert_eq!(update.current_index, Some(1));
@@ -149,7 +149,7 @@ async fn queue_save_coalesces_membership_order_and_latest_scalar_state() {
     sequence.set_repeat_mode(QueueRepeatMode::One);
     enqueue_queue_save(&pending, &sender, sequence.take_persistence().unwrap());
     {
-        let pending = pending.lock().unwrap();
+        let pending = pending.lock();
         let update = pending.as_ref().unwrap();
         assert!(!update.replace);
         assert!(update.entries.is_empty());

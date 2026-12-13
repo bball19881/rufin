@@ -234,7 +234,7 @@ enum FileBackend {
         /// The folders left out, by their names from the document folder.
         excluded: Vec<String>,
         /// The folders another library folder lists, which this one leaves to it.
-        held: std::sync::Mutex<Vec<String>>,
+        held: parking_lot::Mutex<Vec<String>>,
     },
 }
 
@@ -334,7 +334,7 @@ impl FileSource {
             backend: FileBackend::Documents {
                 access: Arc::new(crate::file::documents::DocumentAccess::new(root)),
                 excluded: Vec::new(),
-                held: std::sync::Mutex::new(Vec::new()),
+                held: parking_lot::Mutex::new(Vec::new()),
             },
             directory_version: DIRECTORY_VERSION,
             input: Mutex::new(None),
@@ -598,12 +598,7 @@ impl FileSource {
                 .filter(|folder| !folder.is_empty())
                 .any(within),
             FileBackend::Documents { excluded, held, .. } => {
-                excluded.iter().any(within)
-                    || held
-                        .lock()
-                        .unwrap_or_else(|error| error.into_inner())
-                        .iter()
-                        .any(within)
+                excluded.iter().any(within) || held.lock().iter().any(within)
             }
         }
     }
@@ -612,7 +607,7 @@ impl FileSource {
     /// list them, until the next call.
     pub(crate) fn leave(&self, folders: Vec<String>) {
         if let FileBackend::Documents { held, .. } = &self.backend {
-            *held.lock().unwrap_or_else(|error| error.into_inner()) = folders;
+            *held.lock() = folders;
         }
     }
 

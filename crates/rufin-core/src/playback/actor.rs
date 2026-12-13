@@ -1,5 +1,6 @@
+use parking_lot::Mutex;
 use std::sync::{
-    Arc, Mutex, Weak,
+    Arc, Weak,
     mpsc::{self, Receiver, RecvTimeoutError, Sender},
 };
 use std::thread::{self, JoinHandle};
@@ -149,7 +150,7 @@ impl Playback {
                 }
             })
             .map_err(|error| PlaybackError::WorkerStart(error.to_string()))?;
-        *playback.0.thread.lock().unwrap_or_else(|p| p.into_inner()) = Some(thread);
+        *playback.0.thread.lock() = Some(thread);
         Ok(initial)
     }
 
@@ -264,13 +265,7 @@ impl Playback {
             },
             true,
         );
-        if let Some(thread) = self
-            .0
-            .thread
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .take()
-        {
+        if let Some(thread) = self.0.thread.lock().take() {
             thread.join().map_err(|_| PlaybackError::WorkerStopped)?;
         }
         result

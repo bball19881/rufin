@@ -14,7 +14,7 @@ pub(super) struct HeldCard {
     dsd: Vec<playback::DsdTuple>,
     bursts: Option<alsa::BurstDevice>,
     /// Dropped before the hold, so the audio server gets its level back with the card.
-    volume: std::sync::Mutex<Option<alsa::HardwareVolume>>,
+    volume: parking_lot::Mutex<Option<alsa::HardwareVolume>>,
     hold: reserve::Hold,
 }
 
@@ -54,7 +54,7 @@ impl HeldCard {
             tuples,
             dsd,
             bursts,
-            volume: std::sync::Mutex::new(volume),
+            volume: parking_lot::Mutex::new(volume),
             hold,
         })
     }
@@ -111,7 +111,7 @@ impl super::direct::DirectDevice for HeldCard {
     }
 
     fn set_level(&self, gain: f64, muted: bool) -> bool {
-        let volume = self.volume.lock().unwrap_or_else(|p| p.into_inner());
+        let volume = self.volume.lock();
         let Some(volume) = volume.as_ref() else {
             return false;
         };
@@ -130,10 +130,7 @@ impl super::direct::DirectDevice for HeldCard {
     }
 
     fn has_own_volume(&self) -> bool {
-        self.volume
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .is_some()
+        self.volume.lock().is_some()
     }
 
     fn decodes(&self, codec: playback::ReceiverCodec, rate: u32) -> Option<bool> {

@@ -14,7 +14,7 @@ use super::*;
 use audio_processing::effects::EffectsBin;
 use gstreamer_app as gst_app;
 use gstreamer_audio as gst_audio;
-use std::sync::Condvar;
+use parking_lot::Condvar;
 use std::sync::atomic::AtomicU64;
 use std::thread::JoinHandle;
 
@@ -186,7 +186,7 @@ impl OutputSession {
         settings: &BackendAudioSettings,
         processing: Option<&ProcessingRequest>,
     ) -> Result<(), BackendFailure> {
-        if lock_recover(&self.state).built.as_ref().is_some_and(|built| {
+        if self.state.lock().built.as_ref().is_some_and(|built| {
             matches!(&built.tail, Tail::Shared(tail) if tail.uses_output(settings.audio_output.as_deref()))
         }) {
             return Ok(());
@@ -212,7 +212,7 @@ impl OutputSession {
         let offered = OutputTuple::allowed(device.tuples(), &settings.bit_perfect_left_out);
         let lock_delay = device.lock_delay() + Duration::from_millis(settings.lock_delay_ms.into());
         {
-            let mut state = lock_recover(&self.state);
+            let mut state = self.state.lock();
             if state.built.as_ref().is_some_and(
                 |built| matches!(&built.tail, Tail::Held(tail) if tail.plays(device, &offered)),
             ) {
@@ -269,7 +269,9 @@ impl OutputSession {
         bus.set_sync_handler(move |_, message| {
             if let Some(session) = session.upgrade() {
                 if message.type_() == gst::MessageType::Error {
-                    lock_recover(&session.state)
+                    session
+                        .state
+                        .lock()
                         .error
                         .get_or_insert_with(|| message.clone());
                 }
@@ -312,7 +314,7 @@ impl OutputSession {
                 gst::PadProbeReturn::Ok
             });
         let old = {
-            let mut state = lock_recover(&self.state);
+            let mut state = self.state.lock();
             self.start_over(&mut state);
             state.playing = false;
             state.lock_delay = lock_delay;
@@ -390,7 +392,7 @@ impl OutputSession {
 
     /// The tuples a held output may play, where the session plays to one.
     fn held_offer(&self) -> Option<Vec<OutputTuple>> {
-        match &lock_recover(&self.state).built.as_ref()?.tail {
+        match &self.state.lock().built.as_ref()?.tail {
             Tail::Held(tail) => Some(tail.offered().to_vec()),
             Tail::Shared(_) => None,
         }
@@ -406,7 +408,7 @@ impl OutputSession {
     /// Closes the output: nothing plays to it.
     pub(super) fn close(&self) {
         let pipeline = {
-            let mut state = lock_recover(&self.state);
+            let mut state = self.state.lock();
             self.start_over(&mut state);
             state.playing = false;
             state.built.as_ref().map(|built| built.pipeline.clone())
@@ -418,7 +420,8 @@ impl OutputSession {
     }
 
     fn rate(&self) -> Option<u64> {
-        lock_recover(&self.state)
+        self.state
+            .lock()
             .format
             .as_ref()
             .map(|(format, _)| u64::from(format.rate()))
@@ -426,7 +429,8 @@ impl OutputSession {
 
     /// The caps of the session's format, once a stream brought one.
     fn format_caps(&self) -> Option<gst::Caps> {
-        lock_recover(&self.state)
+        self.state
+            .lock()
             .format
             .as_ref()
             .map(|(_, caps)| caps.clone())
@@ -434,7 +438,8 @@ impl OutputSession {
 
     /// Whether a feed other than `feed` has a stream in the mixer.
     fn others_play(&self, feed: &Feed) -> bool {
-        lock_recover(&self.state)
+        self.state
+            .lock()
             .feeds
             .iter()
             .filter_map(|other| other.upgrade())
@@ -447,7 +452,7 @@ impl OutputSession {
         // The output ended; it takes a stream again once it was stopped. An output that
         // changes state may post an error, which is kept under the lock.
         let stopped = {
-            let mut state = lock_recover(&self.state);
+            let mut state = self.state.lock();
             let stopped = (state.built.as_ref())
                 .filter(|_| state.played_out)
                 .map(|built| (built.pipeline.clone(), built.tail.rest()));
@@ -460,7 +465,7 @@ impl OutputSession {
         if let Some((pipeline, rest)) = stopped {
             let _ = pipeline.set_state(rest);
         }
-        let mut state = lock_recover(&self.state);
+        let mut state = self.state.lock();
         let built = state.built.as_ref().ok_or("No audio output is open")?;
         let src = gst::Pad::builder(gst::PadDirection::Src)
             .event_function(|_, _, _| true)
@@ -479,7 +484,9 @@ impl OutputSession {
     /// The mixer takes blocks once the output is at least paused: a feed that joins an output
     /// that stands still brings it there, or what it hands on would be lost.
     fn take_blocks(&self) {
-        let pipeline = lock_recover(&self.state)
+        let pipeline = self
+            .state
+            .lock()
             .built
             .as_ref()
             .map(|built| built.pipeline.clone());
@@ -495,7 +502,7 @@ impl OutputSession {
     /// passed its last frame; any other leaves at once, with what it had queued.
     fn unlink(&self, feed: &Feed, src: &gst::Pad, pad: gst::Pad, ended: Option<u64>) {
         let idle = {
-            let mut state = lock_recover(&self.state);
+            let mut state = self.state.lock();
             state.feeds.retain(|other| {
                 other
                     .upgrade()
@@ -521,7 +528,7 @@ impl OutputSession {
     /// took it in anew.
     fn accept(&self, feed: &Feed, link: u64, caps: &gst::Caps) -> Option<u64> {
         let format = gst_audio::AudioInfo::from_caps(caps).ok()?;
-        let mut state = lock_recover(&self.state);
+        let mut state = self.state.lock();
         // A block taken before the player stopped and started again is not this link's.
         if feed.link() != Some(link) {
             return None;
@@ -547,12 +554,9 @@ impl OutputSession {
         state.changing = Some(caps.clone());
         drop(state);
         feed.end_session();
-        let mut state = lock_recover(&self.state);
+        let mut state = self.state.lock();
         while state.changing.is_some() && !feed.quit.load(Ordering::Acquire) {
-            state = self
-                .changed
-                .wait(state)
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            self.changed.wait(&mut state);
         }
         state
             .format
@@ -566,7 +570,7 @@ impl OutputSession {
     /// the session starts again in that format, and the feed hands the stream on.
     fn change_format(self: &Arc<Self>) {
         let (pipeline, rest, caps, feeds) = {
-            let mut state = lock_recover(&self.state);
+            let mut state = self.state.lock();
             let Some(caps) = state.changing.clone() else {
                 return;
             };
@@ -599,7 +603,7 @@ impl OutputSession {
             }
             feed.carry();
         }
-        lock_recover(&self.state).changing = None;
+        self.state.lock().changing = None;
         self.changed.notify_all();
         if let Err(error) = self.follow_feeds() {
             warn!(%error, "the output session did not start again");
@@ -610,7 +614,7 @@ impl OutputSession {
     /// refills would leave the mixer waiting, and the output playing silence in its place.
     pub(super) fn follow_feeds(&self) -> Result<(), BackendFailure> {
         let (pipeline, playing, output) = {
-            let mut state = lock_recover(&self.state);
+            let mut state = self.state.lock();
             let feeds = state
                 .feeds
                 .iter()
@@ -636,7 +640,8 @@ impl OutputSession {
             gst::State::Paused
         };
         pipeline.set_state(target).map(drop).map_err(|error| {
-            lock_recover(&self.state)
+            self.state
+                .lock()
                 .error
                 .take()
                 .and_then(|message| {
@@ -656,7 +661,7 @@ impl OutputSession {
     /// Lets go of a held output: its path leaves, so the device can go back.
     pub(super) fn release_held(&self) {
         let released = {
-            let mut state = lock_recover(&self.state);
+            let mut state = self.state.lock();
             if !matches!(
                 state.built.as_ref().map(|built| &built.tail),
                 Some(Tail::Held(_))
@@ -680,7 +685,9 @@ impl OutputSession {
 
     /// The session's own time of what is heard now.
     pub(super) fn position(&self) -> Option<gst::ClockTime> {
-        let pipeline = lock_recover(&self.state)
+        let pipeline = self
+            .state
+            .lock()
             .built
             .as_ref()
             .map(|built| built.pipeline.clone())?;
@@ -704,7 +711,7 @@ impl OutputSession {
     /// the pads of streams the mixer is done with.
     pub(super) fn take_due(&self) -> Vec<(Slot, PipelineId, gst::Message)> {
         let (feeds, played_out) = {
-            let mut state = lock_recover(&self.state);
+            let mut state = self.state.lock();
             let mixed = self.mixed.load(Ordering::Acquire);
             if let Some(built) = &state.built {
                 let mixer = built.mixer.clone();
@@ -752,7 +759,7 @@ impl OutputSession {
         match message.view() {
             gst::MessageView::Eos(_) => {
                 let changing = {
-                    let mut state = lock_recover(&self.state);
+                    let mut state = self.state.lock();
                     state.played_out = state.changing.is_none();
                     state.changing.is_some()
                 };
@@ -764,7 +771,9 @@ impl OutputSession {
                 }
             }
             gst::MessageView::Error(_) => {
-                let output = lock_recover(&self.state)
+                let output = self
+                    .state
+                    .lock()
                     .built
                     .as_ref()
                     .and_then(|built| built.tail.output().factory())
@@ -788,7 +797,7 @@ impl OutputSession {
             // a resume plays on at once, so waiting again there only splits it from what
             // follows.
             gst::MessageView::StateChanged(change) if change.current() == gst::State::Playing => {
-                let state = lock_recover(&self.state);
+                let state = self.state.lock();
                 if let Some(built) = &state.built
                     && message.src() == Some(built.pipeline.upcast_ref::<gst::Object>())
                 {
@@ -797,7 +806,9 @@ impl OutputSession {
                 SessionMessage::None
             }
             gst::MessageView::Latency(_) => {
-                let pipeline = lock_recover(&self.state)
+                let pipeline = self
+                    .state
+                    .lock()
                     .built
                     .as_ref()
                     .map(|built| built.pipeline.clone());
@@ -808,7 +819,7 @@ impl OutputSession {
             }
             gst::MessageView::ClockLost(_) => {
                 let (pipeline, playing) = {
-                    let state = lock_recover(&self.state);
+                    let state = self.state.lock();
                     (
                         state.built.as_ref().map(|built| built.pipeline.clone()),
                         state.playing,
@@ -831,7 +842,7 @@ impl OutputSession {
     /// Runs `apply` on what follows the mixer, when an output shared with other applications
     /// is open: a held one has no effects, volume or taps.
     pub(super) fn with_tail<T>(&self, apply: impl FnOnce(&mut AudioTail) -> T) -> Option<T> {
-        match &mut lock_recover(&self.state).built.as_mut()?.tail {
+        match &mut self.state.lock().built.as_mut()?.tail {
             Tail::Shared(tail) => Some(apply(tail)),
             Tail::Held(_) => None,
         }
@@ -839,7 +850,7 @@ impl OutputSession {
 
     /// Runs `apply` on the path to a held output, when one is open.
     pub(super) fn with_held<T>(&self, apply: impl FnOnce(&mut HeldTail) -> T) -> Option<T> {
-        match &mut lock_recover(&self.state).built.as_mut()?.tail {
+        match &mut self.state.lock().built.as_mut()?.tail {
             Tail::Held(tail) => Some(apply(tail)),
             Tail::Shared(_) => None,
         }
@@ -855,7 +866,8 @@ impl OutputSession {
 
     /// The output's own element, as the device plays it.
     pub(super) fn output(&self) -> Option<gst::Element> {
-        lock_recover(&self.state)
+        self.state
+            .lock()
             .built
             .as_ref()
             .map(|built| built.tail.output().clone())
@@ -1061,7 +1073,7 @@ impl Feed {
             gst_app::AppSinkCallbacks::builder()
                 .new_preroll(move |sink| {
                     if let Some(feed) = prerolls.upgrade() {
-                        lock_recover(&feed.state).prerolled =
+                        feed.state.lock().prerolled =
                             sink.property::<Option<gst::Sample>>("last-sample");
                     }
                     Ok(gst::FlowSuccess::Ok)
@@ -1073,7 +1085,7 @@ impl Feed {
             .name(format!("{name}-feed"))
             .spawn(move || Feed::run(runner))
             .expect("feed thread");
-        *lock_recover(&feed.thread) = Some(thread);
+        *feed.thread.lock() = Some(thread);
         feed
     }
 
@@ -1088,12 +1100,12 @@ impl Feed {
         let seqnum = event.seqnum();
         match event.view() {
             gst::EventView::StreamStart(start) => {
-                lock_recover(&self.groups).0 = Some(start.group_id());
+                self.groups.lock().0 = Some(start.group_id());
             }
             // A stream's blocks follow its segment: what the player still held of the stream
             // before comes after the new stream's start, and before its segment.
             gst::EventView::Segment(_) => {
-                let mut groups = lock_recover(&self.groups);
+                let mut groups = self.groups.lock();
                 if let Some(group) = groups.0.take() {
                     let serial = self.streams.fetch_add(1, Ordering::AcqRel) + 1;
                     groups.1.push((serial, group));
@@ -1103,12 +1115,12 @@ impl Feed {
             }
             gst::EventView::FlushStart(_) => {
                 self.generation.fetch_add(1, Ordering::AcqRel);
-                if let Some((src, _)) = lock_recover(&self.state).link.clone() {
+                if let Some((src, _)) = self.state.lock().link.clone() {
                     src.push_event(gst::event::FlushStart::builder().seqnum(seqnum).build());
                 }
             }
             gst::EventView::FlushStop(_) => {
-                let mut state = lock_recover(&self.state);
+                let mut state = self.state.lock();
                 state.prerolled = None;
                 state.early = None;
                 state.last = None;
@@ -1135,7 +1147,7 @@ impl Feed {
 
     /// The player starts something: its blocks are taken once the feed is in the mixer.
     pub(super) fn open(&self, player: PipelineId) {
-        let mut state = lock_recover(&self.state);
+        let mut state = self.state.lock();
         state.open = true;
         state.player = player;
         state.join = None;
@@ -1151,7 +1163,7 @@ impl Feed {
     pub(super) fn close(&self) {
         self.generation.fetch_add(1, Ordering::AcqRel);
         self.detach();
-        let mut state = lock_recover(&self.state);
+        let mut state = self.state.lock();
         state.open = false;
         state.running = false;
         state.joins = false;
@@ -1169,26 +1181,27 @@ impl Feed {
     /// The stream joins others in the mixer, so it comes in the session's format; or it
     /// plays alone and brings its own.
     pub(super) fn set_joins(&self, joins: bool) {
-        lock_recover(&self.state).joins = joins;
+        self.state.lock().joins = joins;
         self.choose_format();
     }
 
     /// A stream starts in the player, decoded as `caps`, from a codec that is `lossy` or not.
     pub(super) fn stream_starts(&self, caps: &gst::Caps, lossy: bool) {
-        lock_recover(&self.state).decoded = Some((caps.clone(), lossy));
+        self.state.lock().decoded = Some((caps.clone(), lossy));
         self.choose_format();
     }
 
     /// Whether a stream queued behind the one that plays has started in the player and waits
     /// for the output to reach it.
     pub(super) fn awaits_stream_start(&self) -> bool {
-        let state = lock_recover(&self.state);
+        let state = self.state.lock();
         state.current.is_some() && !state.started.is_empty()
     }
 
     /// What the stream the player decodes last started as.
     pub(super) fn decoded(&self) -> Option<gst::Caps> {
-        lock_recover(&self.state)
+        self.state
+            .lock()
             .decoded
             .as_ref()
             .map(|(caps, _)| caps.clone())
@@ -1215,7 +1228,7 @@ impl Feed {
     /// the stream's codec is lossy. None on a shared output, and until a stream started.
     pub(super) fn own_tuple(&self) -> Option<(OutputTuple, bool)> {
         let offered = self.session.held_offer()?;
-        let (caps, lossy) = lock_recover(&self.state).decoded.clone()?;
+        let (caps, lossy) = self.state.lock().decoded.clone()?;
         Some((Self::held_tuple_for(&offered, &caps)?, lossy))
     }
 
@@ -1225,7 +1238,7 @@ impl Feed {
     /// on in the format that plays.
     pub(super) fn choose_format(&self) {
         let (joins, decoded) = {
-            let state = lock_recover(&self.state);
+            let state = self.state.lock();
             (state.joins, state.decoded.clone())
         };
         let session = self.session.format_caps();
@@ -1252,7 +1265,7 @@ impl Feed {
     /// Whether the player prepared its stream in another format than the session's, which a
     /// stream that joins needs: it converts from its next block on.
     pub(super) fn converts_late(&self) -> bool {
-        if !lock_recover(&self.state).joins {
+        if !self.state.lock().joins {
             return false;
         }
         let (Some(session), Some(current)) = (
@@ -1278,12 +1291,12 @@ impl Feed {
 
     /// Puts the feed in the mixer. Its stream starts on `at`, else where the mixer is.
     pub(super) fn attach(self: &Arc<Self>, at: Option<u64>) -> Result<(), BackendFailure> {
-        if lock_recover(&self.state).link.is_some() {
+        if self.state.lock().link.is_some() {
             return Ok(());
         }
         let link = self.session.link(self)?;
         self.session.take_blocks();
-        let mut state = lock_recover(&self.state);
+        let mut state = self.state.lock();
         state.link = Some(link);
         state.links += 1;
         state.start = at;
@@ -1306,7 +1319,7 @@ impl Feed {
     /// Takes the feed out of the mixer.
     pub(super) fn detach(&self) {
         let (link, ended) = {
-            let mut state = lock_recover(&self.state);
+            let mut state = self.state.lock();
             (state.link.take(), state.ended)
         };
         if let Some((src, pad)) = link {
@@ -1316,7 +1329,7 @@ impl Feed {
 
     /// The session lets go of the feed; the mixer's pad it had goes back to the mixer.
     fn unlinked(&self) -> Option<gst::Pad> {
-        let mut state = lock_recover(&self.state);
+        let mut state = self.state.lock();
         state.marks.clear();
         let (src, pad) = state.link.take()?;
         let _ = src.unlink(&pad);
@@ -1325,24 +1338,24 @@ impl Feed {
 
     /// The player's running time goes on from before the session started.
     fn carry(&self) {
-        lock_recover(&self.state).carried = true;
+        self.state.lock().carried = true;
     }
 
     /// Ends the session with what this feed handed it.
     fn end_session(&self) {
-        if let Some((src, _)) = lock_recover(&self.state).link.clone() {
+        if let Some((src, _)) = self.state.lock().link.clone() {
             src.push_event(gst::event::Eos::new());
         }
     }
 
     pub(super) fn is_attached(&self) -> bool {
-        lock_recover(&self.state).link.is_some()
+        self.state.lock().link.is_some()
     }
 
     /// Where the stream the player is said to play ends, when before its own end, and where
     /// the stream that follows it on this player starts: both where their sound does.
     pub(super) fn set_join(&self, out_end: Option<gst::ClockTime>, next_start: gst::ClockTime) {
-        let mut state = lock_recover(&self.state);
+        let mut state = self.state.lock();
         state.join = Some(JoinBounds {
             stream: state.current,
             out_end,
@@ -1352,22 +1365,22 @@ impl Feed {
 
     /// Which of its times in the mixer the feed is in now.
     fn link(&self) -> Option<u64> {
-        let state = lock_recover(&self.state);
+        let state = self.state.lock();
         state.link.as_ref().map(|_| state.links)
     }
 
     fn has_ended(&self) -> bool {
-        lock_recover(&self.state).ended.is_some()
+        self.state.lock().ended.is_some()
     }
 
     fn is_running(&self) -> bool {
-        lock_recover(&self.state).running
+        self.state.lock().running
     }
 
     /// The player plays or holds; the output follows.
     pub(super) fn set_running(&self, running: bool) -> Result<(), BackendFailure> {
         let attached = {
-            let mut state = lock_recover(&self.state);
+            let mut state = self.state.lock();
             state.running = running;
             state.link.is_some()
         };
@@ -1384,7 +1397,7 @@ impl Feed {
         let heard = self.session.heard().unwrap_or(0);
         let epoch = self.session.epoch.load(Ordering::Acquire);
         let arrived = self.session.arrived.load(Ordering::Acquire);
-        let state = lock_recover(&self.state);
+        let state = self.state.lock();
         let mut marks = state.marks.iter().filter(|mark| mark.epoch == epoch);
         // Until the output has a block of the stream, what it plays first is the block the
         // sink holds; the player's own clock runs ahead of it.
@@ -1437,7 +1450,7 @@ impl Feed {
     pub(super) fn heard_running(&self) -> Option<i64> {
         let heard = self.session.heard()?;
         let epoch = self.session.epoch.load(Ordering::Acquire);
-        let state = lock_recover(&self.state);
+        let state = self.state.lock();
         state.link.as_ref()?;
         let mut marks = state.marks.iter().filter(|mark| mark.epoch == epoch);
         let first = marks.next()?;
@@ -1455,7 +1468,7 @@ impl Feed {
     pub(super) fn frame_at(&self, stream: gst::ClockTime) -> Option<u64> {
         let epoch = self.session.epoch.load(Ordering::Acquire);
         let mixed = self.session.mixed.load(Ordering::Acquire);
-        let state = lock_recover(&self.state);
+        let state = self.state.lock();
         state.link.as_ref()?;
         let mark = state.marks.last().filter(|mark| mark.epoch == epoch)?;
         let ahead =
@@ -1469,7 +1482,7 @@ impl Feed {
     /// Keeps what the player's bus says of a stream's start or of its end, when the output
     /// has not taken that frame yet. False where the message goes on as it is.
     pub(super) fn hold(&self, message: &gst::Message) -> bool {
-        let mut state = lock_recover(&self.state);
+        let mut state = self.state.lock();
         if state.link.is_none() || !state.open {
             return false;
         }
@@ -1495,7 +1508,7 @@ impl Feed {
         played_out: bool,
         passed: bool,
     ) -> (Vec<(Slot, PipelineId, gst::Message)>, Option<u64>) {
-        let mut state = lock_recover(&self.state);
+        let mut state = self.state.lock();
         let player = state.player;
         let ended = state
             .ended
@@ -1542,13 +1555,9 @@ impl Feed {
                 return;
             };
             {
-                let mut state = lock_recover(&feed.state);
+                let mut state = feed.state.lock();
                 while !(state.open && state.link.is_some()) && !feed.quit.load(Ordering::Acquire) {
-                    let (next, _) = feed
-                        .wake
-                        .wait_timeout(state, Duration::from_millis(200))
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    state = next;
+                    feed.wake.wait_for(&mut state, Duration::from_millis(200));
                     if std::sync::Arc::strong_count(&feed) == 1 {
                         return;
                     }
@@ -1559,11 +1568,11 @@ impl Feed {
             }
             // The block a paused player prerolled with goes on at once: the output prerolls
             // with it, and starts the moment both play.
-            let prerolled = lock_recover(&feed.state).prerolled.take();
+            let prerolled = feed.state.lock().prerolled.take();
             if let Some(sample) = prerolled
                 && let Some(buffer) = sample.buffer_owned()
             {
-                let mut state = lock_recover(&feed.state);
+                let mut state = feed.state.lock();
                 let known = [&state.early, &state.last]
                     .into_iter()
                     .flatten()
@@ -1576,7 +1585,7 @@ impl Feed {
             }
             match feed.sink.try_pull_sample(gst::ClockTime::from_mseconds(10)) {
                 Some(sample) => {
-                    let early = lock_recover(&feed.state).early.take();
+                    let early = feed.state.lock().early.take();
                     if let (Some(early), Some(buffer)) = (&early, sample.buffer())
                         && early.as_ptr() == buffer.as_ptr()
                     {
@@ -1592,7 +1601,7 @@ impl Feed {
     /// The player's stream ended: the mixer plays out what it has of it. An end from before a
     /// seek is not the end of what plays after it, so it goes on under the lock a flush takes.
     fn end(&self) {
-        let mut state = lock_recover(&self.state);
+        let mut state = self.state.lock();
         if !self.sink.is_eos()
             || self.sink.current_state() < gst::State::Paused
             || state.ended.is_some()
@@ -1639,12 +1648,14 @@ impl Feed {
         };
         let (rate, bpf) = (u64::from(format.rate()), format.bpf() as usize);
         let stream = buffer.offset_end();
-        let group = lock_recover(&self.groups)
+        let group = self
+            .groups
+            .lock()
             .1
             .iter()
             .find(|(serial, _)| *serial == stream)
             .and_then(|(_, group)| *group);
-        let mut state = lock_recover(&self.state);
+        let mut state = self.state.lock();
         let Some((src, _)) = state.link.clone() else {
             return;
         };
@@ -1806,7 +1817,7 @@ impl Feed {
         self.quit.store(true, Ordering::Release);
         self.wake.notify_all();
         self.session.changed.notify_all();
-        if let Some(thread) = lock_recover(&self.thread).take() {
+        if let Some(thread) = self.thread.lock().take() {
             let _ = thread.join();
         }
     }

@@ -62,7 +62,6 @@ const OPEN_EDITORS: usize = 8;
 fn session(id: u64) -> Result<Arc<tokio::sync::Mutex<Session>>, Error> {
     SESSIONS
         .lock()
-        .expect("metadata sessions")
         .iter()
         .find(|(open, _)| *open == id)
         .map(|(_, session)| session.clone())
@@ -192,7 +191,7 @@ async fn open(
         review: None,
     };
     let value = snapshot(id, &session);
-    let mut sessions = SESSIONS.lock().expect("metadata sessions");
+    let mut sessions = SESSIONS.lock();
     if sessions.len() >= OPEN_EDITORS {
         sessions.remove(0);
     }
@@ -246,7 +245,7 @@ async fn values(
 async fn close(Query(parameters): Query<HashMap<String, String>>) -> Result<Response<Body>, Error> {
     let id = number(&parameters, "id", 0)? as u64;
     let closed = {
-        let mut sessions = SESSIONS.lock().expect("metadata sessions");
+        let mut sessions = SESSIONS.lock();
         let index = sessions.iter().position(|(open, _)| *open == id);
         index.map(|index| sessions.remove(index).1)
     };

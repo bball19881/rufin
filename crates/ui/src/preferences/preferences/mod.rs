@@ -18,6 +18,7 @@ mod customization;
 pub mod dialogs;
 mod general;
 mod integrations;
+mod keyboard;
 mod library;
 pub mod persistence;
 mod privacy;
@@ -142,11 +143,12 @@ enum PreferencesPageKind {
     Connect,
     Backups,
     Privacy,
+    Keyboard,
     Advanced,
 }
 
 impl PreferencesPageKind {
-    const ALL: [Self; 14] = [
+    const ALL: [Self; 15] = [
         Self::General,
         Self::Customization,
         Self::Theme,
@@ -160,6 +162,7 @@ impl PreferencesPageKind {
         Self::Storage,
         Self::Backups,
         Self::Privacy,
+        Self::Keyboard,
         Self::Advanced,
     ];
 
@@ -178,6 +181,7 @@ impl PreferencesPageKind {
             Self::Connect => "connect",
             Self::Backups => "backups",
             Self::Privacy => "privacy",
+            Self::Keyboard => "keyboard",
             Self::Advanced => "advanced",
         }
     }
@@ -197,6 +201,7 @@ impl PreferencesPageKind {
             Self::Connect => tr("Connect"),
             Self::Backups => tr("Backups"),
             Self::Privacy => tr("Privacy & Security"),
+            Self::Keyboard => tr("Controls"),
             Self::Advanced => tr("Advanced"),
         }
     }
@@ -216,6 +221,7 @@ impl PreferencesPageKind {
             Self::Connect => "rufin-network-hotspot-symbolic",
             Self::Backups => "rufin-drawer-symbolic",
             Self::Privacy => "rufin-system-lock-screen-symbolic",
+            Self::Keyboard => "rufin-input-keyboard-symbolic",
             Self::Advanced => "rufin-preferences-other-symbolic",
         }
     }
@@ -1046,6 +1052,7 @@ fn build_preferences_page(
         PreferencesPageKind::Theme => themes::page(shell, false).upcast(),
         PreferencesPageKind::Backups => backup::page(shell).upcast(),
         PreferencesPageKind::Privacy => privacy::page(shell).upcast(),
+        PreferencesPageKind::Keyboard => keyboard::page(shell),
         PreferencesPageKind::Advanced => advanced::page(shell, dialog, navigation_controls),
         PreferencesPageKind::Equalizer => equalizer_page(shell).upcast(),
         PreferencesPageKind::Downloads => library::downloads_page(shell, dialog).upcast(),
@@ -1116,7 +1123,6 @@ fn general_page(shell: &Rc<Shell>) -> gtk::Widget {
         tray_icon_row: adw::ComboRow,
         keep_running_row: adw::SwitchRow,
         start_minimized_row: adw::SwitchRow,
-        type_to_search_row: adw::SwitchRow,
         automatic_updates_row: adw::SwitchRow,
         release_check_interval_row: adw::ComboRow,
         behavior_group: adw::PreferencesGroup,
@@ -1278,12 +1284,6 @@ fn general_page(shell: &Rc<Shell>) -> gtk::Widget {
         start_minimized_row.connect_active_notify(move |row| {
             start_minimized_shell.set_start_minimized_enabled(row.is_active());
         });
-        shell.settings.bind_switch(
-            &type_to_search_row,
-            "type to search setting",
-            |settings| &mut settings.type_to_search_enabled,
-            |_| {},
-        );
         if shell
             .preferences
             .release_history

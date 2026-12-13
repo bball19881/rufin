@@ -146,6 +146,8 @@ internal class PreferencesConnection(private val connection: RufinConnection, co
         withContext(Dispatchers.IO) { settings?.edit() }
     }
     fun nativeSettings(): SettingsOwner = checkNotNull(settings)
+    /** The settings while the runtime is up. */
+    val settingsOwner: SettingsOwner? get() = settings
     /** Whether a Reset of [section] would change nothing, read again with every committed change. */
     fun sectionIsDefault(section: SettingsSection): Boolean {
         connection.preferences ?: return true

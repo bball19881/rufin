@@ -1164,11 +1164,18 @@ fn artist_route_list(
             .and_then(|section| section.sparse.ready(position))
             && let library::Row::Album(album) = row.as_ref()
         {
-            shell.open_route(rufin_core::route::Route::AlbumDetail(
-                album.media_uri.clone(),
-            ));
+            crate::shell::shell::shortcuts::open_or_play(
+                &shell,
+                Some(crate::widgets::selection::PlayTarget::of_album(album)),
+                || {
+                    shell.open_route(rufin_core::route::Route::AlbumDetail(
+                        album.media_uri.clone(),
+                    ))
+                },
+            );
         }
     });
+    crate::shell::shell::shortcuts::install_middle_click(&list, shell);
     list.set_hexpand(true);
     list.set_halign(gtk::Align::Fill);
     list.set_vexpand(true);

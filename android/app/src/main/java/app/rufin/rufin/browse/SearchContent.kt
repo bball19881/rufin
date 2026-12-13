@@ -233,7 +233,8 @@ private fun SearchResults(
                 trailingContent = if (item != null) null else {
                     { PlayerIconButton("rufin-user-trash-symbolic", "Remove", { browse.removeRecentSearch(result) }) }
                 },
-                modifier = Modifier.combinedClickable(onClick = { browse.openRecent(recent) }, onLongClick = { selected = recent }),
+                modifier = Modifier.combinedClickable(onClick = { browse.openRecent(recent) }, onLongClick = { selected = recent })
+                    .then(if (item != null) Modifier.middleClick(item, LocalMiddleClick.current) else Modifier),
             ) { if (item != null) BrowseTitle(favoriteItem(player.model, item), player = player, title = result.title)
                     else Text(result.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }

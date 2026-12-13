@@ -14,6 +14,7 @@
       {% call m::pref_page("controller", localization::tr("Controller"), "rufin-phonelink-symbolic") %}{% endcall %}
       {% call m::pref_page("storage", localization::tr("Storage"), "rufin-drive-harddisk-symbolic") %}{% endcall %}
       {% call m::pref_page("privacy", localization::tr("Privacy & Security"), "rufin-system-lock-screen-symbolic") %}{% endcall %}
+      {% call m::pref_page("keyboard", localization::tr("Controls"), "rufin-input-keyboard-symbolic") %}{% endcall %}
       {% call m::pref_page("advanced", localization::tr("Advanced"), "rufin-preferences-other-symbolic") %}{% endcall %}
     </nav>
     <div class="pref-content">
@@ -440,6 +441,29 @@
           {% call m::switch("/private_mode", localization::tr("Private mode"), "") %}{% endcall %}
           {% call m::switch("/cast_proxy_enabled", localization::tr("Proxy casting through Rufin"), localization::tr("Route server media through this device instead of sharing provider URLs with the renderer")) %}{% endcall %}
         </div>
+      </section>
+      <section id="pref-keyboard" role="tabpanel" hidden>
+        <h4>{{ localization::tr("Clicks") }}</h4>
+        <div class="pref-group">
+          <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Double-click a track") }}</span></span><select data-setting="/input/track_activation"><option value='"play"'>{{ localization::tr(rufin_core::settings::shortcuts::TrackClick::Play.title()) }}</option><option value='"play_next"'>{{ localization::tr(rufin_core::settings::shortcuts::TrackClick::PlayNext.title()) }}</option><option value='"play_later"'>{{ localization::tr(rufin_core::settings::shortcuts::TrackClick::PlayLater.title()) }}</option><option value='"nothing"'>{{ localization::tr(rufin_core::settings::shortcuts::TrackClick::Nothing.title()) }}</option></select></label>
+          <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Middle-click an item") }}</span></span><select data-setting="/input/track_middle_click"><option value='"play"'>{{ localization::tr(rufin_core::settings::shortcuts::TrackClick::Play.title()) }}</option><option value='"play_next"'>{{ localization::tr(rufin_core::settings::shortcuts::TrackClick::PlayNext.title()) }}</option><option value='"play_later"'>{{ localization::tr(rufin_core::settings::shortcuts::TrackClick::PlayLater.title()) }}</option><option value='"nothing"'>{{ localization::tr(rufin_core::settings::shortcuts::TrackClick::Nothing.title()) }}</option></select></label>
+        </div>
+        <h4>{{ localization::tr("Typing") }}</h4>
+        <div class="pref-group">
+          {% call m::switch("/type_to_search_enabled", localization::tr("Type to search"), "") %}{% endcall %}
+        </div>
+        <div class="pref-group-header"><h4>{{ localization::tr(rufin_core::settings::shortcuts::ShortcutGroup::Playback.title()) }}</h4>{% call m::reset_section("shortcuts_playback") %}{% endcall %}</div>
+        <div class="pref-group" data-shortcut-group="playback"></div>
+        <div class="pref-group-header"><h4>{{ localization::tr(rufin_core::settings::shortcuts::ShortcutGroup::QueueAndSelection.title()) }}</h4>{% call m::reset_section("shortcuts_queue_and_selection") %}{% endcall %}</div>
+        <div class="pref-group" data-shortcut-group="queue_and_selection"></div>
+        <div class="pref-group-header"><h4>{{ localization::tr(rufin_core::settings::shortcuts::ShortcutGroup::Navigation.title()) }}</h4>{% call m::reset_section("shortcuts_navigation") %}{% endcall %}</div>
+        <div class="pref-group" data-shortcut-group="navigation"></div>
+        <div class="pref-group-header"><h4>{{ localization::tr(rufin_core::settings::shortcuts::ShortcutGroup::Playlists.title()) }}</h4>{% call m::reset_section("shortcuts_playlists") %}{% endcall %}</div>
+        <div class="pref-group" data-shortcut-group="playlists"></div>
+        <div class="pref-group-header"><h4>{{ localization::tr(rufin_core::settings::shortcuts::ShortcutGroup::View.title()) }}</h4>{% call m::reset_section("shortcuts_view") %}{% endcall %}</div>
+        <div class="pref-group" data-shortcut-group="view"></div>
+        <div class="pref-group-header"><h4>{{ localization::tr(rufin_core::settings::shortcuts::ShortcutGroup::App.title()) }}</h4>{% call m::reset_section("shortcuts_app") %}{% endcall %}</div>
+        <div class="pref-group" data-shortcut-group="app"></div>
       </section>
       <section id="pref-advanced" role="tabpanel" hidden>
         <div class="pref-group-header"><h4>{{ localization::tr("Library") }}</h4>{% call m::reset_section("library_reading") %}{% endcall %}</div>

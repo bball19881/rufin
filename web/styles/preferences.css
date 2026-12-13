@@ -898,3 +898,22 @@ button.rate-toggle[aria-pressed="true"] {
 button.rate-toggle[aria-pressed="true"]:hover {
   background: color-mix(in srgb, var(--accent) 24%, transparent);
 }
+
+/* Controls: GTK's rows, which take GNOME Settings' keyboard shortcuts: the key as dim
+   text (the accent's "Press keys" while a row listens), a clear button that slides in while a
+   key is set, and the edit icon. */
+.shortcut-row { cursor: pointer; }
+.shortcut-text { color: var(--muted); text-align: end; }
+.shortcut-row > .icon { flex: none; width: 16px; height: 16px; margin-inline-start: 6px; }
+.shortcut-clear { display: flex; justify-content: flex-end; flex: none; width: 0; margin-inline-start: -12px; overflow: hidden; transition: width 250ms ease, margin 250ms ease; }
+.shortcut-clear.shown { width: 34px; margin-inline-start: 0; }
+.shortcut-clear .icon-button { flex: none; width: 34px; height: 34px; border-radius: 50%; }
+.reduce-motion .shortcut-clear { transition: none; }
+.shortcut-text.listening { color: var(--accent); }
+.shortcut-kept {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: var(--muted);
+  font-size: 0.85em;
+}

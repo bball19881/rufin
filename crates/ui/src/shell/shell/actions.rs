@@ -22,36 +22,34 @@ pub(crate) fn connect_shell_actions(shell: &Rc<Shell>) {
     install_window_actions(shell);
     install_application_actions(shell);
     install_platform_menu(shell);
+    super::shortcuts::apply(shell);
+    super::global_shortcuts::start(shell);
     navigation::install_mouse_history_buttons(shell);
     layout::connect_shell_layout(shell);
 }
 
 pub(crate) fn install_window_actions(shell: &Rc<Shell>) {
-    #[cfg(target_os = "macos")]
-    let overview_accels = &["<Meta><Alt>o"][..];
-    #[cfg(not(target_os = "macos"))]
-    let overview_accels = &["<Control><Alt>o"][..];
-    add_window_action(shell, "listening-overview", overview_accels, {
+    add_window_action(shell, "listening-overview", {
         let shell = Rc::clone(shell);
         move || shell.open_activity(None, None)
     });
     install_source_menu_actions(shell);
-    add_window_action(shell, "import-playlist", &[], {
+    add_window_action(shell, "import-playlist", {
         let shell = Rc::clone(shell);
         move || shell.import_playlist_dialog()
     });
 
-    add_window_action(shell, "new-playlist-folder", &[], {
+    add_window_action(shell, "new-playlist-folder", {
         let shell = Rc::clone(shell);
         move || shell.new_playlist_folder_dialog()
     });
 
-    add_window_action(shell, "new-playlist", &[], {
+    add_window_action(shell, "new-playlist", {
         let shell = Rc::clone(shell);
         move || shell.new_playlist_dialog()
     });
 
-    add_window_action(shell, "new-smart-playlist", &[], {
+    add_window_action(shell, "new-smart-playlist", {
         let shell = Rc::clone(shell);
         move || shell.new_smart_playlist_dialog()
     });
@@ -66,29 +64,17 @@ pub(crate) fn install_window_actions(shell: &Rc<Shell>) {
     go_forward.connect_activate(move |_, _| go_forward_shell.go_forward());
     shell.chrome.window.add_action(&go_forward);
 
-    #[cfg(target_os = "macos")]
-    let troubleshooting_accels = &["<Alt><Meta>i"][..];
-    #[cfg(not(target_os = "macos"))]
-    let troubleshooting_accels = &["<Control><Shift>i"][..];
-    add_window_action(shell, "troubleshooting", troubleshooting_accels, {
+    add_window_action(shell, "troubleshooting", {
         let shell = Rc::clone(shell);
         move || super::diagnostics::present_diagnostics(&shell)
     });
 
-    #[cfg(target_os = "macos")]
-    let left_sidebar_accels = &["<Alt><Meta>s"][..];
-    #[cfg(not(target_os = "macos"))]
-    let left_sidebar_accels = &["<Control><Alt>s"][..];
-    add_window_action(shell, "toggle-left-sidebar", left_sidebar_accels, {
+    add_window_action(shell, "toggle-left-sidebar", {
         let shell = Rc::clone(shell);
         move || shell.toggle_active_left_sidebar_size()
     });
 
-    #[cfg(target_os = "macos")]
-    let private_mode_accels = &["<Alt><Meta>p"][..];
-    #[cfg(not(target_os = "macos"))]
-    let private_mode_accels = &["<Control><Alt>p"][..];
-    add_window_action(shell, "toggle-private-mode", private_mode_accels, {
+    add_window_action(shell, "toggle-private-mode", {
         let shell = Rc::clone(shell);
         move || {
             let enabled = !shell.settings.current.borrow().application.private_mode;
@@ -116,11 +102,7 @@ pub(crate) fn install_window_actions(shell: &Rc<Shell>) {
     });
     shell.chrome.window.add_action(&fullscreen);
 
-    #[cfg(target_os = "macos")]
-    let play_pause_accels = &[][..];
-    #[cfg(not(target_os = "macos"))]
-    let play_pause_accels = &["<Control>space"][..];
-    add_window_action(shell, "play-pause", play_pause_accels, {
+    add_window_action(shell, "play-pause", {
         let transport = shell.products.playback.clone();
         move || transport.play_pause()
     });
@@ -138,300 +120,143 @@ pub(crate) fn install_window_actions(shell: &Rc<Shell>) {
         }
     });
     shell.chrome.window.add_action(&navigate_sidebar);
-    for position in 1..=10 {
-        let target = (position as u32).to_variant();
-        let action_name = gio::Action::print_detailed_name("win.navigate-sidebar", Some(&target));
-        let accelerator_position = position % 10;
-        #[cfg(target_os = "macos")]
-        let accelerator = format!("<Meta>{accelerator_position}");
-        #[cfg(not(target_os = "macos"))]
-        let accelerator = format!("<Control>{accelerator_position}");
-        shell
-            .chrome
-            .application
-            .set_accels_for_action(&action_name, &[&accelerator]);
-    }
-    #[cfg(target_os = "macos")]
-    let previous_track_accels = &["<Meta>Left"][..];
-    #[cfg(not(target_os = "macos"))]
-    let previous_track_accels = &["<Control>b"][..];
-    add_window_action(shell, "previous-track", previous_track_accels, {
+    add_window_action(shell, "previous-track", {
         let transport = shell.products.playback.clone();
         move || transport.previous()
     });
-    #[cfg(target_os = "macos")]
-    let next_track_accels = &["<Meta>Right"][..];
-    #[cfg(not(target_os = "macos"))]
-    let next_track_accels = &["<Control>n"][..];
-    add_window_action(shell, "next-track", next_track_accels, {
+    add_window_action(shell, "next-track", {
         let transport = shell.products.playback.clone();
         move || transport.next()
     });
-    #[cfg(target_os = "macos")]
-    let seek_backward_accels = &["<Shift><Meta>Left"][..];
-    #[cfg(not(target_os = "macos"))]
-    let seek_backward_accels = &["<Control>Left"][..];
-    add_window_action(shell, "seek-backward", seek_backward_accels, {
+    add_window_action(shell, "seek-backward", {
         let shell = Rc::clone(shell);
         move || shell.products.playback.seek_by(-KEY_SEEK_MILLIS)
     });
-    #[cfg(target_os = "macos")]
-    let seek_forward_accels = &["<Shift><Meta>Right"][..];
-    #[cfg(not(target_os = "macos"))]
-    let seek_forward_accels = &["<Control>Right"][..];
-    add_window_action(shell, "seek-forward", seek_forward_accels, {
+    add_window_action(shell, "seek-forward", {
         let shell = Rc::clone(shell);
         move || shell.products.playback.seek_by(KEY_SEEK_MILLIS)
     });
-    #[cfg(target_os = "macos")]
-    let shuffle_accels = &["<Meta>s"][..];
-    #[cfg(not(target_os = "macos"))]
-    let shuffle_accels = &["<Control>s"][..];
-    add_window_action(shell, "toggle-shuffle", shuffle_accels, {
+    add_window_action(shell, "toggle-shuffle", {
         let shell = Rc::clone(shell);
         move || shell.products.playback.toggle_shuffle()
     });
-    #[cfg(target_os = "macos")]
-    let repeat_accels = &["<Meta>r"][..];
-    #[cfg(not(target_os = "macos"))]
-    let repeat_accels = &["<Control>r"][..];
-    add_window_action(shell, "cycle-repeat", repeat_accels, {
+    add_window_action(shell, "cycle-repeat", {
         let shell = Rc::clone(shell);
         move || cycle_repeat_shortcut(&shell)
     });
-    #[cfg(target_os = "macos")]
-    let search_accels = &["<Meta>f"][..];
-    #[cfg(not(target_os = "macos"))]
-    let search_accels = &["<Control>f"][..];
-    add_window_action(shell, "focus-search", search_accels, {
+    add_window_action(shell, "focus-search", {
         let shell = Rc::clone(shell);
         move || shell.focus_current_route_search()
     });
-    #[cfg(target_os = "macos")]
-    let navigate_search_accels = &["<Meta>k"][..];
-    #[cfg(not(target_os = "macos"))]
-    let navigate_search_accels = &["<Control>k"][..];
-    add_window_action(shell, "navigate-search", navigate_search_accels, {
+    add_window_action(shell, "navigate-search", {
         let shell = Rc::clone(shell);
         move || shell.focus_topbar_search()
     });
-    #[cfg(target_os = "macos")]
-    let cycle_layout_accels = &["<Meta>j"][..];
-    #[cfg(not(target_os = "macos"))]
-    let cycle_layout_accels = &["<Control>j"][..];
-    add_window_action(shell, "cycle-layout", cycle_layout_accels, {
+    add_window_action(shell, "cycle-layout", {
         let shell = Rc::clone(shell);
         move || shell.cycle_current_route_layout()
     });
-    add_window_action(shell, "cycle-tabs", &["<Control>Tab"], {
+    add_window_action(shell, "cycle-tabs", {
         let shell = Rc::clone(shell);
         move || shell.cycle_current_route_tabs()
     });
-    #[cfg(target_os = "macos")]
-    let favorite_accels = &["<Meta>l"][..];
-    #[cfg(not(target_os = "macos"))]
-    let favorite_accels = &["<Control>l"][..];
-    add_window_action(shell, "toggle-favorite", favorite_accels, {
+    add_window_action(shell, "toggle-favorite", {
         let shell = Rc::clone(shell);
         move || shell.toggle_current_track_favorite()
     });
-    #[cfg(target_os = "macos")]
-    let auto_dj_accels = &["<Alt>space"][..];
-    #[cfg(not(target_os = "macos"))]
-    let auto_dj_accels = &["<Control>d"][..];
-    add_window_action(shell, "toggle-auto-dj", auto_dj_accels, {
+    add_window_action(shell, "toggle-auto-dj", {
         let shell = Rc::clone(shell);
         move || toggle_auto_dj_shortcut(&shell)
     });
-    #[cfg(target_os = "macos")]
-    let clear_queue_accels = &["<Meta>period"][..];
-    #[cfg(not(target_os = "macos"))]
-    let clear_queue_accels = &["<Control>period"][..];
-    add_window_action(shell, "clear-queue", clear_queue_accels, {
+    add_window_action(shell, "clear-queue", {
         let shell = Rc::clone(shell);
         move || shell.player_ui.clear_queue()
     });
-    #[cfg(target_os = "macos")]
-    let mix_accels = &["<Alt><Meta>r"][..];
-    #[cfg(not(target_os = "macos"))]
-    let mix_accels = &["<Control><Shift>r"][..];
-    add_window_action(shell, "play-mix", mix_accels, {
+    add_window_action(shell, "play-mix", {
         let shell = Rc::clone(shell);
         move || play_saved_mix(&shell, QueuePlacement::Now)
     });
-    #[cfg(target_os = "macos")]
-    let mix_next_accels = &["<Alt><Meta>n"][..];
-    #[cfg(not(target_os = "macos"))]
-    let mix_next_accels = &["<Control><Shift>n"][..];
-    add_window_action(shell, "play-mix-next", mix_next_accels, {
+    add_window_action(shell, "play-mix-next", {
         let shell = Rc::clone(shell);
         move || play_saved_mix(&shell, QueuePlacement::Next)
     });
-    #[cfg(target_os = "macos")]
-    let mix_later_accels = &["<Alt><Meta>t"][..];
-    #[cfg(not(target_os = "macos"))]
-    let mix_later_accels = &["<Control><Shift>t"][..];
-    add_window_action(shell, "play-mix-later", mix_later_accels, {
+    add_window_action(shell, "play-mix-later", {
         let shell = Rc::clone(shell);
         move || play_saved_mix(&shell, QueuePlacement::Last)
     });
-    #[cfg(target_os = "macos")]
-    let crossfade_off_accels = &["<Alt><Meta>g"][..];
-    #[cfg(not(target_os = "macos"))]
-    let crossfade_off_accels = &["<Control><Shift>g"][..];
-    add_window_action(shell, "crossfade-off", crossfade_off_accels, {
+    add_window_action(shell, "crossfade-off", {
         let shell = Rc::clone(shell);
         move || set_transition_mode_shortcut(&shell, PlaybackTransitionMode::Off)
     });
-    #[cfg(target_os = "macos")]
-    let crossfade_fixed_accels = &["<Alt><Meta>c"][..];
-    #[cfg(not(target_os = "macos"))]
-    let crossfade_fixed_accels = &["<Control><Shift>c"][..];
-    add_window_action(shell, "crossfade-fixed", crossfade_fixed_accels, {
+    add_window_action(shell, "crossfade-fixed", {
         let shell = Rc::clone(shell);
         move || set_transition_mode_shortcut(&shell, PlaybackTransitionMode::Fixed)
     });
     // Not A: Control+Shift+A unselects all in GTK's lists.
-    #[cfg(target_os = "macos")]
-    let crossfade_adaptive_accels = &["<Alt><Meta>x"][..];
-    #[cfg(not(target_os = "macos"))]
-    let crossfade_adaptive_accels = &["<Control><Shift>x"][..];
-    add_window_action(shell, "crossfade-adaptive", crossfade_adaptive_accels, {
+    add_window_action(shell, "crossfade-adaptive", {
         let shell = Rc::clone(shell);
         move || set_transition_mode_shortcut(&shell, PlaybackTransitionMode::Adaptive)
     });
-    add_window_action(shell, "mute", &[], {
+    add_window_action(shell, "mute", {
         let shell = Rc::clone(shell);
         move || toggle_mute_shortcut(&shell)
     });
-    #[cfg(target_os = "macos")]
-    let volume_up_accels = &["<Meta>Up"][..];
-    #[cfg(not(target_os = "macos"))]
-    let volume_up_accels = &["<Control>Up"][..];
-    add_window_action(shell, "volume-up", volume_up_accels, {
+    add_window_action(shell, "volume-up", {
         let shell = Rc::clone(shell);
         move || adjust_volume(&shell, 1.0)
     });
-    #[cfg(target_os = "macos")]
-    let volume_down_accels = &["<Meta>Down"][..];
-    #[cfg(not(target_os = "macos"))]
-    let volume_down_accels = &["<Control>Down"][..];
-    add_window_action(shell, "volume-down", volume_down_accels, {
+    add_window_action(shell, "volume-down", {
         let shell = Rc::clone(shell);
         move || adjust_volume(&shell, -1.0)
     });
-    add_window_action(shell, "previous-audio-output", &[], {
+    add_window_action(shell, "previous-audio-output", {
         let shell = Rc::clone(shell);
         move || select_previous_audio_output(&shell)
     });
-    add_window_action(shell, "next-audio-output", &[], {
+    add_window_action(shell, "next-audio-output", {
         let shell = Rc::clone(shell);
         move || select_next_audio_output(&shell)
     });
-    #[cfg(target_os = "macos")]
-    let queue_accels = &["<Alt><Meta>u"][..];
-    #[cfg(not(target_os = "macos"))]
-    let queue_accels = &["F9"][..];
-    add_window_action(shell, "toggle-queue", queue_accels, {
+    add_window_action(shell, "toggle-queue", {
         let shell = Rc::clone(shell);
         move || shell.toggle_right_panel()
     });
-    #[cfg(target_os = "macos")]
-    let visualizer_panel_accels = &["<Alt><Meta>v"][..];
-    #[cfg(not(target_os = "macos"))]
-    let visualizer_panel_accels = &["<Control><Shift>v"][..];
-    add_window_action(shell, "show-visualizer-panel", visualizer_panel_accels, {
+    add_window_action(shell, "show-visualizer-panel", {
         let shell = Rc::clone(shell);
         move || shell.set_right_panel_media_visibility(false, true)
     });
-    #[cfg(target_os = "macos")]
-    let lyrics_panel_accels = &["<Alt><Meta>l"][..];
-    #[cfg(not(target_os = "macos"))]
-    let lyrics_panel_accels = &["<Control><Shift>l"][..];
-    add_window_action(shell, "show-lyrics-panel", lyrics_panel_accels, {
+    add_window_action(shell, "show-lyrics-panel", {
         let shell = Rc::clone(shell);
         move || shell.set_right_panel_media_visibility(true, false)
     });
-    #[cfg(target_os = "macos")]
-    let visualizer_lyrics_panel_accels = &["<Alt><Meta>b"][..];
-    #[cfg(not(target_os = "macos"))]
-    let visualizer_lyrics_panel_accels = &["<Control><Shift>b"][..];
-    add_window_action(
-        shell,
-        "show-visualizer-lyrics-panel",
-        visualizer_lyrics_panel_accels,
-        {
-            let shell = Rc::clone(shell);
-            move || shell.set_right_panel_media_visibility(true, true)
-        },
-    );
-    add_window_action(shell, "toggle-lyrics", &[], {
+    add_window_action(shell, "show-visualizer-lyrics-panel", {
+        let shell = Rc::clone(shell);
+        move || shell.set_right_panel_media_visibility(true, true)
+    });
+    add_window_action(shell, "toggle-lyrics", {
         let shell = Rc::clone(shell);
         move || shell.toggle_lyrics_panel()
     });
-    #[cfg(target_os = "macos")]
-    let refresh_library_accels = &["<Control><Meta>r"][..];
-    #[cfg(not(target_os = "macos"))]
-    let refresh_library_accels = &["F5"][..];
-    add_window_action(shell, "refresh-library", refresh_library_accels, {
+    add_window_action(shell, "refresh-library", {
         let shell = Rc::clone(shell);
         move || refresh_selected_library(&shell)
     });
     // F, a plain key like M for mute: the window's key handler runs it where no text is typed.
-    add_window_action(shell, "toggle-fullscreen-player", &[], {
+    add_window_action(shell, "toggle-fullscreen-player", {
         let shell = Rc::clone(shell);
         move || {
             shell.close_activity();
             shell.player_ui.toggle_fullscreen_player();
         }
     });
-    #[cfg(target_os = "macos")]
-    let primary_menu_accels = &["<Control><Meta>m"][..];
-    #[cfg(not(target_os = "macos"))]
-    let primary_menu_accels = &["F10"][..];
-    add_window_action(shell, "show-primary-menu", primary_menu_accels, {
+    add_window_action(shell, "show-primary-menu", {
         let shell = Rc::clone(shell);
         move || navigation::popup_primary_menu(&shell)
     });
-    #[cfg(target_os = "macos")]
-    let release_notes_accels = &["<Meta>y"][..];
-    #[cfg(not(target_os = "macos"))]
-    let release_notes_accels = &["<Control>h"][..];
-    add_window_action(shell, "show-release-notes", release_notes_accels, {
+    add_window_action(shell, "show-release-notes", {
         let shell = Rc::clone(shell);
         move || shell.present_release_notes()
     });
-
-    #[cfg(target_os = "macos")]
-    {
-        shell
-            .chrome
-            .application
-            .set_accels_for_action("win.go-back", &["<Meta>bracketleft"]);
-        shell
-            .chrome
-            .application
-            .set_accels_for_action("win.go-forward", &["<Meta>bracketright"]);
-        shell
-            .chrome
-            .application
-            .set_accels_for_action("win.toggle-fullscreen", &["<Control><Meta>f"]);
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        shell
-            .chrome
-            .application
-            .set_accels_for_action("win.go-back", &["<Alt>Left"]);
-        shell
-            .chrome
-            .application
-            .set_accels_for_action("win.go-forward", &["<Alt>Right"]);
-        shell
-            .chrome
-            .application
-            .set_accels_for_action("win.toggle-fullscreen", &["F11"]);
-    }
 }
 
 fn install_application_actions(shell: &Rc<Shell>) {
@@ -461,29 +286,6 @@ fn install_application_actions(shell: &Rc<Shell>) {
         }
     });
     shell.chrome.application.add_action(&about);
-
-    #[cfg(target_os = "macos")]
-    {
-        shell
-            .chrome
-            .application
-            .set_accels_for_action("app.preferences", &["<Meta>comma"]);
-        shell
-            .chrome
-            .application
-            .set_accels_for_action("app.show-shortcuts", &["<Meta>question"]);
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        shell
-            .chrome
-            .application
-            .set_accels_for_action("app.preferences", &["<Control>comma"]);
-        shell
-            .chrome
-            .application
-            .set_accels_for_action("app.show-shortcuts", &["<Control>question"]);
-    }
 }
 
 #[cfg(target_os = "macos")]
@@ -671,21 +473,10 @@ fn append_macos_menu_section(menu: &gio::Menu, actions: &[(String, &str)]) {
 #[cfg(not(target_os = "macos"))]
 fn install_platform_menu(_shell: &Shell) {}
 
-fn add_window_action(
-    shell: &Rc<Shell>,
-    name: &str,
-    accels: &[&str],
-    activate: impl Fn() + 'static,
-) {
+fn add_window_action(shell: &Rc<Shell>, name: &str, activate: impl Fn() + 'static) {
     let action = gio::SimpleAction::new(name, None);
     action.connect_activate(move |_, _| activate());
     shell.chrome.window.add_action(&action);
-    if !accels.is_empty() {
-        shell
-            .chrome
-            .application
-            .set_accels_for_action(&format!("win.{name}"), accels);
-    }
 }
 
 /// Moves the volume one volume step up (1.0) or down (-1.0).
@@ -745,60 +536,65 @@ pub(crate) fn toggle_mute_shortcut(shell: &Rc<Shell>) {
 }
 
 fn show_shortcuts_dialog(shell: &Shell) {
-    let resource = "shell/shortcuts.ui";
-    let builder = crate::ui_resource::builder(resource);
-    let dialog: adw::ShortcutsDialog =
-        crate::ui_resource::object(&builder, resource, "shortcuts_dialog");
-    #[cfg(target_os = "macos")]
-    let platform_accelerators = [
-        ("shortcut_play_pause", "space"),
-        ("shortcut_multi_selection", "<Meta>Pointer_Button1"),
-        ("shortcut_select_all", "<Meta>a"),
-        ("shortcut_selection_play_next", "<Meta>Return"),
-        ("shortcut_selection_play_later", "<Meta><Shift>Return"),
-        ("shortcut_add_to_playlist", "<Meta><Shift>p"),
-        ("shortcut_download", "<Meta><Shift>d"),
-        ("shortcut_previous_output", "<Alt><Meta>Up"),
-        ("shortcut_next_output", "<Alt><Meta>Down"),
-        ("shortcut_back", "Back <Meta>bracketleft"),
-        ("shortcut_forward", "Forward <Meta>bracketright"),
-        ("shortcut_sidebar_position", "<Meta>1...9 <Meta>0"),
-        ("shortcut_source_position", "<Meta><Alt>1...9 <Meta><Alt>0"),
-    ];
-    #[cfg(not(target_os = "macos"))]
-    let platform_accelerators = [
-        ("shortcut_play_pause", "space <Control>space"),
-        ("shortcut_multi_selection", "<Control>Pointer_Button1"),
-        ("shortcut_select_all", "<Control>a"),
-        ("shortcut_selection_play_next", "<Control>Return"),
-        ("shortcut_selection_play_later", "<Control><Shift>Return"),
-        ("shortcut_add_to_playlist", "<Control><Shift>p"),
-        ("shortcut_download", "<Control><Shift>d"),
-        ("shortcut_previous_output", "<Control><Shift>Up"),
-        ("shortcut_next_output", "<Control><Shift>Down"),
-        ("shortcut_back", "Back <Alt>Left"),
-        ("shortcut_forward", "Forward <Alt>Right"),
-        ("shortcut_sidebar_position", "<Control>1...9 <Control>0"),
-        (
-            "shortcut_source_position",
-            "<Control><Alt>1...9 <Control><Alt>0",
-        ),
-    ];
-    for (id, accelerator) in platform_accelerators {
-        let item: adw::ShortcutsItem = crate::ui_resource::object(&builder, resource, id);
-        item.set_accelerator(accelerator);
+    use rufin_core::settings::shortcuts::{DigitRow, ShortcutAction, ShortcutGroup};
+    let platform = super::shortcuts::PLATFORM;
+    let dialog = adw::ShortcutsDialog::new();
+    dialog.set_title(&tr("Keyboard Shortcuts"));
+    let settings = shell.settings.current.borrow();
+    let input = &settings.input;
+    let item = |title: &str, accelerator: &str| adw::ShortcutsItem::new(title, accelerator);
+    let primary = if cfg!(target_os = "macos") {
+        "<Meta>"
+    } else {
+        "<Control>"
+    };
+    for group in ShortcutGroup::ALL {
+        let section = adw::ShortcutsSection::new(Some(&tr(group.title())));
+        if group == ShortcutGroup::QueueAndSelection {
+            let activation = tr(input.track_activation.title());
+            section.add(item(&activation, "Return Pointer_Button1&Pointer_Button1"));
+            section.add(item(
+                &tr("Multi-selection"),
+                &format!("{primary}Pointer_Button1"),
+            ));
+            section.add(item(&tr("Range selection"), "<Shift>Pointer_Button1"));
+            section.add(item(&tr("Select all"), &format!("{primary}a")));
+        }
+        for &action in ShortcutAction::ALL {
+            if action.group() != group {
+                continue;
+            }
+            let Some(key) = input.key(action, platform, false) else {
+                continue;
+            };
+            let accelerator = match action {
+                ShortcutAction::GoBack => format!("Back {}", key.accelerator(platform)),
+                ShortcutAction::GoForward => format!("Forward {}", key.accelerator(platform)),
+                _ => key.accelerator(platform),
+            };
+            section.add(item(&tr(action.title()), &accelerator));
+        }
+        if group == ShortcutGroup::Navigation {
+            for row in DigitRow::ALL {
+                if let Some(modifiers) = input.digit_keys(row, platform).modifiers() {
+                    let digit = |key: &str| {
+                        rufin_core::settings::shortcuts::KeyCombo {
+                            modifiers,
+                            key: key.into(),
+                        }
+                        .accelerator(platform)
+                    };
+                    section.add(item(
+                        &tr(row.title()),
+                        &format!("{}...{} {}", digit("1"), digit("9"), digit("0")),
+                    ));
+                }
+            }
+            section.add(item(&tr("Navigate page items"), "Up Down Left Right"));
+        }
+        dialog.add(section);
     }
-    for (id, mode) in [
-        ("shortcut_crossfade_off", PlaybackTransitionMode::Off),
-        ("shortcut_crossfade_fixed", PlaybackTransitionMode::Fixed),
-        (
-            "shortcut_crossfade_adaptive",
-            PlaybackTransitionMode::Adaptive,
-        ),
-    ] {
-        let item: adw::ShortcutsItem = crate::ui_resource::object(&builder, resource, id);
-        item.set_title(&transition_mode_label(mode));
-    }
+    drop(settings);
 
     dialog.connect_map(|dialog| {
         let dialog = dialog.downgrade();
@@ -808,7 +604,6 @@ fn show_shortcuts_dialog(shell: &Shell) {
             }
         });
     });
-    drop(builder);
     present_light_dismiss_dialog(&dialog, &shell.chrome.window);
 }
 

@@ -78,11 +78,6 @@
           </object>
         </child>
         <child>
-          <object class="AdwSwitchRow" id="type_to_search_row">
-            <property name="title" translatable="yes">Type to search</property>
-          </object>
-        </child>
-        <child>
           <object class="AdwSwitchRow" id="automatic_updates_row">
             <property name="title" translatable="yes">Automatic updates</property>
             <property name="subtitle" translatable="yes">Install available updates when Rufin starts</property>

@@ -1,5 +1,7 @@
 package app.rufin.rufin.app
 
+import app.rufin.rufin.browse.LocalMiddleClick
+import app.rufin.rufin.browse.middleClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
@@ -251,7 +253,8 @@ internal fun sidebarRoutes(browse: BrowseConnection) = browse.configuredRoutes.f
 
 @Composable
 private fun SavedRow(item: BrowseItem, player: PlayerConnection, open: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = open).padding(horizontal = 12.dp),
+    Row(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = open)
+        .middleClick(item, LocalMiddleClick.current).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         app.rufin.rufin.browse.PinCover(item, player, 36.dp)
         Column(Modifier.weight(1f)) {
@@ -296,6 +299,7 @@ internal fun SidebarRail(browse: BrowseConnection, player: PlayerConnection, sav
                 items(rows.itemCount) { index ->
                     rows[index]?.let { item ->
                         Box(Modifier.clip(CoverShape).clickable(onClickLabel = item.row.title) { openSaved(item) }
+                            .middleClick(item, LocalMiddleClick.current)
                             .semantics { contentDescription = item.row.title }) {
                             app.rufin.rufin.browse.PinCover(item, player, 48.dp)
                         }

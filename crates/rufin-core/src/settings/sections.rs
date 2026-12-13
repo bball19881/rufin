@@ -35,6 +35,15 @@ pub enum SettingsSection {
     /// How the library reads sort tags and grouping; a changed grouping groups the file
     /// sources' tracks again.
     LibraryReading,
+    /// The keys of one group of Controls.
+    ShortcutsPlayback,
+    ShortcutsQueueAndSelection,
+    ShortcutsNavigation,
+    ShortcutsPlaylists,
+    ShortcutsView,
+    ShortcutsApp,
+    /// The keys that work while Rufin is in the background.
+    GlobalShortcuts,
 }
 
 macro_rules! restore {
@@ -47,6 +56,9 @@ macro_rules! restore {
 
 impl Settings {
     pub fn reset_section(&mut self, section: SettingsSection) {
+        if self.reset_shortcut_section(section) {
+            return;
+        }
         let defaults = Settings::default();
         match section {
             SettingsSection::FullscreenLayout => restore!(
@@ -133,6 +145,13 @@ impl Settings {
                 application.folder_albums,
                 application.split_featured_artists,
             ),
+            SettingsSection::ShortcutsPlayback
+            | SettingsSection::ShortcutsQueueAndSelection
+            | SettingsSection::ShortcutsNavigation
+            | SettingsSection::ShortcutsPlaylists
+            | SettingsSection::ShortcutsView
+            | SettingsSection::ShortcutsApp
+            | SettingsSection::GlobalShortcuts => {}
             SettingsSection::ActivityOverviewDisplay => restore!(
                 self,
                 defaults,

@@ -33,6 +33,7 @@ pub(super) fn items(shell: &Shell) -> Vec<PreferencesSearchItem> {
         (Page::Storage, "preferences/storage.ui"),
         (Page::Backups, "preferences/backup.ui"),
         (Page::Privacy, "preferences/privacy.ui"),
+        (Page::Keyboard, "preferences/keyboard.ui"),
         (Page::Advanced, "preferences/advanced.ui"),
         (Page::Playback, "player/transition_settings.ui"),
     ] {
@@ -135,6 +136,9 @@ pub(super) fn items(shell: &Shell) -> Vec<PreferencesSearchItem> {
     ] {
         add(&mut items, Page::Playback, title, &subtitle, "", None);
     }
+    super::keyboard::search_items(shell, &mut |title, subtitle, group| {
+        add(&mut items, Page::Keyboard, title, subtitle, group, None)
+    });
     let tags = rufin_core::runtime::source::tag_writes_texts(0);
     for title in [tags.title, tags.stored_title] {
         add(&mut items, Page::Advanced, title, "", "", None);

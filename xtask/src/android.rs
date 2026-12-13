@@ -23,7 +23,15 @@ pub(crate) fn run(args: Vec<String>) -> Result<()> {
     let root = repo_root()?;
     env::set_current_dir(&root)?;
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
-        ["metadata"] => metadata(),
+        ["metadata"] => metadata(&root),
+        ["sdk-packages"] => {
+            let sdk = sdk_versions(&root)?;
+            println!(
+                "platforms;android-{} build-tools;{} ndk;{} platform-tools",
+                sdk.platform, sdk.build_tools, sdk.ndk
+            );
+            Ok(())
+        }
         ["build", distribution @ ("stable" | "development" | "nightly")] => {
             let _lock = lock_checkout(&root)?;
             build(&root, distribution, None)
@@ -44,11 +52,36 @@ pub(crate) fn run(args: Vec<String>) -> Result<()> {
             install(&root, true)
         }
         ["clippy"] => clippy(&root),
-        _ => Err("Usage: xtask android build stable|development|nightly [ABI]\n       xtask android install [emulator]\n       xtask android clippy\n       xtask android native VARIANT stable|development|nightly ABIS".into()),
+        _ => Err("Usage: xtask android build stable|development|nightly [ABI]\n       xtask android sdk-packages\n       xtask android install [emulator]\n       xtask android clippy\n       xtask android native VARIANT stable|development|nightly ABIS".into()),
     }
 }
 
-fn metadata() -> Result<()> {
+/// The Android SDK packages Rufin builds against, as `android/sdk.toml` names them.
+struct SdkVersions {
+    platform: String,
+    build_tools: String,
+    ndk: String,
+}
+
+fn sdk_versions(root: &Path) -> Result<SdkVersions> {
+    let path = root.join("android/sdk.toml");
+    let document: toml_edit::DocumentMut = read_to_string(&path)?.parse()?;
+    let text = |key: &str| {
+        document
+            .get(key)
+            .and_then(|value| value.as_str())
+            .map(str::to_owned)
+            .ok_or_else(|| format!("{} has no {key}", path.display()))
+    };
+    Ok(SdkVersions {
+        platform: text("platform")?,
+        build_tools: text("build-tools")?,
+        ndk: text("ndk")?,
+    })
+}
+
+fn metadata(root: &Path) -> Result<()> {
+    let sdk = sdk_versions(root)?;
     let cargo: serde_json::Value = serde_json::from_str(&command_stdout(
         "cargo",
         ["metadata", "--locked", "--no-deps", "--format-version", "1"],
@@ -80,6 +113,11 @@ fn metadata() -> Result<()> {
             "nightlyName": app_identity::NIGHTLY_DISPLAY_NAME,
             "cargoTarget": cargo["target_directory"],
             "abis": ABIS.join(","),
+            "sdk": {
+                "platform": sdk.platform,
+                "buildTools": sdk.build_tools,
+                "ndk": sdk.ndk,
+            },
         })
     );
     Ok(())
@@ -450,7 +488,18 @@ fn toolchain<'a>(root: &Path, abis: &'a str) -> Result<(Toolchain, Vec<Target<'a
         }
         download_gstreamer(&gst)?;
     }
-    let ndk = sdk.join("ndk/29.0.14206865");
+    // rustup adds a target's standard library the first time Rufin is built for it.
+    let sysroot = command_stdout("rustc", ["--print", "sysroot"])?;
+    let rustlib = Path::new(sysroot.trim()).join("lib/rustlib");
+    let absent = targets
+        .iter()
+        .map(|target| target.rust)
+        .filter(|target| !rustlib.join(target).is_dir())
+        .collect::<Vec<_>>();
+    if !absent.is_empty() {
+        execute(Command::new("rustup").args(["target", "add"]).args(&absent))?;
+    }
+    let ndk = sdk.join("ndk").join(sdk_versions(root)?.ndk);
     let compiler_dir = ndk.join("toolchains/llvm/prebuilt").join(host).join("bin");
     Ok((
         Toolchain {
@@ -555,18 +604,25 @@ fn native(root: &Path, variant: &str, distribution: &str, abis: &str) -> Result<
     for target in &targets {
         let gst_arch = toolchain.gst.join(target.sdk_arch);
         let native = toolchain.native(target);
+        let toolchain_file = toolchain.ndk.join("build/cmake/android.toolchain.cmake");
+        // CMake keeps the compilers it found first, so a build directory configured with another
+        // NDK, such as an earlier store path of the flake's SDK, starts over.
+        let cached = fs::read_to_string(native.join("CMakeCache.txt")).unwrap_or_default();
+        let fresh = !cached.lines().any(|line| {
+            line.strip_prefix("CMAKE_TOOLCHAIN_FILE:")
+                .and_then(|entry| entry.split_once('='))
+                .is_some_and(|(_, path)| Path::new(path) == toolchain_file)
+        });
         execute(
             Command::new("cmake")
+                .args(fresh.then_some("--fresh"))
                 .arg("-S")
                 .arg(android.join("native"))
                 .arg("-B")
                 .arg(&native)
                 .arg(format!(
                     "-DCMAKE_TOOLCHAIN_FILE={}",
-                    toolchain
-                        .ndk
-                        .join("build/cmake/android.toolchain.cmake")
-                        .display()
+                    toolchain_file.display()
                 ))
                 .arg(format!("-DANDROID_ABI={}", target.abi))
                 .args([
@@ -1240,11 +1296,14 @@ fn copy_file(source: &Path, destination: &Path) -> Result<()> {
         return Ok(());
     }
     fs::create_dir_all(destination.parent().unwrap())?;
+    // A copy keeps its source's mode, so one from the flake's read-only SDK cannot be written to:
+    // the next copy replaces it, and its owner sets its time without write access.
+    match fs::remove_file(destination) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.into()),
+        _ => {}
+    }
     fs::copy(source, destination)?;
-    fs::File::options()
-        .write(true)
-        .open(destination)?
-        .set_modified(metadata.modified()?)?;
+    fs::File::open(destination)?.set_modified(metadata.modified()?)?;
     Ok(())
 }
 

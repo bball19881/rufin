@@ -17,6 +17,7 @@ resvg.workspace = true
 serde_json.workspace = true
 syn = { version = "3.0.0", features = ["full", "visit"] }
 tempfile.workspace = true
+toml_edit.workspace = true
 
 [features]
 # The packaged playback check writes its settings where a Nightly build reads them.

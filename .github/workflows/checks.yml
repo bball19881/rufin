@@ -183,6 +183,10 @@ jobs:
               esac
 
               case "$path" in
+                # The flake's android shell takes these versions from nixpkgs.
+                android/sdk.toml)
+                  add_jobs nix
+                  ;;
                 android/*|*.kt|*.kts|crates/rufin-android/*)
                   ;;
                 packaging/linux/*)

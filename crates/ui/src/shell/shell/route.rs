@@ -540,6 +540,7 @@ impl Shell {
         self.close_activity();
         debug!(?route, "navigate");
         self.player_ui.close_fullscreen_player();
+        self.player_ui.close_video_fullscreen();
         self.navigation.routes.borrow_mut().navigate(route);
         self.render_current_route();
     }

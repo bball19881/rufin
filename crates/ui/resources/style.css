@@ -3690,16 +3690,11 @@ headerbar.shared-topbar.fullscreen-idle,
   font-weight: normal;
 }
 
-/* Over the whole window it sits above where the controls show, and lower once they rest. */
+/* Over the whole window it is larger; the view places it above the controls. */
 .video-fullscreen > .video-line {
-  margin: 0 48px 104px;
+  margin: 0;
   padding: 4px 12px;
   font-size: 22px;
-  transition: margin 200ms ease;
-}
-
-.video-fullscreen.resting > .video-line {
-  margin-bottom: 36px;
 }
 
 .video-fullscreen-title {
@@ -3712,18 +3707,88 @@ headerbar.shared-topbar.fullscreen-idle,
   opacity: 0.75;
 }
 
+/* More stands on the title's line without pushing the artist down. */
+/* The bottom player's menu dots, as tall beside this larger title as they stand beside its own. */
+.video-fullscreen-more {
+  margin: -6px 0;
+  -gtk-icon-size: 22px;
+}
+
 .video-fullscreen-controls button {
   color: white;
 }
 
-.video-fullscreen-controls button:hover,
+.video-fullscreen-controls button:not(.player-play-button):hover,
 .video-fullscreen-controls button:checked {
   background: rgba(255, 255, 255, 0.18);
 }
 
-.video-fullscreen-play {
-  min-width: 44px;
-  min-height: 44px;
+/* The transport leads the bar: its glyphs draw smaller in a box of the same size than the
+ * tools' do, so they get a larger one. */
+.video-fullscreen-controls .player-transport-button {
+  -gtk-icon-size: 20px;
+}
+
+.video-fullscreen-caption {
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+/* Speed shows its value on a filled pill. */
+.video-fullscreen-speed > button {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  font-feature-settings: "tnum";
+}
+
+/* Over the picture the seek bar and volume are white in either theme, the accent under the
+   pointer as in the bottom player. */
+.video-fullscreen-controls scale.player-progress trough,
+.video-fullscreen-controls scale.volume-slider trough {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.video-fullscreen-controls scale.player-progress trough highlight,
+.video-fullscreen-controls scale.player-progress trough fill,
+.video-fullscreen-controls scale.volume-slider trough highlight,
+.video-fullscreen-controls scale.volume-slider trough fill {
+  background: white;
+}
+
+.video-fullscreen-controls scale.player-progress:hover trough highlight,
+.video-fullscreen-controls scale.player-progress:focus-visible trough highlight,
+.video-fullscreen-controls scale.volume-slider:hover trough highlight,
+.video-fullscreen-controls scale.volume-slider:focus-visible trough highlight {
+  background: var(--accent-bg-color);
+}
+
+/* The bar's lists: speed's settings rows, and chapters and the queue as a menu's rows, the row
+   that plays in the accent. */
+.video-fullscreen-list > contents {
+  padding: 6px;
+}
+
+.video-fullscreen-list .heading {
+  margin: 6px 12px 4px;
+}
+
+.video-fullscreen-rows {
+  background: none;
+}
+
+.video-fullscreen-rows > row {
+  border-radius: 6px;
+}
+
+.video-fullscreen-rows row.current .title {
+  color: var(--accent-color);
+}
+
+.video-chapter-frame {
+  border-radius: 6px;
+  background: black;
 }
 
 .sidebar-video {

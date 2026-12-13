@@ -1624,7 +1624,7 @@ fn progress_value(live: bool, displayed_seconds: u32, duration_seconds: u32) -> 
     }
 }
 
-fn playback_state_label(state: TransportStatus) -> String {
+pub(super) fn playback_state_label(state: TransportStatus) -> String {
     match state {
         TransportStatus::Stopped | TransportStatus::Failed => tr("Play"),
         TransportStatus::Paused => tr("Resume"),
@@ -1634,7 +1634,7 @@ fn playback_state_label(state: TransportStatus) -> String {
     }
 }
 
-fn repeat_label(repeat_mode: QueueRepeatMode) -> String {
+pub(super) fn repeat_label(repeat_mode: QueueRepeatMode) -> String {
     match repeat_mode {
         QueueRepeatMode::Off => tr("Repeat off"),
         QueueRepeatMode::One => tr("Repeat one"),
@@ -3131,7 +3131,9 @@ pub(crate) fn connect_player_controls(shell: &Rc<Shell>) {
         .views
         .player_controls
         .menu_button
-        .connect_clicked(move |button| present_current_track_context_menu(button, &menu_shell));
+        .connect_clicked(move |button| {
+            present_current_track_context_menu(button, &menu_shell, None)
+        });
     let fullscreen_shell = Rc::clone(shell);
     add_widget_click(
         shell
@@ -3236,23 +3238,25 @@ fn install_current_track_context_menu(target: &impl IsA<gtk::Widget>, shell: &Rc
     crate::widgets::interactions::install_context_menu_openers(
         target,
         Rc::new(move |target, position| {
-            if let Some(entry) = current_entry(&shell) {
-                crate::menus::media_menus::present_track_menu(
-                    target, &shell, entry, position, None, false,
-                );
-            }
+            present_current_track_context_menu(target, &shell, position);
         }),
     );
 }
 
-fn present_current_track_context_menu(target: &impl IsA<gtk::Widget>, shell: &Rc<Shell>) {
+/// The playing track's menu: at the pointer for a right-click or long press, else above
+/// the button that opens it.
+pub(super) fn present_current_track_context_menu(
+    target: &impl IsA<gtk::Widget>,
+    shell: &Rc<Shell>,
+    position: Option<(f64, f64)>,
+) {
     if let Some(entry) = current_entry(shell) {
         crate::menus::media_menus::present_track_menu(
             target.as_ref(),
             shell,
             entry,
-            None,
-            Some(gtk::PositionType::Top),
+            position,
+            position.is_none().then_some(gtk::PositionType::Top),
             false,
         );
     }

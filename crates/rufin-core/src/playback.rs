@@ -16,11 +16,13 @@ mod queue;
 mod room;
 mod sleep_timer;
 pub(crate) mod state;
+mod video_controls;
 pub use commands::*;
 pub use sleep_timer::{
     SLEEP_TIMER_MINUTES, SLEEP_TIMER_MOST_MINUTES, SLEEP_TIMER_MOST_TRACKS, SLEEP_TIMER_TRACKS,
     SleepTimerPresets, SleepTimerRequest, SleepTimerText, sleep_timer_presets, sleep_timer_text,
 };
+pub use video_controls::{VideoCaption, chapter_title, video_caption};
 #[cfg(test)]
 mod queue_tests;
 

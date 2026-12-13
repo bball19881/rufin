@@ -900,9 +900,11 @@ private fun PlayerSourceInfo(player: PlayerConnection) {
     }
 }
 
+/** The seek bar and its times: the player's, and over a fullscreen video, where it marks the file's [chapters]
+ *  and tells [onTouch] of a drag so the controls stay. */
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun PlayerProgress(player: PlayerConnection) {
+internal fun PlayerProgress(player: PlayerConnection, chapters: Boolean = false, onTouch: () -> Unit = {}) {
     val current = player.playback ?: return
     var seeking by remember(current.transport.current?.id) { mutableStateOf<Float?>(null) }
     var dragging by remember(current.transport.current?.id) { mutableStateOf(false) }
@@ -946,7 +948,7 @@ private fun PlayerProgress(player: PlayerConnection) {
     Column(Modifier.fillMaxWidth()) {
         if (dragging) seeking?.let { SeekPreview(player, it.toLong().toULong(), it / duration.coerceAtLeast(1f)) }
         Slider(slider,
-            onValueChange = { dragging = true; seeking = it }, onValueChangeFinished = {
+            onValueChange = { dragging = true; seeking = it; onTouch() }, onValueChangeFinished = {
                 committed = current
                 dragging = false
                 seeking?.let { player.seek(it.toLong().toULong()) }
@@ -963,6 +965,13 @@ private fun PlayerProgress(player: PlayerConnection) {
             track = { state ->
                 Canvas(Modifier.fillMaxWidth().height(24.dp).onSizeChanged { barCount = (it.width / barStep).toInt().coerceAtLeast(1) }) {
                     val fraction = (state.value / duration.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    // Each chapter after the first is marked where it starts.
+                    if (chapters) player.tracks?.chapters.orEmpty().forEach { chapter ->
+                        val along = (chapter.startMillis.toFloat() / duration.coerceAtLeast(1f)).takeIf { it > 0f && it < 1f } ?: return@forEach
+                        val x = size.width * if (rtl) 1f - along else along
+                        drawLine(inactiveWaveform, Offset(x, center.y - 7.dp.toPx()), Offset(x, center.y - 4.dp.toPx()),
+                            strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                    }
                     if (bars.isEmpty()) {
                         val start = Offset(if (rtl) size.width else 0f, center.y)
                         val end = Offset(if (rtl) 0f else size.width, center.y)

@@ -231,7 +231,7 @@ private fun Transition(player: PlayerConnection, enabled: Boolean = true, sameAl
 
 /** Speed and pitch: in the player settings, and under Speed on the playback page's Audio tab. */
 @Composable
-private fun Speed(player: PlayerConnection, enabled: Boolean = true) {
+internal fun Speed(player: PlayerConnection, enabled: Boolean = true) {
     val playback = player.settings?.playback ?: return
     val options = player.preferenceOptions ?: return
     fun change(edit: SettingsOwner.() -> Unit) { player.editPreferences(edit) }

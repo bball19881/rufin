@@ -545,7 +545,7 @@ pub fn preserve_pitch_row(shell: &Rc<PlayerUi>, active: bool) -> adw::SwitchRow 
     row
 }
 
-fn playback_rate_value(rate: f64) -> String {
+pub(crate) fn playback_rate_value(rate: f64) -> String {
     let mut value = format!("{rate:.2}");
     while value.ends_with('0') {
         value.pop();

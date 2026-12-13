@@ -688,7 +688,8 @@ fn add_window_action(
     }
 }
 
-fn adjust_volume(shell: &Rc<Shell>, direction: f64) {
+/// Moves the volume one volume step up (1.0) or down (-1.0).
+pub(crate) fn adjust_volume(shell: &Rc<Shell>, direction: f64) {
     let delta = direction * shell.settings.current.borrow().volume_step_fraction();
     let Some(volume) = shell
         .player_ui

@@ -3,19 +3,32 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::glib;
-use localization::tr;
-use playback::TransportStatus;
+use localization::{msgid, tr};
+use playback::{QueueRepeatMode, TransportStatus};
 use rufin_core::settings::presentation::format_duration;
 
+use super::bottom::{configure_play_button, configure_transport_side_button};
+use super::icons::{
+    play_icon_button, repeat_icon_button, set_repeat_button_icon, set_volume_icon,
+    shuffle_icon_button, skip_icon_button, volume_icon_state, widget_icon_button,
+};
 use crate::player::state::current_playback_media_id;
 use crate::widgets::artwork::ArtworkTile;
+use crate::widgets::controls::set_active;
 
 /// How long the title and controls stay once the pointer rests.
 const CONTROLS_REST: Duration = Duration::from_secs(3);
+/// Below this width the bar's buttons take two rows, the transport on the first.
+const NARROW_WIDTH: i32 = 800;
+/// How far the buttons beside Play step.
+const SEEK_STEP_MILLIS: i64 = 10_000;
+/// The covers and the chapters' pictures in the bar's lists.
+const LIST_COVER_SIZE: i32 = 40;
 
 pub struct VideoParts {
     /// The buttons on Now Playing's picture, which the pointer over it shows.
@@ -33,16 +46,74 @@ struct Fullscreen {
     picture: gtk::Picture,
     title: gtk::Label,
     artist: gtk::Label,
+    /// The chapter that plays, and when the video ends.
+    chapter: gtk::Label,
+    ends: gtk::Label,
     elapsed: gtk::Label,
     seek: gtk::Scale,
     duration: gtk::Label,
-    play: gtk::Button,
+    transport: Transport,
+    mute_icon: gtk::Image,
+    volume: gtk::Scale,
+    speed: gtk::MenuButton,
+    chapters_button: gtk::MenuButton,
+    layout: Layout,
     /// The file's chapters, which the seek bar marks.
     chapters: Rc<RefCell<Vec<playback::Chapter>>>,
     refresh: glib::SourceId,
     rest: Rc<RefCell<Option<glib::SourceId>>>,
     /// Opening it made the window fullscreen, so leaving it gives the window back its size.
     took_screen: bool,
+}
+
+/// The bottom player's transport, with the ten-second steps inside Previous and Next.
+struct Transport {
+    shuffle: gtk::Button,
+    previous: gtk::Button,
+    back: gtk::Button,
+    play: gtk::Button,
+    play_icon: gtk::Image,
+    forward: gtk::Button,
+    next: gtk::Button,
+    repeat: gtk::Button,
+}
+
+/// What moves between the wide bar and the narrow one's two rows.
+struct Layout {
+    narrow: Cell<Option<bool>>,
+    bar: gtk::CenterBox,
+    second: gtk::Box,
+    volume_group: gtk::Box,
+    tools: gtk::Box,
+    leave: gtk::Button,
+    heading_end: gtk::Box,
+}
+
+impl Layout {
+    /// The wide bar: volume, the transport and the tools on one row. The narrow one: the
+    /// transport, then volume's button and the tools, with Leave fullscreen by the title.
+    fn arrange(&self, volume: &gtk::Scale, narrow: bool) {
+        if self.narrow.replace(Some(narrow)) == Some(narrow) {
+            return;
+        }
+        volume.set_visible(!narrow);
+        if narrow {
+            self.bar.set_start_widget(None::<&gtk::Widget>);
+            self.bar.set_end_widget(None::<&gtk::Widget>);
+            self.tools.remove(&self.leave);
+            self.second.append(&self.volume_group);
+            self.second.append(&self.tools);
+            self.heading_end.append(&self.leave);
+        } else if self.volume_group.parent().is_some() {
+            self.second.remove(&self.volume_group);
+            self.second.remove(&self.tools);
+            self.heading_end.remove(&self.leave);
+            self.tools.append(&self.leave);
+            self.bar.set_start_widget(Some(&self.volume_group));
+            self.bar.set_end_widget(Some(&self.tools));
+        }
+        self.second.set_visible(narrow);
+    }
 }
 
 /// The button on a picture that plays it over the whole window.
@@ -140,30 +211,107 @@ impl super::PlayerUi {
             picture: gtk::Picture,
             title: gtk::Label,
             artist: gtk::Label,
+            more: gtk::Button,
+            heading_end: gtk::Box,
+            chapter: gtk::Label,
+            ends: gtk::Label,
             elapsed: gtk::Label,
             seek: gtk::Scale,
             duration: gtk::Label,
-            previous: gtk::Button,
-            play: gtk::Button,
-            next: gtk::Button,
+            bar: gtk::CenterBox,
+            volume_group: gtk::Box,
+            mute: gtk::Button,
+            mute_icon: gtk::Image,
+            volume: gtk::Scale,
+            transport: gtk::Box,
+            tools: gtk::Box,
+            speed: gtk::MenuButton,
+            fill: gtk::ToggleButton,
+            chapters: gtk::MenuButton,
+            queue: gtk::MenuButton,
             tracks: gtk::MenuButton,
             leave: gtk::Button,
+            second: gtk::Box,
+            controls: gtk::Box,
         });
-        let playback = shell.products.playback.clone();
-        previous.connect_clicked({
-            let playback = playback.clone();
-            move |_| playback.previous()
+        let chapters_button = chapters;
+        // The speed's value is its label, without a menu's arrow.
+        speed.set_child(Some(&gtk::Label::new(None)));
+        let buttons = self.build_video_transport(&transport);
+        // The track's own menu, as the bottom player's title has it.
+        let weak = Rc::downgrade(self);
+        let menu_weak = weak.clone();
+        more.connect_clicked(move |button| {
+            if let Some(shell) = menu_weak.upgrade().and_then(|player| player.shell()) {
+                super::bottom::present_current_track_context_menu(button, &shell, None);
+            }
         });
-        play.connect_clicked({
-            let playback = playback.clone();
-            move |_| playback.play_pause()
+        // A right-click or long press anywhere on the video opens the same menu at the pointer.
+        let menu_weak = weak.clone();
+        crate::widgets::interactions::install_context_menu_openers(
+            &root,
+            Rc::new(move |target, position| {
+                if let Some(shell) = menu_weak.upgrade().and_then(|player| player.shell()) {
+                    super::bottom::present_current_track_context_menu(target, &shell, position);
+                }
+            }),
+        );
+        more.update_property(&[gtk::accessible::Property::Label(&tr("More actions"))]);
+        let weak = Rc::downgrade(self);
+        mute.connect_clicked(move |_| {
+            let Some(player) = weak.upgrade() else {
+                return;
+            };
+            let muted = player.selected_playback().map(|view| view.controls.muted);
+            if let (Some(shell), Some(muted)) = (player.shell(), muted) {
+                shell.products.playback.set_muted(!muted);
+            }
         });
-        next.connect_clicked({
-            let playback = playback.clone();
-            move |_| playback.next()
+        crate::widgets::scale::install_scale_fill_updates(&volume);
+        let weak = Rc::downgrade(self);
+        volume.connect_change_value(move |_, _, value| {
+            if let Some(player) = weak.upgrade() {
+                player.apply_user_volume(value);
+            }
+            glib::Propagation::Proceed
+        });
+        // Fill crops the picture to the screen's shape; Fit shows all of it.
+        let filled = picture.downgrade();
+        fill.connect_toggled(move |fill| {
+            if let Some(picture) = filled.upgrade() {
+                picture.set_content_fit(if fill.is_active() {
+                    gtk::ContentFit::Cover
+                } else {
+                    gtk::ContentFit::Contain
+                });
+            }
+        });
+        let weak = Rc::downgrade(self);
+        speed.set_create_popup_func(move |button| {
+            if let Some(player) = weak.upgrade() {
+                button.set_popover(Some(&player.video_speed_popover()));
+            }
+        });
+        let weak = Rc::downgrade(self);
+        chapters_button.set_create_popup_func(move |button| {
+            if let Some(player) = weak.upgrade() {
+                button.set_popover(Some(&player.video_chapters_popover()));
+            }
+        });
+        let weak = Rc::downgrade(self);
+        queue.set_create_popup_func(move |button| {
+            if let Some(player) = weak.upgrade() {
+                button.set_popover(Some(&player.video_queue_popover()));
+            }
         });
         // The bar's seeking: a drag previews, the release seeks.
         super::bottom::connect_seek_scale(self, &seek);
+        crate::widgets::scale::install_scale_fill_updates(&seek);
+        // The wheel does nothing on the seek bar: GtkRange would seek to the current second.
+        let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::BOTH_AXES);
+        wheel.set_propagation_phase(gtk::PropagationPhase::Capture);
+        wheel.connect_scroll(|_, _, _| glib::Propagation::Stop);
+        seek.add_controller(wheel);
         // Under the pointer, the time there and the video's picture at it.
         let (bubble, frame, time) = (
             gtk::Popover::new(),
@@ -193,6 +341,7 @@ impl super::PlayerUi {
             move |scale, x, y| {
                 let scale = scale.downcast_ref::<gtk::Scale>()?;
                 let seconds = crate::widgets::scale::scale_value_at(scale, x, y);
+                scale.set_fill_level(seconds);
                 let millis = (seconds * 1_000.0) as u64;
                 crate::video::show_seek_frame(&frame, millis);
                 let range = scale.range_rect();
@@ -213,8 +362,63 @@ impl super::PlayerUi {
                 button.set_popover(Some(&shell.video_tracks_popover()));
             }
         });
-        // The lyrics line sits over the controls, and lower once they rest.
-        root.add_overlay(&self.subtitle());
+        // The lyrics line stands just above the controls' first row while they show, and near
+        // the bottom once they rest, moving between the two as they fade.
+        let line = self.subtitle();
+        root.add_overlay(&line);
+        let lift = Rc::new(Cell::new(1.0));
+        let moving = adw::TimedAnimation::new(
+            &root,
+            1.0,
+            1.0,
+            200,
+            adw::CallbackAnimationTarget::new({
+                let (lift, root) = (Rc::clone(&lift), root.downgrade());
+                move |value| {
+                    lift.set(value);
+                    if let Some(root) = root.upgrade() {
+                        root.queue_allocate();
+                    }
+                }
+            }),
+        );
+        root.connect_css_classes_notify(move |root| {
+            let to = if root.has_css_class("resting") {
+                0.0
+            } else {
+                1.0
+            };
+            if moving.value_to() != to {
+                moving.set_value_from(moving.value());
+                moving.set_value_to(to);
+                moving.play();
+            }
+        });
+        let shown = line.downgrade();
+        root.connect_get_child_position(move |root, child| {
+            let line = shown
+                .upgrade()
+                .filter(|line| line.upcast_ref::<gtk::Widget>() == child)?;
+            let width = line
+                .preferred_size()
+                .1
+                .width()
+                .min(root.width() - 96)
+                .max(0);
+            let height = line.measure(gtk::Orientation::Vertical, width).1;
+            let rested = root.height() - 36;
+            let shown = std::iter::successors(controls.first_child(), |row| row.next_sibling())
+                .find(|row| row.is_visible())
+                .and_then(|row| row.compute_bounds(root))
+                .map_or(rested, |bounds| bounds.y() as i32 - 12);
+            let bottom = rested as f64 + (shown - rested) as f64 * lift.get();
+            Some(gtk::gdk::Rectangle::new(
+                (root.width() - width) / 2,
+                bottom as i32 - height,
+                width,
+                height,
+            ))
+        });
         let weak = Rc::downgrade(self);
         leave.connect_clicked(move |_| {
             if let Some(shell) = weak.upgrade() {
@@ -222,8 +426,19 @@ impl super::PlayerUi {
             }
         });
 
-        // The title and controls show while the pointer moves and a while after.
+        // The title and controls show while the pointer moves and a while after, and while one
+        // of their lists is open.
         let rest = Rc::new(RefCell::new(None::<glib::SourceId>));
+        let menus: Rc<[glib::WeakRef<gtk::Widget>]> = [
+            speed.upcast_ref::<gtk::Widget>(),
+            chapters_button.upcast_ref(),
+            queue.upcast_ref(),
+            tracks.upcast_ref(),
+            more.upcast_ref(),
+            root.upcast_ref(),
+        ]
+        .map(|menu| menu.downgrade())
+        .into();
         let wake = {
             let (root, rest) = (root.downgrade(), Rc::clone(&rest));
             move || {
@@ -235,10 +450,16 @@ impl super::PlayerUi {
                 if let Some(timer) = rest.borrow_mut().take() {
                     timer.remove();
                 }
-                let (resting, timer) = (root.downgrade(), Rc::clone(&rest));
+                let (resting, timer, menus) =
+                    (root.downgrade(), Rc::clone(&rest), Rc::clone(&menus));
                 let source = glib::timeout_add_local_once(CONTROLS_REST, move || {
                     timer.borrow_mut().take();
-                    if let Some(root) = resting.upgrade() {
+                    // A button's list is a popover among its children.
+                    let open = menus.iter().filter_map(|menu| menu.upgrade()).any(|menu| {
+                        std::iter::successors(menu.first_child(), |child| child.next_sibling())
+                            .any(|child| child.is::<gtk::Popover>() && child.is_visible())
+                    });
+                    if let Some(root) = resting.upgrade().filter(|_| !open) {
                         root.add_css_class("resting");
                         root.set_cursor_from_name(Some("none"));
                     }
@@ -258,6 +479,31 @@ impl super::PlayerUi {
             }
         });
         root.add_controller(motion);
+        // The wheel turns the volume by its step, as the volume shortcuts do. The seek bar
+        // keeps the wheel to itself, and the volume slider moves itself.
+        let wheel = gtk::EventControllerScroll::new(
+            gtk::EventControllerScrollFlags::VERTICAL | gtk::EventControllerScrollFlags::DISCRETE,
+        );
+        let weak = Rc::downgrade(self);
+        wheel.connect_scroll({
+            let wake = wake.clone();
+            move |_, _, dy| {
+                if dy == 0.0 {
+                    return glib::Propagation::Proceed;
+                }
+                wake();
+                if let Some(shell) = weak.upgrade().and_then(|player| player.shell()) {
+                    crate::shell::shell::actions::adjust_volume(&shell, -dy);
+                }
+                glib::Propagation::Stop
+            }
+        });
+        root.add_controller(wheel);
+        // A list that closes starts the rest again.
+        for menu in [&speed, &chapters_button, &queue, &tracks] {
+            let wake = wake.clone();
+            menu.connect_active_notify(move |_| wake());
+        }
         let keys = gtk::EventControllerKey::new();
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         let weak = Rc::downgrade(self);
@@ -314,10 +560,25 @@ impl super::PlayerUi {
             picture,
             title,
             artist,
+            chapter,
+            ends,
             elapsed,
             seek,
             duration,
-            play,
+            transport: buttons,
+            mute_icon,
+            volume,
+            speed,
+            chapters_button,
+            layout: Layout {
+                narrow: Cell::new(None),
+                bar,
+                second,
+                volume_group,
+                tools,
+                leave,
+                heading_end,
+            },
             chapters,
             refresh,
             rest,
@@ -462,31 +723,326 @@ impl super::PlayerUi {
         popover
     }
 
+    /// The transport's buttons, in `row`, and what each does.
+    fn build_video_transport(self: &Rc<Self>, row: &gtk::Box) -> Transport {
+        let step = |forward: bool| {
+            let (icon, label) = if forward {
+                (
+                    "rufin-media-seek-forward-symbolic",
+                    msgid("Forward 10 seconds"),
+                )
+            } else {
+                (
+                    "rufin-media-seek-backward-symbolic",
+                    msgid("Back 10 seconds"),
+                )
+            };
+            let button = widget_icon_button(label, &gtk::Image::from_icon_name(icon));
+            button.update_property(&[gtk::accessible::Property::Label(&tr(label))]);
+            button
+        };
+        let (play, play_icon) = play_icon_button("Play");
+        let transport = Transport {
+            shuffle: shuffle_icon_button("Shuffle"),
+            previous: skip_icon_button(false, "Previous"),
+            back: step(false),
+            play,
+            play_icon,
+            forward: step(true),
+            next: skip_icon_button(true, "Next"),
+            repeat: repeat_icon_button("Repeat off"),
+        };
+        let Transport {
+            shuffle,
+            previous,
+            back,
+            play,
+            forward,
+            next,
+            repeat,
+            ..
+        } = &transport;
+        for button in [shuffle, previous, back, forward, next, repeat] {
+            configure_transport_side_button(button);
+        }
+        configure_play_button(play);
+        for button in [shuffle, previous, back, play, forward, next, repeat] {
+            button.set_valign(gtk::Align::Center);
+            row.append(button);
+        }
+        let act = |button: &gtk::Button,
+                   act: fn(&Rc<Self>, &rufin_core::playback::PlaybackOwner)| {
+            let weak = Rc::downgrade(self);
+            button.connect_clicked(move |_| {
+                if let Some(player) = weak.upgrade()
+                    && let Some(shell) = player.shell()
+                {
+                    act(&player, &shell.products.playback);
+                }
+            });
+        };
+        act(shuffle, |player, playback| {
+            if let Some(enabled) = player
+                .selected_playback()
+                .map(|view| view.controls.shuffle_enabled)
+            {
+                playback.set_shuffle(!enabled);
+            }
+        });
+        act(previous, |_, playback| playback.previous());
+        act(back, |_, playback| playback.seek_by(-SEEK_STEP_MILLIS));
+        act(play, |_, playback| playback.play_pause());
+        act(forward, |_, playback| playback.seek_by(SEEK_STEP_MILLIS));
+        act(next, |_, playback| playback.next());
+        act(repeat, |player, playback| {
+            if player.selected_playback().is_some() {
+                playback.cycle_repeat();
+            }
+        });
+        transport
+    }
+
+    /// Speed and pitch, the two rows the player's playback settings have.
+    fn video_speed_popover(self: &Rc<Self>) -> gtk::Popover {
+        let playback = (self.shell())
+            .map(|shell| shell.settings.current.borrow().playback.clone())
+            .unwrap_or_default();
+        let list = gtk::ListBox::new();
+        list.set_selection_mode(gtk::SelectionMode::None);
+        list.add_css_class("boxed-list");
+        list.append(&super::playback_settings::playback_rate_row(
+            self,
+            playback.playback_rate,
+            180,
+        ));
+        list.append(&super::playback_settings::preserve_pitch_row(
+            self,
+            playback.preserve_pitch,
+        ));
+        let popover = gtk::Popover::new();
+        popover.add_css_class("video-fullscreen-list");
+        popover.set_child(Some(&list));
+        popover
+    }
+
+    /// A list under a heading, of rows that each act once activated, in a popover.
+    fn video_list_popover(heading: &str, rows: Vec<adw::ActionRow>) -> gtk::Popover {
+        let popover = gtk::Popover::new();
+        popover.add_css_class("video-fullscreen-list");
+        let list = gtk::ListBox::new();
+        list.set_selection_mode(gtk::SelectionMode::None);
+        list.add_css_class("video-fullscreen-rows");
+        let current = rows.iter().position(|row| row.has_css_class("current"));
+        for row in rows {
+            list.append(&row);
+        }
+        let shown = popover.downgrade();
+        list.connect_row_activated(move |_, _| {
+            if let Some(popover) = shown.upgrade() {
+                popover.popdown();
+            }
+        });
+        let scroller = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .propagate_natural_height(true)
+            .max_content_height(420)
+            .width_request(320)
+            .child(&list)
+            .build();
+        let title = gtk::Label::new(Some(heading));
+        title.set_xalign(0.0);
+        title.add_css_class("heading");
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        content.append(&title);
+        content.append(&scroller);
+        popover.set_child(Some(&content));
+        // The row that plays shows as the list opens.
+        if let Some(index) = current {
+            popover.connect_map(move |popover| {
+                let list = popover
+                    .child()
+                    .and_then(|content| content.last_child())
+                    .and_downcast::<gtk::ScrolledWindow>()
+                    .and_then(|scroller| scroller.child())
+                    .and_then(|viewport| viewport.first_child())
+                    .and_downcast::<gtk::ListBox>();
+                if let Some(row) = list.and_then(|list| list.row_at_index(index as i32)) {
+                    row.grab_focus();
+                }
+            });
+        }
+        popover
+    }
+
+    /// The file's chapters, each with its picture and where it starts: one seeks there.
+    fn video_chapters_popover(self: &Rc<Self>) -> gtk::Popover {
+        let chapters = self
+            .views
+            .video
+            .fullscreen
+            .borrow()
+            .as_ref()
+            .map(|view| view.chapters.borrow().clone())
+            .unwrap_or_default();
+        let position = self.playback_position_now();
+        let playing = chapters
+            .iter()
+            .rposition(|chapter| chapter.start_millis <= position);
+        let rows = chapters
+            .into_iter()
+            .enumerate()
+            .map(|(index, chapter)| {
+                let start = chapter.start_millis;
+                let row = adw::ActionRow::builder()
+                    .title(rufin_core::playback::chapter_title(chapter, index as u32))
+                    .subtitle(format_duration((start / 1_000) as u32))
+                    .activatable(true)
+                    .build();
+                let frame = gtk::Picture::new();
+                frame.set_can_shrink(true);
+                frame.add_css_class("video-chapter-frame");
+                crate::video::show_seek_frame(&frame, start);
+                // The picture keeps its shape at a cover's height.
+                let width = LIST_COVER_SIZE * 16 / 9;
+                let clamp = adw::Clamp::builder()
+                    .maximum_size(width)
+                    .tightening_threshold(width)
+                    .valign(gtk::Align::Center)
+                    .child(&frame)
+                    .build();
+                clamp.set_size_request(width, -1);
+                row.add_prefix(&clamp);
+                if playing == Some(index) {
+                    row.add_css_class("current");
+                }
+                let weak = Rc::downgrade(self);
+                row.connect_activated(move |_| {
+                    if let Some(shell) = weak.upgrade().and_then(|player| player.shell()) {
+                        shell.products.playback.seek_millis(start);
+                    }
+                });
+                row
+            })
+            .collect();
+        Self::video_list_popover(&tr("Chapters"), rows)
+    }
+
+    /// The queue from the row that plays on: one plays from there.
+    fn video_queue_popover(self: &Rc<Self>) -> gtk::Popover {
+        let Some(shell) = self.shell() else {
+            return gtk::Popover::new();
+        };
+        let (rows, current) = self
+            .selected_playback()
+            .map(|view| {
+                let current = (view.transport.current.as_ref()).map(|current| current.row.position);
+                (view.queue_window.clone(), current)
+            })
+            .unwrap_or_default();
+        let rows = rows
+            .into_iter()
+            .filter(|row| current.is_none_or(|current| row.position >= current))
+            .map(|entry: Arc<library::QueueRow>| {
+                let track = &entry.track.metadata;
+                let length = format_duration((track.duration_millis.max(0) / 1_000) as u32);
+                let row = adw::ActionRow::builder()
+                    .title(glib::markup_escape_text(&track.title))
+                    .subtitle(glib::markup_escape_text(&format!(
+                        "{} · {length}",
+                        track.artist
+                    )))
+                    .activatable(true)
+                    .build();
+                let tile = ArtworkTile::new(LIST_COVER_SIZE);
+                shell.artwork.bind_artwork_tile(
+                    &tile,
+                    crate::widgets::library_fields::opaque_artwork(
+                        entry.track.artwork_binding.as_deref(),
+                    ),
+                    LIST_COVER_SIZE,
+                );
+                row.add_prefix(&tile.widget());
+                if Some(entry.position) == current {
+                    row.add_css_class("current");
+                }
+                let (weak, position) = (Rc::downgrade(&shell), entry.position);
+                row.connect_activated(move |_| {
+                    if let Some(shell) = weak.upgrade() {
+                        shell.products.playback.activate(position);
+                    }
+                });
+                row
+            })
+            .collect();
+        Self::video_list_popover(&tr("Up next"), rows)
+    }
+
     fn refresh_video_fullscreen(&self) {
         let view = self.views.video.fullscreen.borrow();
         let (Some(view), Some(player)) = (view.as_ref(), self.selected_playback()) else {
             return;
         };
+        let narrow = view.root.width() > 0 && view.root.width() < NARROW_WIDTH;
+        view.layout.arrange(&view.volume, narrow);
         let transport = &player.transport;
+        let live = (transport.current.as_ref()).is_some_and(|current| current.live.is_some());
         if let Some(current) = &transport.current {
             let track = &current.row.track.metadata;
             view.title.set_text(&track.title);
             view.artist.set_text(&track.artist);
         }
+        let state = transport.effective_state();
+        let buttons = &view.transport;
         let playing = matches!(
-            transport.effective_state(),
+            state,
             TransportStatus::Playing | TransportStatus::Buffering | TransportStatus::Resolving
         );
-        let (icon, name) = if playing {
-            ("rufin-media-playback-pause-symbolic", tr("Pause"))
+        buttons.play_icon.set_icon_name(Some(if playing {
+            "rufin-media-playback-pause-symbolic"
         } else {
-            ("rufin-media-playback-start-symbolic", tr("Play"))
-        };
-        if view.play.icon_name().as_deref() != Some(icon) {
-            view.play.set_icon_name(icon);
-            view.play.set_tooltip_text(Some(&name));
-            view.play
+            "rufin-media-playback-start-symbolic"
+        }));
+        let name = super::bottom::playback_state_label(state);
+        if buttons.play.tooltip_text().as_deref() != Some(name.as_str()) {
+            buttons.play.set_tooltip_text(Some(&name));
+            buttons
+                .play
                 .update_property(&[gtk::accessible::Property::Label(&name)]);
+        }
+        // In a room without control, going back and seeking are the host's.
+        let ruled = (self.room.borrow().as_ref()).is_some_and(|room| !room.can_control);
+        buttons.previous.set_sensitive(!live && !ruled);
+        buttons.next.set_sensitive(!live);
+        for step in [&buttons.back, &buttons.forward] {
+            step.set_sensitive(transport.can_seek && !ruled);
+        }
+        set_active(&buttons.shuffle, player.controls.shuffle_enabled);
+        let repeat = player.controls.repeat_mode;
+        set_active(&buttons.repeat, repeat != QueueRepeatMode::Off);
+        set_repeat_button_icon(&buttons.repeat, repeat);
+        buttons
+            .repeat
+            .set_tooltip_text(Some(&super::bottom::repeat_label(repeat)));
+        // The bar's volume follows the player's, as the bottom player's does.
+        let (muted, volume) = (player.controls.muted, player.controls.volume);
+        set_volume_icon(&view.mute_icon, volume_icon_state(muted, volume));
+        if (view.volume.value() - volume).abs() > f64::EPSILON {
+            view.volume.set_value(volume);
+        }
+        // A held output with no level of its own plays at its fixed level.
+        view.volume.set_sensitive(
+            !(transport.current.as_ref())
+                .and_then(|current| current.stream.as_ref())
+                .is_some_and(|stream| stream.fixed_volume),
+        );
+        if let Some(shell) = self.shell() {
+            let rate = shell.settings.current.borrow().playback.playback_rate;
+            let label = super::playback_settings::playback_rate_value(rate);
+            if let Some(shown) = view.speed.child().and_downcast::<gtk::Label>()
+                && shown.label() != label
+            {
+                shown.set_label(&label);
+            }
         }
         let duration = (transport.duration_millis / 1_000).min(u64::from(u32::MAX)) as u32;
         let chapters = (transport.current.as_ref())
@@ -502,6 +1058,7 @@ impl super::PlayerUi {
                     None,
                 );
             }
+            view.chapters_button.set_visible(!chapters.is_empty());
             view.chapters.replace(chapters);
         }
         // A drag shows where its release would land until playback is there.
@@ -511,8 +1068,22 @@ impl super::PlayerUi {
             .min(duration);
         view.seek.set_range(0.0, f64::from(duration.max(1)));
         view.seek.set_value(f64::from(position));
-        view.seek.set_sensitive(transport.can_seek);
+        view.seek.set_sensitive(transport.can_seek && !ruled);
         view.elapsed.set_text(&format_duration(position));
         view.duration.set_text(&format_duration(duration));
+        let rate = (self.shell())
+            .map(|shell| shell.settings.current.borrow().playback.playback_rate)
+            .unwrap_or(1.0);
+        let caption = rufin_core::playback::video_caption(
+            view.chapters.borrow().clone(),
+            u64::from(position) * 1_000,
+            if live { 0 } else { transport.duration_millis },
+            rate,
+            glib::real_time() / 1_000,
+        );
+        view.chapter
+            .set_text(caption.chapter.as_deref().unwrap_or_default());
+        view.ends
+            .set_text(caption.ends_at.as_deref().unwrap_or_default());
     }
 }

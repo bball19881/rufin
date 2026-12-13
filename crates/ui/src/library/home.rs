@@ -407,6 +407,17 @@ impl QuickMixView {
                             );
                         }
                     });
+                    let middle_shown = Rc::clone(&shown);
+                    crate::shell::shell::shortcuts::install_row_middle_click(
+                        &tile,
+                        Rc::downgrade(shell.shell()),
+                        move |shell, placement| {
+                            let entry = middle_shown.borrow().as_ref().map(|tile| tile.entry);
+                            if let Some(entry) = entry {
+                                crate::shell::player::mix::play_quick_mix(shell, entry, placement);
+                            }
+                        },
+                    );
                     // Under the pointer Play takes the glyph's place.
                     let motion = gtk::EventControllerMotion::new();
                     let (lead_in, play_in) = (lead.downgrade(), play.downgrade());
@@ -1295,6 +1306,12 @@ fn home_row_widget(
         }
     });
     widget.add_controller(click);
+    let middle_play = play.clone();
+    crate::shell::shell::shortcuts::install_row_middle_click(
+        &widget,
+        Rc::downgrade(shell.shell()),
+        move |_, placement| middle_play(placement),
+    );
     install_row_transport_controls(&widget, play);
     let menu_shell = Rc::downgrade(shell);
     let menu_row = Rc::clone(&shown);

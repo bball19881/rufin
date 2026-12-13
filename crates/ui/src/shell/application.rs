@@ -238,16 +238,6 @@ fn application() -> (adw::Application, Rc<RefCell<ApplicationOptions>>) {
     let quit_app = app.clone();
     quit.connect_activate(move |_, _| quit_app.quit());
     app.add_action(&quit);
-    #[cfg(target_os = "macos")]
-    {
-        app.set_accels_for_action("app.quit", &["<Meta>q"]);
-        app.set_accels_for_action("window.close", &["<Meta>w"]);
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        app.set_accels_for_action("app.quit", &["<Control>q"]);
-        app.set_accels_for_action("window.close", &["<Control>w"]);
-    }
     (app, options)
 }
 

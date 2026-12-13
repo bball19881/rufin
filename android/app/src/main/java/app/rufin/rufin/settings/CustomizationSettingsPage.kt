@@ -24,7 +24,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import app.rufin.rufin.browse.BrowseConnection
-import app.rufin.rufin.browse.BrowseSwipeAction
 import app.rufin.rufin.browse.MediaMenuDivider
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.player.PlayerConnection
@@ -96,14 +95,6 @@ private fun LayoutTab(preferences: PreferencesConnection, browse: BrowseConnecti
             onReorder = { _, id, target, after -> browse.reorderRoute(id, target, after) },
             onStep = browse::moveRoute,
             onToggle = browse::setRouteVisible)
-    }
-    SettingsGroup(translate("Swipe on a row")) {
-        val swipeActions = BrowseSwipeAction.entries.map { it.name to it.label }
-        val preview: @Composable (String) -> Unit = { id -> BrowseSwipeAction.entries.find { it.name == id }?.let { RufinIcon(it.icon, null, Modifier.size(24.dp)) } }
-        PreferenceChoice(translate("Swipe right"), preferences.swipeRight.name, swipeActions, preview = preview,
-            select = { preferences.selectSwipeAction(false, it) })
-        PreferenceChoice(translate("Swipe left"), preferences.swipeLeft.name, swipeActions, preview = preview,
-            select = { preferences.selectSwipeAction(true, it) })
     }
 }
 

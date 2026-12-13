@@ -6,6 +6,7 @@ import app.rufin.rufin.settings.ThemeSettingsPage
 import app.rufin.rufin.settings.StorageSettingsPage
 import app.rufin.rufin.settings.OverviewSettingsPage
 import app.rufin.rufin.settings.BackupsPage
+import app.rufin.rufin.settings.KeyboardSettingsPage
 import app.rufin.rufin.activity.ListeningOverviewPage
 import app.rufin.rufin.player.PlayerConnection
 import app.rufin.rufin.player.PlayerSettingsContent
@@ -71,7 +72,7 @@ internal enum class MoreDestination(val title: String) {
     Integrations("Integrations"), Integration("Integrations"),
     Playback("Playback"), Equalizer("Equalizer"), Library("Library"), Downloads("Downloads"),
     Connect("Connect"), Controller("Controller"), Storage("Storage"), Backups("Backups"), Privacy("Privacy & Security"),
-    Advanced("Advanced"),
+    Keyboard("Controls"), Advanced("Advanced"),
     DownloadSettings("Downloads");
 
     // The sidebar opens Settings and the Listening overview; About and Logs are pages of Settings.
@@ -108,6 +109,7 @@ internal enum class MoreDestination(val title: String) {
         Storage -> "rufin-drive-harddisk-symbolic"
         Backups -> "rufin-drawer-symbolic"
         Privacy -> "rufin-system-lock-screen-symbolic"
+        Keyboard -> "rufin-input-keyboard-symbolic"
         Advanced -> "rufin-preferences-other-symbolic"
         else -> null
     }
@@ -120,6 +122,8 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
     integration: IntegrationPage?, openIntegration: (IntegrationPage) -> Unit, back: () -> Unit,
     onAddSource: () -> Unit, onEditSource: (String) -> Unit, onOpen: () -> Unit, onOutput: () -> Unit,
     navigationDepth: Int,
+    /** The window shows side panels: Controls lists their keys. */
+    wideKeys: Boolean,
     /** What Search on Settings' root looks for, while it is open there. */
     settingsQuery: String?,
     /** Opens the page a search result names; its row then shows itself. */
@@ -202,6 +206,7 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
                 SettingsCategory(MoreDestination.Storage, navigate, open)
                 SettingsCategory(MoreDestination.Backups, navigate, open)
                 SettingsCategory(MoreDestination.Privacy, navigate, open)
+                SettingsCategory(MoreDestination.Keyboard, navigate, open)
                 SettingsCategory(MoreDestination.Advanced, navigate, open)
             }
             SettingsGroup {
@@ -244,6 +249,7 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
         MoreDestination.Widgets -> app.rufin.rufin.settings.WidgetSettingsPage()
         MoreDestination.Storage -> StorageSettingsPage(model, preferences)
         MoreDestination.Equalizer -> PlayerSettingsContent(player, PlayerSettingsPage.EQUALIZER)
+        MoreDestination.Keyboard -> KeyboardSettingsPage(model, preferences, wideKeys)
         MoreDestination.Controller -> ControllerPage(model)
         MoreDestination.Connect -> ConnectPage(model, preferences, { openIntegration(relayPage()) })
         MoreDestination.Overview -> ListeningOverviewPage(model, more, player)

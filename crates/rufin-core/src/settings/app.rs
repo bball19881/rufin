@@ -515,6 +515,8 @@ pub struct Settings {
     pub start_minimized: bool,
     #[serde(default = "default_true")]
     pub type_to_search_enabled: bool,
+    #[serde(default)]
+    pub input: super::shortcuts::InputSettings,
     #[serde(flatten)]
     pub rich_presence: RichPresenceSettings,
     #[serde(default)]
@@ -573,6 +575,7 @@ impl Default for Settings {
             keep_running_after_close: false,
             start_minimized: false,
             type_to_search_enabled: true,
+            input: super::shortcuts::InputSettings::default(),
             rich_presence: RichPresenceSettings::default(),
             lastfm_api_key: String::new(),
             auto_dj_enabled: true,

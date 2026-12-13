@@ -526,10 +526,16 @@ impl SearchSession {
         });
     }
 
-    pub fn play(&self, category: CollectionCategory, index: usize, catalog: &Rc<CatalogUi>) {
+    pub fn play(
+        &self,
+        category: CollectionCategory,
+        index: usize,
+        catalog: &Rc<CatalogUi>,
+        placement: QueuePlacement,
+    ) {
         let item = self.item(category, index);
         if let Some(item) = item {
-            item.play(catalog, QueuePlacement::Now);
+            item.play(catalog, placement);
         }
     }
 

@@ -1,20 +1,34 @@
 use super::Shell;
-use super::actions::toggle_mute_shortcut;
 use crate::menus::media_menus::remove_playlist_entry_selection;
-use crate::player::outputs::{select_next_audio_output, select_previous_audio_output};
 use crate::playlists::picker;
 use crate::widgets::media_drag::MediaDragSource;
 use crate::widgets::selection::TrackSelectionSnapshot;
 use adw::prelude::*;
 use gtk::glib;
 use rufin_core::playback::QueuePlacement;
+use rufin_core::settings::shortcuts::ShortcutAction;
 use std::rc::Rc;
 #[derive(Clone, Copy)]
 enum SelectionShortcut {
     Play(QueuePlacement),
     AddToPlaylist,
     Download,
+    EditMetadata,
     Delete,
+}
+
+impl SelectionShortcut {
+    fn of(action: ShortcutAction) -> Option<Self> {
+        Some(match action {
+            ShortcutAction::SelectionPlayNext => Self::Play(QueuePlacement::Next),
+            ShortcutAction::SelectionPlayLater => Self::Play(QueuePlacement::Last),
+            ShortcutAction::SelectionAddToPlaylist => Self::AddToPlaylist,
+            ShortcutAction::SelectionDownload => Self::Download,
+            ShortcutAction::SelectionEditMetadata => Self::EditMetadata,
+            ShortcutAction::SelectionRemove => Self::Delete,
+            _ => return None,
+        })
+    }
 }
 impl Shell {
     pub(crate) fn focus_current_route_search(&self) {
@@ -63,66 +77,48 @@ impl Shell {
             {
                 return glib::Propagation::Proceed;
             }
-            if (shell.route_keyboard_available()
+            let pressed = super::shortcuts::pressed_action(&shell, key, state);
+            let selection_available = (shell.route_keyboard_available()
                 || shell.queue_selection_focused(current_focus.as_ref()))
-                && !focus_blocks_selection_shortcut(current_focus.as_ref())
-                && let Some(shortcut) = selection_shortcut(key, state)
+                && !focus_blocks_selection_shortcut(current_focus.as_ref());
+            if selection_available
+                && let Some(shortcut) = pressed
+                    .as_ref()
+                    .and_then(|(action, _)| SelectionShortcut::of(*action))
                 && shell.run_selection_shortcut(shortcut, current_focus.as_ref())
             {
                 return glib::Propagation::Stop;
             }
-            if key_has_no_shortcut_modifiers(state) {
-                if key == gtk::gdk::Key::space
-                    && shell.playback_keyboard_available()
-                    && !focus_blocks_playback_shortcut(current_focus.as_ref())
+            // Enter on a selection does what a double-click on a track does.
+            if selection_available
+                && matches!(key, gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter)
+                && key_has_no_shortcut_modifiers(state)
+            {
+                let activation = shell.settings.current.borrow().input.track_activation;
+                if let Some(placement) = super::shortcuts::click_placement(activation)
+                    && shell.run_selection_shortcut(
+                        SelectionShortcut::Play(placement),
+                        current_focus.as_ref(),
+                    )
                 {
-                    shell.products.playback.play_pause();
                     return glib::Propagation::Stop;
-                }
-                if key
-                    .to_unicode()
-                    .is_some_and(|character| character.eq_ignore_ascii_case(&'m'))
-                    && shell.playback_keyboard_available()
-                    && !focus_blocks_playback_shortcut(current_focus.as_ref())
-                {
-                    toggle_mute_shortcut(&shell);
-                    return glib::Propagation::Stop;
-                }
-                if key
-                    .to_unicode()
-                    .is_some_and(|character| character.eq_ignore_ascii_case(&'f'))
-                    && shell.playback_keyboard_available()
-                    && !focus_blocks_playback_shortcut(current_focus.as_ref())
-                {
-                    let _ = gtk::prelude::WidgetExt::activate_action(
-                        &shell.chrome.window,
-                        "win.toggle-fullscreen-player",
-                        None,
-                    );
-                    return glib::Propagation::Stop;
-                }
-                if shell.route_keyboard_available()
-                    && !focus_blocks_page_navigation(current_focus.as_ref())
-                    && let Some(direction) = page_navigation_direction(key)
-                {
-                    return shell.navigate_current_route_items(direction);
                 }
             }
-            if key_has_audio_output_modifiers(state)
+            // A key without modifiers is the window's only while nothing is typed into.
+            if let Some((action, combo)) = &pressed
+                && combo.is_plain()
                 && shell.playback_keyboard_available()
                 && !focus_blocks_playback_shortcut(current_focus.as_ref())
+                && super::shortcuts::activate(&shell, *action)
             {
-                match key {
-                    gtk::gdk::Key::Up => {
-                        select_previous_audio_output(&shell);
-                        return glib::Propagation::Stop;
-                    }
-                    gtk::gdk::Key::Down => {
-                        select_next_audio_output(&shell);
-                        return glib::Propagation::Stop;
-                    }
-                    _ => {}
-                }
+                return glib::Propagation::Stop;
+            }
+            if key_has_no_shortcut_modifiers(state)
+                && shell.route_keyboard_available()
+                && !focus_blocks_page_navigation(current_focus.as_ref())
+                && let Some(direction) = page_navigation_direction(key)
+            {
+                return shell.navigate_current_route_items(direction);
             }
             let Some(search) = shell.current_route_search() else {
                 return glib::Propagation::Proceed;
@@ -188,7 +184,7 @@ impl Shell {
                         MediaDragSource::media_uris(selection.media_uris.iter().cloned()),
                     );
                 }
-                SelectionShortcut::Download => return false,
+                SelectionShortcut::Download | SelectionShortcut::EditMetadata => return false,
                 SelectionShortcut::Delete => unreachable!(),
             }
             return true;
@@ -206,6 +202,9 @@ impl Shell {
                     &MediaDragSource::playlist_entries(selection),
                     false,
                 ),
+                SelectionShortcut::EditMetadata => {
+                    crate::editors::metadata::present_track_metadata_dialog(self, selection.input)
+                }
                 SelectionShortcut::Delete => unreachable!(),
             }
             return true;
@@ -225,6 +224,9 @@ impl Shell {
                 &MediaDragSource::selection(selection),
                 false,
             ),
+            SelectionShortcut::EditMetadata => {
+                crate::editors::metadata::present_track_metadata_dialog(self, selection.input)
+            }
             SelectionShortcut::Delete => unreachable!(),
         }
         true
@@ -281,65 +283,6 @@ fn key_has_no_shortcut_modifiers(state: gtk::gdk::ModifierType) -> bool {
     )
 }
 
-fn key_has_audio_output_modifiers(state: gtk::gdk::ModifierType) -> bool {
-    #[cfg(target_os = "macos")]
-    let expected = gtk::gdk::ModifierType::ALT_MASK | gtk::gdk::ModifierType::META_MASK;
-    #[cfg(not(target_os = "macos"))]
-    let expected = gtk::gdk::ModifierType::CONTROL_MASK | gtk::gdk::ModifierType::SHIFT_MASK;
-    let shortcut_modifiers = gtk::gdk::ModifierType::SHIFT_MASK
-        | gtk::gdk::ModifierType::ALT_MASK
-        | gtk::gdk::ModifierType::CONTROL_MASK
-        | gtk::gdk::ModifierType::SUPER_MASK
-        | gtk::gdk::ModifierType::HYPER_MASK
-        | gtk::gdk::ModifierType::META_MASK;
-    state & shortcut_modifiers == expected
-}
-
-fn selection_shortcut(
-    key: gtk::gdk::Key,
-    state: gtk::gdk::ModifierType,
-) -> Option<SelectionShortcut> {
-    #[cfg(target_os = "macos")]
-    let primary = gtk::gdk::ModifierType::META_MASK;
-    #[cfg(not(target_os = "macos"))]
-    let primary = gtk::gdk::ModifierType::CONTROL_MASK;
-    let shortcut_modifiers = gtk::gdk::ModifierType::SHIFT_MASK
-        | gtk::gdk::ModifierType::ALT_MASK
-        | gtk::gdk::ModifierType::CONTROL_MASK
-        | gtk::gdk::ModifierType::SUPER_MASK
-        | gtk::gdk::ModifierType::HYPER_MASK
-        | gtk::gdk::ModifierType::META_MASK;
-    let modifiers = state & shortcut_modifiers;
-    let enter = matches!(key, gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter);
-    if enter && modifiers.is_empty() {
-        return Some(SelectionShortcut::Play(QueuePlacement::Now));
-    }
-    if enter && modifiers == primary {
-        return Some(SelectionShortcut::Play(QueuePlacement::Next));
-    }
-    let primary_shift = primary | gtk::gdk::ModifierType::SHIFT_MASK;
-    if enter && modifiers == primary_shift {
-        return Some(SelectionShortcut::Play(QueuePlacement::Last));
-    }
-    let delete = matches!(key, gtk::gdk::Key::Delete | gtk::gdk::Key::KP_Delete);
-    #[cfg(target_os = "macos")]
-    let delete = delete || key == gtk::gdk::Key::BackSpace;
-    if delete && modifiers.is_empty() {
-        return Some(SelectionShortcut::Delete);
-    }
-    if modifiers != primary_shift {
-        return None;
-    }
-    match key
-        .to_unicode()
-        .map(|character| character.to_ascii_lowercase())
-    {
-        Some('p') => Some(SelectionShortcut::AddToPlaylist),
-        Some('d') => Some(SelectionShortcut::Download),
-        _ => None,
-    }
-}
-
 fn page_navigation_direction(key: gtk::gdk::Key) -> Option<gtk::DirectionType> {
     match key {
         gtk::gdk::Key::Up => Some(gtk::DirectionType::Up),
@@ -385,46 +328,4 @@ fn focus_blocks_type_to_search(focus: Option<&gtk::Widget>, search: &gtk::Search
         return false;
     };
     focus.is_ancestor(search) || focus_is_text_input(focus) || focus_is_in_dialog(focus)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn selection_shortcuts_require_exact_platform_modifiers_and_leave_text_inputs_alone() {
-        #[cfg(target_os = "macos")]
-        let primary = gtk::gdk::ModifierType::META_MASK;
-        #[cfg(not(target_os = "macos"))]
-        let primary = gtk::gdk::ModifierType::CONTROL_MASK;
-        assert!(matches!(
-            selection_shortcut(gtk::gdk::Key::Return, gtk::gdk::ModifierType::empty()),
-            Some(SelectionShortcut::Play(
-                rufin_core::playback::QueuePlacement::Now
-            ))
-        ));
-        assert!(matches!(
-            selection_shortcut(gtk::gdk::Key::Return, primary),
-            Some(SelectionShortcut::Play(
-                rufin_core::playback::QueuePlacement::Next
-            ))
-        ));
-        assert!(matches!(
-            selection_shortcut(
-                gtk::gdk::Key::p,
-                primary | gtk::gdk::ModifierType::SHIFT_MASK
-            ),
-            Some(SelectionShortcut::AddToPlaylist)
-        ));
-        assert!(matches!(
-            selection_shortcut(gtk::gdk::Key::Delete, gtk::gdk::ModifierType::empty()),
-            Some(SelectionShortcut::Delete)
-        ));
-        #[cfg(target_os = "macos")]
-        assert!(matches!(
-            selection_shortcut(gtk::gdk::Key::BackSpace, gtk::gdk::ModifierType::empty()),
-            Some(SelectionShortcut::Delete)
-        ));
-        assert!(selection_shortcut(gtk::gdk::Key::Delete, primary).is_none());
-        assert!(selection_shortcut(gtk::gdk::Key::p, primary).is_none());
-    }
 }

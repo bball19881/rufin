@@ -82,6 +82,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -467,6 +468,7 @@ private fun QuickMixChip(tile: AndroidQuickMixTile, player: PlayerConnection, on
     val scheme = MaterialTheme.colorScheme
     Row(Modifier.height(40.dp).focusRing(CircleShape).clip(CircleShape).background(scheme.onSurface.copy(alpha = .08f))
         .combinedClickable(onClick = { browse.openRoute(Route.QuickMix(tile.entry), tile.title) }, onLongClick = { menu() })
+        .middleClick(tile.entry, browse::middleClickQuickMix)
         .padding(start = 12.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         RufinIcon(tile.icon, null, Modifier.size(20.dp), scheme.primary)
         Text(tile.title, maxLines = 1, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -500,7 +502,7 @@ private fun PaneRow(item: BrowseItem, player: PlayerConnection, onActivate: (Bro
     val shown = favoriteItem(player.model, item)
     val artwork = rememberBrowseArtwork(item, player, 40.dp)
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(52.dp).pickedRow(item)
-        .combinedClickable(onClick = { onActivate(item) }, onLongClick = { onMenu(shown) }).padding(horizontal = 8.dp),
+        .combinedClickable(onClick = { onActivate(item) }, onLongClick = { onMenu(shown) }).middleClick(item, LocalMiddleClick.current).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BrowseCover(item, artwork, Modifier.size(40.dp))
         Column(Modifier.weight(1f)) {
@@ -524,7 +526,7 @@ private fun HomeRow(item: BrowseItem, player: PlayerConnection, onClick: (Browse
     val shape = RoundedCornerShape(10.dp)
     Row(Modifier.fillMaxWidth().height(cover + 8.dp).focusRing(shape).clip(shape)
         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .06f))
-        .combinedClickable(onClick = { onClick(shown) }, onLongClick = { onMenu(shown) }),
+        .combinedClickable(onClick = { onClick(shown) }, onLongClick = { onMenu(shown) }).middleClick(shown, LocalMiddleClick.current),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BrowseCover(item, artwork, Modifier.size(cover + 8.dp), shape = null)
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
@@ -839,7 +841,7 @@ internal fun CoverCard(item: BrowseItem, player: PlayerConnection, modifier: Mod
         val width = maxWidth
         val artwork = rememberBrowseArtwork(item, player, width)
         BrowseSwipeActions(item, !oneLine) {
-        Column(Modifier.fillMaxWidth().focusRing(CoverShape, 4.dp).combinedClickable(onClick = { onActivate(item) },
+        Column(Modifier.fillMaxWidth().focusRing(CoverShape, 4.dp).middleClick(item, LocalMiddleClick.current).combinedClickable(onClick = { onActivate(item) },
             onLongClick = { onMenu(item) }),
             verticalArrangement = Arrangement.spacedBy(0.dp)) {
             Box(Modifier.fillMaxWidth().aspectRatio(1f).hugging(artwork)) {
@@ -942,7 +944,8 @@ private fun HomeShowcase(item: BrowseItem, player: PlayerConnection, onActivate:
     BoxWithConstraints(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
         val coverSize = ((maxWidth - 20.dp) * .35f).coerceIn(96.dp, 180.dp)
         val artwork = rememberBrowseArtwork(item, player, coverSize)
-        Surface(Modifier.fillMaxWidth().then(showcasePaint(item.row.key)).combinedClickable(onClick = { onActivate(item) }, onLongClick = { onMenu(projected) }), shape = RoundedCornerShape(8.dp),
+        Surface(Modifier.fillMaxWidth().then(showcasePaint(item.row.key)).combinedClickable(onClick = { onActivate(item) }, onLongClick = { onMenu(projected) })
+            .middleClick(item, LocalMiddleClick.current), shape = RoundedCornerShape(8.dp),
             color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
         Box(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1045,7 +1048,8 @@ private fun BrowseTrackRow(item: BrowseItem, player: PlayerConnection,
     BrowseSwipeActions(item, true) {
     Row(Modifier.fillMaxWidth().heightIn(min = (64.dp * scale).coerceAtLeast(48.dp))
         .pickedRow(item)
-        .combinedClickable(onClick = { onActivate(item) }, onLongClick = { onMenu(item) }).padding(start = 16.dp, end = 8.dp, top = rowPadding, bottom = rowPadding),
+        .combinedClickable(onClick = { onActivate(item) }, onLongClick = { onMenu(item) }).middleClick(item, LocalMiddleClick.current)
+        .padding(start = 16.dp, end = 8.dp, top = rowPadding, bottom = rowPadding),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         BrowseCover(item, artwork, Modifier.size(imageSize))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1078,3 +1082,19 @@ internal fun LyricsSnippetText(snippet: LyricsSnippet) {
 
 /** The gap between a grid's cards at `spacing`. */
 internal fun gridGap(spacing: DisplaySpacing?) = when (spacing) { DisplaySpacing.SMALL -> 4.dp; DisplaySpacing.WIDE -> 16.dp; else -> 12.dp }
+
+/** What a middle-click on an item does; LibraryScreen gives the browse's, which plays it as Controls sets. */
+internal val LocalMiddleClick = staticCompositionLocalOf<(BrowseItem) -> Unit> { {} }
+
+/** A middle-click on `item`, before its own clicks see the press. */
+internal fun <T> Modifier.middleClick(item: T, click: (T) -> Unit) = pointerInput(item, click) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press && event.buttons.isTertiaryPressed) {
+                event.changes.forEach { it.consume() }
+                click(item)
+            }
+        }
+    }
+}

@@ -1,4 +1,5 @@
 import { openMetadata } from "./metadata.js";
+import { trackClick } from "./shortcuts.js";
 import { openSmartPlaylist } from "./smart-playlists.js";
 import { editColumns, editKey, editingTracks, editPlaylist, endEdit, keepEdited, pickRow, readEdit, showBar, shownEdit } from "./playlist-edit.js";
 import { initFilters, showFilters } from "./filters.js";
@@ -743,13 +744,27 @@ function bindTracks(host, signal, own) {
       },
       { signal },
     );
-    tr.addEventListener(
-      "dblclick",
-      (event) => {
-        if (!editing() && !event.target.closest("button")) run(() => playSelection(page(), index, row));
-      },
-      { signal },
-    );
+    // A middle-click that plays something doesn't start the browser's scrolling.
+    tr.addEventListener("mousedown", (event) => {
+      if (event.button === 1 && trackClick(true)) event.preventDefault();
+    }, { signal });
+    // A double-click, or a middle-click, does what Controls sets.
+    for (const [type, middle] of [["dblclick", false], ["auxclick", true]])
+      tr.addEventListener(
+        type,
+        (event) => {
+          if (editing() || event.target.closest("button") || (middle && event.button !== 1)) return;
+          const mode = trackClick(middle);
+          if (!mode) return;
+          if (middle) event.preventDefault();
+          run(() => mode === "replace"
+            ? playSelection(page(), index, row)
+            : selection.has(index) && selection.count() > 1
+              ? queueMedia({ page: page(), ranges: selection.ranges }, mode)
+              : playUris([row.uri], mode));
+        },
+        { signal },
+      );
     tr.addEventListener(
       "contextmenu",
       (event) => {
@@ -1079,6 +1094,20 @@ function playlistActions(row, kind, options) {
   return actions;
 }
 
+// A middle-click on an item that plays does what Controls sets for one, in place of the
+// browser's new tab or scrolling.
+export function bindMiddleClick(node, play, signal) {
+  node.addEventListener("mousedown", (event) => {
+    if (event.button === 1 && trackClick(true)) event.preventDefault();
+  }, { signal });
+  node.addEventListener("auxclick", (event) => {
+    const mode = event.button === 1 && trackClick(true);
+    if (!mode) return;
+    event.preventDefault();
+    run(() => play(mode));
+  }, { signal });
+}
+
 function bindCard(card) {
   for (const node of card.querySelectorAll(".detail-title, .detail-meta > .detail-facts")) slideText(node);
   // The header's width, not the row's, which the fitting itself changes.
@@ -1107,6 +1136,7 @@ function bindCard(card) {
     // What adding, downloading or deleting it takes: the page it plays, else its track.
     const media = row.play ? { page: row.play } : { uris: [row.uri] };
     const menu = (anchor, event) => showMenu(rowMenu(row, kind, media, play), anchor, event);
+    if (row.play || kind === "track") bindMiddleClick(card, play);
     card.addEventListener("click", (event) => {
       const button = event.target.closest("[data-action]");
       if (!button) return;
@@ -1134,8 +1164,10 @@ function bindCard(card) {
     });
     if (kind === "track" || card.classList.contains("pin-row")) {
       card.addEventListener("dblclick", (event) => {
-        if (event.target.closest(".cover-open, .collection-title, .pin-open") && (row.play || kind === "track"))
-          run(() => play("replace"));
+        if (!event.target.closest(".cover-open, .collection-title, .pin-open") || !(row.play || kind === "track")) return;
+        // A track does what Controls sets for a double-click.
+        const mode = kind === "track" ? trackClick(false) : "replace";
+        if (mode) run(() => play(mode));
       });
       card.addEventListener("keydown", (event) => {
         if (
@@ -1246,6 +1278,7 @@ function bindHome(signal, offsets) {
       };
       // Its menu is core's Quick mix menu; it plays the entry and acts on the page it opens.
       const row = mediaRow(tile);
+      bindMiddleClick(tile, play, signal);
       tile.addEventListener("contextmenu", (event) => {
         event.preventDefault();
         showMenu(rowMenu(row, "quick-mix", { page: row.play }, play), tile, event);

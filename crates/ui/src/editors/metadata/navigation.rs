@@ -45,13 +45,13 @@ pub(super) fn connect(
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
     let root_widget = root.as_ref().downgrade();
     keys.connect_key_pressed(move |_, key, _, state| {
-        let action = match (key, state & gtk::accelerator_get_default_mod_mask()) {
-            (gtk::gdk::Key::Left, gtk::gdk::ModifierType::ALT_MASK) | (gtk::gdk::Key::Back, _) => {
-                "tracks.previous"
-            }
-            (gtk::gdk::Key::Right, gtk::gdk::ModifierType::ALT_MASK)
-            | (gtk::gdk::Key::Forward, _) => "tracks.next",
-            _ => return gtk::glib::Propagation::Proceed,
+        // Back and Forward step through the tracks: their keys, and the keyboard's own.
+        let action = if key == gtk::gdk::Key::Back || bound("win.go-back", key, state) {
+            "tracks.previous"
+        } else if key == gtk::gdk::Key::Forward || bound("win.go-forward", key, state) {
+            "tracks.next"
+        } else {
+            return gtk::glib::Propagation::Proceed;
         };
         if let Some(root) = root_widget.upgrade() {
             let _ = root.activate_action(action, None);
@@ -89,4 +89,21 @@ fn adjacent(selection: &gtk::SelectionModel, forward: bool) -> Option<u32> {
     } else {
         index.checked_sub(1)
     }
+}
+
+/// Whether `key` is the accelerator the application gives `action`.
+fn bound(action: &str, key: gtk::gdk::Key, state: gtk::gdk::ModifierType) -> bool {
+    let Some(application) = gtk::gio::Application::default().and_downcast::<gtk::Application>()
+    else {
+        return false;
+    };
+    let state = state & gtk::accelerator_get_default_mod_mask();
+    application
+        .accels_for_action(action)
+        .iter()
+        .any(|accelerator| {
+            gtk::accelerator_parse(accelerator).is_some_and(|(bound, modifiers)| {
+                bound.to_lower() == key.to_lower() && modifiers == state
+            })
+        })
 }

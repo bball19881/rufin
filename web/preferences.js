@@ -5,6 +5,7 @@ import { closeIntegration, init as initIntegrations, integrationOpen, loadIntegr
 import { openSource, ratings, sourceIcon, sources, updateSources } from "./sources.js";
 import { hideLyricsStage, previewLyricsDisplay, showLyricsStage } from "./player.js";
 import { showOutputs } from "./equalizer.js";
+import { loadShortcuts } from "./shortcuts.js";
 import { $, applyGrids, applyMotion, calm, clearSticky, el, icon, notice, openPopup, run, setSticky, tr, setLayoutSettings, wakeFullscreen } from "./ui.js";
 
 let values = {};
@@ -164,6 +165,8 @@ function show(preferences) {
   wakeFullscreen();
   $("right-panel").classList.toggle("without-queue", values["/right_panel/queue_visible"] === false);
   $("right-panel").classList.toggle("without-lyrics", values["/lyrics_panel_visible"] === false);
+  // A group's Reset or a mouse choice changes what the keys and clicks do here.
+  run(loadShortcuts);
 }
 
 // The lyrics settings set the font of the pane they were opened from, as GTK's.
@@ -782,6 +785,7 @@ function showPage(page, title = null) {
   if (page === "playback") run(showOutputs);
   if (page === "controller") run(refreshSessions);
   if (page === "downloads") run(renderDownloads);
+  if (page === "keyboard") run(loadShortcuts);
 }
 
 // Opens Preferences at `page`, as the source menu's Manage opens GTK's Library page.

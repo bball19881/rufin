@@ -120,7 +120,6 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         rows("Grids", "Show a badge for favorited items", "Show star ratings")
         group("Library items")
         browse.routeSettings.forEach { row(it.descriptor.title, translate("Library items")) }
-        rows("Swipe on a row", "Swipe right", "Swipe left")
     }
     page(MoreDestination.Customization, CustomizationTab.Home) {
         rows("Display", "Size", "Spacing")
@@ -245,6 +244,19 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
     }
     page(MoreDestination.Privacy) {
         rows(null, "Private mode", "Proxy casting through Rufin", "Casting network")
+    }
+    page(MoreDestination.Keyboard) {
+        rows("Rows", "Tap a track", "Swipe right", "Swipe left", "Middle-click an item")
+        rows("Typing", "Type to search")
+        // A key's row is found by its name or by its key.
+        model.preferences?.shortcuts?.let { shortcuts ->
+            shortcuts.groups.forEach { group ->
+                shortcuts.rows.filter { it.group == group.group && app.rufin.rufin.app.shortcutShown(it.action, it.place, false) }.forEach { key ->
+                    row(translate(key.title), translate(group.title), key.caps.joinToString("+") { translate(it) })
+                }
+            }
+            shortcuts.digits.forEach { row(translate(it.title), translate("Navigation")) }
+        }
     }
     page(MoreDestination.Advanced) {
         rows("Library", "Use sort tags", "Group albums by folder", "Split featured artists", "Listening overview")

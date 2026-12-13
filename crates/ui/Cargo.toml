@@ -17,6 +17,7 @@ async-channel.workspace = true
 cli.workspace = true
 audio-processing.workspace = true
 desktop-integration.workspace = true
+global-hotkey.workspace = true
 gtk = { workspace = true, features = ["v4_20"] }
 library.workspace = true
 localization.workspace = true
@@ -35,6 +36,7 @@ web.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 ashpd.workspace = true
+futures-util.workspace = true
 
 [target.'cfg(target_os = "windows")'.dependencies]
 gdk4-win32.workspace = true

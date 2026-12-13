@@ -268,13 +268,13 @@ impl Topbar {
         }
     }
 
+    /// Shows the Search everything key in the search field; none hides it.
+    pub fn set_search_accelerator(&self, accelerator: &str) {
+        self.search_shortcut.set_accelerator(accelerator);
+        self.search_shortcut.set_visible(!accelerator.is_empty());
+    }
+
     pub fn bind(&self, shell: &Rc<Shell>) {
-        self.search_shortcut
-            .set_accelerator(if cfg!(target_os = "macos") {
-                "<Meta>k"
-            } else {
-                "<Control>k"
-            });
         self.command_center
             .replace(Some(super::command_center::CommandCenter::new(
                 shell,

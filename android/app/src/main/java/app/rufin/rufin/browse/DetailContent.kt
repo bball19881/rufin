@@ -840,7 +840,7 @@ internal fun FieldRow(
     BrowseSwipeActions(item, allowSwipe && pick == null) {
     Row(Modifier.fillMaxWidth().heightIn(min = rowHeight).pickedRow(item).background(pickFill)
         .then(if (pick != null) Modifier.clickable(onClick = pick.onToggle).carries(pick.carrying, hold = true)
-            else Modifier.combinedClickable(onClick = { activate(item) }, onLongClick = { menu(projected) }))
+            else Modifier.combinedClickable(onClick = { activate(item) }, onLongClick = { menu(projected) }).middleClick(item, LocalMiddleClick.current))
         .padding(start = 8.dp, end = 4.dp, top = rowPadding, bottom = rowPadding),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         androidx.compose.animation.AnimatedVisibility(pick != null,

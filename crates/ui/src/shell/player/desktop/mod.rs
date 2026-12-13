@@ -39,6 +39,7 @@ pub(crate) struct DesktopState {
     suspend_inhibit: Cell<Option<u32>>,
     #[cfg(target_os = "linux")]
     background_access: Cell<BackgroundAccess>,
+    pub(crate) global_keys: crate::shell::shell::global_shortcuts::GlobalKeys,
 }
 
 impl DesktopState {
@@ -81,6 +82,7 @@ impl DesktopState {
             suspend_inhibit: Cell::new(None),
             #[cfg(target_os = "linux")]
             background_access: Cell::new(BackgroundAccess::Unavailable),
+            global_keys: Default::default(),
         }
     }
 }

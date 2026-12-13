@@ -144,6 +144,9 @@ const SETTINGS: &[&str] = &[
     "/download_lyrics_automatically",
     "/private_mode",
     "/cast_proxy_enabled",
+    "/type_to_search_enabled",
+    "/input/track_activation",
+    "/input/track_middle_click",
 ];
 
 /// The sections whose Reset the browser's Preferences show.
@@ -159,6 +162,12 @@ const SECTIONS: &[SettingsSection] = &[
     SettingsSection::AutoDj,
     SettingsSection::Behavior,
     SettingsSection::LibraryReading,
+    SettingsSection::ShortcutsPlayback,
+    SettingsSection::ShortcutsQueueAndSelection,
+    SettingsSection::ShortcutsNavigation,
+    SettingsSection::ShortcutsPlaylists,
+    SettingsSection::ShortcutsView,
+    SettingsSection::ShortcutsApp,
 ];
 
 async fn values(products: &ProductHandles) -> Result<Value, Error> {

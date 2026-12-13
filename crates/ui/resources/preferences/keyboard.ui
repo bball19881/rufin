@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <object class="AdwPreferencesPage" id="page">
+    <property name="title" translatable="yes">Controls</property>
+    <child>
+      <object class="AdwPreferencesGroup">
+        <property name="title" translatable="yes">Clicks</property>
+        <child>
+          <object class="AdwComboRow" id="track_activation_row">
+            <property name="title" translatable="yes">Double-click a track</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwComboRow" id="track_middle_click_row">
+            <property name="title" translatable="yes">Middle-click an item</property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesGroup">
+        <property name="title" translatable="yes">Typing</property>
+        <child>
+          <object class="AdwSwitchRow" id="type_to_search_row">
+            <property name="title" translatable="yes">Type to search</property>
+          </object>
+        </child>
+      </object>
+    </child>
+  </object>
+</interface>

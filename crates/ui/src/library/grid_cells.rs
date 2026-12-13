@@ -74,13 +74,31 @@ pub fn install_grid_context<T: Clone + 'static>(
     );
 }
 
+/// Plays `current`'s item from the card's Play group, and from a middle-click on `card` with the
+/// middle-click's choice.
 pub fn install_grid_play<T: 'static>(
     shell: &Rc<CatalogUi>,
     current: &Rc<RefCell<Option<T>>>,
+    card: &impl IsA<gtk::Widget>,
     buttons: [gtk::Button; 3],
     play: impl Fn(&Rc<CatalogUi>, &T, QueuePlacement) + 'static,
 ) {
     let play = Rc::new(play);
+    let middle_shell = Rc::downgrade(shell);
+    let middle_current = Rc::clone(current);
+    let middle_play = Rc::clone(&play);
+    crate::shell::shell::shortcuts::install_row_middle_click(
+        card,
+        Rc::downgrade(shell.shell()),
+        move |_, placement| {
+            let Some(shell) = middle_shell.upgrade() else {
+                return;
+            };
+            if let Some(row) = middle_current.borrow().as_ref() {
+                middle_play(&shell, row, placement);
+            }
+        },
+    );
     for (button, placement) in buttons.into_iter().zip([
         QueuePlacement::Now,
         QueuePlacement::Next,
@@ -679,6 +697,7 @@ impl AlbumGridCell {
         install_grid_play(
             shell,
             &current,
+            &body.card,
             [play, play_next, play_last],
             move |shell, row, placement| {
                 crate::menus::media_menus::play_target(
@@ -801,6 +820,7 @@ impl ArtistGridCell {
         install_grid_play(
             shell,
             &current,
+            &body.card,
             [play, play_next, play_last],
             move |shell, row, placement| {
                 crate::menus::media_menus::play_target(

@@ -17,6 +17,8 @@ use crate::shell::shell::Shell;
 use crate::widgets::artwork::THUMB_COVER_SIZE;
 use rufin_core::settings::Settings as UiSettings;
 
+/// Shells show media-control art large and read it from our cache with no size limit.
+const MEDIA_CONTROLS_ARTWORK_SIZE: u32 = 512;
 const TRAY_POLL_INTERVAL: Duration = Duration::from_millis(120);
 const QUIT_POLL_INTERVAL: Duration = Duration::from_millis(50);
 const QUIT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -267,7 +269,7 @@ impl Shell {
     fn current_art_url(&self, media: &CurrentMedia) -> Option<String> {
         let artwork = self
             .artwork
-            .current_playback_cached_artwork_path(media, THUMB_COVER_SIZE)?;
+            .current_playback_cached_artwork_path(media, MEDIA_CONTROLS_ARTWORK_SIZE)?;
         glib::filename_to_uri(artwork.path, None)
             .ok()
             .map(|uri| uri.to_string())

@@ -460,21 +460,7 @@ _test *args:
         export GETTEXT_DIR="$gettext_prefix"; \
         export PATH="$gettext_prefix/bin:$PATH"; \
     fi; \
-    if command -v cargo-nextest >/dev/null 2>&1; then \
-        nextest_jobs="${NEXTEST_JOBS:-4}"; \
-        if [[ ! "$nextest_jobs" =~ ^[1-9][0-9]*$ ]]; then \
-            echo "NEXTEST_JOBS must be a positive integer." >&2; \
-            exit 1; \
-        fi; \
-        cargo nextest run --config-file nextest.toml --features app-identity/development --test-threads "$nextest_jobs" "$@"; \
-    else \
-        cargo_args=(--features app-identity/development); \
-        if [[ -z "$*" || "$*" == "--locked" ]]; then \
-            cargo_args+=(--lib --bins --tests --benches --examples); \
-        fi; \
-        echo "cargo-nextest is unavailable; falling back to cargo test." >&2; \
-        cargo test "${cargo_args[@]}" "$@"; \
-    fi
+    cargo test --all-targets --no-fail-fast --features app-identity/development "$@"
 
 container action="status":
     @scripts/container {{ action }}

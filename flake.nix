@@ -212,7 +212,6 @@
                 android-tools
                 ast-grep
                 cargo-deny
-                cargo-nextest
                 cmake
                 curl
                 debugedit

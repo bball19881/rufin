@@ -1,7 +1,0 @@
-[profile.default]
-fail-fast = false
-slow-timeout = { period = "60s", terminate-after = 2 }
-
-[[profile.default.overrides]]
-platform = 'cfg(any(windows, target_os = "macos"))'
-retries = 1

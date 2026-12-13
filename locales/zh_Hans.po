@@ -675,6 +675,11 @@ msgid "Also album types and tag suggestions"
 msgstr "同时获取专辑类型和标签建议"
 
 #, fuzzy
+#| msgid "All"
+msgid "Alt"
+msgstr "全部"
+
+#, fuzzy
 #| msgid "Filter type"
 msgid "Altered"
 msgstr "滤波器类型"
@@ -723,6 +728,11 @@ msgstr "应用设置"
 #| msgid "Import theme"
 msgid "App theme"
 msgstr "导入主题"
+
+#, fuzzy
+#| msgid "Apply"
+msgid "App"
+msgstr "应用"
 
 msgid "Appearance"
 msgstr "外观"
@@ -918,6 +928,11 @@ msgstr "背景模糊"
 msgid "Background"
 msgstr "后台服务"
 
+#, fuzzy
+#| msgid "Backups"
+msgid "Backspace"
+msgstr "备份"
+
 msgid "Backup Folder"
 msgstr "备份文件夹"
 
@@ -1025,7 +1040,13 @@ msgstr "亮度 (%)"
 msgid "Brightness {}"
 msgstr "亮度 (%)"
 
+msgid "Browser keeps this"
+msgstr ""
+
 msgid "Built in"
+msgstr ""
+
+msgid "Buttons that work even when Rufin is not focused"
 msgstr ""
 
 msgid "By Lyrics"
@@ -1304,14 +1325,14 @@ msgstr ""
 msgid "Click where they go"
 msgstr ""
 
+msgid "Clicks"
+msgstr ""
+
 msgid "Clipping"
 msgstr "削波"
 
 msgid "Close Window"
 msgstr "关闭窗口"
-
-msgid "Close app window"
-msgstr "关闭应用窗口"
 
 msgid "Close fullscreen player"
 msgstr "关闭全屏播放器"
@@ -1494,6 +1515,11 @@ msgstr "控制端地址"
 msgid "Controller"
 msgstr "控制端"
 
+#, fuzzy
+#| msgid "Controller"
+msgid "Controls"
+msgstr "控制端"
+
 msgid "Copied"
 msgstr "已复制"
 
@@ -1646,6 +1672,9 @@ msgstr "淡入淡出时长"
 
 msgid "Crossfeed"
 msgstr "交叉馈送"
+
+msgid "Ctrl"
+msgstr ""
 
 msgid "Current artwork"
 msgstr "当前封面"
@@ -1918,6 +1947,9 @@ msgstr "捐助"
 msgid "Done"
 msgstr "完成"
 
+msgid "Double-click a track"
+msgstr ""
+
 msgid "Download Automatically"
 msgstr "自动下载"
 
@@ -2137,6 +2169,11 @@ msgstr "请输入用户令牌"
 msgid "Enter your username and password."
 msgstr "输入你的用户名和密码。"
 
+#, fuzzy
+#| msgid "Centered bars"
+msgid "Enter"
+msgstr "居中条形"
+
 msgid "Entire Library"
 msgstr "整个媒体库"
 
@@ -2148,6 +2185,11 @@ msgstr "均衡器"
 
 msgid "Errors"
 msgstr "错误"
+
+#, fuzzy
+#| msgid "EPs"
+msgid "Esc"
+msgstr "EP"
 
 msgid "Ever played"
 msgstr "曾经播放"
@@ -2507,6 +2549,11 @@ msgstr "流派"
 msgid "Get a personal key"
 msgstr "获取个人密钥"
 
+#, fuzzy
+#| msgid "Keyboard Shortcuts"
+msgid "Global shortcuts"
+msgstr "键盘快捷键"
+
 msgid "Go to Album"
 msgstr "前往专辑"
 
@@ -2706,6 +2753,9 @@ msgid "Increase"
 msgstr "调高"
 
 msgid "Initials"
+msgstr ""
+
+msgid "Insert"
 msgstr ""
 
 msgid "Install available updates when Rufin starts"
@@ -2931,6 +2981,11 @@ msgstr "法律信息"
 
 msgid "Let other apps control Rufin"
 msgstr ""
+
+#, fuzzy
+#| msgid "Library items"
+msgid "Libraries 1–10"
+msgstr "媒体库条目"
 
 msgid "Library items"
 msgstr "媒体库条目"
@@ -3235,6 +3290,9 @@ msgstr "元数据已保存，但无法刷新数据源。"
 msgid "Metadata"
 msgstr "元数据"
 
+msgid "Middle-click an item"
+msgstr ""
+
 msgid "Minimize overview"
 msgstr "收起概览"
 
@@ -3258,12 +3316,6 @@ msgstr "镜像柱形"
 
 msgid "Mirrored"
 msgstr "镜像"
-
-msgid "Mix (play later)"
-msgstr "混合播放 (最后播放)"
-
-msgid "Mix (play next)"
-msgstr "混合播放 (下一首播放)"
 
 msgid "Mix"
 msgstr "混合播放"
@@ -3501,17 +3553,11 @@ msgstr "下一首"
 msgid "Next album"
 msgstr "下一专辑"
 
-msgid "Next audio device"
-msgstr "下一音频设备"
-
 msgid "Next page"
 msgstr "下一页"
 
 msgid "Next period"
 msgstr "下一时段"
-
-msgid "Next source"
-msgstr "下一数据源"
 
 msgid "Next"
 msgstr "下一首"
@@ -3709,6 +3755,11 @@ msgstr "队列为空"
 
 msgid "Nothing to play here"
 msgstr "无内容可播放"
+
+#, fuzzy
+#| msgid "Nothing queued"
+msgid "Nothing"
+msgstr "队列为空"
 
 msgid "Notifications"
 msgstr "通知"
@@ -3927,6 +3978,14 @@ msgstr "输出"
 
 msgid "Overview"
 msgstr "概览"
+
+#, fuzzy
+#| msgid "Page links"
+msgid "Page Down"
+msgstr "网页链接"
+
+msgid "Page Up"
+msgstr ""
 
 msgid "Page links"
 msgstr "网页链接"
@@ -4188,6 +4247,11 @@ msgstr "预设"
 msgid "Presets"
 msgstr "预设"
 
+#, fuzzy
+#| msgid "Presets"
+msgid "Press keys"
+msgstr "预设"
+
 msgid "Prevent automatic metadata refreshes from replacing these values"
 msgstr "防止自动刷新元数据时覆盖"
 
@@ -4196,9 +4260,6 @@ msgstr "上一首"
 
 msgid "Previous album"
 msgstr "上一专辑"
-
-msgid "Previous audio device"
-msgstr "上一音频设备"
 
 msgid "Previous page"
 msgstr "上一页"
@@ -4260,6 +4321,10 @@ msgid "Quality"
 msgstr ""
 
 #, fuzzy
+msgid "Queue and selection"
+msgstr "选择"
+
+#, fuzzy
 #| msgid "History"
 msgid "Queue history"
 msgstr "历史"
@@ -4281,9 +4346,6 @@ msgstr "快速连接"
 
 msgid "Quick Mix"
 msgstr "快速混合"
-
-msgid "Quit Rufin"
-msgstr "退出 Rufin"
 
 msgid "Quit"
 msgstr "退出"
@@ -4460,6 +4522,11 @@ msgstr "移除规则与下载内容"
 
 msgid "Remove Rule, Keep Downloads"
 msgstr "移除规则，保留下载内容"
+
+#, fuzzy
+#| msgid "Remove rule"
+msgid "Remove Shortcut"
+msgstr "移除规则"
 
 msgid "Remove all downloads"
 msgstr "删除全部已下载内容"
@@ -4871,9 +4938,6 @@ msgstr "搜索 “{query}”"
 msgid "Search genres"
 msgstr "搜索流派"
 
-msgid "Search in page"
-msgstr "在页面中搜索"
-
 msgid "Search is unavailable"
 msgstr "搜索不可用"
 
@@ -5058,6 +5122,9 @@ msgstr "专辑和艺人页面上的服务图标"
 msgid "Services"
 msgstr "服务"
 
+msgid "Set Up"
+msgstr ""
+
 msgid "Set from the line you picked"
 msgstr "根据选中歌词行设置"
 
@@ -5098,6 +5165,9 @@ msgstr "共享播放队列"
 msgid "Shelf"
 msgstr ""
 
+msgid "Shift"
+msgstr ""
+
 msgid "Shortened from {from} to {to} bits"
 msgstr ""
 
@@ -5136,9 +5206,6 @@ msgstr "显示表头"
 msgid "Show in right sidebar"
 msgstr "显示在右侧栏"
 
-msgid "Show lyrics in the right panel"
-msgstr "在右侧栏中显示歌词"
-
 msgid "Show lyrics"
 msgstr "显示歌词"
 
@@ -5170,12 +5237,6 @@ msgstr "显示/隐藏右侧栏"
 
 msgid "Show video"
 msgstr "显示视频"
-
-msgid "Show visualizer and lyrics in the right panel"
-msgstr "在右侧栏中显示频谱和歌词"
-
-msgid "Show visualizer in the right panel"
-msgstr "在右侧栏中显示频谱"
 
 msgid "Show visualizer"
 msgstr "显示频谱"
@@ -5218,11 +5279,13 @@ msgstr "侧栏项"
 msgid "Sidebar item {position}"
 msgstr "侧栏 {position}"
 
-msgid "Sidebar items"
+#, fuzzy
+#| msgid "Sidebar items"
+msgid "Sidebar items 1–10"
 msgstr "侧栏项"
 
-msgid "Sidebar route by position"
-msgstr "按序号跳转侧栏项"
+msgid "Sidebar items"
+msgstr "侧栏项"
 
 msgid "Sidebar"
 msgstr "侧栏"
@@ -5372,9 +5435,6 @@ msgstr "原声音乐"
 msgid "Soundtracks"
 msgstr "原声音乐"
 
-msgid "Source by position"
-msgstr "按序号切换数据源"
-
 msgid "Source is no longer available"
 msgstr "数据源不可用"
 
@@ -5395,6 +5455,11 @@ msgstr "数据源"
 
 msgid "Sources, sign-ins, playlists, favorites, history and preferences"
 msgstr "数据源、登录凭据、播放列表、收藏、播放记录和首选项"
+
+#, fuzzy
+#| msgid "Spacing"
+msgid "Space"
+msgstr "间距"
 
 msgid "Spacing"
 msgstr "间距"
@@ -5506,11 +5571,11 @@ msgstr "建议"
 msgid "Sunday"
 msgstr "周日"
 
+msgid "Super"
+msgstr ""
+
 msgid "Swipe left"
 msgstr "向左滑动"
-
-msgid "Swipe on a row"
-msgstr "列表项滑动"
 
 msgid "Swipe right"
 msgstr "向右滑动"
@@ -5554,6 +5619,9 @@ msgstr "系统密钥环"
 msgid "System"
 msgstr "系统"
 
+msgid "Tab"
+msgstr ""
+
 msgid "Tags"
 msgstr "标签"
 
@@ -5562,6 +5630,11 @@ msgstr ""
 
 msgid "Tap a rate to leave it out; tracks at it are converted"
 msgstr ""
+
+#, fuzzy
+#| msgid "Top tracks"
+msgid "Tap a track"
+msgstr "最爱曲目"
 
 msgid "Tap where they go"
 msgstr ""
@@ -5918,6 +5991,9 @@ msgstr "输入以搜索或创建播放列表"
 msgid "Type to search"
 msgstr "输入以搜索"
 
+msgid "Typing"
+msgstr ""
+
 msgid "Typography"
 msgstr "排版"
 
@@ -6024,6 +6100,11 @@ msgstr "使用现有"
 
 msgid "Use for this output"
 msgstr "应用到此输出"
+
+#, fuzzy
+#| msgid "Keyboard Shortcuts"
+msgid "Use global shortcuts"
+msgstr "键盘快捷键"
 
 msgid "Use listening activity"
 msgstr "使用收听活动"
@@ -6285,6 +6366,9 @@ msgid "Your API key"
 msgstr "你的 API 密钥"
 
 msgid "Your DAC decodes"
+msgstr ""
+
+msgid "Your desktop asks which keys to use"
 msgstr ""
 
 msgid "Your library is ready"
@@ -6555,6 +6639,9 @@ msgstr "原始：{value}"
 msgid "{first} and {last}"
 msgstr ""
 
+msgid "{key} moved here from “{action}”"
+msgstr ""
+
 msgid "{low}–{high}"
 msgstr ""
 
@@ -6727,6 +6814,48 @@ msgstr "{app_name} 的自动更新选项不可用。"
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "欢迎使用 Rufin 安装程序"
+
+#~ msgid "Close app window"
+#~ msgstr "关闭应用窗口"
+
+#~ msgid "Mix (play later)"
+#~ msgstr "混合播放 (最后播放)"
+
+#~ msgid "Mix (play next)"
+#~ msgstr "混合播放 (下一首播放)"
+
+#~ msgid "Next audio device"
+#~ msgstr "下一音频设备"
+
+#~ msgid "Next source"
+#~ msgstr "下一数据源"
+
+#~ msgid "Previous audio device"
+#~ msgstr "上一音频设备"
+
+#~ msgid "Quit Rufin"
+#~ msgstr "退出 Rufin"
+
+#~ msgid "Search in page"
+#~ msgstr "在页面中搜索"
+
+#~ msgid "Show lyrics in the right panel"
+#~ msgstr "在右侧栏中显示歌词"
+
+#~ msgid "Show visualizer and lyrics in the right panel"
+#~ msgstr "在右侧栏中显示频谱和歌词"
+
+#~ msgid "Show visualizer in the right panel"
+#~ msgstr "在右侧栏中显示频谱"
+
+#~ msgid "Sidebar route by position"
+#~ msgstr "按序号跳转侧栏项"
+
+#~ msgid "Source by position"
+#~ msgstr "按序号切换数据源"
+
+#~ msgid "Swipe on a row"
+#~ msgstr "列表项滑动"
 
 #, fuzzy
 #~| msgid "Motion"

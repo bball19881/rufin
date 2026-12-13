@@ -757,6 +757,11 @@ msgid "Also album types and tag suggestions"
 msgstr "Também tipos de álbum e sugestões de tags"
 
 #, fuzzy
+#| msgid "All"
+msgid "Alt"
+msgstr "Tudo"
+
+#, fuzzy
 #| msgid "Filter type"
 msgid "Altered"
 msgstr "Tipo de filtro"
@@ -807,6 +812,11 @@ msgstr "Configurações do app"
 #| msgid "Import theme"
 msgid "App theme"
 msgstr "Importar tema"
+
+#, fuzzy
+#| msgid "Apply"
+msgid "App"
+msgstr "Aplicar"
 
 msgid "Appearance"
 msgstr "Aparência"
@@ -1008,6 +1018,11 @@ msgstr "Fundo dinâmico"
 msgid "Background"
 msgstr "Fundo dinâmico"
 
+#, fuzzy
+#| msgid "Backups"
+msgid "Backspace"
+msgstr "Backups"
+
 msgid "Backup Folder"
 msgstr "Pasta de backup"
 
@@ -1117,7 +1132,13 @@ msgstr "Brilho (%)"
 msgid "Brightness {}"
 msgstr "Brilho (%)"
 
+msgid "Browser keeps this"
+msgstr ""
+
 msgid "Built in"
+msgstr ""
+
+msgid "Buttons that work even when Rufin is not focused"
 msgstr ""
 
 msgid "By Lyrics"
@@ -1405,14 +1426,14 @@ msgstr ""
 msgid "Click where they go"
 msgstr ""
 
+msgid "Clicks"
+msgstr ""
+
 msgid "Clipping"
 msgstr "Clipping"
 
 msgid "Close Window"
 msgstr "Fechar janela"
-
-msgid "Close app window"
-msgstr "Fechar janela do app"
 
 msgid "Close fullscreen player"
 msgstr "Fechar player em tela cheia"
@@ -1601,6 +1622,11 @@ msgstr "Status do controlador"
 msgid "Controller"
 msgstr "Controlador"
 
+#, fuzzy
+#| msgid "Controller"
+msgid "Controls"
+msgstr "Controlador"
+
 msgid "Copied"
 msgstr ""
 
@@ -1757,6 +1783,9 @@ msgstr "Duração do crossfade"
 
 msgid "Crossfeed"
 msgstr "Crossfeed"
+
+msgid "Ctrl"
+msgstr ""
 
 msgid "Current artwork"
 msgstr "Capa atual"
@@ -2047,6 +2076,9 @@ msgstr "Doar"
 msgid "Done"
 msgstr "Concluído"
 
+msgid "Double-click a track"
+msgstr ""
+
 msgid "Download Automatically"
 msgstr "Baixar automaticamente"
 
@@ -2268,6 +2300,11 @@ msgstr "Digite seu token de usuário primeiro"
 msgid "Enter your username and password."
 msgstr "Nome de usuário e senha"
 
+#, fuzzy
+#| msgid "Centered bars"
+msgid "Enter"
+msgstr "Barras centralizadas"
+
 msgid "Entire Library"
 msgstr "Biblioteca inteira"
 
@@ -2279,6 +2316,11 @@ msgstr "Equalizador"
 
 msgid "Errors"
 msgstr ""
+
+#, fuzzy
+#| msgid "EPs"
+msgid "Esc"
+msgstr "EPs"
 
 msgid "Ever played"
 msgstr "Já reproduzido"
@@ -2645,6 +2687,11 @@ msgstr "Gêneros"
 msgid "Get a personal key"
 msgstr "Pegar uma chave pessoal"
 
+#, fuzzy
+#| msgid "Keyboard Shortcuts"
+msgid "Global shortcuts"
+msgstr "Atalhos de teclado"
+
 msgid "Go to Album"
 msgstr "Ir para o álbum"
 
@@ -2853,6 +2900,9 @@ msgid "Increase"
 msgstr "Aumentar"
 
 msgid "Initials"
+msgstr ""
+
+msgid "Insert"
 msgstr ""
 
 msgid "Install available updates when Rufin starts"
@@ -3093,6 +3143,11 @@ msgstr "Legado"
 
 msgid "Let other apps control Rufin"
 msgstr ""
+
+#, fuzzy
+#| msgid "Library items"
+msgid "Libraries 1–10"
+msgstr "Itens da barra lateral"
 
 msgid "Library items"
 msgstr "Itens da barra lateral"
@@ -3418,6 +3473,9 @@ msgstr "Os metadados foram salvos, mas a atualização da fonte falhou."
 msgid "Metadata"
 msgstr "Metadados"
 
+msgid "Middle-click an item"
+msgstr ""
+
 msgid "Minimize overview"
 msgstr "Minimizar visão geral"
 
@@ -3441,12 +3499,6 @@ msgstr "Barras espelhadas"
 
 msgid "Mirrored"
 msgstr "Espelhado"
-
-msgid "Mix (play later)"
-msgstr "Reproduzir aleatório (reproduzir depois)"
-
-msgid "Mix (play next)"
-msgstr "Reproduzir aleatório (reproduzir em seguida)"
 
 msgid "Mix"
 msgstr "Mix"
@@ -3690,17 +3742,11 @@ msgstr "Próxima faixa"
 msgid "Next album"
 msgstr "Limpar álbum"
 
-msgid "Next audio device"
-msgstr "Próximo dispositivo de áudio"
-
 msgid "Next page"
 msgstr "Próxima página"
 
 msgid "Next period"
 msgstr "Próximo período"
-
-msgid "Next source"
-msgstr "Próxima fonte"
 
 msgid "Next"
 msgstr "Próximo"
@@ -3900,6 +3946,11 @@ msgstr "Nada na fila"
 
 msgid "Nothing to play here"
 msgstr "Nada reproduzido ainda"
+
+#, fuzzy
+#| msgid "Nothing queued"
+msgid "Nothing"
+msgstr "Nada na fila"
 
 msgid "Notifications"
 msgstr "Notificações"
@@ -4126,6 +4177,14 @@ msgstr "Ganho de saída"
 
 msgid "Overview"
 msgstr "Visão geral"
+
+#, fuzzy
+#| msgid "Page links"
+msgid "Page Down"
+msgstr "Links das páginas"
+
+msgid "Page Up"
+msgstr ""
 
 msgid "Page links"
 msgstr "Links das páginas"
@@ -4389,6 +4448,11 @@ msgstr "Predefinição"
 msgid "Presets"
 msgstr "Predefinições"
 
+#, fuzzy
+#| msgid "Presets"
+msgid "Press keys"
+msgstr "Predefinições"
+
 msgid "Prevent automatic metadata refreshes from replacing these values"
 msgstr ""
 "Evitar que atualizações automáticas de metadados substituam estes valores"
@@ -4398,9 +4462,6 @@ msgstr "Faixa anterior"
 
 msgid "Previous album"
 msgstr "Página anterior"
-
-msgid "Previous audio device"
-msgstr "Dispositivo de áudio anterior"
 
 msgid "Previous page"
 msgstr "Página anterior"
@@ -4466,6 +4527,11 @@ msgid "Quality"
 msgstr ""
 
 #, fuzzy
+#| msgid "Queue and transitions"
+msgid "Queue and selection"
+msgstr "Fila e transições"
+
+#, fuzzy
 #| msgid "History"
 msgid "Queue history"
 msgstr "Histórico"
@@ -4489,9 +4555,6 @@ msgstr "Quick Connect"
 
 msgid "Quick Mix"
 msgstr "Mix rápido"
-
-msgid "Quit Rufin"
-msgstr "Sair do Rufin"
 
 msgid "Quit"
 msgstr "Sair"
@@ -4668,6 +4731,11 @@ msgstr "Remover regra e downloads"
 
 msgid "Remove Rule, Keep Downloads"
 msgstr "Remover regra, manter downloads"
+
+#, fuzzy
+#| msgid "Remove rule"
+msgid "Remove Shortcut"
+msgstr "Remover regra"
 
 msgid "Remove all downloads"
 msgstr "Remover todos os downloads"
@@ -5097,9 +5165,6 @@ msgstr "Nenhum resultado para \"{query}\""
 msgid "Search genres"
 msgstr "Pesquisar gêneros"
 
-msgid "Search in page"
-msgstr "Pesquisar na página"
-
 msgid "Search is unavailable"
 msgstr "A pesquisa está indisponível"
 
@@ -5284,6 +5349,9 @@ msgstr "Mostrar ícones de serviços externos nas páginas de álbuns e artistas
 msgid "Services"
 msgstr "Servidores"
 
+msgid "Set Up"
+msgstr ""
+
 msgid "Set from the line you picked"
 msgstr ""
 
@@ -5329,6 +5397,9 @@ msgstr "Pesquisar na fila"
 msgid "Shelf"
 msgstr ""
 
+msgid "Shift"
+msgstr ""
+
 msgid "Shortened from {from} to {to} bits"
 msgstr ""
 
@@ -5369,9 +5440,6 @@ msgstr "Mostrar cabeçalho"
 msgid "Show in right sidebar"
 msgstr "Mostrar/ocultar barra lateral"
 
-msgid "Show lyrics in the right panel"
-msgstr "Mostrar letras no painel direito"
-
 msgid "Show lyrics"
 msgstr "Mostrar letras"
 
@@ -5405,12 +5473,6 @@ msgstr "Mostrar/ocultar barra lateral"
 #| msgid "Show sidebar"
 msgid "Show video"
 msgstr "Mostrar barra lateral"
-
-msgid "Show visualizer and lyrics in the right panel"
-msgstr "Mostrar visualizador e letras no painel direito"
-
-msgid "Show visualizer in the right panel"
-msgstr "Mostrar visualizador no painel direito"
 
 msgid "Show visualizer"
 msgstr "Mostrar visualizador"
@@ -5453,11 +5515,13 @@ msgstr "Itens da barra lateral"
 msgid "Sidebar item {position}"
 msgstr "Item da barra lateral {position}"
 
-msgid "Sidebar items"
+#, fuzzy
+#| msgid "Sidebar items"
+msgid "Sidebar items 1–10"
 msgstr "Itens da barra lateral"
 
-msgid "Sidebar route by position"
-msgstr "Rota da barra lateral por posição"
+msgid "Sidebar items"
+msgstr "Itens da barra lateral"
 
 msgid "Sidebar"
 msgstr "Barra lateral"
@@ -5611,9 +5675,6 @@ msgstr "{count} faixa"
 msgid "Soundtracks"
 msgstr "Faixas por humor"
 
-msgid "Source by position"
-msgstr "Fonte por posição"
-
 msgid "Source is no longer available"
 msgstr "A fonte não está mais disponível"
 
@@ -5634,6 +5695,11 @@ msgstr "Fontes"
 
 msgid "Sources, sign-ins, playlists, favorites, history and preferences"
 msgstr ""
+
+#, fuzzy
+#| msgid "Spacing"
+msgid "Space"
+msgstr "Espaçamento de grade"
 
 msgid "Spacing"
 msgstr "Espaçamento de grade"
@@ -5745,11 +5811,11 @@ msgstr "Sugerido"
 msgid "Sunday"
 msgstr "Domingo"
 
+msgid "Super"
+msgstr ""
+
 msgid "Swipe left"
 msgstr "Deslizar para a esquerda"
-
-msgid "Swipe on a row"
-msgstr "Deslize sobre uma linha"
 
 msgid "Swipe right"
 msgstr "Deslizar para a direita"
@@ -5793,6 +5859,9 @@ msgstr "Chaveiro do sistema"
 msgid "System"
 msgstr "Sistema"
 
+msgid "Tab"
+msgstr ""
+
 msgid "Tags"
 msgstr "Tags"
 
@@ -5801,6 +5870,11 @@ msgstr ""
 
 msgid "Tap a rate to leave it out; tracks at it are converted"
 msgstr ""
+
+#, fuzzy
+#| msgid "Top tracks"
+msgid "Tap a track"
+msgstr "Principais faixas"
 
 msgid "Tap where they go"
 msgstr ""
@@ -6180,6 +6254,9 @@ msgstr "Digite para pesquisar ou criar uma nova playlist"
 msgid "Type to search"
 msgstr "Digite para pesquisar"
 
+msgid "Typing"
+msgstr ""
+
 msgid "Typography"
 msgstr "Tipografia"
 
@@ -6290,6 +6367,11 @@ msgstr "Usar existente"
 
 msgid "Use for this output"
 msgstr "Usar para esta saída"
+
+#, fuzzy
+#| msgid "Keyboard Shortcuts"
+msgid "Use global shortcuts"
+msgstr "Atalhos de teclado"
 
 msgid "Use listening activity"
 msgstr "Usar atividade de audição"
@@ -6556,6 +6638,9 @@ msgid "Your API key"
 msgstr "Sua própria chave de API"
 
 msgid "Your DAC decodes"
+msgstr ""
+
+msgid "Your desktop asks which keys to use"
 msgstr ""
 
 msgid "Your library is ready"
@@ -6854,6 +6939,9 @@ msgstr "Original: {value}"
 msgid "{first} and {last}"
 msgstr ""
 
+msgid "{key} moved here from “{action}”"
+msgstr ""
+
 msgid "{low}–{high}"
 msgstr ""
 
@@ -7020,6 +7108,48 @@ msgstr "A opção de atualização automática do {app_name} é inválida."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bem-vindo à configuração do Rufin"
+
+#~ msgid "Close app window"
+#~ msgstr "Fechar janela do app"
+
+#~ msgid "Mix (play later)"
+#~ msgstr "Reproduzir aleatório (reproduzir depois)"
+
+#~ msgid "Mix (play next)"
+#~ msgstr "Reproduzir aleatório (reproduzir em seguida)"
+
+#~ msgid "Next audio device"
+#~ msgstr "Próximo dispositivo de áudio"
+
+#~ msgid "Next source"
+#~ msgstr "Próxima fonte"
+
+#~ msgid "Previous audio device"
+#~ msgstr "Dispositivo de áudio anterior"
+
+#~ msgid "Quit Rufin"
+#~ msgstr "Sair do Rufin"
+
+#~ msgid "Search in page"
+#~ msgstr "Pesquisar na página"
+
+#~ msgid "Show lyrics in the right panel"
+#~ msgstr "Mostrar letras no painel direito"
+
+#~ msgid "Show visualizer and lyrics in the right panel"
+#~ msgstr "Mostrar visualizador e letras no painel direito"
+
+#~ msgid "Show visualizer in the right panel"
+#~ msgstr "Mostrar visualizador no painel direito"
+
+#~ msgid "Sidebar route by position"
+#~ msgstr "Rota da barra lateral por posição"
+
+#~ msgid "Source by position"
+#~ msgstr "Fonte por posição"
+
+#~ msgid "Swipe on a row"
+#~ msgstr "Deslize sobre uma linha"
 
 #~ msgid "Position"
 #~ msgstr "Posição"
@@ -7220,9 +7350,6 @@ msgstr "Bem-vindo à configuração do Rufin"
 
 #~ msgid "kbps"
 #~ msgstr "kbps"
-
-#~ msgid "Queue and transitions"
-#~ msgstr "Fila e transições"
 
 #~ msgid "Use the server's Instant Mix for Radio and Auto DJ."
 #~ msgstr "Usar o Instant Mix do servidor para Rádio e Auto DJ."

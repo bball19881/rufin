@@ -759,6 +759,11 @@ msgstr "Aggiungi alla Playlist"
 msgid "Also album types and tag suggestions"
 msgstr ""
 
+#, fuzzy
+#| msgid "All"
+msgid "Alt"
+msgstr "Tutto"
+
 msgid "Altered"
 msgstr ""
 
@@ -805,6 +810,9 @@ msgid "App settings"
 msgstr "Impostazioni dell'app"
 
 msgid "App theme"
+msgstr ""
+
+msgid "App"
 msgstr ""
 
 msgid "Appearance"
@@ -1020,6 +1028,11 @@ msgstr "Sfondo dinamico"
 msgid "Background"
 msgstr "Sfondo dinamico"
 
+#, fuzzy
+#| msgid "Backups"
+msgid "Backspace"
+msgstr "Backup"
+
 msgid "Backup Folder"
 msgstr "Cartella di Backup"
 
@@ -1123,7 +1136,13 @@ msgstr ""
 msgid "Brightness {}"
 msgstr ""
 
+msgid "Browser keeps this"
+msgstr ""
+
 msgid "Built in"
+msgstr ""
+
+msgid "Buttons that work even when Rufin is not focused"
 msgstr ""
 
 msgid "By Lyrics"
@@ -1454,14 +1473,14 @@ msgstr ""
 msgid "Click where they go"
 msgstr ""
 
+msgid "Clicks"
+msgstr ""
+
 msgid "Clipping"
 msgstr ""
 
 msgid "Close Window"
 msgstr "Chiudi Finestra"
-
-msgid "Close app window"
-msgstr "Chiudi finestra applicazione"
 
 msgid "Close fullscreen player"
 msgstr "Chiudi player a schermo intero"
@@ -1678,6 +1697,11 @@ msgstr "Stato del controller"
 msgid "Controller"
 msgstr "Controller"
 
+#, fuzzy
+#| msgid "Controller"
+msgid "Controls"
+msgstr "Controller"
+
 msgid "Copied"
 msgstr ""
 
@@ -1868,6 +1892,9 @@ msgstr "Durata dell'effetto di dissolvenza incrociata"
 #| msgid "Crossfade"
 msgid "Crossfeed"
 msgstr "Dissolvenza incrociata"
+
+msgid "Ctrl"
+msgstr ""
 
 msgid "Current artwork"
 msgstr ""
@@ -2176,6 +2203,9 @@ msgstr ""
 msgid "Done"
 msgstr ""
 
+msgid "Double-click a track"
+msgstr ""
+
 #, fuzzy
 #| msgid "Download quality"
 msgid "Download Automatically"
@@ -2409,6 +2439,9 @@ msgstr ""
 msgid "Enter your username and password."
 msgstr ""
 
+msgid "Enter"
+msgstr ""
+
 msgid "Entire Library"
 msgstr ""
 
@@ -2419,6 +2452,9 @@ msgid "Equalizer"
 msgstr ""
 
 msgid "Errors"
+msgstr ""
+
+msgid "Esc"
 msgstr ""
 
 msgid "Ever played"
@@ -2795,6 +2831,11 @@ msgstr ""
 msgid "Get a personal key"
 msgstr ""
 
+#, fuzzy
+#| msgid "App settings"
+msgid "Global shortcuts"
+msgstr "Impostazioni dell'app"
+
 msgid "Go to Album"
 msgstr ""
 
@@ -3003,6 +3044,9 @@ msgid "Increase"
 msgstr ""
 
 msgid "Initials"
+msgstr ""
+
+msgid "Insert"
 msgstr ""
 
 msgid "Install available updates when Rufin starts"
@@ -3233,6 +3277,9 @@ msgid "Legal"
 msgstr ""
 
 msgid "Let other apps control Rufin"
+msgstr ""
+
+msgid "Libraries 1–10"
 msgstr ""
 
 msgid "Library items"
@@ -3555,6 +3602,9 @@ msgstr ""
 msgid "Metadata"
 msgstr ""
 
+msgid "Middle-click an item"
+msgstr ""
+
 msgid "Minimize overview"
 msgstr ""
 
@@ -3577,12 +3627,6 @@ msgid "Mirrored bars"
 msgstr ""
 
 msgid "Mirrored"
-msgstr ""
-
-msgid "Mix (play later)"
-msgstr ""
-
-msgid "Mix (play next)"
 msgstr ""
 
 msgid "Mix"
@@ -3831,16 +3875,10 @@ msgstr ""
 msgid "Next album"
 msgstr "Rimuovi coda"
 
-msgid "Next audio device"
-msgstr ""
-
 msgid "Next page"
 msgstr ""
 
 msgid "Next period"
-msgstr ""
-
-msgid "Next source"
 msgstr ""
 
 msgid "Next"
@@ -4039,6 +4077,11 @@ msgstr "Log di diagnostica salvati"
 
 msgid "Nothing to play here"
 msgstr ""
+
+#, fuzzy
+#| msgid "Diagnostic log saved"
+msgid "Nothing"
+msgstr "Log di diagnostica salvati"
 
 msgid "Notifications"
 msgstr ""
@@ -4258,6 +4301,12 @@ msgid "Output"
 msgstr ""
 
 msgid "Overview"
+msgstr ""
+
+msgid "Page Down"
+msgstr ""
+
+msgid "Page Up"
 msgstr ""
 
 msgid "Page links"
@@ -4522,6 +4571,9 @@ msgstr ""
 msgid "Presets"
 msgstr ""
 
+msgid "Press keys"
+msgstr ""
+
 msgid "Prevent automatic metadata refreshes from replacing these values"
 msgstr ""
 
@@ -4532,9 +4584,6 @@ msgstr ""
 #| msgid "Artist albums"
 msgid "Previous album"
 msgstr "Album dell'artista"
-
-msgid "Previous audio device"
-msgstr ""
 
 msgid "Previous page"
 msgstr ""
@@ -4595,6 +4644,11 @@ msgstr ""
 msgid "Quality"
 msgstr ""
 
+#, fuzzy
+#| msgid "Collection"
+msgid "Queue and selection"
+msgstr "Collezione"
+
 msgid "Queue history"
 msgstr ""
 
@@ -4616,9 +4670,6 @@ msgid "Quick Connect"
 msgstr ""
 
 msgid "Quick Mix"
-msgstr ""
-
-msgid "Quit Rufin"
 msgstr ""
 
 msgid "Quit"
@@ -4808,6 +4859,11 @@ msgstr ""
 
 msgid "Remove Rule, Keep Downloads"
 msgstr ""
+
+#, fuzzy
+#| msgid "Add folder"
+msgid "Remove Shortcut"
+msgstr "Aggiungi cartella"
 
 msgid "Remove all downloads"
 msgstr ""
@@ -5250,9 +5306,6 @@ msgstr ""
 msgid "Search genres"
 msgstr ""
 
-msgid "Search in page"
-msgstr ""
-
 msgid "Search is unavailable"
 msgstr ""
 
@@ -5439,6 +5492,9 @@ msgstr ""
 msgid "Services"
 msgstr ""
 
+msgid "Set Up"
+msgstr ""
+
 msgid "Set from the line you picked"
 msgstr ""
 
@@ -5484,6 +5540,9 @@ msgstr ""
 msgid "Shelf"
 msgstr ""
 
+msgid "Shift"
+msgstr ""
+
 msgid "Shortened from {from} to {to} bits"
 msgstr ""
 
@@ -5522,9 +5581,6 @@ msgstr ""
 msgid "Show in right sidebar"
 msgstr "Barra laterale di destra predefinita"
 
-msgid "Show lyrics in the right panel"
-msgstr ""
-
 msgid "Show lyrics"
 msgstr ""
 
@@ -5555,12 +5611,6 @@ msgid "Show video in sidebar"
 msgstr ""
 
 msgid "Show video"
-msgstr ""
-
-msgid "Show visualizer and lyrics in the right panel"
-msgstr ""
-
-msgid "Show visualizer in the right panel"
 msgstr ""
 
 msgid "Show visualizer"
@@ -5602,10 +5652,10 @@ msgstr ""
 msgid "Sidebar item {position}"
 msgstr ""
 
-msgid "Sidebar items"
+msgid "Sidebar items 1–10"
 msgstr ""
 
-msgid "Sidebar route by position"
+msgid "Sidebar items"
 msgstr ""
 
 msgid "Sidebar"
@@ -5774,9 +5824,6 @@ msgstr "Tutte le Tracce"
 msgid "Soundtracks"
 msgstr "Tutte le Tracce"
 
-msgid "Source by position"
-msgstr ""
-
 #, fuzzy
 #| msgid "Artist unavailable"
 msgid "Source is no longer available"
@@ -5800,6 +5847,9 @@ msgid "Sources"
 msgstr ""
 
 msgid "Sources, sign-ins, playlists, favorites, history and preferences"
+msgstr ""
+
+msgid "Space"
 msgstr ""
 
 msgid "Spacing"
@@ -5932,10 +5982,10 @@ msgstr ""
 msgid "Sunday"
 msgstr ""
 
-msgid "Swipe left"
+msgid "Super"
 msgstr ""
 
-msgid "Swipe on a row"
+msgid "Swipe left"
 msgstr ""
 
 #, fuzzy
@@ -5984,6 +6034,9 @@ msgstr ""
 msgid "System"
 msgstr ""
 
+msgid "Tab"
+msgstr ""
+
 msgid "Tags"
 msgstr ""
 
@@ -5992,6 +6045,11 @@ msgstr ""
 
 msgid "Tap a rate to leave it out; tracks at it are converted"
 msgstr ""
+
+#, fuzzy
+#| msgid "All tracks"
+msgid "Tap a track"
+msgstr "Tutte le Tracce"
 
 msgid "Tap where they go"
 msgstr ""
@@ -6358,6 +6416,9 @@ msgstr ""
 msgid "Type to search"
 msgstr ""
 
+msgid "Typing"
+msgstr ""
+
 msgid "Typography"
 msgstr ""
 
@@ -6476,6 +6537,11 @@ msgstr ""
 
 msgid "Use for this output"
 msgstr ""
+
+#, fuzzy
+#| msgid "App settings"
+msgid "Use global shortcuts"
+msgstr "Impostazioni dell'app"
 
 msgid "Use listening activity"
 msgstr ""
@@ -6731,6 +6797,9 @@ msgid "Your API key"
 msgstr "Chiave API"
 
 msgid "Your DAC decodes"
+msgstr ""
+
+msgid "Your desktop asks which keys to use"
 msgstr ""
 
 msgid "Your library is ready"
@@ -7021,6 +7090,9 @@ msgstr ""
 msgid "{first} and {last}"
 msgstr ""
 
+msgid "{key} moved here from “{action}”"
+msgstr ""
+
 msgid "{low}–{high}"
 msgstr ""
 
@@ -7168,6 +7240,9 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#~ msgid "Close app window"
+#~ msgstr "Chiudi finestra applicazione"
 
 #, fuzzy
 #~| msgid "Collection"

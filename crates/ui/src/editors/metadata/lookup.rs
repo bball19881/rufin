@@ -21,6 +21,10 @@ struct ReviewView {
     status: gtk::Label,
     matches: gtk::ListBox,
     original: adw::ActionRow,
+    match_popover: gtk::Popover,
+    match_title: gtk::Label,
+    match_detail: gtk::Label,
+    match_position: gtk::Label,
     fields: gtk::gio::ListStore,
     fill_missing: gtk::CheckButton,
     progress: adw::WindowTitle,
@@ -77,17 +81,51 @@ pub(super) fn present(
         recording_label: gtk::Label, release_label: gtk::Label, release_group_label: gtk::Label, artist_label: gtk::Label,
         stop: gtk::Button, cancel: gtk::Button, done: gtk::Button,
         review_content: gtk::Box,
+        match_button: gtk::MenuButton, match_popover: gtk::Popover, match_title: gtk::Label, match_detail: gtk::Label,
+        match_position: gtk::Label, review_columns: gtk::Box, matches_scroller: gtk::ScrolledWindow, columns_separator: gtk::Separator,
     });
     crate::widgets::controls::configure_dialog_header(&header);
     dialog.set_content_width(crate::widgets::layout::text_scaled_width(1040));
     let scope = review.scope_title();
     scope_title.set_label(scope.as_deref().unwrap_or_default());
     scope_title.set_visible(scope.is_some());
-    if review.progress().total > 1 || scope.is_some() {
+    // Where the matches do not fit beside the comparison, the picked one stands above it and
+    // the same list opens from it. The track list needs the room for two columns too.
+    let narrow = |condition: &str| {
         let breakpoint = adw::Breakpoint::new(
-            adw::BreakpointCondition::parse("max-width: 760sp")
-                .expect("metadata lookup breakpoint"),
+            adw::BreakpointCondition::parse(condition).expect("metadata lookup breakpoint"),
         );
+        breakpoint.add_setter(&match_button, "visible", Some(&true.to_value()));
+        breakpoint.add_setter(&columns_separator, "visible", Some(&false.to_value()));
+        breakpoint.add_setter(&matches_scroller, "width-request", Some(&320.to_value()));
+        breakpoint.add_setter(
+            &matches_scroller,
+            "propagate-natural-height",
+            Some(&true.to_value()),
+        );
+        let (popover, scroller) = (match_popover.clone(), matches_scroller.clone());
+        breakpoint.connect_apply(move |_| {
+            if let Some(columns) = scroller.parent().and_downcast::<gtk::Box>() {
+                columns.remove(&scroller);
+            }
+            popover.set_child(Some(&scroller));
+        });
+        let (popover, scroller, columns) = (
+            match_popover.clone(),
+            matches_scroller.clone(),
+            review_columns.clone(),
+        );
+        breakpoint.connect_unapply(move |_| {
+            popover.popdown();
+            popover.set_child(None::<&gtk::Widget>);
+            columns.prepend(&scroller);
+        });
+        breakpoint
+    };
+    if review.progress().total > 1 || scope.is_some() {
+        responsive.add_breakpoint(narrow("max-width: 960sp"));
+        // The bin applies the last breakpoint that matches, so the collapsed track list comes after.
+        let breakpoint = narrow("max-width: 760sp");
         breakpoint.add_setter(&split, "collapsed", Some(&true.to_value()));
         responsive.add_breakpoint(breakpoint);
         split
@@ -95,6 +133,7 @@ pub(super) fn present(
             .sync_create()
             .build();
     } else {
+        responsive.add_breakpoint(narrow("max-width: 720sp"));
         split.set_collapsed(true);
         split.set_show_content(true);
         track_navigation.set_visible(false);
@@ -148,6 +187,10 @@ pub(super) fn present(
         status,
         matches,
         original,
+        match_popover,
+        match_title,
+        match_detail,
+        match_position,
         fields,
         fill_missing,
         progress,
@@ -193,19 +236,32 @@ pub(super) fn present(
             view.load_item();
         }
     });
+    let popover = view.match_popover.downgrade();
+    view.matches.connect_row_activated(move |_, _| {
+        if let Some(popover) = popover.upgrade() {
+            popover.popdown();
+        }
+    });
     let weak = Rc::downgrade(&view);
     view.matches.connect_row_selected(move |_, row| {
         let Some(view) = weak.upgrade() else { return };
         if view.updating.get() || view.busy.get() {
             return;
         }
-        let candidate = row.filter(|row| row.index() > 0).and_then(|row| {
-            view.last
-                .borrow()
-                .as_ref()
-                .and_then(|item| item.candidates.get(row.index() as usize - 1))
-                .cloned()
-        });
+        let (candidate, current) = {
+            let last = view.last.borrow();
+            let candidate = row.filter(|row| row.index() > 0).and_then(|row| {
+                last.as_ref()
+                    .and_then(|item| item.candidates.get(row.index() as usize - 1))
+                    .cloned()
+            });
+            let current = last.as_ref().and_then(|item| item.selected.clone());
+            (candidate, current)
+        };
+        // The list reselects the picked row when it takes focus, as it does in the popover.
+        if candidate.as_ref().map(|candidate| &candidate.id) == current.as_ref() {
+            return;
+        }
         let index = view.current.get() as u64;
         let review = view.review.clone();
         let stage = if candidate.is_some() {
@@ -544,6 +600,24 @@ impl ReviewView {
             .map_or(0, |index| index + 1);
         self.matches
             .select_row(self.matches.row_at_index(selected as i32).as_ref());
+        let picked = selected
+            .checked_sub(1)
+            .and_then(|index| item.candidates.get(index));
+        self.match_title.set_label(&picked.map_or_else(
+            || self.original.title().to_string(),
+            |candidate| candidate.title.clone(),
+        ));
+        self.match_detail
+            .set_label(picked.map_or("", |candidate| candidate.detail.as_str()));
+        self.match_detail.set_visible(picked.is_some());
+        let (position, total) = (
+            (selected + 1).to_string(),
+            (item.candidates.len() + 1).to_string(),
+        );
+        self.match_position.set_label(&localization::tr_with(
+            "{position} of {total}",
+            &[("position", position.as_str()), ("total", total.as_str())],
+        ));
         if fields_changed {
             self.fields.remove_all();
             for field in &item.fields {

@@ -775,6 +775,11 @@ msgstr "Pievienot mūzikas bibliotēku"
 msgid "Also album types and tag suggestions"
 msgstr ""
 
+#, fuzzy
+#| msgid "All"
+msgid "Alt"
+msgstr "Visi"
+
 msgid "Altered"
 msgstr ""
 
@@ -826,6 +831,11 @@ msgstr "Lietotnes iestatījumi"
 #| msgid "Import"
 msgid "App theme"
 msgstr "Importēt"
+
+#, fuzzy
+#| msgid "Apply"
+msgid "App"
+msgstr "Pielietot"
 
 msgid "Appearance"
 msgstr "Izskats"
@@ -1049,6 +1059,11 @@ msgstr "Dinamisks fons"
 msgid "Background"
 msgstr "Dinamisks fons"
 
+#, fuzzy
+#| msgid "Backups"
+msgid "Backspace"
+msgstr "Rezerves kopijas"
+
 msgid "Backup Folder"
 msgstr "Rezerves kopijas mape"
 
@@ -1162,7 +1177,13 @@ msgstr ""
 msgid "Brightness {}"
 msgstr ""
 
+msgid "Browser keeps this"
+msgstr ""
+
 msgid "Built in"
+msgstr ""
+
+msgid "Buttons that work even when Rufin is not focused"
 msgstr ""
 
 #, fuzzy
@@ -1510,6 +1531,9 @@ msgstr ""
 msgid "Click where they go"
 msgstr ""
 
+msgid "Clicks"
+msgstr ""
+
 #, fuzzy
 #| msgid "Clear Mapping"
 msgid "Clipping"
@@ -1517,9 +1541,6 @@ msgstr "Notīrīt kartējumu"
 
 msgid "Close Window"
 msgstr "Aizvērt logu"
-
-msgid "Close app window"
-msgstr "Aizvērt lietotnes logu"
 
 msgid "Close fullscreen player"
 msgstr "Aizvērt pilnekrāna atskaņotāju"
@@ -1740,6 +1761,11 @@ msgstr "Kontroliera statuss"
 msgid "Controller"
 msgstr "Kontrolieris"
 
+#, fuzzy
+#| msgid "Controller"
+msgid "Controls"
+msgstr "Kontrolieris"
+
 msgid "Copied"
 msgstr ""
 
@@ -1930,6 +1956,9 @@ msgstr "Sajaukšanas ilgums"
 #| msgid "Crossfade"
 msgid "Crossfeed"
 msgstr "Sajaukšana"
+
+msgid "Ctrl"
+msgstr ""
 
 #, fuzzy
 #| msgid "Current server"
@@ -2258,6 +2287,9 @@ msgstr ""
 msgid "Done"
 msgstr ""
 
+msgid "Double-click a track"
+msgstr ""
+
 #, fuzzy
 #| msgid "Refresh automatically"
 msgid "Download Automatically"
@@ -2511,6 +2543,11 @@ msgstr ""
 msgid "Enter your username and password."
 msgstr "Lietotājvārds un parole"
 
+#, fuzzy
+#| msgid "Segmented bars"
+msgid "Enter"
+msgstr "Segmentētas joslas"
+
 msgid "Entire Library"
 msgstr "Visa bibliotēka"
 
@@ -2522,6 +2559,11 @@ msgstr "Ekvalaizers"
 
 msgid "Errors"
 msgstr ""
+
+#, fuzzy
+#| msgid "EPs"
+msgid "Esc"
+msgstr "EP"
 
 #, fuzzy
 #| msgid "Never Played"
@@ -2942,6 +2984,11 @@ msgstr "Žanri"
 msgid "Get a personal key"
 msgstr ""
 
+#, fuzzy
+#| msgid "Keyboard Shortcuts"
+msgid "Global shortcuts"
+msgstr "Tastatūras saīsnes"
+
 msgid "Go to Album"
 msgstr "Pāriet uz albumu"
 
@@ -3173,6 +3220,9 @@ msgid "Increase"
 msgstr "Palielināt"
 
 msgid "Initials"
+msgstr ""
+
+msgid "Insert"
 msgstr ""
 
 msgid "Install available updates when Rufin starts"
@@ -3437,6 +3487,11 @@ msgstr "Vecā versija"
 
 msgid "Let other apps control Rufin"
 msgstr ""
+
+#, fuzzy
+#| msgid "Sidebar Items"
+msgid "Libraries 1–10"
+msgstr "Sānu paneļa vienumi"
 
 #, fuzzy
 #| msgid "Sidebar Items"
@@ -3794,6 +3849,9 @@ msgstr ""
 msgid "Metadata"
 msgstr "Metadati"
 
+msgid "Middle-click an item"
+msgstr ""
+
 msgid "Minimize overview"
 msgstr ""
 
@@ -3823,16 +3881,6 @@ msgstr "Atspoguļotas joslas"
 #| msgid "Mirrored bars"
 msgid "Mirrored"
 msgstr "Atspoguļotas joslas"
-
-#, fuzzy
-#| msgid "Play random (play later)"
-msgid "Mix (play later)"
-msgstr "Atskaņot nejaušā secībā (atskaņot vēlāk)"
-
-#, fuzzy
-#| msgid "Play next"
-msgid "Mix (play next)"
-msgstr "Atskaņot nākamo"
 
 msgid "Mix"
 msgstr ""
@@ -4106,9 +4154,6 @@ msgstr "Nākamā dziesma"
 msgid "Next album"
 msgstr "Atskaņot albumu"
 
-msgid "Next audio device"
-msgstr "Nākamā skaņas ierīce"
-
 msgid "Next page"
 msgstr "Nākamā lapa"
 
@@ -4116,9 +4161,6 @@ msgstr "Nākamā lapa"
 #| msgid "Next page"
 msgid "Next period"
 msgstr "Nākamā lapa"
-
-msgid "Next source"
-msgstr "Nākamais avots"
 
 msgid "Next"
 msgstr "Nākamais"
@@ -4338,6 +4380,11 @@ msgstr "Rindā nav neviena elementa"
 #| msgid "Nothing played yet"
 msgid "Nothing to play here"
 msgstr "Vēl nekas nav atskaņots"
+
+#, fuzzy
+#| msgid "Nothing queued"
+msgid "Nothing"
+msgstr "Rindā nav neviena elementa"
 
 msgid "Notifications"
 msgstr "Paziņojumi"
@@ -4580,6 +4627,14 @@ msgstr ""
 
 msgid "Overview"
 msgstr "Pārskats"
+
+#, fuzzy
+#| msgid "Volume Down"
+msgid "Page Down"
+msgstr "Skaļuma samazināšana"
+
+msgid "Page Up"
+msgstr ""
 
 msgid "Page links"
 msgstr ""
@@ -4871,6 +4926,11 @@ msgstr "Iepriekš iestatīts"
 msgid "Presets"
 msgstr "Iepriekš iestatīti"
 
+#, fuzzy
+#| msgid "Presets"
+msgid "Press keys"
+msgstr "Iepriekš iestatīti"
+
 msgid "Prevent automatic metadata refreshes from replacing these values"
 msgstr "Neļaut automātiskajai metadatu atjaunināšanai aizstāt šīs vērtības"
 
@@ -4881,9 +4941,6 @@ msgstr "Iepriekšēja dziesma"
 #| msgid "Previous page"
 msgid "Previous album"
 msgstr "Iepriekšējā lapa"
-
-msgid "Previous audio device"
-msgstr "Iepriekšējā skaņas ierīce"
 
 msgid "Previous page"
 msgstr "Iepriekšējā lapa"
@@ -4953,6 +5010,11 @@ msgid "Quality"
 msgstr ""
 
 #, fuzzy
+#| msgid "Queue and transitions"
+msgid "Queue and selection"
+msgstr "Rinda un pārejas"
+
+#, fuzzy
 #| msgid "History"
 msgid "Queue history"
 msgstr "Vēsture"
@@ -4976,9 +5038,6 @@ msgstr "Ātrā savienošana"
 
 msgid "Quick Mix"
 msgstr ""
-
-msgid "Quit Rufin"
-msgstr "Iziet no Rufin"
 
 msgid "Quit"
 msgstr "Iziet"
@@ -5187,6 +5246,11 @@ msgstr "Noņemt noteikumu un lejupielādes"
 
 msgid "Remove Rule, Keep Downloads"
 msgstr "Noņemt noteikumu, saglabāt lejupielādes"
+
+#, fuzzy
+#| msgid "Remove rule"
+msgid "Remove Shortcut"
+msgstr "Noņemt noteikumu"
 
 msgid "Remove all downloads"
 msgstr "Dzēst visas lejupielādes"
@@ -5668,9 +5732,6 @@ msgstr "Meklēt rindā"
 msgid "Search genres"
 msgstr "Meklēt žanrus"
 
-msgid "Search in page"
-msgstr "Meklēt lapā"
-
 msgid "Search is unavailable"
 msgstr "Meklēšana nav pieejama"
 
@@ -5887,6 +5948,9 @@ msgstr "Rādīt ārējo pakalpojumu ikonas albumu un izpildītāju lapās"
 msgid "Services"
 msgstr "Serveri"
 
+msgid "Set Up"
+msgstr ""
+
 msgid "Set from the line you picked"
 msgstr ""
 
@@ -5938,6 +6002,9 @@ msgstr "Meklēt rindā"
 msgid "Shelf"
 msgstr ""
 
+msgid "Shift"
+msgstr ""
+
 msgid "Shortened from {from} to {to} bits"
 msgstr ""
 
@@ -5986,9 +6053,6 @@ msgstr "Rādīt sānu paneli"
 msgid "Show in right sidebar"
 msgstr "Rādīt/paslēpt labo sānu joslu"
 
-msgid "Show lyrics in the right panel"
-msgstr "Rādīt tekstus labajā panelī"
-
 msgid "Show lyrics"
 msgstr "Rādīt tekstus"
 
@@ -6026,12 +6090,6 @@ msgstr "Rādīt/paslēpt labo sānu joslu"
 #| msgid "Show sidebar"
 msgid "Show video"
 msgstr "Rādīt sānu paneli"
-
-msgid "Show visualizer and lyrics in the right panel"
-msgstr "Rādīt vizualizāciju un tekstus labajā panelī"
-
-msgid "Show visualizer in the right panel"
-msgstr "Rādīt vizualizāciju labajā panelī"
 
 msgid "Show visualizer"
 msgstr "Rādīt vizualizāciju"
@@ -6078,11 +6136,13 @@ msgstr "Sānjoslas elements {pozīcija}"
 
 #, fuzzy
 #| msgid "Sidebar Items"
-msgid "Sidebar items"
+msgid "Sidebar items 1–10"
 msgstr "Sānu paneļa vienumi"
 
-msgid "Sidebar route by position"
-msgstr "Sānjoslas maršruts pēc pozīcijas"
+#, fuzzy
+#| msgid "Sidebar Items"
+msgid "Sidebar items"
+msgstr "Sānu paneļa vienumi"
 
 msgid "Sidebar"
 msgstr "Sānjosla"
@@ -6263,9 +6323,6 @@ msgstr "{count} dziesmas"
 msgid "Soundtracks"
 msgstr "Noskaņu dziesmas"
 
-msgid "Source by position"
-msgstr "Avots pēc pozīcijas"
-
 #, fuzzy
 #| msgid "Metadata editing is no longer available"
 msgid "Source is no longer available"
@@ -6290,6 +6347,11 @@ msgstr "Avoti"
 
 msgid "Sources, sign-ins, playlists, favorites, history and preferences"
 msgstr ""
+
+#, fuzzy
+#| msgid "Spacious"
+msgid "Space"
+msgstr "Plašs"
 
 #, fuzzy
 #| msgid "Spacious"
@@ -6441,10 +6503,10 @@ msgstr ""
 msgid "Sunday"
 msgstr "Svētdiena"
 
-msgid "Swipe left"
+msgid "Super"
 msgstr ""
 
-msgid "Swipe on a row"
+msgid "Swipe left"
 msgstr ""
 
 #, fuzzy
@@ -6499,6 +6561,9 @@ msgstr "Sistēma"
 msgid "System"
 msgstr "Sistēma"
 
+msgid "Tab"
+msgstr ""
+
 msgid "Tags"
 msgstr ""
 
@@ -6507,6 +6572,11 @@ msgstr ""
 
 msgid "Tap a rate to leave it out; tracks at it are converted"
 msgstr ""
+
+#, fuzzy
+#| msgid "Mood tracks"
+msgid "Tap a track"
+msgstr "Noskaņu dziesmas"
 
 msgid "Tap where they go"
 msgstr ""
@@ -6908,6 +6978,9 @@ msgstr "Ierakstiet, lai meklētu vai izveidotu jaunu atskaņošanas sarakstu"
 msgid "Type to search"
 msgstr "Ierakstiet, lai meklētu"
 
+msgid "Typing"
+msgstr ""
+
 msgid "Typography"
 msgstr "Tipogrāfija"
 
@@ -7034,6 +7107,11 @@ msgstr "Izmantot avota iestatījumu"
 
 msgid "Use for this output"
 msgstr ""
+
+#, fuzzy
+#| msgid "Keyboard Shortcuts"
+msgid "Use global shortcuts"
+msgstr "Tastatūras saīsnes"
 
 msgid "Use listening activity"
 msgstr "Izmantot klausīšanās aktivitāti"
@@ -7322,6 +7400,9 @@ msgid "Your API key"
 msgstr "API atslēga"
 
 msgid "Your DAC decodes"
+msgstr ""
+
+msgid "Your desktop asks which keys to use"
 msgstr ""
 
 #, fuzzy
@@ -7660,6 +7741,9 @@ msgstr "Oriģināls"
 msgid "{first} and {last}"
 msgstr ""
 
+msgid "{key} moved here from “{action}”"
+msgstr ""
+
 msgid "{low}–{high}"
 msgstr ""
 
@@ -7839,6 +7923,49 @@ msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Laipni lūdzam Rufin instalācijas programmā"
 
+#~ msgid "Close app window"
+#~ msgstr "Aizvērt lietotnes logu"
+
+#, fuzzy
+#~| msgid "Play random (play later)"
+#~ msgid "Mix (play later)"
+#~ msgstr "Atskaņot nejaušā secībā (atskaņot vēlāk)"
+
+#, fuzzy
+#~| msgid "Play next"
+#~ msgid "Mix (play next)"
+#~ msgstr "Atskaņot nākamo"
+
+#~ msgid "Next audio device"
+#~ msgstr "Nākamā skaņas ierīce"
+
+#~ msgid "Next source"
+#~ msgstr "Nākamais avots"
+
+#~ msgid "Previous audio device"
+#~ msgstr "Iepriekšējā skaņas ierīce"
+
+#~ msgid "Quit Rufin"
+#~ msgstr "Iziet no Rufin"
+
+#~ msgid "Search in page"
+#~ msgstr "Meklēt lapā"
+
+#~ msgid "Show lyrics in the right panel"
+#~ msgstr "Rādīt tekstus labajā panelī"
+
+#~ msgid "Show visualizer and lyrics in the right panel"
+#~ msgstr "Rādīt vizualizāciju un tekstus labajā panelī"
+
+#~ msgid "Show visualizer in the right panel"
+#~ msgstr "Rādīt vizualizāciju labajā panelī"
+
+#~ msgid "Sidebar route by position"
+#~ msgstr "Sānjoslas maršruts pēc pozīcijas"
+
+#~ msgid "Source by position"
+#~ msgstr "Avots pēc pozīcijas"
+
 #~ msgid "Position"
 #~ msgstr "Pozīcija"
 
@@ -8013,9 +8140,6 @@ msgstr "Laipni lūdzam Rufin instalācijas programmā"
 
 #~ msgid "kbps"
 #~ msgstr "kbit/s"
-
-#~ msgid "Queue and transitions"
-#~ msgstr "Rinda un pārejas"
 
 #~ msgid "Use the server's Instant Mix for Radio and Auto DJ."
 #~ msgstr ""

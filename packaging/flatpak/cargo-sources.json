@@ -5319,66 +5319,66 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/lindera/lindera-7.4.0.crate",
-        "sha256": "c145a80003b5380a77bf4272d63863942754640ff30763f654c50639d7e8ca9d",
-        "dest": "cargo/vendor/lindera-7.4.0"
+        "url": "https://static.crates.io/crates/lindera/lindera-7.4.1.crate",
+        "sha256": "11f085ca54c5ffa256a6660c63652f95087f27d55ff6e212265df58bec98f753",
+        "dest": "cargo/vendor/lindera-7.4.1"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"c145a80003b5380a77bf4272d63863942754640ff30763f654c50639d7e8ca9d\", \"files\": {}}",
-        "dest": "cargo/vendor/lindera-7.4.0",
+        "contents": "{\"package\": \"11f085ca54c5ffa256a6660c63652f95087f27d55ff6e212265df58bec98f753\", \"files\": {}}",
+        "dest": "cargo/vendor/lindera-7.4.1",
         "dest-filename": ".cargo-checksum.json"
     },
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/lindera-analysis/lindera-analysis-7.4.0.crate",
-        "sha256": "beaea6f70fc98744dfd6bd5d1c01de87ce671f77659c3b4366864051bed16308",
-        "dest": "cargo/vendor/lindera-analysis-7.4.0"
+        "url": "https://static.crates.io/crates/lindera-analysis/lindera-analysis-7.4.2.crate",
+        "sha256": "14b47dd01aa60a4e50ee0e91338f771f1e0d971c7b0d6e272675398ff0458fbb",
+        "dest": "cargo/vendor/lindera-analysis-7.4.2"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"beaea6f70fc98744dfd6bd5d1c01de87ce671f77659c3b4366864051bed16308\", \"files\": {}}",
-        "dest": "cargo/vendor/lindera-analysis-7.4.0",
+        "contents": "{\"package\": \"14b47dd01aa60a4e50ee0e91338f771f1e0d971c7b0d6e272675398ff0458fbb\", \"files\": {}}",
+        "dest": "cargo/vendor/lindera-analysis-7.4.2",
         "dest-filename": ".cargo-checksum.json"
     },
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/lindera-crf/lindera-crf-7.4.0.crate",
-        "sha256": "e8550b98ef2e1cc22fb6da28d76eea935f976561ffdb05606488f0611cd29dae",
-        "dest": "cargo/vendor/lindera-crf-7.4.0"
+        "url": "https://static.crates.io/crates/lindera-crf/lindera-crf-7.4.2.crate",
+        "sha256": "dd46095a8a523234d69e7d7e886805e6dccdc1f8a701a859a87324f59b291989",
+        "dest": "cargo/vendor/lindera-crf-7.4.2"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"e8550b98ef2e1cc22fb6da28d76eea935f976561ffdb05606488f0611cd29dae\", \"files\": {}}",
-        "dest": "cargo/vendor/lindera-crf-7.4.0",
+        "contents": "{\"package\": \"dd46095a8a523234d69e7d7e886805e6dccdc1f8a701a859a87324f59b291989\", \"files\": {}}",
+        "dest": "cargo/vendor/lindera-crf-7.4.2",
         "dest-filename": ".cargo-checksum.json"
     },
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/lindera-dictionary/lindera-dictionary-7.4.0.crate",
-        "sha256": "e8a5023a9d43dd44aab7d35bb8191c219164ccfa3ffab771cabae087bf608636",
-        "dest": "cargo/vendor/lindera-dictionary-7.4.0"
+        "url": "https://static.crates.io/crates/lindera-dictionary/lindera-dictionary-7.4.2.crate",
+        "sha256": "7837c9b66265abcb62753b95c43995d5c1f1b4cfc6f66641a9b637ee91b0b412",
+        "dest": "cargo/vendor/lindera-dictionary-7.4.2"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"e8a5023a9d43dd44aab7d35bb8191c219164ccfa3ffab771cabae087bf608636\", \"files\": {}}",
-        "dest": "cargo/vendor/lindera-dictionary-7.4.0",
+        "contents": "{\"package\": \"7837c9b66265abcb62753b95c43995d5c1f1b4cfc6f66641a9b637ee91b0b412\", \"files\": {}}",
+        "dest": "cargo/vendor/lindera-dictionary-7.4.2",
         "dest-filename": ".cargo-checksum.json"
     },
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/lindera-segmenter/lindera-segmenter-7.4.0.crate",
-        "sha256": "a2cc17b370d1e82ee0b6e3a91b26d14a46ff9752b75d233d5fab99c1a0a3c4f7",
-        "dest": "cargo/vendor/lindera-segmenter-7.4.0"
+        "url": "https://static.crates.io/crates/lindera-segmenter/lindera-segmenter-7.4.2.crate",
+        "sha256": "8b0f81057b23704e80e803f5118c971d5e9e3edf07c1988c9812bf11d4f1804e",
+        "dest": "cargo/vendor/lindera-segmenter-7.4.2"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"a2cc17b370d1e82ee0b6e3a91b26d14a46ff9752b75d233d5fab99c1a0a3c4f7\", \"files\": {}}",
-        "dest": "cargo/vendor/lindera-segmenter-7.4.0",
+        "contents": "{\"package\": \"8b0f81057b23704e80e803f5118c971d5e9e3edf07c1988c9812bf11d4f1804e\", \"files\": {}}",
+        "dest": "cargo/vendor/lindera-segmenter-7.4.2",
         "dest-filename": ".cargo-checksum.json"
     },
     {

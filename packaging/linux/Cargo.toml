@@ -209,6 +209,7 @@ exit = "deny"
 fallible_impl_from = "deny"
 panic_in_result_fn = "deny"
 string_slice = "deny"
+disallowed_types = "deny"
 
 [profile.release]
 lto = "thin"

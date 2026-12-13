@@ -238,8 +238,7 @@ container_run() {
         RUFIN_RPM_FEDORA_VERSION \
         RUFIN_RPM_TAG \
         RUFIN_VERSION \
-        ANDROID_SERIAL \
-        NEXTEST_JOBS; do
+        ANDROID_SERIAL; do
         if [[ -n "${!environment_name:-}" ]]; then
             runtime_args+=(--env "${environment_name}=${!environment_name}")
         fi

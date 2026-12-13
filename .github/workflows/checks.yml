@@ -8,7 +8,6 @@ on:
       - master
     paths:
       - .cargo/**
-      - nextest.toml
       - Cargo.lock
       - Cargo.toml
       - CMakeLists.txt
@@ -206,9 +205,6 @@ jobs:
                   ;;
                 .github/workflows/container-image.yml|scripts/container|justfile)
                   add_jobs source_checks workspace
-                  ;;
-                nextest.toml)
-                  add_jobs "${workspace_jobs[@]}"
                   ;;
                 .github/workflows/checks.yml)
                   add_jobs "${workspace_jobs[@]}"
@@ -437,8 +433,8 @@ jobs:
         if: github.event_name != 'push'
         run: >-
           scripts/container run none
-          cargo nextest run --config-file nextest.toml --workspace --all-targets --locked
-          --features app-identity/development --test-threads 4
+          cargo test --workspace --all-targets --no-fail-fast --locked
+          --features app-identity/development
 
       - name: Warm Rust build cache
         if: github.event_name == 'push'
@@ -470,7 +466,7 @@ jobs:
       - name: Install test dependencies
         id: packages
         run: |
-          brew install adwaita-icon-theme cargo-nextest cmake gettext game-music-emu gstreamer \
+          brew install adwaita-icon-theme cmake gettext game-music-emu gstreamer \
             gtk4 libadwaita libbs2b libnice-gstreamer libopenmpt libsoup librsvg meson ninja openssl@3 \
             pkgconf shared-mime-info wavpack
           gettext_prefix="$(brew --prefix gettext)"
@@ -518,7 +514,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             args+=(--no-run)
           fi
-          cargo nextest run --config-file nextest.toml --test-threads 4 "${args[@]}"
+          cargo test --no-fail-fast "${args[@]}"
 
   workspace_windows:
     name: Workspace (Windows)
@@ -547,7 +543,6 @@ jobs:
           install: >-
             base-devel
             git
-            mingw-w64-ucrt-x86_64-cargo-nextest
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-adwaita-icon-theme
             mingw-w64-ucrt-x86_64-gdk-pixbuf2
@@ -603,7 +598,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             args+=(--no-run)
           fi
-          cargo nextest run --config-file nextest.toml --test-threads 4 "${args[@]}"
+          cargo test --no-fail-fast "${args[@]}"
 
   cargo-deny:
     name: cargo-deny

@@ -241,6 +241,15 @@ async fn resolve_album(
             .find_map(|member| fact(member))
             .map(str::to_owned)
     };
+    let shared = |fact: fn(&Member) -> Option<&str>| {
+        let mut values = indexed.iter().map(|member| fact(member));
+        let first = values.next().flatten();
+        values
+            .all(|value| value == first)
+            .then_some(first)
+            .flatten()
+            .map(str::to_owned)
+    };
     let filled = |fact: fn(&Member) -> Option<&str>| {
         indexed
             .iter()
@@ -373,8 +382,12 @@ async fn resolve_album(
                 .join(", "),
             sort_text: filled(|member| Some(member.album_tags.as_ref()?.sort_text.as_str()))
                 .unwrap_or_default(),
-            year: indexed.iter().find_map(|member| member.track.facts.year),
-            release_date: filled(|member| member.track.facts.release_date.as_deref()),
+            // As Navidrome: the newest year of its tracks, and a date only all of them share.
+            year: indexed
+                .iter()
+                .filter_map(|member| member.track.facts.year)
+                .max(),
+            release_date: shared(|member| member.track.facts.release_date.as_deref()),
             date_added: None,
             musicbrainz_release_id: filled(|member| member.release.as_deref()),
             musicbrainz_release_group_id: filled(|member| member.group.as_deref()),

@@ -91,8 +91,8 @@ pub(crate) async fn upgrade(path: &Path) -> LibraryResult<Option<bool>> {
                 "the upgraded Store has other tables than a new one".into(),
             ));
         }
-        // 63 classifies albums by their release types anew.
-        Ok(Some(version < 63))
+        // 63 classifies albums by their release types anew, 77 dates them by their tracks.
+        Ok(Some(version < 77))
     }
     .await;
     connection.close().await?;

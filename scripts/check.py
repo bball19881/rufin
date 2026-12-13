@@ -705,6 +705,9 @@ def serve(folder):
     # Socket paths are limited to 108 bytes, which a deep checkout's run folder can exceed.
     os.environ["XDG_RUNTIME_DIR"] = tempfile.mkdtemp(prefix="rufin-check-")
     (folder / "runtime").write_text(os.environ["XDG_RUNTIME_DIR"])
+    # The run's own session bus, which the app's single instance is on: a command line sent on
+    # another bus reaches the app on the desktop.
+    (folder / "bus").write_text(os.environ["DBUS_SESSION_BUS_ADDRESS"])
     try:
         run = Run(folder, options)
     except Exception as error:
@@ -765,8 +768,13 @@ def rufin(folder, arguments):
     is gone refuses: the command line would then reach the app on the desktop."""
     request(folder, command="running")
     options = json.loads((folder / "options.json").read_text())
-    env = profile_env(folder / "profile") | {"XDG_RUNTIME_DIR": (folder / "runtime").read_text()}
-    command = [options["run"][0], *arguments]
+    bus = folder / "bus"
+    if not bus.exists():
+        sys.exit("this run has no bus of its own: start it again, so the command cannot reach the desktop's app")
+    env = profile_env(folder / "profile") | {"XDG_RUNTIME_DIR": (folder / "runtime").read_text(),
+                                            "DBUS_SESSION_BUS_ADDRESS": bus.read_text()}
+    # argparse keeps the `--` that separates the app's arguments from check.py's.
+    command = [options["run"][0], *arguments[arguments[:1] == ["--"]:]]
     if in_container():
         command = [str(CHECKOUT / "scripts/container"), "run", "check", "env",
                    *(f"{key}={value}" for key, value in env.items()), *command]

@@ -1024,6 +1024,11 @@ msgid "BPM"
 msgstr "BPM"
 
 #, fuzzy
+#| msgid "Peak hold (seconds)"
+msgid "Back 10 seconds"
+msgstr "Maksimālā vērtības uzturēšanas laiks (sekundēs)"
+
+#, fuzzy
 #| msgid "Back"
 msgid "Back 2 s"
 msgstr "Atpakaļ"
@@ -1283,6 +1288,14 @@ msgstr "Izmaiņas stāsies spēkā pēc Rufin restartēšanas"
 #| msgid "Change"
 msgid "Channels"
 msgstr "Mainīt"
+
+#, fuzzy
+#| msgid "Track number"
+msgid "Chapter {number}"
+msgstr "Dziesmas numurs"
+
+msgid "Chapters"
+msgstr ""
 
 #, fuzzy
 #| msgid "{count} day ago"
@@ -2462,6 +2475,11 @@ msgstr ""
 msgid "Ends around {time}"
 msgstr "Ieslēgt fona attēlu"
 
+#, fuzzy
+#| msgid "Enable background image"
+msgid "Ends at {time}"
+msgstr "Ieslēgt fona attēlu"
+
 msgid "Enter a name and URL."
 msgstr ""
 
@@ -2719,6 +2737,11 @@ msgstr ""
 msgid "Files"
 msgstr "Faili"
 
+#, fuzzy
+#| msgid "Fullscreen"
+msgid "Fill the screen"
+msgstr "Pilnekrāna režīms"
+
 msgid "Filled spectrum"
 msgstr "Aizpildīts spektrs"
 
@@ -2817,6 +2840,11 @@ msgstr ""
 
 msgid "Format"
 msgstr "Formāts"
+
+#, fuzzy
+#| msgid "Forward"
+msgid "Forward 10 seconds"
+msgstr "Pārtīt uz priekšu"
 
 #, fuzzy
 #| msgid "Forward"
@@ -3571,6 +3599,11 @@ msgid "Lock delay"
 msgstr "Bloķēt metadatus"
 
 msgid "Lock metadata"
+msgstr "Bloķēt metadatus"
+
+#, fuzzy
+#| msgid "Lock metadata"
+msgid "Lock rotation"
 msgstr "Bloķēt metadatus"
 
 msgid "Logarithmic"
@@ -4795,9 +4828,6 @@ msgstr "Popmūzika"
 
 msgid "Port"
 msgstr "Ports"
-
-msgid "Position"
-msgstr "Pozīcija"
 
 msgid "Preamp"
 msgstr ""
@@ -6933,6 +6963,9 @@ msgstr "Maksimālais gads"
 msgid "Untitled"
 msgstr "Bez nosaukuma"
 
+msgid "Up next"
+msgstr ""
+
 msgid "Update check interval"
 msgstr ""
 
@@ -7667,6 +7700,14 @@ msgstr ""
 msgid "{name}'s room"
 msgstr ""
 
+#, fuzzy
+#| msgid "Number of songs"
+msgid "{number} of {count}"
+msgid_plural "{number} of {count}"
+msgstr[0] "Dziesmu skaits"
+msgstr[1] "Dziesmu skaits"
+msgstr[2] "Dziesmu skaits"
+
 msgid "{n} lines have no time yet"
 msgstr ""
 
@@ -7797,6 +7838,9 @@ msgstr "Lietotnes {app_name} automātiskās atjaunināšanas opcija ir nederīga
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Laipni lūdzam Rufin instalācijas programmā"
+
+#~ msgid "Position"
+#~ msgstr "Pozīcija"
 
 #, fuzzy
 #~| msgid "Show artwork"

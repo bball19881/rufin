@@ -982,6 +982,11 @@ msgid "BPM"
 msgstr "BPM"
 
 #, fuzzy
+#| msgid "Peak hold (seconds)"
+msgid "Back 10 seconds"
+msgstr "Tepe tutma (saniye)"
+
+#, fuzzy
 #| msgid "Back"
 msgid "Back 2 s"
 msgstr "Geri"
@@ -1204,6 +1209,14 @@ msgstr "Değişiklikler Rufin yeniden başlatıldıktan sonra etkili olur"
 
 msgid "Channels"
 msgstr "Kanallar"
+
+#, fuzzy
+#| msgid "Track number"
+msgid "Chapter {number}"
+msgstr "Parça numarası"
+
+msgid "Chapters"
+msgstr ""
 
 #, fuzzy
 #| msgid "Last {count} day"
@@ -2183,6 +2196,11 @@ msgstr ""
 msgid "Ends around {time}"
 msgstr "Yaklaşık {time} civarında biter"
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "Ends at {time}"
+msgstr "Yaklaşık {time} civarında biter"
+
 msgid "Enter a name and URL."
 msgstr "Bir ad ve URL girin."
 
@@ -2395,6 +2413,11 @@ msgstr ""
 msgid "Files"
 msgstr "Dosya boyutu"
 
+#, fuzzy
+#| msgid "Fullscreen"
+msgid "Fill the screen"
+msgstr "Tam ekran"
+
 msgid "Filled spectrum"
 msgstr "Dolgulu spektrum"
 
@@ -2481,6 +2504,11 @@ msgstr "Format desteklenmiyor"
 
 msgid "Format"
 msgstr "Format"
+
+#, fuzzy
+#| msgid "Forward"
+msgid "Forward 10 seconds"
+msgstr "İleri"
 
 #, fuzzy
 #| msgid "Forward"
@@ -3129,6 +3157,11 @@ msgid "Lock delay"
 msgstr "Meta verileri kilitle"
 
 msgid "Lock metadata"
+msgstr "Meta verileri kilitle"
+
+#, fuzzy
+#| msgid "Lock metadata"
+msgid "Lock rotation"
 msgstr "Meta verileri kilitle"
 
 msgid "Logarithmic"
@@ -4209,11 +4242,6 @@ msgstr "Pop"
 
 msgid "Port"
 msgstr "Bağlantı noktası"
-
-#, fuzzy
-#| msgid "Motion"
-msgid "Position"
-msgstr "Hareket"
 
 msgid "Preamp"
 msgstr "Ön yükseltici"
@@ -6031,6 +6059,9 @@ msgstr "{year} yılına kadar"
 msgid "Untitled"
 msgstr "Başlıksız"
 
+msgid "Up next"
+msgstr ""
+
 msgid "Update check interval"
 msgstr "Güncelleme kontrol aralığı"
 
@@ -6670,6 +6701,13 @@ msgstr "{name} adlı kişinin odası"
 msgid "{name}'s room"
 msgstr "{name} adlı kişinin odası"
 
+#, fuzzy
+#| msgid "Number of songs"
+msgid "{number} of {count}"
+msgid_plural "{number} of {count}"
+msgstr[0] "Şarkı sayısı"
+msgstr[1] "Şarkı sayısı"
+
 msgid "{n} lines have no time yet"
 msgstr ""
 
@@ -6787,6 +6825,11 @@ msgstr "{app_name} otomatik güncelleme seçeneği geçersiz."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Rufin Kurulumuna Hoş Geldiniz"
+
+#, fuzzy
+#~| msgid "Motion"
+#~ msgid "Position"
+#~ msgstr "Hareket"
 
 #~ msgid "Clear waveform cache"
 #~ msgstr "Dalga biçimi önbelleğini temizle"

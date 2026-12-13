@@ -1002,6 +1002,11 @@ msgid "BPM"
 msgstr "BPM"
 
 #, fuzzy
+#| msgid "Peak hold (seconds)"
+msgid "Back 10 seconds"
+msgstr "Durasi tahan puncak (detik)"
+
+#, fuzzy
 #| msgid "Back"
 msgid "Back 2 s"
 msgstr "Kembali"
@@ -1240,6 +1245,13 @@ msgstr "Perubahan berlaku setelah Rufin dimulai ulang"
 
 msgid "Channels"
 msgstr "Saluran"
+
+#, fuzzy
+msgid "Chapter {number}"
+msgstr "Disc {number}"
+
+msgid "Chapters"
+msgstr ""
 
 #, fuzzy
 #| msgid "Last 7 days"
@@ -2278,6 +2290,11 @@ msgstr ""
 msgid "Ends around {time}"
 msgstr "Selesai sekitar {time}"
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "Ends at {time}"
+msgstr "Selesai sekitar {time}"
+
 msgid "Enter a name and URL."
 msgstr "Masukan nama dan URL."
 
@@ -2504,6 +2521,11 @@ msgstr ""
 msgid "Files"
 msgstr "Ukuran file"
 
+#, fuzzy
+#| msgid "Fullscreen"
+msgid "Fill the screen"
+msgstr "Layar penuh"
+
 msgid "Filled spectrum"
 msgstr "Spektrum terisi"
 
@@ -2598,6 +2620,11 @@ msgstr "Format tidak didukung"
 
 msgid "Format"
 msgstr "Format"
+
+#, fuzzy
+#| msgid "Forward"
+msgid "Forward 10 seconds"
+msgstr "Maju"
 
 #, fuzzy
 #| msgid "Forward"
@@ -3311,6 +3338,11 @@ msgid "Lock delay"
 msgstr "Kunci metadata"
 
 msgid "Lock metadata"
+msgstr "Kunci metadata"
+
+#, fuzzy
+#| msgid "Lock metadata"
+msgid "Lock rotation"
 msgstr "Kunci metadata"
 
 msgid "Logarithmic"
@@ -4451,11 +4483,6 @@ msgstr "Pop"
 #, fuzzy
 msgid "Port"
 msgstr "Port"
-
-#, fuzzy
-#| msgid "Motion"
-msgid "Position"
-msgstr "Gerakan"
 
 #, fuzzy
 msgid "Preamp"
@@ -6377,6 +6404,9 @@ msgstr "April {year}"
 msgid "Untitled"
 msgstr ""
 
+msgid "Up next"
+msgstr ""
+
 msgid "Update check interval"
 msgstr ""
 
@@ -7020,6 +7050,12 @@ msgstr ""
 msgid "{name}'s room"
 msgstr ""
 
+#, fuzzy
+#| msgid "Number of songs"
+msgid "{number} of {count}"
+msgid_plural "{number} of {count}"
+msgstr[0] "Jumlah lagu"
+
 msgid "{n} lines have no time yet"
 msgstr ""
 
@@ -7134,6 +7170,11 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#, fuzzy
+#~| msgid "Motion"
+#~ msgid "Position"
+#~ msgstr "Gerakan"
 
 #~ msgid "Clear waveform cache"
 #~ msgstr "Hapus cache bentuk gelombang"

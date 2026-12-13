@@ -942,6 +942,11 @@ msgstr ""
 
 #, fuzzy
 #| msgid "Back"
+msgid "Back 10 seconds"
+msgstr "Taaksepäin"
+
+#, fuzzy
+#| msgid "Back"
 msgid "Back 2 s"
 msgstr "Taaksepäin"
 
@@ -1173,6 +1178,14 @@ msgstr "Muutokset tulevat voimaan, kun Rufin on käynnistetty uudelleen"
 
 msgid "Channels"
 msgstr "Kanavat"
+
+#, fuzzy
+#| msgid "Track number"
+msgid "Chapter {number}"
+msgstr "Raidan numero"
+
+msgid "Chapters"
+msgstr ""
 
 #, fuzzy
 #| msgid "{count} day ago"
@@ -2223,6 +2236,11 @@ msgstr ""
 msgid "Ends around {time}"
 msgstr "Käytä taustakuvaa"
 
+#, fuzzy
+#| msgid "Enable background image"
+msgid "Ends at {time}"
+msgstr "Käytä taustakuvaa"
+
 msgid "Enter a name and URL."
 msgstr "Kirjoita nimi ja URL-osoite."
 
@@ -2442,6 +2460,11 @@ msgstr ""
 msgid "Files"
 msgstr "Tiedostokoko"
 
+#, fuzzy
+#| msgid "Fullscreen"
+msgid "Fill the screen"
+msgstr "Koko näyttö"
+
 msgid "Filled spectrum"
 msgstr ""
 
@@ -2531,6 +2554,11 @@ msgstr "Muoto ei ole tuettu"
 
 msgid "Format"
 msgstr "Muoto"
+
+#, fuzzy
+#| msgid "Forward"
+msgid "Forward 10 seconds"
+msgstr "Eteenpäin"
 
 #, fuzzy
 #| msgid "Forward"
@@ -3232,6 +3260,9 @@ msgid "Lock delay"
 msgstr ""
 
 msgid "Lock metadata"
+msgstr ""
+
+msgid "Lock rotation"
 msgstr ""
 
 msgid "Logarithmic"
@@ -4400,11 +4431,6 @@ msgstr "Pop"
 
 msgid "Port"
 msgstr "Portti"
-
-#, fuzzy
-#| msgid "More actions"
-msgid "Position"
-msgstr "Lisää toimintoja"
 
 msgid "Preamp"
 msgstr ""
@@ -6481,6 +6507,9 @@ msgstr "huhtikuu {year}"
 msgid "Untitled"
 msgstr "Nimetön"
 
+msgid "Up next"
+msgstr ""
+
 msgid "Update check interval"
 msgstr "Päivitysten tarkistuksen aikaväli"
 
@@ -7184,6 +7213,13 @@ msgstr ""
 msgid "{name}'s room"
 msgstr ""
 
+#, fuzzy
+#| msgid "Number of songs"
+msgid "{number} of {count}"
+msgid_plural "{number} of {count}"
+msgstr[0] "Kappaleiden määrä"
+msgstr[1] "Kappaleiden määrä"
+
 msgid "{n} lines have no time yet"
 msgstr ""
 
@@ -7309,6 +7345,11 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Tervetuloa Rufinin asennukseen"
+
+#, fuzzy
+#~| msgid "More actions"
+#~ msgid "Position"
+#~ msgstr "Lisää toimintoja"
 
 #, fuzzy
 #~| msgid "Show artwork"

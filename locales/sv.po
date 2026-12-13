@@ -977,6 +977,11 @@ msgstr "Avatarer"
 msgid "BPM"
 msgstr "BPM"
 
+#, fuzzy
+#| msgid "Peak hold (seconds)"
+msgid "Back 10 seconds"
+msgstr "Hålltid för toppnivå (sekunder)"
+
 msgid "Back 2 s"
 msgstr "Bakåt 2 sek"
 
@@ -1188,6 +1193,14 @@ msgstr "Ändringarna börjar gälla när Rufin startas om"
 
 msgid "Channels"
 msgstr "Kanaler"
+
+#, fuzzy
+#| msgid "Track {number}"
+msgid "Chapter {number}"
+msgstr "Spår {number}"
+
+msgid "Chapters"
+msgstr ""
 
 msgid "Chat ({count})"
 msgstr "Chatt ({count})"
@@ -2145,6 +2158,11 @@ msgstr "Avslutades utan avstängning"
 msgid "Ends around {time}"
 msgstr "Slutar ungefär {time}"
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "Ends at {time}"
+msgstr "Slutar ungefär {time}"
+
 msgid "Enter a name and URL."
 msgstr "Ange ett namn och en URL."
 
@@ -2353,6 +2371,11 @@ msgstr "Humör-/BPM-taggar måste skrivas till filerna. Stöds inte för Jellyfi
 msgid "Files"
 msgstr "Filer"
 
+#, fuzzy
+#| msgid "Fullscreen"
+msgid "Fill the screen"
+msgstr "Helskärm"
+
 msgid "Filled spectrum"
 msgstr "Fyllt spektrum"
 
@@ -2441,6 +2464,11 @@ msgstr "Formatet stöds inte"
 
 msgid "Format"
 msgstr "Format"
+
+#, fuzzy
+#| msgid "Forward 2 s"
+msgid "Forward 10 seconds"
+msgstr "Framåt 2 sek"
 
 msgid "Forward 2 s"
 msgstr "Framåt 2 sek"
@@ -3071,6 +3099,11 @@ msgid "Lock delay"
 msgstr "Fördröjning innan låsning"
 
 msgid "Lock metadata"
+msgstr "Lås metadata"
+
+#, fuzzy
+#| msgid "Lock metadata"
+msgid "Lock rotation"
 msgstr "Lås metadata"
 
 msgid "Logarithmic"
@@ -4125,9 +4158,6 @@ msgstr "Pop"
 
 msgid "Port"
 msgstr "Port"
-
-msgid "Position"
-msgstr "Position"
 
 msgid "Preamp"
 msgstr "Förförstärkning"
@@ -5889,6 +5919,9 @@ msgstr "Till och med {year}"
 msgid "Untitled"
 msgstr "Namnlös"
 
+msgid "Up next"
+msgstr ""
+
 msgid "Update check interval"
 msgstr "Intervall för uppdateringskontroll"
 
@@ -6492,6 +6525,13 @@ msgstr "Menyn för {name}"
 msgid "{name}'s room"
 msgstr "{name}s rum"
 
+#, fuzzy
+#| msgid "Number of songs"
+msgid "{number} of {count}"
+msgid_plural "{number} of {count}"
+msgstr[0] "Antal låtar"
+msgstr[1] "Antal låtar"
+
 msgid "{n} lines have no time yet"
 msgstr "{n} rader saknar tidsangivelse"
 
@@ -6606,6 +6646,9 @@ msgstr "Det automatiska uppdateringsalternativet för {app_name} är ogiltigt."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Välkommen till Rufin-installationen"
+
+#~ msgid "Position"
+#~ msgstr "Position"
 
 #~ msgid "Clear waveform cache"
 #~ msgstr "Rensa vågformscachen"

@@ -989,6 +989,11 @@ msgid "BPM"
 msgstr "BPM"
 
 #, fuzzy
+#| msgid "Peak hold (seconds)"
+msgid "Back 10 seconds"
+msgstr "Время удержания пикового значения (в секундах)"
+
+#, fuzzy
 #| msgid "Back"
 msgid "Back 2 s"
 msgstr "Назад"
@@ -1218,6 +1223,14 @@ msgstr "Изменения применяются после перезагру�
 
 msgid "Channels"
 msgstr "Каналы"
+
+#, fuzzy
+#| msgid "Track number"
+msgid "Chapter {number}"
+msgstr "Номер трека"
+
+msgid "Chapters"
+msgstr ""
 
 #, fuzzy
 #| msgid "{count} play"
@@ -2225,6 +2238,11 @@ msgstr ""
 msgid "Ends around {time}"
 msgstr "Заканчивается около {time}"
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "Ends at {time}"
+msgstr "Заканчивается около {time}"
+
 msgid "Enter a name and URL."
 msgstr "Введите имя и URL-адрес."
 
@@ -2438,6 +2456,11 @@ msgstr ""
 msgid "Files"
 msgstr "Размер файла"
 
+#, fuzzy
+#| msgid "Fullscreen"
+msgid "Fill the screen"
+msgstr "Полноэкранный режим"
+
 msgid "Filled spectrum"
 msgstr "Заполненный спектр"
 
@@ -2527,6 +2550,11 @@ msgstr "Формат не поддерживается"
 
 msgid "Format"
 msgstr "Формат"
+
+#, fuzzy
+#| msgid "Forward"
+msgid "Forward 10 seconds"
+msgstr "Вперед"
 
 #, fuzzy
 #| msgid "Forward"
@@ -3198,6 +3226,11 @@ msgid "Lock delay"
 msgstr "Заблокировать метаданные"
 
 msgid "Lock metadata"
+msgstr "Заблокировать метаданные"
+
+#, fuzzy
+#| msgid "Lock metadata"
+msgid "Lock rotation"
 msgstr "Заблокировать метаданные"
 
 msgid "Logarithmic"
@@ -4298,9 +4331,6 @@ msgstr "Поп"
 
 msgid "Port"
 msgstr "Порт"
-
-msgid "Position"
-msgstr "Позиция"
 
 msgid "Preamp"
 msgstr "Предварительный усилитель"
@@ -6154,6 +6184,9 @@ msgstr "Апрель {year}"
 msgid "Untitled"
 msgstr "Без названия"
 
+msgid "Up next"
+msgstr ""
+
 msgid "Update check interval"
 msgstr "Интервал проверки обновлений"
 
@@ -6831,6 +6864,14 @@ msgstr "Комната {name}"
 msgid "{name}'s room"
 msgstr "Комната {name}"
 
+#, fuzzy
+#| msgid "Number of songs"
+msgid "{number} of {count}"
+msgid_plural "{number} of {count}"
+msgstr[0] "Количество песен"
+msgstr[1] "Количество песен"
+msgstr[2] "Количество песен"
+
 msgid "{n} lines have no time yet"
 msgstr ""
 
@@ -6955,6 +6996,9 @@ msgstr "Параметр автоматического обновления {ap
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Добро пожаловать в программу установки Rufin"
+
+#~ msgid "Position"
+#~ msgstr "Позиция"
 
 #~ msgid "Clear waveform cache"
 #~ msgstr "Очистить кэш кривых"

@@ -983,6 +983,11 @@ msgid "BPM"
 msgstr "BPM"
 
 #, fuzzy
+#| msgid "Peak hold (seconds)"
+msgid "Back 10 seconds"
+msgstr "Retenção de pico (segundos)"
+
+#, fuzzy
 #| msgid "Back"
 msgid "Back 2 s"
 msgstr "Voltar"
@@ -1213,6 +1218,14 @@ msgstr "As alterações entram em vigor após reiniciar o Rufin"
 
 msgid "Channels"
 msgstr "Canais"
+
+#, fuzzy
+#| msgid "Track number"
+msgid "Chapter {number}"
+msgstr "Número da faixa"
+
+msgid "Chapters"
+msgstr ""
 
 #, fuzzy
 #| msgid "{count} play"
@@ -2223,6 +2236,11 @@ msgstr ""
 msgid "Ends around {time}"
 msgstr "Ativar imagem de fundo"
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "Ends at {time}"
+msgstr "Ativar imagem de fundo"
+
 msgid "Enter a name and URL."
 msgstr "Digite um nome e uma URL."
 
@@ -2436,6 +2454,11 @@ msgstr ""
 msgid "Files"
 msgstr "Tamanho do arquivo"
 
+#, fuzzy
+#| msgid "Fullscreen"
+msgid "Fill the screen"
+msgstr "Tela cheia"
+
 msgid "Filled spectrum"
 msgstr "Espectro preenchido"
 
@@ -2526,6 +2549,11 @@ msgstr "Formato não suportado"
 
 msgid "Format"
 msgstr "Formato"
+
+#, fuzzy
+#| msgid "Forward"
+msgid "Forward 10 seconds"
+msgstr "Avançar"
 
 #, fuzzy
 #| msgid "Forward"
@@ -3209,6 +3237,11 @@ msgid "Lock delay"
 msgstr "Bloquear metadados"
 
 msgid "Lock metadata"
+msgstr "Bloquear metadados"
+
+#, fuzzy
+#| msgid "Lock metadata"
+msgid "Lock rotation"
 msgstr "Bloquear metadados"
 
 msgid "Logarithmic"
@@ -4319,9 +4352,6 @@ msgstr "Pop"
 
 msgid "Port"
 msgstr "Porta"
-
-msgid "Position"
-msgstr "Posição"
 
 msgid "Preamp"
 msgstr "Pré-amplificador"
@@ -6199,6 +6229,9 @@ msgstr "Abril de {year}"
 msgid "Untitled"
 msgstr "Sem título"
 
+msgid "Up next"
+msgstr ""
+
 msgid "Update check interval"
 msgstr "Intervalo de verificação de atualizações"
 
@@ -6861,6 +6894,13 @@ msgstr ""
 msgid "{name}'s room"
 msgstr ""
 
+#, fuzzy
+#| msgid "Number of songs"
+msgid "{number} of {count}"
+msgid_plural "{number} of {count}"
+msgstr[0] "Número de músicas"
+msgstr[1] "Número de músicas"
+
 msgid "{n} lines have no time yet"
 msgstr ""
 
@@ -6980,6 +7020,9 @@ msgstr "A opção de atualização automática do {app_name} é inválida."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bem-vindo à configuração do Rufin"
+
+#~ msgid "Position"
+#~ msgstr "Posição"
 
 #~ msgid "Clear waveform cache"
 #~ msgstr "Limpar cache de formas de onda"

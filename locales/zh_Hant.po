@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-12 23:05+0000\n"
+"PO-Revision-Date: 2026-12-13 13:02+0000\n"
 "Last-Translator: ByronJY <byronjy@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hant/>\n"
@@ -437,10 +437,8 @@ msgstr "關於交叉淡入淡出"
 msgid "About the public relays"
 msgstr "關於公共中繼"
 
-#, fuzzy
-#| msgid "Automatically write tags to files"
 msgid "About writing tags to files"
-msgstr "自動將評分寫入檔案"
+msgstr "關於將標籤寫入檔案"
 
 msgid "Absolute"
 msgstr "絕對"
@@ -475,10 +473,8 @@ msgstr "已啟用"
 msgid "Activity"
 msgstr "播放紀錄"
 
-#, fuzzy
-#| msgid "Active"
 msgid "Adaptive"
-msgstr "已啟用"
+msgstr "自適應"
 
 msgid "Add Manually"
 msgstr "手動新增"
@@ -872,10 +868,8 @@ msgstr ""
 msgid "BPM"
 msgstr "BPM"
 
-#, fuzzy
-#| msgid "Back 2 s"
 msgid "Back 10 seconds"
-msgstr "倒退 2 秒"
+msgstr "倒退 10 秒"
 
 msgid "Back 2 s"
 msgstr "倒退 2 秒"
@@ -1088,10 +1082,8 @@ msgstr "變更將在重啟 Rufin 後生效"
 msgid "Channels"
 msgstr "聲道"
 
-#, fuzzy
-#| msgid "Track {number}"
 msgid "Chapter {number}"
-msgstr "曲序 {number}"
+msgstr "章節 {number}"
 
 msgid "Chapters"
 msgstr ""
@@ -1309,7 +1301,7 @@ msgid "Commands"
 msgstr "指令"
 
 msgid "Comment text"
-msgstr "註釋文本"
+msgstr "註釋文字"
 
 msgid "Comment"
 msgstr "註釋"
@@ -2031,10 +2023,8 @@ msgstr ""
 msgid "Ends around {time}"
 msgstr "約在 {time} 結束"
 
-#, fuzzy
-#| msgid "Ends around {time}"
 msgid "Ends at {time}"
-msgstr "約在 {time} 結束"
+msgstr "在 {time} 結束"
 
 msgid "Enter a name and URL."
 msgstr "請輸入名稱和網址。"
@@ -2243,10 +2233,8 @@ msgstr "檔案需要有 Mood/BPM 的標籤。不支援 Jellyfin"
 msgid "Files"
 msgstr "檔案"
 
-#, fuzzy
-#| msgid "Fullscreen"
 msgid "Fill the screen"
-msgstr "全螢幕"
+msgstr "填滿螢幕"
 
 msgid "Filled spectrum"
 msgstr "填充頻譜"
@@ -2332,10 +2320,8 @@ msgstr "不支援的格式"
 msgid "Format"
 msgstr "格式"
 
-#, fuzzy
-#| msgid "Forward 2 s"
 msgid "Forward 10 seconds"
-msgstr "前進 2 秒"
+msgstr "前進 10 秒"
 
 msgid "Forward 2 s"
 msgstr "前進 2 秒"
@@ -2496,7 +2482,7 @@ msgid "Hide after"
 msgstr "隱藏"
 
 msgid "Hide controls when idle"
-msgstr ""
+msgstr "閒置時隱藏控制欄"
 
 msgid "Hide sidebar"
 msgstr "隱藏側邊欄"
@@ -2715,7 +2701,7 @@ msgid "Keep running in the background"
 msgstr "允許背景執行"
 
 msgid "Keeps your devices in sync"
-msgstr ""
+msgstr "在裝置間同步資料"
 
 msgid "Keyboard Shortcuts"
 msgstr "快捷鍵"
@@ -2959,10 +2945,8 @@ msgstr "鎖定延遲"
 msgid "Lock metadata"
 msgstr "鎖定元資料"
 
-#, fuzzy
-#| msgid "Lock metadata"
 msgid "Lock rotation"
-msgstr "鎖定元資料"
+msgstr "鎖定旋轉"
 
 msgid "Logarithmic"
 msgstr "對數"
@@ -2973,10 +2957,8 @@ msgstr "日誌已複製"
 msgid "Logs"
 msgstr "日誌"
 
-#, fuzzy
-#| msgid "Crossfade"
 msgid "Longest crossfade"
-msgstr "交叉淡入淡出"
+msgstr "最長淡入淡出"
 
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
@@ -3158,10 +3140,8 @@ msgstr "混合播放"
 msgid "Mixed from {from} to {to} channels"
 msgstr ""
 
-#, fuzzy
-#| msgid "Favorite tracks"
 msgid "Mixed with another track"
-msgstr "最愛的曲目"
+msgstr "與另一首曲目混合"
 
 msgid "Mixes"
 msgstr "動態合輯"
@@ -3300,7 +3280,7 @@ msgid "Narrow layout threshold"
 msgstr "窄佈局閾值"
 
 msgid "Narrow window"
-msgstr "窄窗口"
+msgstr "窄視窗"
 
 msgid "Navidrome"
 msgstr "Navidrome"
@@ -5108,10 +5088,8 @@ msgstr "區域網絡跳過快取"
 msgid "Skip same-album crossfade"
 msgstr "同專輯不淡入淡出"
 
-#, fuzzy
-#| msgid "Skip low-rated tracks"
 msgid "Skip silence between tracks"
-msgstr "排除低分曲目"
+msgstr "跳過曲目間的靜音"
 
 msgid "Skip unplayable tracks"
 msgstr "跳過無法播放的曲目"
@@ -5303,7 +5281,7 @@ msgid "Style"
 msgstr "樣式"
 
 msgid "Subtitles and audio"
-msgstr ""
+msgstr "字幕和音訊"
 
 msgid "Subtitles"
 msgstr "字幕"
@@ -5393,7 +5371,7 @@ msgid "Test tone"
 msgstr "測試音"
 
 msgid "Text"
-msgstr ""
+msgstr "文字"
 
 msgid "The API token was not accepted. Please connect again."
 msgstr "API 令牌無效，請重新連線。"
@@ -5561,7 +5539,7 @@ msgid "Time"
 msgstr "時間"
 
 msgid "Timing"
-msgstr ""
+msgstr "時間點"
 
 msgid "Title (merged)"
 msgstr "標題（已合併）"
@@ -5795,7 +5773,7 @@ msgid "Use default folder"
 msgstr "使用預設資料夾"
 
 msgid "Use different layout below a threshold width"
-msgstr ""
+msgstr "寬度低於閾值時切換布局"
 
 msgid "Use each track's own cover when available"
 msgstr ""
@@ -6051,7 +6029,7 @@ msgid "Your music belongs here"
 msgstr ""
 
 msgid "Your music keeps playing"
-msgstr ""
+msgstr "您的音樂會繼續播放"
 
 msgid "Your name"
 msgstr "您的名稱"
@@ -6321,11 +6299,9 @@ msgstr ""
 msgid "{name}'s room"
 msgstr "{name} 的房間"
 
-#, fuzzy
-#| msgid "Number of songs"
 msgid "{number} of {count}"
 msgid_plural "{number} of {count}"
-msgstr[0] "歌曲數量"
+msgstr[0] "{number}/{count}"
 
 msgid "{n} lines have no time yet"
 msgstr ""

@@ -4,7 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use futures_util::{
     StreamExt,
     stream::{self, BoxStream},
@@ -12,7 +12,10 @@ use futures_util::{
 use iroh::{
     Endpoint, EndpointAddr, EndpointId, SecretKey, TransportAddr, Watcher,
     address_lookup::{AddressLookup, Error, Item},
-    endpoint::{ConnectOptions, Connection, ConnectionError, VarInt, presets},
+    endpoint::{
+        ConnectError, ConnectingError, Connection, ConnectionError, TransportErrorCode, VarInt,
+        presets,
+    },
     protocol::{AcceptError, ProtocolHandler, Router},
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -32,15 +35,11 @@ use crate::{
 pub(crate) const RPC_PROTOCOL: &[u8] = b"rufin/connect/rpc/2";
 pub(crate) const PAIR_PROTOCOL: &[u8] = b"rufin/connect/pair/4";
 const INVITE_PROTOCOL: &[u8] = b"rufin/connect/invite/2";
-// An older device does not answer a newer protocol at all. Pairing and media also offer the
-// previous versions, so one that picks them is reported as incompatible.
-const PREVIOUS_PAIR_PROTOCOL: &[u8] = b"rufin/connect/pair/3";
-const PREVIOUS_INVITE_PROTOCOL: &[u8] = b"rufin/connect/invite/1";
 const MEDIA_PROTOCOL: &[u8] = b"rufin/connect/media/3";
 // A receiver using the hosted relay requests media only from a sender that can pin it.
 const DIRECT_MEDIA_PROTOCOL: &[u8] = b"rufin/connect/media-direct/1";
-// This device answers the previous media version too, to tell a paired device that asks on
-// it that it is incompatible.
+// This device answers the previous media version too, so a released device that asks on it
+// reads the notice as its error: its own release does not recognize the handshake's refusal.
 const PREVIOUS_MEDIA_PROTOCOL: &[u8] = b"rufin/connect/media/2";
 pub(crate) const SYNC_PROTOCOL: &[u8] = b"rufin/connect/sync/4";
 pub(crate) const MAX_FRAME: usize = 16 * 1024 * 1024;
@@ -54,6 +53,8 @@ const MEDIA_WAIT: Duration = Duration::from_secs(10);
 // A device that had no such path is answered at once for this long; one request then waits
 // again, in case a path opened since.
 const MEDIA_RETRY: Duration = Duration::from_secs(30);
+// The TLS alert a device sends when it speaks none of the protocol versions offered to it.
+const NO_APPLICATION_PROTOCOL: u8 = 120;
 
 pub const INCOMPATIBLE: &str = localization::msgid(
     "Devices using Rufin Connect are no longer compatible. Please update Rufin.",
@@ -70,6 +71,21 @@ pub fn install_dns_resolver(resolver: fn() -> iroh::dns::DnsResolver) {
 
 pub(crate) fn dns_resolver() -> Option<iroh::dns::DnsResolver> {
     DNS_RESOLVER.get().map(|resolver| resolver())
+}
+
+/// True when the device ended the handshake because it speaks no version of the protocol
+/// asked for, being older or newer than this one.
+fn refused_version(error: &ConnectError) -> bool {
+    matches!(
+        error,
+        ConnectError::Connecting {
+            source: ConnectingError::ConnectionError {
+                source: ConnectionError::ConnectionClosed(close),
+                ..
+            },
+            ..
+        } if close.error_code == TransportErrorCode::crypto(NO_APPLICATION_PROTOCOL)
+    )
 }
 
 pub(crate) fn canonical_relay(relay: iroh::RelayUrl) -> iroh::RelayUrl {
@@ -346,9 +362,6 @@ impl ConnectNetwork {
             .accept(DIRECT_MEDIA_PROTOCOL, MediaProtocol(weak.clone()))
             .accept(PREVIOUS_MEDIA_PROTOCOL, PreviousMediaProtocol(weak.clone()))
             .spawn();
-        // A device is given the first protocol on this list that it offers, and the router
-        // sorts them: the previous media version goes after the current one, which a current
-        // device offers too.
         network.endpoint.set_alpns(
             [
                 RPC_PROTOCOL,
@@ -509,25 +522,14 @@ impl ConnectNetwork {
             self.trusted(peer) == Some(true),
             "Device is not a member of this profile"
         );
-        let previous = (protocol == MEDIA_PROTOCOL).then(|| PREVIOUS_MEDIA_PROTOCOL.to_vec());
-        let connection = self
-            .endpoint
-            .connect_with_opts(
-                self.routes.get(peer),
-                protocol,
-                ConnectOptions::new().with_additional_alpns(previous.into_iter().collect()),
-            )
-            .await?
-            .await?;
-        if connection.alpn() != protocol {
-            connection.close(1u32.into(), b"incompatible");
-            bail!(self.incompatible(peer).await);
+        match self.endpoint.connect(self.routes.get(peer), protocol).await {
+            Err(error) if refused_version(&error) => bail!(self.incompatible(peer).await),
+            result => Ok(result?),
         }
-        Ok(connection)
     }
 
     /// A paired device speaks another version of a protocol. Both devices are told to update:
-    /// this one once for each such device, the other by the error it is answered.
+    /// this one once for each such device, the other when it connects to this one in turn.
     async fn incompatible(&self, peer: EndpointId) -> String {
         let notice = localization::tr(INCOMPATIBLE);
         if self.incompatible.lock().unwrap().insert(peer) {
@@ -660,28 +662,22 @@ impl ConnectNetwork {
         self.cancel_pairing().await;
         let network = self.clone();
         *self.pairing_task.lock().await = Some(tokio::spawn(async move {
-            let (protocol, previous) = if joining {
-                (PAIR_PROTOCOL, PREVIOUS_PAIR_PROTOCOL)
+            let protocol = if joining {
+                PAIR_PROTOCOL
             } else {
-                (INVITE_PROTOCOL, PREVIOUS_INVITE_PROTOCOL)
+                INVITE_PROTOCOL
             };
-            let connected = async {
-                let connection = network
-                    .endpoint
-                    .connect_with_opts(
-                        network.routes.get(peer),
-                        protocol,
-                        ConnectOptions::new().with_additional_alpns(vec![previous.to_vec()]),
-                    )
-                    .await?
-                    .await?;
-                if connection.alpn() != protocol {
-                    connection.close(1u32.into(), b"incompatible");
-                    bail!(localization::tr(INCOMPATIBLE));
+            let connected = match network
+                .endpoint
+                .connect(network.routes.get(peer), protocol)
+                .await
+            {
+                Err(error) if refused_version(&error) => {
+                    Err(anyhow!(localization::tr(INCOMPATIBLE)))
                 }
-                Ok(connection)
+                result => result.map_err(Into::into),
             };
-            match connected.await {
+            match connected {
                 Ok(connection) => {
                     let _ = pairing::run(network, connection, joining, true).await;
                 }

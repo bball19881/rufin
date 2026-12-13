@@ -18,6 +18,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -839,6 +840,12 @@ class RufinService : MediaLibraryService() {
     fun setMuted(muted: Boolean) = transport().setMuted(muted)
     fun setShuffle(enabled: Boolean) = transport().setShuffle(enabled)
     fun setRepeat(mode: QueueRepeatMode) = transport().setRepeat(mode)
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // Pages order again when they reopen; playback keeps running while the screens are hidden.
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) runtime.value?.getOrNull()?.library()?.forgetOrders()
+    }
 
     override fun onDestroy() {
         running = null

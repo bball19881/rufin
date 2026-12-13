@@ -2564,7 +2564,7 @@ pub(crate) struct Views {
 }
 
 impl Views {
-    /// Lets go of the kept orders, after a playlist draft changed what one of them shows.
+    /// Lets go of the kept orders; the next read of each orders again.
     pub(crate) fn forget_orders(&mut self) {
         self.orders.clear();
     }
@@ -2837,6 +2837,12 @@ impl Catalog {
         while total > ORDER_BUDGET && views.orders.len() > 1 {
             total -= views.orders.remove(0).0.bytes();
         }
+    }
+
+    /// Lets go of the kept orders while no page needs them, as when a client's screens are
+    /// hidden.
+    pub fn forget_orders(&self) {
+        self.views().forget_orders();
     }
 
     /// The cached order while what it depends on is unchanged, else built. A connection is

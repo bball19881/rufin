@@ -540,8 +540,8 @@ fn grouped(tags: &Tags, artist: &str, compilation: bool, grouping: FileGrouping)
     }
 }
 
-/// The release date an album's identity takes: Navidrome's release date tag, which a bare
-/// year also fills and a plain date does not.
+/// A file's release date: Navidrome's release date tag, which a bare year also fills and a
+/// plain date does not.
 fn released(tags: &Tags) -> Option<&str> {
     tags.first("releasedate").or_else(|| tags.first("year"))
 }
@@ -859,8 +859,9 @@ pub(crate) enum Owner {
     Folder,
 }
 
-/// An album is its MusicBrainz release, or else its owner with its title, version and the
-/// years it shows, wherever its files are. A cue sheet's album is its sheet's.
+/// An album is its MusicBrainz release, or else its owner with its title and version, as
+/// Navidrome's default album id is: the tracks of a compilation keep their own dates.
+/// A cue sheet's album is its sheet's.
 pub(crate) fn album_id(
     metadata: &library::TrackMetadata,
     owner: Owner,
@@ -898,13 +899,7 @@ pub(crate) fn album_id(
     } else if matches!(owner, Owner::Folder) {
         format!(":{name}:{}", album_folder(path).to_string_lossy())
     } else {
-        let reissued = (metadata.album_tags.as_ref())
-            .and_then(|tags| tags.reissued.as_deref())
-            .and_then(date_year)
-            .map(i64::from);
-        let [year, reissued] = [metadata.year, reissued]
-            .map(|year| year.map(|year| year.to_string()).unwrap_or_default());
-        format!("{credits}:{name}:{year}:{reissued}")
+        format!("{credits}:{name}")
     };
     local_id("album", &identity)
 }
@@ -1498,10 +1493,10 @@ mod tests {
             ["One feat. Two", "Three"]
         );
 
-        // The years an album shows name it, whichever tags give them.
+        // Dates don't name an album: a compilation's tracks keep their own.
         let dated = |dates: &[(&'static str, &'static str)]| {
             [
-                ("albumartist", "One"),
+                ("albumartist", "Various Artists"),
                 ("album", "Album"),
                 ("artist", "One"),
             ]
@@ -1509,30 +1504,15 @@ mod tests {
             .chain(dates.iter().copied())
             .collect::<Vec<_>>()
         };
-        assert_ne!(
-            album("/m/a.flac", &dated(&[("year", "2001")]), tags),
-            album("/m/b.flac", &dated(&[("year", "2011")]), tags)
-        );
-        assert_ne!(
-            album("/m/a.flac", &dated(&[("date", "2001")]), tags),
-            album("/m/b.flac", &dated(&[("date", "2011")]), tags)
-        );
-        assert_eq!(
-            album("/m/a.flac", &dated(&[("date", "2024")]), tags),
-            album(
-                "/m/b.flac",
-                &dated(&[("date", "2024-03-01"), ("releasedate", "2024")]),
-                tags
-            )
-        );
-        assert_ne!(
-            album("/m/a.flac", &dated(&[("originaldate", "1995")]), tags),
-            album(
-                "/m/b.flac",
-                &dated(&[("originaldate", "1995"), ("releasedate", "2015")]),
-                tags
-            )
-        );
+        let compiled = album("/m/a.flac", &dated(&[("date", "1985")]), tags);
+        for dates in [
+            &[("date", "2001")][..],
+            &[("year", "2011")],
+            &[("originaldate", "1995"), ("releasedate", "2015")],
+            &[],
+        ] {
+            assert_eq!(compiled, album("/m/b.flac", &dated(dates), tags));
+        }
 
         // A file that names no album is in its artist's Unknown Album, wherever it is.
         let untitled = [("artist", "One")];

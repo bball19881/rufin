@@ -26,7 +26,7 @@ Rufin Connect syncs your devices and moves playback between them, and Rooms let 
 | Area | Description |
 |---|---|
 | [**Sources**](https://rufin.app/docs/sources) | Local folders, WebDAV / Nextcloud and SMB shares with no mount needed, Jellyfin, Emby, Plex, Navidrome and OpenSubsonic servers, and internet radio. Rufin stores most values servers don't support itself. |
-| [**Playback**](https://rufin.app/docs/playback/sound) | True gapless playback or equal-power crossfade, ReplayGain and EBU R128 normalization, graphic and parametric equalizer with AutoEQ/APO import, crossfeed, playback speed and pitch. Auto DJ keeps the queue filled with ListenBrainz recommendations. Past queues, including queues from other devices and clients are shown. Broad codec support, and CUE sheets as separate playable tracks. |
+| [**Playback**](https://rufin.app/docs/playback/sound) | True gapless playback, adaptive crossfade based on tempo, ReplayGain and EBU R128 normalization, graphic and parametric equalizer with AutoEQ/APO import, crossfeed, playback speed and pitch. Auto DJ keeps the queue filled with ListenBrainz recommendations. Past queues, including queues from other devices and clients are shown. Broad codec support, and CUE sheets as separate playable tracks. |
 | [**Bit-perfect**](https://rufin.app/docs/playback/bit-perfect) | Hands each song to your DAC exactly as the file decodes and does its best to verify it. Rufin takes the output for itself: a sound card on Linux, exclusive mode on Windows, a Core Audio device on macOS, and USB DACs on Android with its own USB audio code. Next to the switch, it says what reaches the output for the song that's playing. |
 | [**Output**](https://rufin.app/docs/playback/output) | Audio device selection, multichannel output and Dolby/DTS bitstream passthrough, casting to UPnP, Chromecast, Plex apps and your Rufin Connect devices. |
 | [**Videos**](https://rufin.app/docs/library/videos) | Rufin has an in-app video player, and you can switch to a video from a track. Lyrics can be shown as a subtitle, including karaoke. In Android, it also supports Picture-in-Picture mode.|
@@ -128,9 +128,17 @@ xattr -dr com.apple.quarantine "/Applications/Rufin.Nightly.app"
 
 ## Credits
 
-Built with [GTK 4](https://www.gtk.org/), [libadwaita](https://gitlab.gnome.org/GNOME/libadwaita/), [gtk-rs](https://gtk-rs.org/) and [GStreamer](https://gstreamer.freedesktop.org/).
+ Built with [Rust](https://rust-lang.org/), [GStreamer](https://gstreamer.freedesktop.org/), [GTK 4](https://www.gtk.org/), [libadwaita](https://gitlab.gnome.org/GNOME/libadwaita/), and [Jetpack Compose](https://developer.android.com/compose).
+ 
+  Rufin is greatly influenced by [Feishin](https://github.com/jeffvli/feishin), and a lot of design decisions are directly borrowed. 
 
-Rufin is greatly influenced by [Feishin](https://github.com/jeffvli/feishin), and a lot of design decisions are directly borrowed; as much we can achieve natively. Player backend design and Smart Playlists are inspired from [Strawberry](https://github.com/strawberrymusicplayer/strawberry) (fork of [Clementine](https://github.com/clementine-player/Clementine)). Icon is designed by [Commenter25](https://commenter.cc) and it is licensed under CC-BY-SA-3.0.
+Player backend design and Smart Playlists are inspired from [Strawberry](https://github.com/strawberrymusicplayer/strawberry) (fork of [Clementine](https://github.com/clementine-player/Clementine)). 
+
+Most of the defaults for local library organization are borrowed from [Navidrome](https://github.com/navidrome/navidrome). 
+
+Autocue values for adaptive crossfade mode are taken from [Liquidsoap](https://github.com/savonet/liquidsoap) and its contributors.  
+
+Icon is designed by [Commenter25](https://commenter.cc) and it is licensed under CC-BY-SA-3.0.
 
 <img alt="Translators of Rufin by language" src="https://raw.githubusercontent.com/rufin-app/rufin/credits/translators.svg">
 

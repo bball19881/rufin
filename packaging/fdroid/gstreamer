@@ -16,9 +16,9 @@ jobs=${RUFIN_GSTREAMER_JOBS:-$(nproc)}
 
 root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 cd "$root"
-version=$(cargo run --quiet --locked -p xtask -- android metadata |
-    python3 -c 'import json, sys; print(json.load(sys.stdin)["gstreamerVersion"])')
-ndk=${ANDROID_NDK_HOME:-${ANDROID_HOME:-$HOME/Android/Sdk}/ndk/29.0.14206865}
+read -r version ndk_version < <(cargo run --quiet --locked -p xtask -- android metadata |
+    python3 -c 'import json, sys; m = json.load(sys.stdin); print(m["gstreamerVersion"], m["sdk"]["ndk"])')
+ndk=${ANDROID_NDK_HOME:-${ANDROID_HOME:-$HOME/Android/Sdk}/ndk/$ndk_version}
 # Outside the repository, or cargo inside cerbero finds Rufin's workspace.
 cerbero=${XDG_CACHE_HOME:-$HOME/.cache}/rufin/cerbero-$version
 sdk=$root/android/.toolchains/gstreamer-$version/$arch

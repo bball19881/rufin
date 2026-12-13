@@ -89,7 +89,15 @@ as a Flatpak and installs it for your user, next to a released Rufin.
 
 ### Android
 
-Android development runs on Linux or macOS and needs the Android SDK, from the
+Android development runs on Linux or macOS and needs the Android SDK at the versions in
+`android/sdk.toml`.
+
+On x86_64 Linux with Nix, `nix develop .#android` is the whole setup: it is the default shell plus
+that SDK, emulator included, from nixpkgs, and it works on NixOS too. Entering it accepts the
+Android SDK licence. A version that nixpkgs does not carry yet keeps the shell from opening until
+nixpkgs has it.
+
+Otherwise get the SDK from the
 [command-line tools](https://developer.android.com/studio#command-line-tools-only) or
 [Android Studio](https://developer.android.com/studio). Set `ANDROID_HOME` to the SDK directory if
 it is not `~/Android/Sdk`. With the command-line tools, unpack them into
@@ -100,16 +108,13 @@ development container when it is set up:
 just install android-sdk
 ```
 
-Android Studio's SDK Manager installs them too, at the versions `just install android-sdk` lists
-in the `justfile`.
+Android Studio's SDK Manager installs them too: tick Show Package Details under SDK Tools to pick
+the NDK version.
 
 On Linux with the development container set up, that is all: Android commands run in the
 container against your SDK and `~/.android`, and reach the host's adb server. Otherwise install rustup, a JDK 17 or newer, `just`, CMake 3.25 or
-newer, Make, `pkg-config`, gettext, curl, tar and xz (on Linux, `nix develop` provides them), then:
-
-```bash
-rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
-```
+newer, Make, `pkg-config`, gettext, curl, tar and xz (on Linux, `nix develop` provides them).
+The first build adds Rust's Android targets with rustup.
 
 The first build downloads the GStreamer Android SDK into `android/.toolchains`.
 
@@ -117,8 +122,9 @@ Run `just test android` for JVM unit tests, Android lint and Clippy, without an 
 Run `just build apk` to build the development APK.
 
 `scripts/emu.py` runs an emulator without a window and drives Rufin on it; `scripts/emu.py --help`
-lists its commands. It needs the Android SDK with its command-line tools: the first start downloads
-the Android 35 image and creates the emulator `RufinAOSP35`. Set `RUFIN_AVD` to use another AVD.
+lists its commands. It needs the Android SDK with its command-line tools: the first start creates
+the emulator `RufinAOSP35`, downloading its Android 35 image unless the SDK has it, as the android
+shell's does. Set `RUFIN_AVD` to use another AVD.
 
 ## Project structure
 

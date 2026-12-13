@@ -34,6 +34,12 @@
   "prHourlyLimit": 0,
   "packageRules": [
     {
+      "description": "Update nixpkgs weekly. The default 'before 4am on monday' never matches: GitHub starts the scheduled run hours late.",
+      "matchManagers": ["nix"],
+      "matchUpdateTypes": ["lockFileMaintenance"],
+      "schedule": ["* * * * 1"]
+    },
+    {
       "description": "Regenerate the Linux Cargo workspace, Flatpak cargo sources and the Japanese dictionary pin after Rust dependency updates.",
       "matchManagers": ["cargo"],
       "postUpgradeTasks": {

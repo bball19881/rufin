@@ -44,8 +44,8 @@ install target device="":
     @if [[ "{{ target }}" == "android" ]]; then \
         just _android cargo run -p xtask -- android install {{ device }}; \
     elif [[ "{{ target }}" == "android-sdk" && -z "{{ device }}" ]]; then \
-        just _android "${ANDROID_HOME:-$HOME/Android/Sdk}/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-37.2" "build-tools;36.1.0" "ndk;29.0.14206865" "platform-tools"; \
+        just _android bash -c '"${ANDROID_HOME:-$HOME/Android/Sdk}/cmdline-tools/latest/bin/sdkmanager" \
+            $(cargo run --quiet --locked -p xtask -- android sdk-packages)'; \
     elif [[ "{{ target }}" == "flatpak" && -z "{{ device }}" ]]; then \
         just build flatpak; \
         flatpak install --user --reinstall --noninteractive --bundle \

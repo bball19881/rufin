@@ -100,12 +100,6 @@ jobs:
           key: ${{ runner.os }}-robolectric-${{ hashFiles('android/app/build.gradle.kts', 'android/app/src/test/**') }}
           restore-keys: ${{ runner.os }}-robolectric-
 
-      - name: Install Android toolchains
-        run: |
-          set -euo pipefail
-          sdkmanager "platforms;android-37.2" "build-tools;36.1.0" "ndk;29.0.14206865"
-          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
-
       - name: Restore GStreamer SDK
         id: gstreamer
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
@@ -133,6 +127,13 @@ jobs:
             . -> android/build/rust
             . -> target
 
+      # After the Rust cache, which holds the xtask build that reads the versions.
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          read -ra packages < <(cargo run --quiet --locked -p xtask -- android sdk-packages)
+          sdkmanager "${packages[@]}"
+
       - name: Check Android development build
         if: matrix.check == 'build' && inputs.release_tag == '' && inputs.nightly_version == ''
         run: android/gradlew -p android -PandroidAbis=arm64-v8a testDevelopmentDebugUnitTest lintDevelopmentDebug
@@ -158,8 +159,9 @@ jobs:
           export RUFIN_ANDROID_KEYSTORE="$RUNNER_TEMP/rufin-release.keystore"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUFIN_ANDROID_KEYSTORE"
           cargo run --locked -p xtask -- android build "$DISTRIBUTION"
+          build_tools="$(cargo run --quiet --locked -p xtask -- android metadata | jq -r .sdk.buildTools)"
           for apk in .local/artifacts/Rufin*-android-*.apk; do
-            "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify "$apk"
+            "$ANDROID_HOME/build-tools/$build_tools/apksigner" verify "$apk"
           done
 
       - name: Upload workflow artifact

@@ -6281,9 +6281,6 @@ msgstr ""
 msgid "Undo"
 msgstr "Desfazer"
 
-msgid "Unknown artist"
-msgstr "Artista desconhecido"
-
 #, fuzzy
 #| msgid "Unknown artist"
 msgid "Unknown browser"
@@ -7114,6 +7111,9 @@ msgstr "A opção de atualização automática do {app_name} é inválida."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bem-vindo à configuração do Rufin"
+
+#~ msgid "Unknown artist"
+#~ msgstr "Artista desconhecido"
 
 #~ msgid "Close app window"
 #~ msgstr "Fechar janela do app"

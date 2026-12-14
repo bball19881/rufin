@@ -6547,9 +6547,6 @@ msgstr ""
 msgid "Undo"
 msgstr "Kumoa"
 
-msgid "Unknown artist"
-msgstr "Tuntematon esittäjä"
-
 #, fuzzy
 #| msgid "Unknown artist"
 msgid "Unknown browser"
@@ -7431,6 +7428,9 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Tervetuloa Rufinin asennukseen"
+
+#~ msgid "Unknown artist"
+#~ msgstr "Tuntematon esittäjä"
 
 #~ msgid "Close app window"
 #~ msgstr "Sulje sovelluksen ikkuna"

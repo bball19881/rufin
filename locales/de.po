@@ -6136,9 +6136,6 @@ msgstr "Unter dem Cover"
 msgid "Undo"
 msgstr "Rückgängig machen"
 
-msgid "Unknown artist"
-msgstr "Unbekannter Künstler"
-
 msgid "Unknown browser"
 msgstr "Unbekannter Browser"
 
@@ -6917,6 +6914,9 @@ msgstr "Die Option für automatische Updates von {app_name} ist ungültig."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Willkommen beim Rufin-Setup"
+
+#~ msgid "Unknown artist"
+#~ msgstr "Unbekannter Künstler"
 
 #~ msgid "Close app window"
 #~ msgstr "Anwendungsfenster schließen"

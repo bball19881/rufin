@@ -5975,9 +5975,6 @@ msgstr "Under omslaget"
 msgid "Undo"
 msgstr "Ångra"
 
-msgid "Unknown artist"
-msgstr "Okänd artist"
-
 msgid "Unknown browser"
 msgstr "Okänd webbläsare"
 
@@ -6740,6 +6737,9 @@ msgstr "Det automatiska uppdateringsalternativet för {app_name} är ogiltigt."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Välkommen till Rufin-installationen"
+
+#~ msgid "Unknown artist"
+#~ msgstr "Okänd artist"
 
 #~ msgid "Close app window"
 #~ msgstr "Stäng appfönstret"

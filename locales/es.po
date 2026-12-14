@@ -5973,9 +5973,6 @@ msgstr "Debajo de la portada"
 msgid "Undo"
 msgstr "Deshacer"
 
-msgid "Unknown artist"
-msgstr "Artista desconocido"
-
 msgid "Unknown browser"
 msgstr "Navegador desconocido"
 
@@ -6770,6 +6767,9 @@ msgstr "La opción de actualización automática de {app_name} no es válida."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bienvenido al instalador de Rufin"
+
+#~ msgid "Unknown artist"
+#~ msgstr "Artista desconocido"
 
 #~ msgid "Close app window"
 #~ msgstr "Cerrar aplicación"

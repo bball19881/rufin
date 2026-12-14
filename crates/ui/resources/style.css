@@ -1309,10 +1309,17 @@ page-placeholder {
   opacity: 0.82;
 }
 
+/* The queue, the lyrics and the visualizer are panes of their own, 8px apart as the window's are. */
 .right-panel {
-  background: var(--shell-panel-bg-color);
   color: var(--window-fg-color);
+}
+
+.sidebar-pane {
+  background: var(--shell-panel-bg-color);
   border-radius: var(--radius);
+}
+
+.sidebar-queue {
   padding-top: 8px;
 }
 
@@ -3352,14 +3359,10 @@ toggle-group.queue-tabs > separator {
   min-height: 80px;
 }
 
-.sidebar-media {
-  background: var(--shell-panel-bg-color);
-}
-
 .sidebar-split > separator {
-  min-height: 10px;
+  min-height: 8px;
   background: transparent;
-  box-shadow: inset 0 1px var(--shell-separator-color);
+  box-shadow: none;
 }
 
 .queue-row {
@@ -3875,21 +3878,33 @@ button.player-close-seat,
   transition: opacity 150ms ease;
 }
 
+/* On the lyrics' bottom row, which stands 10px up. */
+.video-osd.sidebar-video-osd {
+  margin: 0 8px 10px 0;
+}
+
+.sidebar-video-osd .icon-button {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+}
+
 .cover-tile:hover > .video-osd,
 overlay:hover > .video-osd,
 .video-osd:focus-within {
   opacity: 1;
 }
 
-/* The Video switch: a pill naming the video while it shows, the icon alone over a cover. */
-button.video-switch {
+/* The Video switch over a picture: a pill naming what it switches to while the video shows, the
+   icon alone over a cover. The sidebar's is a plain icon button like the lyrics' tools. */
+button.video-switch.osd {
   min-height: 34px;
   padding: 0 12px;
   border-radius: 999px;
   font-weight: 600;
 }
 
-button.video-switch:checked {
+button.video-switch.osd:checked {
   background: color-mix(in srgb, white 22%, rgba(0, 0, 0, 0.55));
   color: white;
 }
@@ -4623,12 +4638,33 @@ headerbar popover row.entry .subtitle {
 
 /* The queue's history: a past queue's cover is the top of a small pile, two faint layers
    behind its top right. GTK draws a later shadow over an earlier one, so the far layer is first. */
-list.queue-history row label.title {
-  font-weight: 700;
+/* The Queues tab's rows sit on the panel as Up next's do, without a card around them. */
+list.queue-history {
+  background: none;
 }
+list.queue-history > row {
+  background: none;
+  border-radius: 8px;
+}
+list.queue-history > row.activatable:hover {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+list.queue-history > row.activatable:active {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+/* Its names read as Up next's: the title at the queue's weight, the line under it as the artist's. */
+list.queue-history row label.title {
+  font-weight: 475;
+}
+list.queue-history row label.subtitle {
+  font-size: inherit;
+  opacity: 1;
+  color: color-mix(in srgb, var(--window-fg-color) 90%, var(--window-bg-color));
+}
+/* The pile's sheets show through to whatever the rows sit on: a pane or the player's stage. */
 .cover-tile.queue-history-pile {
-  --pile-far: color-mix(in srgb, var(--window-fg-color) 13%, var(--shell-panel-bg-color));
-  --pile-near: color-mix(in srgb, var(--window-fg-color) 26%, var(--shell-panel-bg-color));
+  --pile-far: color-mix(in srgb, var(--window-fg-color) 13%, transparent);
+  --pile-near: color-mix(in srgb, var(--window-fg-color) 26%, transparent);
   border-radius: 6px;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 8%, transparent),
     6px -6px 0 -2px var(--pile-far), 3px -3px 0 -1px var(--pile-near);

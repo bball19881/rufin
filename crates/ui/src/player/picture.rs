@@ -30,26 +30,9 @@ impl super::PlayerUi {
         self.sync_picture();
     }
 
-    /// Whether the track's video shows: it has one, and Video is on. The fullscreen player is
-    /// then the video's view.
-    pub(crate) fn video_shows(&self) -> bool {
-        let Some(shell) = self.shell() else {
-            return false;
-        };
-        let settings = shell.settings.current.borrow();
-        let player = self.selected_playback();
-        settings.playback.show_video
-            && settings.playback.video_mode
-            && rufin_core::playback::video_toggle(
-                &settings,
-                player
-                    .as_ref()
-                    .and_then(|player| player.transport.current.as_ref()),
-            ) == Some(true)
-    }
-
     /// Plays the picture in one place: over the whole window while the video's view is open,
-    /// else in the mini players' cover, else in the sidebar or the bar's cover. Tells playback
+    /// else in the fullscreen player's cover while that is open (the mini players' too), else in
+    /// the sidebar or the bar's cover. Tells playback
     /// whether a picture shows at all.
     pub fn sync_picture(self: &Rc<Self>) {
         let Some(shell) = self.shell() else {
@@ -91,20 +74,9 @@ impl super::PlayerUi {
         if toggle.is_none() {
             self.views.video.bar_switch.set_visible(false);
         }
-        // The fullscreen player is the video's view while the video shows: the view stays
-        // through a change of track, and leaves with the video for the player.
+        // The whole-window view stays through a change of track and leaves with the video.
         if self.video_fullscreen_open() && !(shown && has_video) {
             self.close_video_fullscreen();
-            self.show_fullscreen_player(false);
-            return;
-        }
-        if shown
-            && has_video
-            && self.fullscreen_player_visible()
-            && self.mini.get() == super::MiniPlayer::Off
-        {
-            self.hide_fullscreen_player(None, false);
-            self.open_video_fullscreen();
             return;
         }
         let picture = crate::video::picture().filter(|_| shown);

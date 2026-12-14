@@ -4,11 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,7 +15,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -96,20 +92,15 @@ internal fun QueuesTab(player: PlayerConnection, sheet: Boolean, listScroll: Nes
     }
 }
 
-/** A section of the history: its caption over its rows in one filled group. Without rows it is not shown. */
+/** A section of the history: its caption over its rows, which sit on the panel as Up next's do. Without rows it
+ *  is not shown. */
 @Composable
 private fun <T> HistorySection(title: String, rows: List<T>, row: @Composable (T) -> Unit) {
     if (rows.isEmpty()) return
     Text(translate(title), Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp),
         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp), shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column {
-            rows.forEachIndexed { index, item ->
-                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .09f))
-                row(item)
-            }
-        }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        rows.forEach { row(it) }
     }
 }
 
@@ -145,11 +136,12 @@ private fun ServerQueueRow(row: ServerRow, sheet: Boolean, enabled: Boolean, res
     }
 }
 
+/** A row's names, as Up next's read: the title, and the line under it as the artist's. */
 @Composable
 private fun HistoryText(title: String, caption: String, captionLines: Int, modifier: Modifier) {
-    Column(modifier) {
-        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-        Text(caption, maxLines = captionLines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+        Text(caption, maxLines = captionLines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -159,8 +151,8 @@ private fun HistoryText(title: String, caption: String, captionLines: Int, modif
 private fun PileCover(track: TrackView?, player: PlayerConnection) {
     val pixels = with(LocalDensity.current) { 48.dp.roundToPx() }
     val cover = rememberArtwork(track?.artworkBinding, player, pixels)
-    val fill = MaterialTheme.colorScheme.surfaceContainer
-    val sheets = listOf(.13f, .26f).map { MaterialTheme.colorScheme.onSurface.copy(alpha = it).compositeOver(fill) }
+    // The sheets show through to whatever the rows sit on: the sheet, the pane or the player.
+    val sheets = listOf(.13f, .26f).map { MaterialTheme.colorScheme.onSurface.copy(alpha = it) }
     Artwork(cover, Modifier.padding(top = 4.dp, end = 6.dp).size(48.dp).hugging(cover).drawBehind {
         sheets.forEachIndexed { index, color ->
             val step = 2 - index

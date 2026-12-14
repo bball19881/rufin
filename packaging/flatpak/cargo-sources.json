@@ -3928,14 +3928,14 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/gstreamer-video-sys/gstreamer-video-sys-0.25.3.crate",
-        "sha256": "94f6753d53c9a5e274f33441bee2c7dabef82edefb39605b75c834d24af89e7e",
-        "dest": "cargo/vendor/gstreamer-video-sys-0.25.3"
+        "url": "https://static.crates.io/crates/gstreamer-video-sys/gstreamer-video-sys-0.25.4.crate",
+        "sha256": "ef455da22edca97ac9299d682b868227f3d9217b303748ce0161b31ae82dc106",
+        "dest": "cargo/vendor/gstreamer-video-sys-0.25.4"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"94f6753d53c9a5e274f33441bee2c7dabef82edefb39605b75c834d24af89e7e\", \"files\": {}}",
-        "dest": "cargo/vendor/gstreamer-video-sys-0.25.3",
+        "contents": "{\"package\": \"ef455da22edca97ac9299d682b868227f3d9217b303748ce0161b31ae82dc106\", \"files\": {}}",
+        "dest": "cargo/vendor/gstreamer-video-sys-0.25.4",
         "dest-filename": ".cargo-checksum.json"
     },
     {

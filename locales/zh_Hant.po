@@ -5746,9 +5746,6 @@ msgstr "封面下方"
 msgid "Undo"
 msgstr ""
 
-msgid "Unknown artist"
-msgstr "未知藝人"
-
 msgid "Unknown browser"
 msgstr "未知瀏覽器"
 
@@ -6472,6 +6469,9 @@ msgstr "{app_name} 自動更新選項無效。"
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "歡迎使用 Rufin 安裝程式"
+
+#~ msgid "Unknown artist"
+#~ msgstr "未知藝人"
 
 #~ msgid "Close app window"
 #~ msgstr "關閉應用程式視窗"

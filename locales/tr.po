@@ -6117,9 +6117,6 @@ msgstr "Kapağın altında"
 msgid "Undo"
 msgstr "Geri al"
 
-msgid "Unknown artist"
-msgstr "Bilinmeyen sanatçı"
-
 msgid "Unknown browser"
 msgstr "Bilinmeyen tarayıcı"
 
@@ -6921,6 +6918,9 @@ msgstr "{app_name} otomatik güncelleme seçeneği geçersiz."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Rufin Kurulumuna Hoş Geldiniz"
+
+#~ msgid "Unknown artist"
+#~ msgstr "Bilinmeyen sanatçı"
 
 #~ msgid "Close app window"
 #~ msgstr "Uygulama penceresini kapat"

@@ -6088,9 +6088,6 @@ msgstr "Sous la pochette"
 msgid "Undo"
 msgstr "Annuler"
 
-msgid "Unknown artist"
-msgstr "Artiste inconnu"
-
 msgid "Unknown browser"
 msgstr "Navigateur inconnu"
 
@@ -6870,6 +6867,9 @@ msgstr "L'option de mise à jour automatique de {app_name} est invalide."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bienvenue dans l’installation de Rufin"
+
+#~ msgid "Unknown artist"
+#~ msgstr "Artiste inconnu"
 
 #~ msgid "Close app window"
 #~ msgstr "Fermer la fenêtre de l'application"

@@ -49,7 +49,9 @@ pub struct Playable {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlayableNames {
     pub title: String,
-    pub artist: String,
+    /// The album artist, so every track of an album lands in one folder; the track's own
+    /// artist when the album has none.
+    pub album_artist: String,
     pub album: String,
     pub disc: i64,
     pub number: i64,
@@ -235,12 +237,14 @@ impl Catalog {
                     ORDER BY coalesce(member_details.cue_path,member_details.source_path),member.disc_number,member.track_number,member.object_id LIMIT 1) END,
                 measured.integrated_lufs,measured.true_peak,album.integrated_lufs,album.true_peak,details.audio_revision,track.track_key,
                 json_extract(details.metadata,'$.audio_properties.size_bytes'),
-                CASE WHEN track.title='' THEN track.media_uri ELSE track.title END,track.display_artist,track.display_album,track.disc_number,track.track_number,
+                CASE WHEN track.title='' THEN track.media_uri ELSE track.title END,
+                coalesce(nullif(albums.display_artist,''),nullif(json_extract(details.metadata,'$.album_display_artist'),''),track.display_artist),track.display_album,track.disc_number,track.track_number,
                 track.bitrate_kbps,track.bit_depth,track.duration_millis,track.flags&{video}!=0
              FROM tracks track LEFT JOIN track_details details USING(track_key)
              LEFT JOIN files file ON file.source_key=track.source_key AND file.path=details.source_path
              LEFT JOIN loudness measured ON measured.audio_hash=details.audio_hash
              LEFT JOIN album_loudness album ON album.members={members}
+             LEFT JOIN albums ON albums.album_key=track.album_key
              WHERE {condition}"
         );
         let mut connection = self.acquire_playable().await?;
@@ -280,7 +284,7 @@ impl Catalog {
         let server_size: Option<i64> = row.try_get(24)?;
         let names = PlayableNames {
             title: row.try_get(25)?,
-            artist: row.try_get(26)?,
+            album_artist: row.try_get(26)?,
             album: row.try_get(27)?,
             disc: row.try_get(28)?,
             number: row.try_get(29)?,

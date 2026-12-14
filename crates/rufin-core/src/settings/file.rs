@@ -230,6 +230,7 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
         "/download_lyrics_automatically",
     ),
     ("lyrics.save_automatically", "/save_lyrics_automatically"),
+    ("lyrics.copy_to_downloads", "/copy_lyrics_to_downloads"),
     ("lyrics.save_as_sidecar", "/save_lyrics_as_sidecar"),
     ("lyrics.karaoke_mode", "/karaoke_mode"),
     ("lyrics.show_romanization", "/show_romanization"),

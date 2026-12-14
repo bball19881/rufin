@@ -1578,6 +1578,9 @@ msgstr ""
 msgid "Copy link"
 msgstr ""
 
+msgid "Copy lyrics to download folders"
+msgstr ""
+
 msgid "Copy"
 msgstr ""
 
@@ -4878,6 +4881,9 @@ msgstr ""
 
 #, rust-format
 msgid "Rufin needs local access to {path}"
+msgstr ""
+
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
 msgstr ""
 
 msgid "Rufin's volume sets this device's own level."

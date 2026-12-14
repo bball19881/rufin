@@ -308,6 +308,10 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     download_artwork_automatically: bool = false => set_download_artwork_automatically;
     #[serde(default)]
     download_lyrics_automatically: bool = false => set_download_lyrics_automatically;
+    /// Each download in a folder a person chose gets an LRC file of the lyrics Rufin stores
+    /// for it, kept in step with them.
+    #[serde(default)]
+    copy_lyrics_to_downloads: bool = false => set_copy_lyrics_to_downloads;
     #[serde(default)]
     lyrics_cache_prompt_dismissed: bool = false => set_lyrics_cache_prompt_dismissed;
     notifications_enabled: bool = false => set_notifications_enabled;

@@ -594,7 +594,7 @@ impl Records {
                 Scope::Held { uris } => states.extend(uris.iter().cloned()),
                 Scope::Paired { uris } => pairs.extend(uris.iter().cloned()),
                 Scope::Listened { track } => heard.push(*track),
-                Scope::Lyrics { uri } => lyrics.push(uri.clone()),
+                Scope::Lyrics { uri, picked: true } => lyrics.push(uri.clone()),
                 Scope::Playlist {
                     key,
                     entries: changed,

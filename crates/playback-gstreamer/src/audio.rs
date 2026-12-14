@@ -63,15 +63,8 @@ impl AudioGraphState {
     fn loudness_gain(&self) -> f64 {
         self.current_loudness
             .as_ref()
-            .filter(|_| self.settings.loudness_normalization != LoudnessNormalization::Off)
-            .map(|loudness| {
-                selected_loudness(&self.settings, loudness)
-                    .map(|(gain, peak)| clipping_safe_gain_db(gain, peak))
-                    .unwrap_or_else(|| {
-                        embedded_replaygain(&self.tags, self.settings.loudness_normalization_scope)
-                    })
-            })
-            .unwrap_or_default()
+            .and_then(|loudness| normalizing_gain(&self.settings, loudness, &self.tags))
+            .map_or(0.0, |(gain, peak)| clipping_safe_gain_db(gain, peak))
     }
 }
 
@@ -733,7 +726,11 @@ fn apply_loudness_gain(volume: &gst::Element, gain_db: f64) {
     volume.set_property("volume", 10_f64.powf(gain_db / 20.0).clamp(0.0, 10.0));
 }
 
-fn embedded_replaygain(tags: &gst::TagListRef, scope: LoudnessNormalizationScope) -> f64 {
+/// The ReplayGain gain a stream's own tags give, at ReplayGain's reference, and its peak.
+fn embedded_replaygain(
+    tags: &gst::TagListRef,
+    scope: LoudnessNormalizationScope,
+) -> Option<(f64, Option<f64>)> {
     let value = |name: &str| {
         tags.generic(name)
             .and_then(|value| value.get::<f64>().ok())
@@ -755,21 +752,44 @@ fn embedded_replaygain(tags: &gst::TagListRef, scope: LoudnessNormalizationScope
         };
         // Opus R128 gains use a -23 LUFS reference; embedded ReplayGain uses -18.
         if let Some(gain) = value(r128_tag) {
-            return Some(clipping_safe_gain_db(gain + 5.0, None));
+            return Some((gain + 5.0, None));
         }
         let gain = value(gain_tag)?;
         let reference_adjustment = value("replaygain-reference-level")
             .filter(|level| *level > 0.0)
             .map_or(0.0, |level| 89.0 - level);
         let gain = gain + reference_adjustment;
-        (-60.0 < gain && gain < 60.0).then(|| clipping_safe_gain_db(gain, value(peak_tag)))
+        (-60.0 < gain && gain < 60.0).then(|| (gain, value(peak_tag)))
     };
     let album = scope == LoudnessNormalizationScope::Album;
-    gain(album).or_else(|| gain(!album)).unwrap_or_default()
+    gain(album).or_else(|| gain(!album))
 }
 
 /// The loudness ReplayGain 2 gains bring a track to.
 const REPLAY_GAIN_REFERENCE_LUFS: f64 = -18.0;
+
+/// The loudness the selected normalization brings tracks to; None while it is off.
+fn normalization_target(settings: &BackendAudioSettings) -> Option<f64> {
+    match settings.loudness_normalization {
+        LoudnessNormalization::Off => None,
+        LoudnessNormalization::ReplayGain => Some(REPLAY_GAIN_REFERENCE_LUFS),
+        LoudnessNormalization::EbuR128 => Some(settings.ebu_r128_target_lufs),
+    }
+}
+
+/// The gain that brings a track to the selected normalization's target, and the peak that
+/// limits it: from the stored measurement, else from the stream's own tags.
+fn normalizing_gain(
+    settings: &BackendAudioSettings,
+    loudness: &TrackLoudness,
+    tags: &gst::TagListRef,
+) -> Option<(f64, Option<f64>)> {
+    selected_loudness(settings, loudness).or_else(|| {
+        let target = normalization_target(settings)?;
+        let (gain, peak) = embedded_replaygain(tags, settings.loudness_normalization_scope)?;
+        Some((target - (REPLAY_GAIN_REFERENCE_LUFS - gain), peak))
+    })
+}
 
 /// The gain that brings the stored measurement of the selected scope, else of the other one,
 /// to the target of the selected normalization. A ReplayGain gain is the loudness
@@ -778,11 +798,7 @@ fn selected_loudness(
     settings: &BackendAudioSettings,
     loudness: &TrackLoudness,
 ) -> Option<(f64, Option<f64>)> {
-    let target = match settings.loudness_normalization {
-        LoudnessNormalization::Off => return None,
-        LoudnessNormalization::ReplayGain => REPLAY_GAIN_REFERENCE_LUFS,
-        LoudnessNormalization::EbuR128 => settings.ebu_r128_target_lufs,
-    };
+    let target = normalization_target(settings)?;
     let (track, album) = (loudness.track.as_deref(), loudness.album.as_deref());
     let measurement = match settings.loudness_normalization_scope {
         LoudnessNormalizationScope::Track => track.or(album),
@@ -2267,12 +2283,54 @@ mod tests {
                         .add_generic(*name, *value, gst::TagMergeMode::Replace)
                         .unwrap();
                 }
-                let actual = embedded_replaygain(&tags, scope);
+                let replay = BackendAudioSettings {
+                    loudness_normalization: LoudnessNormalization::ReplayGain,
+                    loudness_normalization_scope: scope,
+                    ..BackendAudioSettings::default()
+                };
+                let actual = tag_gain(&replay, &tags);
                 assert!(
                     (actual - expected).abs() < 0.00001,
                     "{case:?}, {scope:?}: expected {expected}, got {actual}"
                 );
             }
         }
+    }
+
+    fn tag_gain(settings: &BackendAudioSettings, tags: &gst::TagListRef) -> f64 {
+        normalizing_gain(settings, &TrackLoudness::default(), tags)
+            .map_or(0.0, |(gain, peak)| clipping_safe_gain_db(gain, peak))
+    }
+
+    #[test]
+    fn embedded_gain_reaches_the_ebu_r128_target() {
+        initialize_gstreamer();
+        let mut tags = gst::TagList::new();
+        tags.make_mut()
+            .add_generic("replaygain-track-gain", -6.0, gst::TagMergeMode::Replace)
+            .unwrap();
+        tags.make_mut()
+            .add_generic("r128-album-gain", -2.0, gst::TagMergeMode::Replace)
+            .unwrap();
+        let ebu = |target, scope| BackendAudioSettings {
+            loudness_normalization: LoudnessNormalization::EbuR128,
+            loudness_normalization_scope: scope,
+            ebu_r128_target_lufs: target,
+            ..BackendAudioSettings::default()
+        };
+        // -6 dB brings the track to -18 LUFS, so it is at -12: -23 is 11 dB below that.
+        assert_eq!(
+            tag_gain(&ebu(-23.0, LoudnessNormalizationScope::Track), &tags),
+            -11.0
+        );
+        // An R128 gain brings the album to -23 LUFS, so it is at -21.
+        assert_eq!(
+            tag_gain(&ebu(-23.0, LoudnessNormalizationScope::Album), &tags),
+            -2.0
+        );
+        assert_eq!(
+            tag_gain(&ebu(-26.0, LoudnessNormalizationScope::Album), &tags),
+            -5.0
+        );
     }
 }

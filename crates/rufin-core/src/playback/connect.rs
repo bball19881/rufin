@@ -115,12 +115,10 @@ impl RufinPlayback {
                 },
             )
             .map_err(string_error)?;
-        self.playback
-            .command(Command::SetAutoDj {
-                enabled: frame.auto_dj,
-                refill_threshold: self.auto_dj_refill_threshold,
-            })
-            .map_err(string_error)?;
+        self.playback.command(Command::SetAutoDj {
+            enabled: frame.auto_dj,
+            refill_threshold: self.auto_dj_refill_threshold,
+        });
         *self.window.lock() = Some((frame.revision, frame.current, offset));
         self.playing.store(frame.playing, Ordering::Release);
         Ok(())
@@ -144,7 +142,7 @@ impl RufinPlayback {
                     Ok(Some(frame)) => {
                         reopened = false;
                         if let Err(error) = receiver.mirror(frame).await {
-                            let _ = receiver.playback.command(Command::OperationFailed(error));
+                            receiver.playback.command(Command::OperationFailed(error));
                         }
                         continue;
                     }
@@ -173,7 +171,7 @@ impl RufinPlayback {
                             Arc::new(AtomicBool::new(false)),
                         )
                     {
-                        let _ = receiver.playback.command(Command::OperationFailed(error));
+                        receiver.playback.command(Command::OperationFailed(error));
                     }
                 });
                 break;
@@ -204,7 +202,7 @@ impl RufinPlayback {
                     Err(error) => Err(error),
                 };
                 if let Err(error) = result {
-                    let _ = receiver.playback.command(Command::OperationFailed(error));
+                    receiver.playback.command(Command::OperationFailed(error));
                     return;
                 }
             }
@@ -492,7 +490,7 @@ impl PlaybackOwner {
         self.runtime.spawn(async move {
             let _command = receiver.commands.lock().await;
             if let Err(error) = receiver.input(request, None).await {
-                let _ = receiver.playback.command(Command::OperationFailed(error));
+                receiver.playback.command(Command::OperationFailed(error));
             }
         });
         true
@@ -523,7 +521,7 @@ impl PlaybackOwner {
             }
             .await;
             if let Err(error) = result {
-                let _ = receiver.playback.command(Command::OperationFailed(error));
+                receiver.playback.command(Command::OperationFailed(error));
             }
         });
         true
@@ -543,7 +541,7 @@ impl PlaybackOwner {
                     )
                     .await
                 {
-                    let _ = receiver.playback.command(Command::OperationFailed(error));
+                    receiver.playback.command(Command::OperationFailed(error));
                 }
             });
             return None;

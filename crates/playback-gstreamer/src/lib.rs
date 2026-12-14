@@ -29,7 +29,6 @@ mod direct;
 mod engine;
 mod file_audio;
 #[cfg(target_os = "linux")]
-#[allow(dead_code)] // Groundwork: the engine takes it up with direct output.
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;

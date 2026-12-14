@@ -2080,6 +2080,12 @@ async fn a_lost_output_pauses_the_track_until_the_output_returns() {
     fail_current(&mut session, FailureKind::Output);
     assert!(session.current_run().is_none());
     assert!(session.last_error.is_none());
+    assert_eq!(
+        session.notices,
+        [PlaybackNotice::OperationFailed(
+            FailureKind::Output.summary().into()
+        )]
+    );
     assert_eq!(session.status(), TransportStatus::Paused);
     assert_eq!(session.sequence.progress_millis(), 42_000);
 

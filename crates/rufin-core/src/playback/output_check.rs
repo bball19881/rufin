@@ -156,7 +156,7 @@ impl PlaybackOwner {
         self.publish_output_setup();
         match self.active() {
             Some(active) => {
-                let _ = active.command(super::state::Command::CheckOutput { options, turn_on });
+                active.command(super::state::Command::CheckOutput { options, turn_on });
             }
             None => self.output_check_failed("Rufin's player isn't running".to_owned()),
         }

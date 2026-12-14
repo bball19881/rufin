@@ -328,6 +328,9 @@ struct EffectsState {
     pending: Option<Prepared>,
     applied: Option<(ProcessingConfig, Option<u32>, f64)>,
     frontier: gst::ClockTime,
+    /// The stream time a design installed while audio flowed has glided to by: a meter
+    /// window that begins earlier measures the sound before it.
+    settled: gst::ClockTime,
     started: bool,
     block: Option<gst::PadProbeId>,
 }
@@ -415,6 +418,7 @@ impl EffectsBin {
             pending: None,
             applied: None,
             frontier: gst::ClockTime::ZERO,
+            settled: gst::ClockTime::ZERO,
             started: false,
             block: None,
         }));
@@ -480,6 +484,8 @@ impl EffectsBin {
                                 state
                                     .balance_curve
                                     .set(start + remaining, state.config.balance);
+                                state.settled =
+                                    start + state.settled.saturating_sub(state.frontier);
                                 state.frontier = start;
                             }
                         }
@@ -552,6 +558,7 @@ impl EffectsBin {
             state.info = None;
             state.started = false;
             state.frontier = gst::ClockTime::ZERO;
+            state.settled = gst::ClockTime::ZERO;
         }
         self.channels
             .set_property("mix-matrix", gst::Array::new([] as [f32; 0]));
@@ -698,7 +705,11 @@ impl EffectsBin {
             return None;
         }
         let structure = message.structure()?;
-        if structure.name() != "level" {
+        if structure.name() != "level"
+            || structure
+                .get::<u64>("stream-time")
+                .is_ok_and(|start| start < state.settled.nseconds())
+        {
             return None;
         }
         structure
@@ -735,6 +746,9 @@ fn install(
         }
     }
     equalizer.set_design(prepared.design);
+    if state.started {
+        state.settled = time + gst::ClockTime::from_mseconds(svf::GLIDE_MS);
+    }
     let ramp = state.started && !structural;
     let current = ControlSourceExt::value(&state.balance_curve, time).unwrap_or(state.last_balance);
     state.balance_curve.unset_all();

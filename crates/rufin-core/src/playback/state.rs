@@ -1882,13 +1882,10 @@ impl Player {
                 };
                 if failed.awaiting_output {
                     // The track keeps its place, paused, and plays on when its output is
-                    // back. Only a play that never began says why.
-                    let began = current.started_at_unix_seconds.is_some();
+                    // back; the listener hears why it stopped.
                     self.dirty = true;
                     self.finish_current(RunEndReason::Stopped, sample);
-                    if !began {
-                        self.report_error(error.message().to_string());
-                    }
+                    self.report_error(error.message().to_string());
                     self.failed_run = Some(failed);
                     self.restored_paused = true;
                     return;

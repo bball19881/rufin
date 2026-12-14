@@ -11,7 +11,7 @@ use std::f64::consts::{FRAC_1_SQRT_2, PI};
 use std::sync::LazyLock;
 
 /// Settings glide, and layouts crossfade, over this long.
-const GLIDE_MS: u64 = 50;
+pub(super) const GLIDE_MS: u64 = 50;
 
 /// Simper's trapezoidal state-variable filter. Its output mixes give the RBJ cookbook
 /// responses, and it stays stable while its coefficients move, so settings glide every sample.

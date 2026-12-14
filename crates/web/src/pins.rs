@@ -198,8 +198,10 @@ async fn picture(
         .source
         .saved_picture(required(&parameters, "id")?)
         .ok_or_else(|| error(StatusCode::NOT_FOUND, "No picture"))?;
+    let mime = rufin_core::artwork::image_mime(&bytes)
+        .ok_or_else(|| error(StatusCode::NOT_FOUND, "No picture"))?;
     Ok(Response::builder()
-        .header("content-type", "image/png")
+        .header("content-type", mime)
         .header("cache-control", "private, max-age=31536000, immutable")
         .body(Body::from(bytes))
         .expect("picture response"))

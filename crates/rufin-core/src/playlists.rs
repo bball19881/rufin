@@ -809,13 +809,13 @@ async fn generate_artwork(
             bytes,
         })));
     }
-    let bytes = tokio::task::spawn_blocking(move || artwork::collage_png(&images, 1024))
+    let bytes = tokio::task::spawn_blocking(move || artwork::collage(&images, 1024))
         .await
         .map_err(string_error)?
         .map_err(string_error)?;
     Ok(Some(Arc::new(sources::ImageBytes {
+        content_type: artwork::image_mime(&bytes).map(str::to_owned),
         bytes,
-        content_type: Some("image/png".into()),
     })))
 }
 

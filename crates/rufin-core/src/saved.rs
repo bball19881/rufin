@@ -182,7 +182,7 @@ impl SourceOwner {
             .ok_or_else(|| "Invalid saved list".to_owned())?;
         match change {
             sources::ArtworkChange::Replace(image) => {
-                let picture = artwork::square_thumbnail_png(&image.bytes, 512)
+                let picture = artwork::square_thumbnail(&image.bytes, 512)
                     .map_err(|error| error.to_string())?;
                 std::fs::create_dir_all(&self.shared.saved_dir)
                     .and_then(|()| std::fs::write(file, picture))

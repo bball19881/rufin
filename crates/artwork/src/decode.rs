@@ -3,7 +3,9 @@ use std::sync::{Arc, Once};
 
 use fast_image_resize::FilterType;
 use image::{
-    DynamicImage, ImageDecoder, ImageEncoder, ImageFormat, ImageReader, metadata::Orientation,
+    DynamicImage, ImageDecoder, ImageFormat, ImageReader,
+    codecs::{jpeg::JpegEncoder, png::PngEncoder},
+    metadata::Orientation,
 };
 
 use crate::{ArtworkError, ArtworkKey};
@@ -31,17 +33,10 @@ impl AsRef<[u8]> for RgbaImage {
 }
 
 impl RgbaImage {
-    pub fn encode_png(&self) -> Result<Vec<u8>, ArtworkError> {
-        let mut bytes = Vec::new();
-        image::codecs::png::PngEncoder::new(&mut bytes)
-            .write_image(
-                self.rgba(),
-                self.width,
-                self.height,
-                image::ExtendedColorType::Rgba8,
-            )
-            .map_err(decode_error)?;
-        Ok(bytes)
+    pub fn encode(&self) -> Result<Vec<u8>, ArtworkError> {
+        let pixels = image::RgbaImage::from_raw(self.width, self.height, self.rgba().to_vec())
+            .ok_or_else(|| decode_error("artwork pixel data was truncated"))?;
+        encode_cover(&DynamicImage::ImageRgba8(pixels))
     }
 
     /// The small picture a preview draws as. A preview is the picture's blur hash, then its
@@ -202,24 +197,24 @@ pub fn decode_cover(bytes: &[u8], render_size: u32) -> Result<RgbaImage, Artwork
     rgba_image(scale_to_cover(&image, render_size, FilterType::Lanczos3)?)
 }
 
-pub fn square_thumbnail_png(bytes: &[u8], size: u32) -> Result<Vec<u8>, ArtworkError> {
-    encode_png(&square_thumbnail(bytes, size)?)
+pub fn square_thumbnail(bytes: &[u8], size: u32) -> Result<Vec<u8>, ArtworkError> {
+    encode_cover(&square_crop(bytes, size)?)
 }
 
-pub fn collage_png(images: &[Vec<u8>], size: u32) -> Result<Vec<u8>, ArtworkError> {
+pub fn collage(images: &[Vec<u8>], size: u32) -> Result<Vec<u8>, ArtworkError> {
     if images.is_empty() {
         return Err(ArtworkError::Decode(
             "No track artwork is available for this playlist".into(),
         ));
     }
     if images.len() == 1 {
-        return square_thumbnail_png(&images[0], size);
+        return square_thumbnail(&images[0], size);
     }
     let cell = size.max(2) / 2;
     let tiles = images
         .iter()
         .take(4)
-        .map(|bytes| square_thumbnail(bytes, cell))
+        .map(|bytes| square_crop(bytes, cell))
         .collect::<Result<Vec<_>, _>>()?;
     let mut canvas = DynamicImage::new_rgba8(cell * 2, cell * 2);
     for index in 0..4 {
@@ -230,10 +225,10 @@ pub fn collage_png(images: &[Vec<u8>], size: u32) -> Result<Vec<u8>, ArtworkErro
             (index / 2) as i64 * i64::from(cell),
         );
     }
-    encode_png(&canvas)
+    encode_cover(&canvas)
 }
 
-fn square_thumbnail(bytes: &[u8], size: u32) -> Result<DynamicImage, ArtworkError> {
+fn square_crop(bytes: &[u8], size: u32) -> Result<DynamicImage, ArtworkError> {
     register_decoders();
     let image = decode_reader(
         ImageReader::new(Cursor::new(bytes))
@@ -359,30 +354,38 @@ fn rgba_buffer(image: image::RgbaImage) -> Result<RgbaImage, ArtworkError> {
     })
 }
 
-fn encode_png(image: &DynamicImage) -> Result<Vec<u8>, ArtworkError> {
-    let mut bytes = Cursor::new(Vec::new());
-    image
-        .write_to(&mut bytes, ImageFormat::Png)
-        .map_err(decode_error)?;
-    Ok(bytes.into_inner())
+/// A picture Rufin makes from covers: JPEG, or PNG when a pixel is transparent.
+fn encode_cover(image: &DynamicImage) -> Result<Vec<u8>, ArtworkError> {
+    let transparent = image.color().has_alpha()
+        && image
+            .as_rgba8()
+            .is_none_or(|pixels| pixels.pixels().any(|pixel| pixel.0[3] < u8::MAX));
+    let mut bytes = Vec::new();
+    if transparent {
+        image.write_with_encoder(PngEncoder::new(&mut bytes))
+    } else {
+        image.write_with_encoder(JpegEncoder::new_with_quality(&mut bytes, 90))
+    }
+    .map_err(decode_error)?;
+    Ok(bytes)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn wide_png() -> Vec<u8> {
+    fn wide_cover() -> Vec<u8> {
         let image = DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
             400,
             200,
             image::Rgb([20, 40, 60]),
         ));
-        encode_png(&image).expect("encode fixture")
+        encode_cover(&image).expect("encode fixture")
     }
 
     #[test]
     fn decoding_preserves_aspect_ratio_and_preview_colors() {
-        let decoded = decode_rgba(&wide_png(), 100).expect("decode image");
+        let decoded = decode_rgba(&wide_cover(), 100).expect("decode image");
         assert_eq!((decoded.width(), decoded.height()), (200, 100));
         assert_eq!(decoded.row_stride(), 800);
         let preview = RgbaImage::from_preview(&decoded.preview().unwrap()).unwrap();
@@ -392,14 +395,12 @@ mod tests {
         );
         let square = RgbaImage::from_preview("LEHV6nWB2yk8pyo0adR*.7kCMdnj").unwrap();
         assert_eq!((square.width(), square.height()), (32, 32));
-        let encoded = preview.encode_png().unwrap();
-        assert_eq!(decode_rgba(&encoded, 32).unwrap().rgba(), preview.rgba());
         assert!(RgbaImage::from_preview("invalid").is_err());
     }
 
     #[test]
     fn square_thumbnail_crops_before_scaling() {
-        let thumbnail = square_thumbnail_png(&wide_png(), 64).expect("make thumbnail");
+        let thumbnail = square_thumbnail(&wide_cover(), 64).expect("make thumbnail");
         let decoded = decode_rgba(&thumbnail, 64).expect("decode thumbnail");
         assert_eq!((decoded.width(), decoded.height()), (64, 64));
     }
@@ -440,7 +441,7 @@ pub(crate) fn decode_display<R: BufRead + Seek>(
     } else {
         source
     };
-    let encoded = normalize.map(|_| encode_png(&source)).transpose()?;
+    let encoded = normalize.map(|_| encode_cover(&source)).transpose()?;
     let image = if decode {
         Some(DecodedImage {
             key,
@@ -495,7 +496,7 @@ pub(crate) fn decode_original(
         let pixels = rgba_image(scale_to_cover(&source, render_size, FilterType::Lanczos3)?)?;
         let display = display_size
             .filter(|size| source.width().min(source.height()) > *size)
-            .map(|size| encode_png(&scale_to_cover(&source, size, FilterType::Bilinear)?))
+            .map(|size| encode_cover(&scale_to_cover(&source, size, FilterType::Bilinear)?))
             .transpose()?;
         (pixels, display)
     };

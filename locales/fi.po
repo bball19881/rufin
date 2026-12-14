@@ -6089,6 +6089,16 @@ msgstr "Vaihda Hae/Suosikit-välilehtiä"
 msgid "Switch between layouts"
 msgstr "Vaihda asettelujen välillä"
 
+#, fuzzy
+#| msgid "Favorite tracks"
+msgid "Switch to track"
+msgstr "Suosikkikappaleet"
+
+#, fuzzy
+#| msgid "Show sidebar"
+msgid "Switch to video"
+msgstr "Näytä sivupalkki"
+
 msgid "Switching library..."
 msgstr "Vaihdetaan kirjastoa..."
 

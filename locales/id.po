@@ -6041,6 +6041,16 @@ msgstr ""
 msgid "Switch between layouts"
 msgstr ""
 
+#, fuzzy
+#| msgid "Finish the last track"
+msgid "Switch to track"
+msgstr "Selesaikan lagu terakhir"
+
+#, fuzzy
+#| msgid "Show visualizer"
+msgid "Switch to video"
+msgstr "Tampilkan visualisasi"
+
 msgid "Switching library..."
 msgstr "Mengganti pustaka..."
 

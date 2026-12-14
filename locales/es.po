@@ -5581,6 +5581,16 @@ msgstr "Intercambiar las pestañas Buscar/Favoritos"
 msgid "Switch between layouts"
 msgstr "Intercambiar entre disposiciones"
 
+#, fuzzy
+#| msgid "Pair with a track"
+msgid "Switch to track"
+msgstr "Emparejar con una pista"
+
+#, fuzzy
+#| msgid "Show video"
+msgid "Switch to video"
+msgstr "Mostrar video"
+
 msgid "Switching library..."
 msgstr "Cambiando biblioteca..."
 

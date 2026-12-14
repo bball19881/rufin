@@ -5374,6 +5374,16 @@ msgstr "切換 搜尋/最愛 標籤頁"
 msgid "Switch between layouts"
 msgstr "切換布局"
 
+#, fuzzy
+#| msgid "Pair with a track"
+msgid "Switch to track"
+msgstr "配對曲目"
+
+#, fuzzy
+#| msgid "Show video"
+msgid "Switch to video"
+msgstr "顯示影片"
+
 msgid "Switching library..."
 msgstr "正在切換媒體庫..."
 

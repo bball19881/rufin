@@ -6011,6 +6011,14 @@ msgstr ""
 msgid "Switch between layouts"
 msgstr ""
 
+#, fuzzy
+#| msgid "Artist tracks"
+msgid "Switch to track"
+msgstr "Tracce dell'artista"
+
+msgid "Switch to video"
+msgstr ""
+
 msgid "Switching library..."
 msgstr ""
 

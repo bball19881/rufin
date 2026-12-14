@@ -5614,6 +5614,16 @@ msgstr "Zwischen „Suche“ und „Favoriten“ wechseln"
 msgid "Switch between layouts"
 msgstr "Zwischen Layouts wechseln"
 
+#, fuzzy
+#| msgid "Pair with a track"
+msgid "Switch to track"
+msgstr "Mit einem Titel verknüpfen"
+
+#, fuzzy
+#| msgid "Show video"
+msgid "Switch to video"
+msgstr "Video anzeigen"
+
 msgid "Switching library..."
 msgstr "Bibliothek wird gewechselt …"
 

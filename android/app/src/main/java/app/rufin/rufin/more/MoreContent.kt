@@ -75,7 +75,8 @@ internal enum class MoreDestination(val title: String) {
     Keyboard("Controls"), Advanced("Advanced"),
     DownloadSettings("Downloads");
 
-    // The sidebar opens Settings and the Listening overview; About and Logs are pages of Settings.
+    // The sidebar opens Settings, Logs and the Listening overview; About and Logs are pages of Settings, and Logs
+    // is also a page of its own.
     val parent get() = when (this) {
         Root, Overview -> null
         Versions -> About
@@ -85,8 +86,6 @@ internal enum class MoreDestination(val title: String) {
         else -> Root
     }
     val depth: Int get() = parent?.let { it.depth + 1 } ?: 0
-    /** Which of the sidebar's two this page is under: the Listening overview or Settings. */
-    val section: MoreDestination get() = parent?.section ?: this
     /** The page Settings' root lists that this one is under, or this one. */
     val category: MoreDestination get() = parent?.takeIf { it != Root }?.category ?: this
     /** The icon of a page on Settings' root, on About or at the sidebar's foot. */

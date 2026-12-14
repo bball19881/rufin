@@ -1437,7 +1437,7 @@ button.lyric-row:hover {
    offset at the bottom. */
 #lyrics-top-controls {
   position: absolute;
-  top: 6px;
+  top: 10px;
   right: 8px;
   display: flex;
   gap: 2px;

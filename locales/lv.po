@@ -6542,6 +6542,16 @@ msgstr "Pārslēgt starp meklēšanas un izlases cilnēm"
 msgid "Switch between layouts"
 msgstr "Pārslēgt starp izkārtojumiem"
 
+#, fuzzy
+#| msgid "Favorite tracks"
+msgid "Switch to track"
+msgstr "Iecienītākie celiņi"
+
+#, fuzzy
+#| msgid "Show sidebar"
+msgid "Switch to video"
+msgstr "Rādīt sānu paneli"
+
 msgid "Switching library..."
 msgstr "Pārslēdz bibliotēku…"
 

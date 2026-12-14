@@ -5711,6 +5711,16 @@ msgstr "Arama/Favoriler sekmelerini değiştir"
 msgid "Switch between layouts"
 msgstr "Düzenler arasında geçiş yap"
 
+#, fuzzy
+#| msgid "Finish the last track"
+msgid "Switch to track"
+msgstr "Son parçayı bitir"
+
+#, fuzzy
+#| msgid "Show sidebar"
+msgid "Switch to video"
+msgstr "Kenar çubuğunu göster"
+
 msgid "Switching library..."
 msgstr "Kitaplık değiştiriliyor..."
 

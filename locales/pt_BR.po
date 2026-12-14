@@ -5848,6 +5848,16 @@ msgstr "Alternar guias de Pesquisa/Favoritos"
 msgid "Switch between layouts"
 msgstr "Alternar entre layouts"
 
+#, fuzzy
+#| msgid "Finish the last track"
+msgid "Switch to track"
+msgstr "Terminar a última faixa"
+
+#, fuzzy
+#| msgid "Show sidebar"
+msgid "Switch to video"
+msgstr "Mostrar barra lateral"
+
 msgid "Switching library..."
 msgstr "Alternando biblioteca..."
 

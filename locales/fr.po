@@ -5685,6 +5685,16 @@ msgstr "Basculer entre les onglets Recherche/Favoris"
 msgid "Switch between layouts"
 msgstr "Basculer entre les dispositions"
 
+#, fuzzy
+#| msgid "Pair with a track"
+msgid "Switch to track"
+msgstr "Associer à un morceau"
+
+#, fuzzy
+#| msgid "Show video"
+msgid "Switch to video"
+msgstr "Afficher la vidéo"
+
 msgid "Switching library..."
 msgstr "Changement de bibliothèque…"
 

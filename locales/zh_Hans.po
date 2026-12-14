@@ -5610,6 +5610,16 @@ msgstr "切换 “搜索”/“收藏” 标签页"
 msgid "Switch between layouts"
 msgstr "切换布局"
 
+#, fuzzy
+#| msgid "Finish the last track"
+msgid "Switch to track"
+msgstr "播完当前曲目"
+
+#, fuzzy
+#| msgid "Show video"
+msgid "Switch to video"
+msgstr "显示视频"
+
 msgid "Switching library..."
 msgstr "媒体库切换中…"
 

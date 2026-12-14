@@ -5814,6 +5814,16 @@ msgstr "Переключить вкладки «Поиск» и «Избранн
 msgid "Switch between layouts"
 msgstr "Переключить между макетами"
 
+#, fuzzy
+#| msgid "Finish the last track"
+msgid "Switch to track"
+msgstr "Завершить последний трек"
+
+#, fuzzy
+#| msgid "Show sidebar"
+msgid "Switch to video"
+msgstr "Показать боковую панель"
+
 msgid "Switching library..."
 msgstr "Переключение библиотеки…"
 

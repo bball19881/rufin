@@ -5496,6 +5496,14 @@ msgstr ""
 msgid "Switch between layouts"
 msgstr ""
 
+#, fuzzy
+#| msgid "Artist tracks"
+msgid "Switch to track"
+msgstr "Utwory artysty"
+
+msgid "Switch to video"
+msgstr ""
+
 msgid "Switching library..."
 msgstr ""
 

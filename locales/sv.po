@@ -5589,6 +5589,16 @@ msgstr "Växla mellan flikarna Sök och Favoriter"
 msgid "Switch between layouts"
 msgstr "Växla mellan layouter"
 
+#, fuzzy
+#| msgid "Pair with a track"
+msgid "Switch to track"
+msgstr "Parkoppla med ett spår"
+
+#, fuzzy
+#| msgid "Show video"
+msgid "Switch to video"
+msgstr "Visa video"
+
 msgid "Switching library..."
 msgstr "Byter bibliotek …"
 

@@ -6669,6 +6669,16 @@ msgstr ""
 msgid "Switch between layouts"
 msgstr ""
 
+#, fuzzy
+#| msgid "Favorite tracks"
+msgid "Switch to track"
+msgstr "Oblíbené skladby"
+
+#, fuzzy
+#| msgid "Show sidebar"
+msgid "Switch to video"
+msgstr "Zobrazit postranní panel"
+
 msgid "Switching library..."
 msgstr "Přepínání knihovny..."
 

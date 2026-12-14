@@ -5727,6 +5727,16 @@ msgstr "Vaheta otsingute ja lemmikute vahekaardid"
 msgid "Switch between layouts"
 msgstr "Vaheta visuaali paigutusi"
 
+#, fuzzy
+#| msgid "Finish the last track"
+msgid "Switch to track"
+msgstr "Lõpeta viimane lugu"
+
+#, fuzzy
+#| msgid "Show sidebar"
+msgid "Switch to video"
+msgstr "Näita külgriba"
+
 msgid "Switching library..."
 msgstr "Vahetan meediumikogu…"
 

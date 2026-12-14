@@ -5386,6 +5386,12 @@ msgstr ""
 msgid "Switch between layouts"
 msgstr ""
 
+msgid "Switch to track"
+msgstr ""
+
+msgid "Switch to video"
+msgstr ""
+
 msgid "Switching library..."
 msgstr ""
 

@@ -7145,9 +7145,6 @@ msgstr ""
 msgid "Undo"
 msgstr "Vrátit zpět"
 
-msgid "Unknown artist"
-msgstr ""
-
 msgid "Unknown browser"
 msgstr ""
 

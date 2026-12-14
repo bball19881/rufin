@@ -7009,9 +7009,6 @@ msgstr ""
 msgid "Undo"
 msgstr "Atcelt"
 
-msgid "Unknown artist"
-msgstr "Nepazīstams izpildītājs"
-
 #, fuzzy
 #| msgid "Unknown artist"
 msgid "Unknown browser"
@@ -7928,6 +7925,9 @@ msgstr "Lietotnes {app_name} automātiskās atjaunināšanas opcija ir nederīga
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Laipni lūdzam Rufin instalācijas programmā"
+
+#~ msgid "Unknown artist"
+#~ msgstr "Nepazīstams izpildītājs"
 
 #~ msgid "Close app window"
 #~ msgstr "Aizvērt lietotnes logu"

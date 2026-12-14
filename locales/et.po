@@ -490,6 +490,9 @@ msgstr "API võtmed (Subsonic)"
 msgid "API key"
 msgstr "API võti"
 
+msgid "ASIN"
+msgstr ""
+
 msgid "About Rufin"
 msgstr "Rakenduse teave: Rufin"
 
@@ -602,6 +605,11 @@ msgstr "Lisa reegel"
 msgid "Add server"
 msgstr "Lisa server"
 
+#, fuzzy
+#| msgid "Add server"
+msgid "Add sort"
+msgstr "Lisa server"
+
 msgid "Add them from your launcher's widget list"
 msgstr ""
 
@@ -668,20 +676,80 @@ msgstr "Albumi esitaja"
 msgid "Album artists"
 msgstr "Albumi esitajad"
 
+#, fuzzy
+#| msgid "Album covers"
+msgid "Album comment"
+msgstr "Albumite kaanepildid"
+
 msgid "Album covers"
 msgstr "Albumite kaanepildid"
+
+#, fuzzy
+#| msgid "Date added"
+msgid "Album date added"
+msgstr "Lisamise kuupäev"
+
+#, fuzzy
+#| msgid "Forgotten favorites"
+msgid "Album date favorited"
+msgstr "Unustatud lemmikud"
+
+#, fuzzy
+#| msgid "Date added"
+msgid "Album date modified"
+msgstr "Lisamise kuupäev"
+
+#, fuzzy
+#| msgid "Album artist sort"
+msgid "Album date rated"
+msgstr "Albumi esitajate järjestus"
 
 msgid "Album details"
 msgstr "Albumi üksikasjad"
 
+#, fuzzy
+#| msgid "Album radio"
+msgid "Album duration"
+msgstr "Albumipõhine raadio"
+
 msgid "Album gain"
 msgstr "Albumikohane esitusvaljuse tundlikkus"
+
+#, fuzzy
+#| msgid "Album sort"
+msgid "Album is favorite"
+msgstr "Albumite järjestus"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Album last played"
+msgstr "Viimati esitatud"
 
 msgid "Album peak"
 msgstr "Albumikohane esitusvaljuse tundlikkuse tipp"
 
+#, fuzzy
+#| msgid "Play count"
+msgid "Album play count"
+msgstr "Esituskordi"
+
 msgid "Album radio"
 msgstr "Albumipõhine raadio"
+
+#, fuzzy
+#| msgid "Album gain"
+msgid "Album rating"
+msgstr "Albumikohane esitusvaljuse tundlikkus"
+
+#, fuzzy
+#| msgid "Album title"
+msgid "Album size"
+msgstr "Albumi pealkiri"
+
+#, fuzzy
+#| msgid "Album sort"
+msgid "Album song count"
+msgstr "Albumite järjestus"
 
 msgid "Album sort"
 msgstr "Albumite järjestus"
@@ -692,8 +760,18 @@ msgstr "Albumi pealkiri"
 msgid "Album tracks"
 msgstr "Albumi lood"
 
+#, fuzzy
+#| msgid "Album peak"
+msgid "Album type"
+msgstr "Albumikohane esitusvaljuse tundlikkuse tipp"
+
 msgid "Album unavailable"
 msgstr "Album pole saadaval"
+
+#, fuzzy
+#| msgid "Album covers"
+msgid "Album version"
+msgstr "Albumite kaanepildid"
 
 msgid "Album"
 msgstr "Album"
@@ -818,14 +896,39 @@ msgstr "Nõustu"
 msgid "April {year}"
 msgstr "Aprill {year}"
 
+#, fuzzy
+#| msgid "range"
+msgid "Arranger"
+msgstr "vahemik on"
+
 msgid "Artist albums"
 msgstr "Esitajate albumid"
+
+#, fuzzy
+#| msgid "Forgotten favorites"
+msgid "Artist date favorited"
+msgstr "Unustatud lemmikud"
+
+#, fuzzy
+#| msgid "Artist radio"
+msgid "Artist date rated"
+msgstr "Esitajapõhine raadio"
 
 msgid "Artist details"
 msgstr "Esitaja üksiaksjad"
 
 msgid "Artist images"
 msgstr "Esitaja pildid"
+
+#, fuzzy
+#| msgid "Artist sort"
+msgid "Artist is favorite"
+msgstr "Esitajate järjestus"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Artist last played"
+msgstr "Viimati esitatud"
 
 msgid "Artist name"
 msgstr "Esitaja nimi"
@@ -835,7 +938,17 @@ msgstr ""
 "Esitajate pildid, albumite kaanepildid ja sildid saitiest: MusicBrainz, "
 "Last.fm ja Wikidata"
 
+#, fuzzy
+#| msgid "Play count"
+msgid "Artist play count"
+msgstr "Esituskordi"
+
 msgid "Artist radio"
+msgstr "Esitajapõhine raadio"
+
+#, fuzzy
+#| msgid "Artist radio"
+msgid "Artist rating"
 msgstr "Esitajapõhine raadio"
 
 msgid "Artist sort"
@@ -960,6 +1073,9 @@ msgstr "Automatiseerimine"
 msgid "Avatars"
 msgstr "Tunnuspildid"
 
+msgid "Average rating"
+msgstr ""
+
 msgid "BPM"
 msgstr "BPM (lööki minutis)"
 
@@ -1028,6 +1144,9 @@ msgstr "Ribade arv"
 
 msgid "Bar spacing (px)"
 msgstr "Ruum riba ümber (pikslites)"
+
+msgid "Barcode"
+msgstr ""
 
 msgid "Bass"
 msgstr "Bass"
@@ -1155,6 +1274,11 @@ msgstr "Meediumilevivõrk"
 
 msgid "Casting"
 msgstr "Meediumilevi"
+
+#, fuzzy
+#| msgid "Track number"
+msgid "Catalog number"
+msgstr "Loo number"
 
 #, fuzzy
 #| msgid "Centered bars"
@@ -1413,6 +1537,9 @@ msgstr "Sulge"
 msgid "Club"
 msgstr "Klubimuusika"
 
+msgid "Codec"
+msgstr ""
+
 msgid "Collapse sidebar"
 msgstr "Ahenda külgriba"
 
@@ -1482,6 +1609,11 @@ msgid "Composer"
 msgstr "Helilooja"
 
 msgid "Condition"
+msgstr "Tingimus"
+
+#, fuzzy
+#| msgid "Condition"
+msgid "Conductor"
 msgstr "Tingimus"
 
 msgid "Configure another"
@@ -1777,6 +1909,9 @@ msgstr ""
 msgid "Cut"
 msgstr "Lõika"
 
+msgid "DJ mixer"
+msgstr ""
+
 msgid "DSD over PCM (DoP)"
 msgstr ""
 
@@ -1950,6 +2085,11 @@ msgstr "Diagnostikalogi"
 msgid "Direct"
 msgstr "Otsene"
 
+#, fuzzy
+#| msgid "Direct"
+msgid "Director"
+msgstr "Otsene"
+
 msgid "Disable battery optimization"
 msgstr ""
 
@@ -1965,6 +2105,11 @@ msgstr "Plaadi number"
 #, fuzzy
 #| msgid "Disc number"
 msgid "Disc subtitle"
+msgstr "Plaadi number"
+
+#, fuzzy
+#| msgid "Disc number"
+msgid "Disc total"
 msgstr "Plaadi number"
 
 msgid "Disc {number}"
@@ -2191,6 +2336,16 @@ msgstr "Luba kasutada osalisi reitingutärne"
 msgid "Enable private mode"
 msgstr "Lülita privaatne režiim sisse"
 
+#, fuzzy
+#| msgid "Transcoded"
+msgid "Encoded by"
+msgstr "Kodeeritud"
+
+#, fuzzy
+#| msgid "Open settings"
+msgid "Encoder settings"
+msgstr "Ava seadistused"
+
 msgid "Encoding peak"
 msgstr "Kodeerimise tipp"
 
@@ -2224,6 +2379,9 @@ msgstr "Lõppeb umbes {time}"
 #| msgid "Ends around {time}"
 msgid "Ends at {time}"
 msgstr "Lõppeb umbes {time}"
+
+msgid "Engineer"
+msgstr ""
 
 msgid "Enter a name and URL."
 msgstr "Sisesta nimi ja võrguaadress."
@@ -2298,6 +2456,9 @@ msgstr "Laienda külgriba"
 
 msgid "Expires"
 msgstr "Aegub"
+
+msgid "Explicit status"
+msgstr ""
 
 msgid "Explore"
 msgstr "Uuri ja avasta"
@@ -2427,6 +2588,11 @@ msgstr "Faili asukoht"
 
 msgid "File size"
 msgstr "Faili suurus"
+
+#, fuzzy
+#| msgid "Filter type"
+msgid "File type"
+msgstr "Filtri tüüp"
 
 msgid "Filename"
 msgstr "Failinimi"
@@ -2675,6 +2841,9 @@ msgstr "Avalik ligipääs, sh külalistele"
 msgid "Halo"
 msgstr "Halonähtus"
 
+msgid "Has cover art"
+msgstr ""
+
 msgid "Headphone model"
 msgstr "Kõrvaklappide mudel"
 
@@ -2775,6 +2944,9 @@ msgstr "Kuidas bititäpne taasesitus toimib"
 
 msgid "Hz"
 msgstr "Hz"
+
+msgid "ISRC"
+msgstr ""
 
 msgid "If the page doesn't load, then Libre.fm blocks your IP range/VPN"
 msgstr ""
@@ -2950,6 +3122,9 @@ msgstr "Jäta Rufin peale akna sulgemist tööle"
 msgid "Keeps your devices in sync"
 msgstr ""
 
+msgid "Key"
+msgstr ""
+
 msgid "Keyboard Shortcuts"
 msgstr "Klaviatuuri kiirklahvid"
 
@@ -3077,11 +3252,19 @@ msgstr ""
 msgid "Libraries 1–10"
 msgstr "Meediumikogu objektid"
 
+#, fuzzy
+#| msgid "Library"
+msgid "Library ID"
+msgstr "Meediumikogu"
+
 msgid "Library items"
 msgstr "Meediumikogu objektid"
 
 msgid "Library"
 msgstr "Meediumikogu"
+
+msgid "License"
+msgstr ""
 
 msgid "Light"
 msgstr "Hele kujundus"
@@ -3265,6 +3448,11 @@ msgid "Lower preamp"
 msgstr ""
 
 #, fuzzy
+#| msgid "Lyrics"
+msgid "Lyricist"
+msgstr "Laulusõnad"
+
+#, fuzzy
 #| msgid "Expand lyrics and visualizer"
 msgid "Lyrics and visualizer under the cover"
 msgstr "Laienda laulusõnu ja visualiseerijat"
@@ -3348,6 +3536,9 @@ msgstr "Mai {year}"
 msgid "Measures the playing track and the next few"
 msgstr ""
 
+msgid "Media"
+msgstr ""
+
 msgid "Members can control playback"
 msgstr "Liikmed võivad juhtida esitust"
 
@@ -3411,6 +3602,9 @@ msgstr "Peegeldatud ribad"
 msgid "Mirrored"
 msgstr "Peegeldatud"
 
+msgid "Missing"
+msgstr ""
+
 msgid "Mix"
 msgstr ""
 
@@ -3421,6 +3615,11 @@ msgstr ""
 #| msgid "Finish the last track"
 msgid "Mixed with another track"
 msgstr "Lõpeta viimane lugu"
+
+#, fuzzy
+#| msgid "Mixes"
+msgid "Mixer"
+msgstr "Miksid"
 
 msgid "Mixes"
 msgstr "Miksid"
@@ -3493,6 +3692,21 @@ msgstr "Teisalda asukohta..."
 msgid "Move up"
 msgstr "Liiguta ülespoole"
 
+#, fuzzy
+#| msgid "Preset name"
+msgid "Movement name"
+msgstr "Eelseadistuse nimi"
+
+#, fuzzy
+#| msgid "Move up"
+msgid "Movement total"
+msgstr "Liiguta ülespoole"
+
+#, fuzzy
+#| msgid "Comment"
+msgid "Movement"
+msgstr "Kommentaar"
+
 msgid "Moves playback between them"
 msgstr ""
 
@@ -3521,14 +3735,74 @@ msgstr "Muusikakaustad arvutis, kus Rufin asub"
 msgid "Music on this device"
 msgstr "Muusika selles seadmes"
 
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz DJ mixer ID"
+msgstr "MusicBrainzi esineja tunnus"
+
+#, fuzzy
+#| msgid "MusicBrainz album artist ID"
+msgid "MusicBrainz album ID"
+msgstr "MusicBrainzi albumi esitaja tunnus"
+
 msgid "MusicBrainz album artist ID"
 msgstr "MusicBrainzi albumi esitaja tunnus"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz arranger ID"
+msgstr "MusicBrainzi salvestise tunnus"
 
 msgid "MusicBrainz artist ID"
 msgstr "MusicBrainzi esineja tunnus"
 
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz composer ID"
+msgstr "MusicBrainzi salvestise tunnus"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz conductor ID"
+msgstr "MusicBrainzi salvestise tunnus"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz director ID"
+msgstr "MusicBrainzi salvestise tunnus"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz disc ID"
+msgstr "MusicBrainzi esineja tunnus"
+
+#, fuzzy
+#| msgid "MusicBrainz release ID"
+msgid "MusicBrainz engineer ID"
+msgstr "MusicBrainzi väljaande tunnus"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz lyricist ID"
+msgstr "MusicBrainzi esineja tunnus"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz mixer ID"
+msgstr "MusicBrainzi esineja tunnus"
+
 msgid "MusicBrainz or Last.fm"
 msgstr "MusicBrainz või Last.fm"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz performer ID"
+msgstr "MusicBrainzi salvestise tunnus"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz producer ID"
+msgstr "MusicBrainzi salvestise tunnus"
 
 msgid "MusicBrainz recording ID"
 msgstr "MusicBrainzi salvestise tunnus"
@@ -3541,6 +3815,21 @@ msgstr "MusicBrainzi väljaandegrupi tunnus"
 
 msgid "MusicBrainz release track ID"
 msgstr "MusicBrainzi väljaande loo tunnus"
+
+#, fuzzy
+#| msgid "MusicBrainz release ID"
+msgid "MusicBrainz remixer ID"
+msgstr "MusicBrainzi väljaande tunnus"
+
+#, fuzzy
+#| msgid "MusicBrainz release track ID"
+msgid "MusicBrainz track ID"
+msgstr "MusicBrainzi väljaande loo tunnus"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz work ID"
+msgstr "MusicBrainzi esineja tunnus"
 
 msgid "MusicBrainz"
 msgstr "MusicBrainz"
@@ -4033,8 +4322,18 @@ msgstr "Järjestus"
 msgid "Original audio"
 msgstr "Algne heliriba"
 
+#, fuzzy
+#| msgid "Original release date"
+msgid "Original date"
+msgstr "Algne avaldamise kuupäev"
+
 msgid "Original release date"
 msgstr "Algne avaldamise kuupäev"
+
+#, fuzzy
+#| msgid "Original"
+msgid "Original year"
+msgstr "Algne"
 
 msgid "Original"
 msgstr "Algne"
@@ -4391,6 +4690,9 @@ msgstr "Jaapani keele sõnastiku laadimine ei õnnestunud"
 msgid "Private mode"
 msgstr "Privaatne režiim"
 
+msgid "Producer"
+msgstr ""
+
 msgid "Profile PIN"
 msgstr "Profiili PIN-kood"
 
@@ -4516,6 +4818,11 @@ msgstr "Ühenda uuesti"
 msgid "Record label"
 msgstr "Plaadifirma"
 
+#, fuzzy
+#| msgid "Recording"
+msgid "Recording date"
+msgstr "Salvestis"
+
 msgid "Recording"
 msgstr "Salvestis"
 
@@ -4555,6 +4862,11 @@ msgstr "Edastuse aadress"
 msgid "Relay"
 msgstr "Edastusteenus"
 
+#, fuzzy
+#| msgid "Release type"
+msgid "Release country"
+msgstr "Versiooni tüüp"
+
 msgid "Release date"
 msgstr "Avaldamise kuupäev"
 
@@ -4563,6 +4875,11 @@ msgstr "Väljalaskegrupp"
 
 msgid "Release notifications"
 msgstr "Uute versioonide teave"
+
+#, fuzzy
+#| msgid "Release date"
+msgid "Release status"
+msgstr "Avaldamise kuupäev"
 
 msgid "Release type"
 msgstr "Versiooni tüüp"
@@ -4592,6 +4909,11 @@ msgstr "Laadi uuesti"
 
 msgid "Remix"
 msgstr "Remiks"
+
+#, fuzzy
+#| msgid "Remixes"
+msgid "Remixer"
+msgstr "Remiksid"
 
 msgid "Remixes"
 msgstr "Remiksid"
@@ -4687,6 +5009,11 @@ msgstr "Eemalda otsing"
 msgid "Remove server"
 msgstr "Eemalda server"
 
+#, fuzzy
+#| msgid "Remove rule"
+msgid "Remove sort"
+msgstr "Eemalda reegel"
+
 msgid "Remove unavailable tracks"
 msgstr "Eemalda lood, mis pole saadaval"
 
@@ -4736,7 +5063,27 @@ msgstr "Asenda salvestatud sinumääratud päised"
 msgid "Replaces the visualizer"
 msgstr "Laienda laulusõnu ja visualiseerijat"
 
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain album gain"
+msgstr "Esitusvaljuse tundlikkuse sildid"
+
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain album peak"
+msgstr "Esitusvaljuse tundlikkuse sildid"
+
 msgid "ReplayGain tags"
+msgstr "Esitusvaljuse tundlikkuse sildid"
+
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain track gain"
+msgstr "Esitusvaljuse tundlikkuse sildid"
+
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain track peak"
 msgstr "Esitusvaljuse tundlikkuse sildid"
 
 msgid "ReplayGain"
@@ -5009,6 +5356,9 @@ msgstr "Ajastatud varunduse salasõna"
 
 msgid "Scheduled backup password saved"
 msgstr "Ajastatud varunduse salasõna on salvestatud"
+
+msgid "Script"
+msgstr ""
 
 msgid "Scrobble plays"
 msgstr "Kraasi esitamised"
@@ -5524,6 +5874,11 @@ msgstr "Nutikad esitusloendid"
 msgid "Smart playlist tracks"
 msgstr "Nutika esitusloendi lood"
 
+#, fuzzy
+#| msgid "Smart playlists"
+msgid "Smart playlist"
+msgstr "Nutikad esitusloendid"
+
 msgid "Smart playlists"
 msgstr "Nutikad esitusloendid"
 
@@ -5548,12 +5903,47 @@ msgstr "Loo pealkiri"
 msgid "Song"
 msgstr "Lugu"
 
+#, fuzzy
+#| msgid "Album artist"
+msgid "Sort album artist"
+msgstr "Albumi esitaja"
+
+#, fuzzy
+#| msgid "Album artists"
+msgid "Sort album artists"
+msgstr "Albumi esitajad"
+
+#, fuzzy
+#| msgid "Sort name"
+msgid "Sort album"
+msgstr "Järjesta nime"
+
+#, fuzzy
+#| msgid "Top artists"
+msgid "Sort artist"
+msgstr "Populaarsemad esitajad"
+
 msgid "Sort artists and albums by their sort tags instead of their names"
 msgstr ""
 "Järjesta esitajaid ja albumeid nende järjestussiltide, mitte nimede alusel"
 
+#, fuzzy
+#| msgid "Top artists"
+msgid "Sort artists"
+msgstr "Populaarsemad esitajad"
+
 msgid "Sort by"
 msgstr "Järjestus"
+
+#, fuzzy
+#| msgid "Change sort order"
+msgid "Sort composer"
+msgstr "Muuda järjestust"
+
+#, fuzzy
+#| msgid "Show lyrics"
+msgid "Sort lyricist"
+msgstr "Vaata laulusõnu"
 
 msgid "Sort name"
 msgstr "Järjesta nime"
@@ -5694,6 +6084,11 @@ msgstr "Stuudiod"
 
 msgid "Style"
 msgstr "Stiil"
+
+#, fuzzy
+#| msgid "Subtitles"
+msgid "Subtitle"
+msgstr "Subtiitrid"
 
 msgid "Subtitles and audio"
 msgstr "Subtiitrid ja heli"
@@ -5857,6 +6252,11 @@ msgstr "See jututuba jääb sinu omaks: keegi pole seda üle võtnud"
 msgid "The same Wi-Fi or wired network"
 msgstr ""
 
+#, fuzzy
+#| msgid "Map server tracks to local files"
+msgid "The server reads these rules from a file"
+msgstr "Vastenda serveris olevad lood kohalike failidega"
+
 msgid "The settings in this section go back to their defaults."
 msgstr ""
 
@@ -5877,6 +6277,9 @@ msgstr "TheAudioDB esitaja tunnus"
 
 msgid "Theme"
 msgstr "Kujundus"
+
+msgid "Then by"
+msgstr ""
 
 msgid "There is no playback to continue"
 msgstr ""
@@ -6046,6 +6449,11 @@ msgstr "Raja signaalitipp"
 msgid "Track radio"
 msgstr "Lugudepõhine raadio"
 
+#, fuzzy
+#| msgid "Track details"
+msgid "Track total"
+msgstr "Raja üksikasjad"
+
 msgid "Track unavailable"
 msgstr "Rada pole saadaval"
 
@@ -6165,6 +6573,9 @@ msgstr ""
 
 msgid "Undo"
 msgstr "Võta tegevus tagasi"
+
+msgid "Unit"
+msgstr ""
 
 #, fuzzy
 #| msgid "Unknown artist"
@@ -6462,6 +6873,9 @@ msgstr "Ilma žanrite ja kirjeldusteta"
 msgid "Words"
 msgstr "Sõnu"
 
+msgid "Work"
+msgstr ""
+
 #, fuzzy
 #| msgid "Write Ratings to Files?"
 msgid "Write Stored Values to Files?"
@@ -6612,6 +7026,9 @@ msgstr "ei sisalda"
 msgid "does not equal"
 msgstr "ei võrdu"
 
+msgid "ends with"
+msgstr ""
+
 msgid "equals"
 msgstr "võrdub"
 
@@ -6627,14 +7044,25 @@ msgstr "viimasena"
 msgid "is empty"
 msgstr "on tühi"
 
+msgid "is false"
+msgstr ""
+
 msgid "is not empty"
 msgstr "pole tühi"
 
 msgid "is not"
 msgstr "pole"
 
+msgid "is true"
+msgstr ""
+
 msgid "is"
 msgstr "on"
+
+#, fuzzy
+#| msgid "1 month"
+msgid "months"
+msgstr "1 kuu"
 
 msgid "not in the last"
 msgstr "pole viimasena"
@@ -6648,14 +7076,37 @@ msgstr "neist reeglitest"
 msgid "of these"
 msgstr "neist"
 
+msgid "percent"
+msgstr ""
+
 msgid "range"
 msgstr "vahemik on"
+
+#, fuzzy
+#| msgid "Restart now"
+msgid "starts with"
+msgstr "Taaskäivita kohe"
 
 msgid "to"
 msgstr "kuni"
 
 msgid "today"
 msgstr "täna"
+
+#, fuzzy
+#| msgid "Tracks"
+msgid "tracks"
+msgstr "Lugusid"
+
+#, fuzzy
+#| msgid "1 week"
+msgid "weeks"
+msgstr "1 nädal"
+
+#, fuzzy
+#| msgid "{year}s"
+msgid "years"
+msgstr "{year}-ndad"
 
 msgid "yesterday"
 msgstr "eile"
@@ -7151,9 +7602,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 
 #~ msgid "Enabled"
 #~ msgstr "Kasutusel"
-
-#~ msgid "Preset name"
-#~ msgstr "Eelseadistuse nimi"
 
 #~ msgid "Tone and channels"
 #~ msgstr "Toon ja kanalid"
@@ -7893,9 +8341,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 
 #~ msgid "Manage Server"
 #~ msgstr "Halda serverit"
-
-#~ msgid "Map server tracks to local files"
-#~ msgstr "Vastenda serveris olevad lood kohalike failidega"
 
 #~ msgid "Music Folders"
 #~ msgstr "Muusika kaustad"

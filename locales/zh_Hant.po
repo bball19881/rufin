@@ -436,6 +436,9 @@ msgstr "API 金鑰 (Subsonic)"
 msgid "API key"
 msgstr "API 金鑰"
 
+msgid "ASIN"
+msgstr ""
+
 msgid "About Rufin"
 msgstr "關於 Rufin"
 
@@ -544,6 +547,11 @@ msgstr "新增規則"
 msgid "Add server"
 msgstr "新增伺服器"
 
+#, fuzzy
+#| msgid "Add server"
+msgid "Add sort"
+msgstr "新增伺服器"
+
 msgid "Add them from your launcher's widget list"
 msgstr "從啟動器的 widget 清單中新增"
 
@@ -608,20 +616,80 @@ msgstr "專輯藝人"
 msgid "Album artists"
 msgstr "專輯藝人"
 
+#, fuzzy
+#| msgid "Album covers"
+msgid "Album comment"
+msgstr "專輯封面"
+
 msgid "Album covers"
 msgstr "專輯封面"
+
+#, fuzzy
+#| msgid "Date added"
+msgid "Album date added"
+msgstr "新增日期"
+
+#, fuzzy
+#| msgid "Date favorited"
+msgid "Album date favorited"
+msgstr "最愛日期"
+
+#, fuzzy
+#| msgid "Date modified"
+msgid "Album date modified"
+msgstr "修改日期"
+
+#, fuzzy
+#| msgid "Album artist sort"
+msgid "Album date rated"
+msgstr "專輯藝人 (排序)"
 
 msgid "Album details"
 msgstr "專輯詳情"
 
+#, fuzzy
+#| msgid "Album radio"
+msgid "Album duration"
+msgstr "專輯電台"
+
 msgid "Album gain"
 msgstr "專輯增益"
+
+#, fuzzy
+#| msgid "Album sort"
+msgid "Album is favorite"
+msgstr "專輯 (排序)"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Album last played"
+msgstr "最後播放"
 
 msgid "Album peak"
 msgstr "專輯峰值"
 
+#, fuzzy
+#| msgid "Play count"
+msgid "Album play count"
+msgstr "播放次數"
+
 msgid "Album radio"
 msgstr "專輯電台"
+
+#, fuzzy
+#| msgid "Album gain"
+msgid "Album rating"
+msgstr "專輯增益"
+
+#, fuzzy
+#| msgid "Album title"
+msgid "Album size"
+msgstr "專輯標題"
+
+#, fuzzy
+#| msgid "Album sort"
+msgid "Album song count"
+msgstr "專輯 (排序)"
 
 msgid "Album sort"
 msgstr "專輯 (排序)"
@@ -632,8 +700,18 @@ msgstr "專輯標題"
 msgid "Album tracks"
 msgstr "專輯曲目"
 
+#, fuzzy
+#| msgid "Album peak"
+msgid "Album type"
+msgstr "專輯峰值"
+
 msgid "Album unavailable"
 msgstr "專輯不可用"
+
+#, fuzzy
+#| msgid "Album covers"
+msgid "Album version"
+msgstr "專輯封面"
 
 msgid "Album"
 msgstr "專輯"
@@ -752,8 +830,23 @@ msgstr "授權"
 msgid "April {year}"
 msgstr "{year} 年 4 月"
 
+#, fuzzy
+#| msgid "range"
+msgid "Arranger"
+msgstr "介於"
+
 msgid "Artist albums"
 msgstr "藝人專輯"
+
+#, fuzzy
+#| msgid "Date favorited"
+msgid "Artist date favorited"
+msgstr "最愛日期"
+
+#, fuzzy
+#| msgid "Artist radio"
+msgid "Artist date rated"
+msgstr "藝人電台"
 
 msgid "Artist details"
 msgstr "藝人詳情"
@@ -761,13 +854,33 @@ msgstr "藝人詳情"
 msgid "Artist images"
 msgstr "藝人圖片"
 
+#, fuzzy
+#| msgid "Artist sort"
+msgid "Artist is favorite"
+msgstr "藝人 (排序)"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Artist last played"
+msgstr "最後播放"
+
 msgid "Artist name"
 msgstr "藝人名稱"
 
 msgid "Artist pictures, covers and tags from MusicBrainz, Last.fm and Wikidata"
 msgstr "藝人圖片、封面、標籤來自 MusicBrainz、Last.fm 和維基數據"
 
+#, fuzzy
+#| msgid "Play count"
+msgid "Artist play count"
+msgstr "播放次數"
+
 msgid "Artist radio"
+msgstr "藝人電台"
+
+#, fuzzy
+#| msgid "Artist radio"
+msgid "Artist rating"
 msgstr "藝人電台"
 
 msgid "Artist sort"
@@ -887,6 +1000,11 @@ msgstr "自動化"
 msgid "Avatars"
 msgstr ""
 
+#, fuzzy
+#| msgid "above {rating}"
+msgid "Average rating"
+msgstr "高於 {rating}"
+
 msgid "BPM"
 msgstr "BPM"
 
@@ -949,6 +1067,9 @@ msgstr "柱數"
 
 msgid "Bar spacing (px)"
 msgstr "柱形間距 (px)"
+
+msgid "Barcode"
+msgstr ""
 
 msgid "Bass"
 msgstr "低音"
@@ -1072,6 +1193,11 @@ msgstr "投放網路"
 
 msgid "Casting"
 msgstr "投放"
+
+#, fuzzy
+#| msgid "Chapter {number}"
+msgid "Catalog number"
+msgstr "章節 {number}"
 
 msgid "Center"
 msgstr "中間"
@@ -1303,6 +1429,9 @@ msgstr "關閉"
 msgid "Club"
 msgstr "夜店"
 
+msgid "Codec"
+msgstr ""
+
 msgid "Collapse sidebar"
 msgstr "收折側邊欄"
 
@@ -1370,6 +1499,11 @@ msgid "Composer"
 msgstr "作曲家"
 
 msgid "Condition"
+msgstr "狀態"
+
+#, fuzzy
+#| msgid "Condition"
+msgid "Conductor"
 msgstr "狀態"
 
 msgid "Configure another"
@@ -1649,6 +1783,9 @@ msgstr ""
 msgid "Cut"
 msgstr "剪下"
 
+msgid "DJ mixer"
+msgstr ""
+
 msgid "DSD over PCM (DoP)"
 msgstr ""
 
@@ -1801,6 +1938,11 @@ msgstr "診斷記錄"
 msgid "Direct"
 msgstr "直連"
 
+#, fuzzy
+#| msgid "Direct"
+msgid "Director"
+msgstr "直連"
+
 msgid "Disable battery optimization"
 msgstr "禁用電池最佳化"
 
@@ -1814,6 +1956,11 @@ msgid "Disc number"
 msgstr "光碟編號"
 
 msgid "Disc subtitle"
+msgstr "光碟副標題"
+
+#, fuzzy
+#| msgid "Disc subtitle"
+msgid "Disc total"
 msgstr "光碟副標題"
 
 msgid "Disc {number}"
@@ -2039,6 +2186,16 @@ msgstr "啟用半星評分"
 msgid "Enable private mode"
 msgstr "啟用無痕模式"
 
+#, fuzzy
+#| msgid "Transcoded"
+msgid "Encoded by"
+msgstr "轉碼"
+
+#, fuzzy
+#| msgid "Open settings"
+msgid "Encoder settings"
+msgstr "打開設定"
+
 msgid "Encoding peak"
 msgstr "編碼峰值"
 
@@ -2068,6 +2225,9 @@ msgstr "約在 {time} 結束"
 
 msgid "Ends at {time}"
 msgstr "在 {time} 結束"
+
+msgid "Engineer"
+msgstr ""
 
 msgid "Enter a name and URL."
 msgstr "請輸入名稱和網址。"
@@ -2140,6 +2300,9 @@ msgstr "展開側邊欄"
 
 msgid "Expires"
 msgstr "逾期時間"
+
+msgid "Explicit status"
+msgstr ""
 
 msgid "Explore"
 msgstr "探索"
@@ -2269,6 +2432,11 @@ msgstr "檔案路徑"
 
 msgid "File size"
 msgstr "檔案大小"
+
+#, fuzzy
+#| msgid "Filter type"
+msgid "File type"
+msgstr "濾波器類型"
 
 msgid "Filename"
 msgstr "檔案名稱"
@@ -2503,6 +2671,9 @@ msgstr "訪客/公共存取"
 msgid "Halo"
 msgstr "光環"
 
+msgid "Has cover art"
+msgstr ""
+
 msgid "Headphone model"
 msgstr "耳機型號"
 
@@ -2597,6 +2768,9 @@ msgstr "Bit-perfect 播放的運作原理"
 
 msgid "Hz"
 msgstr "Hz"
+
+msgid "ISRC"
+msgstr ""
 
 msgid "If the page doesn't load, then Libre.fm blocks your IP range/VPN"
 msgstr "如果頁面沒有載入，表示 Libre.fm 阻擋了您的 IP 區段或 VPN"
@@ -2760,6 +2934,9 @@ msgstr "允許背景執行"
 msgid "Keeps your devices in sync"
 msgstr "在裝置間同步資料"
 
+msgid "Key"
+msgstr ""
+
 msgid "Keyboard Shortcuts"
 msgstr "快捷鍵"
 
@@ -2875,11 +3052,19 @@ msgstr "允許其他應用程式控制 Rufin"
 msgid "Libraries 1–10"
 msgstr "媒體庫 1–10"
 
+#, fuzzy
+#| msgid "Library"
+msgid "Library ID"
+msgstr "媒體庫"
+
 msgid "Library items"
 msgstr "媒體庫項目"
 
 msgid "Library"
 msgstr "媒體庫"
+
+msgid "License"
+msgstr ""
 
 msgid "Light"
 msgstr "淺色"
@@ -3047,6 +3232,11 @@ msgstr ""
 msgid "Lower preamp"
 msgstr ""
 
+#, fuzzy
+#| msgid "Lyrics"
+msgid "Lyricist"
+msgstr "歌詞"
+
 msgid "Lyrics and visualizer under the cover"
 msgstr "歌詞和頻譜顯示在封面下方"
 
@@ -3125,6 +3315,9 @@ msgstr "{year} 年 5 月"
 msgid "Measures the playing track and the next few"
 msgstr "分析當前曲目及接下來的幾首"
 
+msgid "Media"
+msgstr ""
+
 msgid "Members can control playback"
 msgstr "成員可控制播放"
 
@@ -3185,6 +3378,9 @@ msgstr "鏡像柱型"
 msgid "Mirrored"
 msgstr "鏡像"
 
+msgid "Missing"
+msgstr ""
+
 msgid "Mix"
 msgstr "混合播放"
 
@@ -3193,6 +3389,11 @@ msgstr ""
 
 msgid "Mixed with another track"
 msgstr "與另一首曲目混合"
+
+#, fuzzy
+#| msgid "Mixes"
+msgid "Mixer"
+msgstr "動態合輯"
 
 msgid "Mixes"
 msgstr "動態合輯"
@@ -3261,6 +3462,21 @@ msgstr "移至…"
 msgid "Move up"
 msgstr "上移"
 
+#, fuzzy
+#| msgid "Preset"
+msgid "Movement name"
+msgstr "預設集"
+
+#, fuzzy
+#| msgid "Move to top"
+msgid "Movement total"
+msgstr "移至頂端"
+
+#, fuzzy
+#| msgid "Comment"
+msgid "Movement"
+msgstr "註釋"
+
 msgid "Moves playback between them"
 msgstr "在裝置間切換播放"
 
@@ -3285,14 +3501,74 @@ msgstr ""
 msgid "Music on this device"
 msgstr "此裝置上的音樂"
 
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz DJ mixer ID"
+msgstr "MusicBrainz 藝人 ID"
+
+#, fuzzy
+#| msgid "MusicBrainz album artist ID"
+msgid "MusicBrainz album ID"
+msgstr "MusicBrainz 專輯藝人 ID"
+
 msgid "MusicBrainz album artist ID"
 msgstr "MusicBrainz 專輯藝人 ID"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz arranger ID"
+msgstr "MusicBrainz 曲目 ID"
 
 msgid "MusicBrainz artist ID"
 msgstr "MusicBrainz 藝人 ID"
 
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz composer ID"
+msgstr "MusicBrainz 曲目 ID"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz conductor ID"
+msgstr "MusicBrainz 曲目 ID"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz director ID"
+msgstr "MusicBrainz 曲目 ID"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz disc ID"
+msgstr "MusicBrainz 藝人 ID"
+
+#, fuzzy
+#| msgid "MusicBrainz release ID"
+msgid "MusicBrainz engineer ID"
+msgstr "MusicBrainz 專輯版本 ID"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz lyricist ID"
+msgstr "MusicBrainz 藝人 ID"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz mixer ID"
+msgstr "MusicBrainz 藝人 ID"
+
 msgid "MusicBrainz or Last.fm"
 msgstr "MusicBrainz 或 Last.fm"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz performer ID"
+msgstr "MusicBrainz 曲目 ID"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz producer ID"
+msgstr "MusicBrainz 曲目 ID"
 
 msgid "MusicBrainz recording ID"
 msgstr "MusicBrainz 曲目 ID"
@@ -3305,6 +3581,21 @@ msgstr "MusicBrainz 專輯 ID"
 
 msgid "MusicBrainz release track ID"
 msgstr "MusicBrainz 專輯版本曲目 ID"
+
+#, fuzzy
+#| msgid "MusicBrainz release ID"
+msgid "MusicBrainz remixer ID"
+msgstr "MusicBrainz 專輯版本 ID"
+
+#, fuzzy
+#| msgid "MusicBrainz release track ID"
+msgid "MusicBrainz track ID"
+msgstr "MusicBrainz 專輯版本曲目 ID"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz work ID"
+msgstr "MusicBrainz 藝人 ID"
 
 msgid "MusicBrainz"
 msgstr "MusicBrainz"
@@ -3779,8 +4070,18 @@ msgstr "順序"
 msgid "Original audio"
 msgstr "原始音訊"
 
+#, fuzzy
+#| msgid "Original release date"
+msgid "Original date"
+msgstr "首次發行日期"
+
 msgid "Original release date"
 msgstr "首次發行日期"
+
+#, fuzzy
+#| msgid "Original"
+msgid "Original year"
+msgstr "原始"
 
 msgid "Original"
 msgstr "原始"
@@ -4117,6 +4418,9 @@ msgstr ""
 msgid "Private mode"
 msgstr "無痕模式"
 
+msgid "Producer"
+msgstr ""
+
 msgid "Profile PIN"
 msgstr "設定檔 PIN 碼"
 
@@ -4236,6 +4540,11 @@ msgstr "重新連接"
 msgid "Record label"
 msgstr "錄製標籤"
 
+#, fuzzy
+#| msgid "Recording"
+msgid "Recording date"
+msgstr "曲目"
+
 msgid "Recording"
 msgstr "曲目"
 
@@ -4275,6 +4584,11 @@ msgstr "中繼位址"
 msgid "Relay"
 msgstr "中繼"
 
+#, fuzzy
+#| msgid "Release type"
+msgid "Release country"
+msgstr "發行類型"
+
 msgid "Release date"
 msgstr "發行日期"
 
@@ -4283,6 +4597,11 @@ msgstr "專輯"
 
 msgid "Release notifications"
 msgstr ""
+
+#, fuzzy
+#| msgid "Release date"
+msgid "Release status"
+msgstr "發行日期"
 
 msgid "Release type"
 msgstr "發行類型"
@@ -4309,6 +4628,11 @@ msgid "Reload"
 msgstr "重新載入"
 
 msgid "Remix"
+msgstr "混音"
+
+#, fuzzy
+#| msgid "Remixes"
+msgid "Remixer"
 msgstr "混音"
 
 msgid "Remixes"
@@ -4401,6 +4725,11 @@ msgstr "移除搜尋"
 msgid "Remove server"
 msgstr "移除伺服器"
 
+#, fuzzy
+#| msgid "Remove Shortcut"
+msgid "Remove sort"
+msgstr "移除快捷鍵"
+
 msgid "Remove unavailable tracks"
 msgstr "移除不可用曲目"
 
@@ -4446,7 +4775,27 @@ msgstr "替換已儲存的自訂標頭"
 msgid "Replaces the visualizer"
 msgstr "取代頻譜"
 
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain album gain"
+msgstr "回放增益標籤"
+
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain album peak"
+msgstr "回放增益標籤"
+
 msgid "ReplayGain tags"
+msgstr "回放增益標籤"
+
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain track gain"
+msgstr "回放增益標籤"
+
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain track peak"
 msgstr "回放增益標籤"
 
 msgid "ReplayGain"
@@ -4702,6 +5051,9 @@ msgstr "自動備份密碼"
 
 msgid "Scheduled backup password saved"
 msgstr "自動備份密碼已儲存"
+
+msgid "Script"
+msgstr ""
 
 msgid "Scrobble plays"
 msgstr "記錄播放"
@@ -5182,6 +5534,11 @@ msgstr "智慧播放清單"
 msgid "Smart playlist tracks"
 msgstr "智慧播放清單曲目"
 
+#, fuzzy
+#| msgid "Smart playlists"
+msgid "Smart playlist"
+msgstr "智慧播放清單"
+
 msgid "Smart playlists"
 msgstr "智慧播放清單"
 
@@ -5206,11 +5563,46 @@ msgstr "曲名"
 msgid "Song"
 msgstr "歌曲"
 
+#, fuzzy
+#| msgid "Album artist"
+msgid "Sort album artist"
+msgstr "專輯藝人"
+
+#, fuzzy
+#| msgid "Album artists"
+msgid "Sort album artists"
+msgstr "專輯藝人"
+
+#, fuzzy
+#| msgid "Sort name"
+msgid "Sort album"
+msgstr "名稱 (排序)"
+
+#, fuzzy
+#| msgid "Top artist"
+msgid "Sort artist"
+msgstr "最愛藝人"
+
 msgid "Sort artists and albums by their sort tags instead of their names"
 msgstr "對藝人和專輯按排序標籤排序，非按名稱"
 
+#, fuzzy
+#| msgid "Top artists"
+msgid "Sort artists"
+msgstr "最愛藝人"
+
 msgid "Sort by"
 msgstr "排序依據"
+
+#, fuzzy
+#| msgid "Sort order"
+msgid "Sort composer"
+msgstr "排序"
+
+#, fuzzy
+#| msgid "Show lyrics"
+msgid "Sort lyricist"
+msgstr "顯示歌詞"
 
 msgid "Sort name"
 msgstr "名稱 (排序)"
@@ -5343,6 +5735,11 @@ msgstr "錄音室"
 
 msgid "Style"
 msgstr "樣式"
+
+#, fuzzy
+#| msgid "Subtitles"
+msgid "Subtitle"
+msgstr "字幕"
 
 msgid "Subtitles and audio"
 msgstr "字幕和音訊"
@@ -5498,6 +5895,9 @@ msgstr "房間還是你的：沒人佔用它"
 msgid "The same Wi-Fi or wired network"
 msgstr ""
 
+msgid "The server reads these rules from a file"
+msgstr ""
+
 msgid "The settings in this section go back to their defaults."
 msgstr "這些設定將恢復預設值。"
 
@@ -5518,6 +5918,9 @@ msgstr "TheAudioDB 藝人 ID"
 
 msgid "Theme"
 msgstr "主題"
+
+msgid "Then by"
+msgstr ""
 
 msgid "There is no playback to continue"
 msgstr ""
@@ -5669,6 +6072,11 @@ msgstr "曲目峰值"
 msgid "Track radio"
 msgstr "曲目電台"
 
+#, fuzzy
+#| msgid "Track details"
+msgid "Track total"
+msgstr "曲目詳情"
+
 msgid "Track unavailable"
 msgstr "曲目不可用"
 
@@ -5776,6 +6184,9 @@ msgstr "封面下方"
 
 msgid "Undo"
 msgstr "撤銷"
+
+msgid "Unit"
+msgstr ""
 
 msgid "Unknown browser"
 msgstr "未知瀏覽器"
@@ -6049,6 +6460,9 @@ msgstr "沒有曲風和描述"
 msgid "Words"
 msgstr ""
 
+msgid "Work"
+msgstr ""
+
 msgid "Write Stored Values to Files?"
 msgstr "將儲存的值寫入檔案？"
 
@@ -6182,6 +6596,9 @@ msgstr "不包含"
 msgid "does not equal"
 msgstr "不等於"
 
+msgid "ends with"
+msgstr ""
+
 msgid "equals"
 msgstr "等於"
 
@@ -6197,14 +6614,25 @@ msgstr "最近"
 msgid "is empty"
 msgstr "為空"
 
+msgid "is false"
+msgstr ""
+
 msgid "is not empty"
 msgstr "不為空"
 
 msgid "is not"
 msgstr "不是"
 
+msgid "is true"
+msgstr ""
+
 msgid "is"
 msgstr "是"
+
+#, fuzzy
+#| msgid "1 month"
+msgid "months"
+msgstr "1 個月"
 
 msgid "not in the last"
 msgstr "非最近"
@@ -6218,14 +6646,37 @@ msgstr "以下規則"
 msgid "of these"
 msgstr "以下規則中"
 
+msgid "percent"
+msgstr ""
+
 msgid "range"
 msgstr "介於"
+
+#, fuzzy
+#| msgid "Restart now"
+msgid "starts with"
+msgstr "立即重啟"
 
 msgid "to"
 msgstr "至"
 
 msgid "today"
 msgstr "今天"
+
+#, fuzzy
+#| msgid "Tracks"
+msgid "tracks"
+msgstr "曲目"
+
+#, fuzzy
+#| msgid "1 week"
+msgid "weeks"
+msgstr "1 週"
+
+#, fuzzy
+#| msgid "{year}s"
+msgid "years"
+msgstr "{year} 年"
 
 msgid "yesterday"
 msgstr "昨天"
@@ -6648,11 +7099,6 @@ msgstr "歡迎使用 Rufin 安裝程式"
 #~| msgid "Auto DJ"
 #~ msgid "Auto"
 #~ msgstr "自動 DJ"
-
-#, fuzzy
-#~| msgid "Preset"
-#~ msgid "Preset name"
-#~ msgstr "預設集"
 
 #, fuzzy
 #~| msgid "Saved"

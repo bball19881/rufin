@@ -781,7 +781,54 @@ fn build_preferences_dialog(
         }
     });
     actions.add_action(&show);
+    // "Search this page": what the search button does.
+    let search_action = gtk::gio::SimpleAction::new("search", None);
+    let search_toggle = search_button.downgrade();
+    let search_field = search_entry.downgrade();
+    let search_split = split_view.downgrade();
+    search_action.connect_activate(move |_, _| {
+        let (Some(button), Some(entry), Some(split)) = (
+            search_toggle.upgrade(),
+            search_field.upgrade(),
+            search_split.upgrade(),
+        ) else {
+            return;
+        };
+        if !button.is_sensitive() {
+            return;
+        }
+        split.set_show_content(true);
+        if button.is_active() {
+            entry.grab_focus();
+        } else {
+            button.set_active(true);
+        }
+    });
+    actions.add_action(&search_action);
     dialog.insert_action_group("preferences", Some(&actions));
+    // The dialog is a window of its own, out of reach of the main window's keys. Bubbling, so a
+    // Controls row listening for a key gets it first.
+    let keys = gtk::EventControllerKey::new();
+    let key_shell = Rc::downgrade(shell);
+    keys.connect_key_pressed(move |keys, key, _, state| {
+        let Some(shell) = key_shell.upgrade() else {
+            return gtk::glib::Propagation::Proceed;
+        };
+        if !matches!(
+            crate::shell::shell::shortcuts::pressed_action(&shell, key, state),
+            Some((
+                rufin_core::settings::shortcuts::ShortcutAction::FocusSearch,
+                _
+            ))
+        ) || keys
+            .widget()
+            .is_none_or(|dialog| dialog.activate_action("preferences.search", None).is_err())
+        {
+            return gtk::glib::Propagation::Proceed;
+        }
+        gtk::glib::Propagation::Stop
+    });
+    dialog.add_controller(keys);
 
     let search_items = Rc::new(RefCell::new(Vec::<PreferencesSearchItem>::new()));
     let rendered_search_rows = Rc::new(RefCell::new(Vec::<gtk::Widget>::new()));

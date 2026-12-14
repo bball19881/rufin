@@ -61,7 +61,7 @@ fn notification_icon_path(path: &Path) -> Option<Vec<u8>> {
 
 #[cfg(not(target_os = "windows"))]
 fn notification_icon_bytes(bytes: &[u8]) -> Option<Vec<u8>> {
-    artwork::square_thumbnail_png(bytes, NOTIFICATION_ARTWORK_SIZE).ok()
+    artwork::square_thumbnail(bytes, NOTIFICATION_ARTWORK_SIZE).ok()
 }
 
 #[cfg(all(unix, not(any(target_os = "android", target_vendor = "apple"))))]

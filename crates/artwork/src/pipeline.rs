@@ -739,7 +739,7 @@ fn compose_playlist(
         mark_missing(shared, work, candidate).map_err(|error| error.to_string())?;
         return Ok(Resolution::Missing);
     }
-    let bytes = crate::collage_png(&images, 1024).map_err(|error| error.to_string())?;
+    let bytes = crate::collage(&images, 1024).map_err(|error| error.to_string())?;
     store_image(shared, work, candidate, bytes, None).map_err(|error| error.to_string())
 }
 
@@ -921,12 +921,12 @@ fn cached_preview(
         None => {
             let source = supplied?;
             let image = RgbaImage::from_preview(source).ok()?;
-            let png = image.encode_png().ok()?;
+            let bytes = image.encode().ok()?;
             (
                 source.to_owned(),
                 Arc::new(crate::ArtworkPreview {
                     image,
-                    png: Arc::new(png),
+                    bytes: Arc::new(bytes),
                 }),
             )
         }

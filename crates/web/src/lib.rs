@@ -79,11 +79,12 @@ fn artwork_previews<'a>(
                     rufin_core::artwork::ArtworkBinding::opaque(binding),
                     allow_external,
                 )
-                .map(|preview| {
-                    format!(
-                        "data:image/png;base64,{}",
-                        base64::engine::general_purpose::STANDARD.encode(preview.png.as_slice())
-                    )
+                .and_then(|preview| {
+                    Some(format!(
+                        "data:{};base64,{}",
+                        rufin_core::artwork::image_mime(&preview.bytes)?,
+                        base64::engine::general_purpose::STANDARD.encode(preview.bytes.as_slice())
+                    ))
                 })
         })
         .collect()

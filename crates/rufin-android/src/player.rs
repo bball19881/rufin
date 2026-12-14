@@ -606,6 +606,32 @@ impl AndroidPlayer {
             .map_err(error)?
     }
 
+    /// The cover as an image file, for readers in other processes (the media session, Android Auto).
+    pub async fn artwork_file(
+        &self,
+        identity: Vec<u8>,
+        size: u32,
+    ) -> Result<Option<Vec<u8>>, AndroidError> {
+        let request = self.artwork_request(&identity, size);
+        let artwork = self.products.artwork.clone();
+        self.products
+            .runtime
+            .spawn(async move {
+                let image = match artwork.load(request).finish().await {
+                    rufin_core::artwork::ArtworkOutcome::Ready(image) => image,
+                    rufin_core::artwork::ArtworkOutcome::Missing => {
+                        return Ok(None);
+                    }
+                    rufin_core::artwork::ArtworkOutcome::Failed(message) => {
+                        return Err(error(message));
+                    }
+                };
+                image.pixels().encode().map(Some).map_err(error)
+            })
+            .await
+            .map_err(error)?
+    }
+
     /// The cover's frames when it is an animated image, read from the original.
     pub async fn artwork_animation(
         &self,

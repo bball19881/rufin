@@ -25,6 +25,7 @@ import app.rufin.rufin.settings.SettingsIcon
 import app.rufin.rufin.settings.SettingsLeads
 import app.rufin.rufin.settings.SettingsPage
 import app.rufin.rufin.settings.SettingsRow
+import app.rufin.rufin.ui.LocalPlayerBottomPadding
 
 /** About Rufin: the app and its version, its version history, the project's links, and who made it and
  *  under which licence. A wide page puts the app beside the lists. */
@@ -76,7 +77,7 @@ internal fun AboutPage(version: String, navigate: (MoreDestination) -> Unit) {
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth >= 560.dp) Row(Modifier.fillMaxSize()) {
-            app(Modifier.width(264.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp))
+            app(Modifier.width(264.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + LocalPlayerBottomPadding.current))
             SettingsPage(Modifier.weight(1f), content = rows)
         } else SettingsPage {
             app(Modifier.fillMaxWidth())

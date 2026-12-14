@@ -64,6 +64,10 @@ internal fun DownloadSettingsPage(model: RufinConnection, preferences: Preferenc
                 SettingsSwitch(translate("Show downloaded badge"), settings.showDownloadedBadges) {
                     preferences.changePreference { setShowDownloadedBadges(it) }
                 }
+                SettingsSwitch(translate("Copy lyrics to download folders"), settings.copyLyricsToDownloads,
+                    translate("Rufin stores lyrics in its data folder. This will duplicate the lyrics.")) {
+                    preferences.changePreference { setCopyLyricsToDownloads(it) }
+                }
                 SettingsSwitch(translate("Download on Mobile Data"), settings.downloadOnMobileData,
                     translate("Otherwise automatic downloads wait for Wi-Fi")) {
                     preferences.changePreference { setDownloadOnMobileData(it) }

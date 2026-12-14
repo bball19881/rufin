@@ -147,6 +147,7 @@ const SETTINGS: &[&str] = &[
     "/show_downloaded_badges",
     "/download_artwork_automatically",
     "/download_lyrics_automatically",
+    "/copy_lyrics_to_downloads",
     "/private_mode",
     "/cast_proxy_enabled",
     "/type_to_search_enabled",

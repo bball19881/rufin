@@ -109,9 +109,10 @@ pub enum Scope {
     Downloads {
         tracks: Vec<DownloadChange>,
     },
-    /// The lyrics a person picked for this track changed.
+    /// The lyrics stored for this track changed; `picked` when lyrics a person picked did.
     Lyrics {
         uri: String,
+        picked: bool,
     },
     Home {
         source: SourceKey,

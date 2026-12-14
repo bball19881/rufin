@@ -10,6 +10,7 @@ pub(super) fn routes() -> Router<ProductHandles> {
         )
         .route("/api/downloads", post(download).delete(download))
         .route("/api/downloads/quality", post(download_quality))
+        .route("/api/downloads/folder", post(download_folder))
         .route("/api/stream/quality", post(stream_quality))
         .route("/api/sources/progress", get(progress))
         .route("/api/sources/events", get(events))
@@ -138,6 +139,39 @@ async fn download_quality(
     Ok(json_response(
         StatusCode::ACCEPTED,
         json!({"accepted":true,"quality":quality,"download_quality":quality_view(quality)}),
+    ))
+}
+
+/// Where a source's downloads go, as Preferences' Download Folder sets it.
+async fn download_folder(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        source: sources::SourceId,
+        directory: Option<rufin_core::downloads::DownloadDirectory>,
+    }
+    let input: Input = body(request).await?;
+    if input
+        .directory
+        .as_ref()
+        .and_then(rufin_core::downloads::DownloadDirectory::native)
+        .is_some_and(|path| !path.is_absolute())
+    {
+        return Err(bad_request("The download folder must be an absolute path"));
+    }
+    let directory = input.directory.clone();
+    products
+        .settings
+        .update_preferences(|ui| {
+            ui.set_download_location(input.source.clone(), input.directory);
+            Ok(())
+        })
+        .map_err(bad_request)?;
+    Ok(json_response(
+        StatusCode::OK,
+        json!({"directory": directory}),
     ))
 }
 

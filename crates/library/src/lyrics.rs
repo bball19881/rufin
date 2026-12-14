@@ -145,13 +145,11 @@ async fn put_lyrics_on(
         if let Some(key) = key {
             unindex_lyrics(connection, &[key]).await?;
             index_lyrics(connection, key, &row.lyrics).await?;
-            // A row written without the mark never replaced a picked one, and no client shows
-            // the cache as it changes.
-            if row.picked {
-                write.changed(crate::Scope::Lyrics {
-                    uri: row.media_uri.clone(),
-                });
-            }
+            // A row written without the mark never replaced a picked one.
+            write.changed(crate::Scope::Lyrics {
+                uri: row.media_uri.clone(),
+                picked: row.picked,
+            });
         }
     }
     Ok(())
@@ -176,15 +174,15 @@ async fn remove_lyrics_on(
         &removed.iter().map(|(key, ..)| *key).collect::<Vec<_>>(),
     )
     .await?;
-    let mut uris = removed
-        .iter()
-        .filter(|(.., picked)| *picked)
-        .map(|(_, uri, _)| uri)
-        .collect::<Vec<_>>();
-    uris.sort_unstable();
-    uris.dedup();
-    for uri in uris {
-        write.changed(crate::Scope::Lyrics { uri: uri.clone() });
+    let mut uris = std::collections::BTreeMap::<&String, bool>::new();
+    for (_, uri, picked) in &removed {
+        *uris.entry(uri).or_default() |= picked;
+    }
+    for (uri, picked) in uris {
+        write.changed(crate::Scope::Lyrics {
+            uri: uri.clone(),
+            picked,
+        });
     }
     Ok(removed.len() as u64)
 }
@@ -249,8 +247,11 @@ pub(crate) async fn move_lyrics_on(
     for (key, payload, _) in &copied {
         index_lyrics(connection, *key, payload).await?;
     }
-    if copied.iter().any(|(.., picked)| *picked) {
-        write.changed(crate::Scope::Lyrics { uri: to.to_owned() });
+    if !copied.is_empty() {
+        write.changed(crate::Scope::Lyrics {
+            uri: to.to_owned(),
+            picked: copied.iter().any(|(.., picked)| *picked),
+        });
     }
     remove_lyrics_on(write, "media_uri=?1", &[from]).await?;
     Ok(())
@@ -348,6 +349,25 @@ impl Catalog {
         .await?;
         write.commit().await?;
         Ok(())
+    }
+
+    /// A track's stored lyrics, those it shows first: picked ones, then the authority
+    /// preferred, then its original lines, then the newest.
+    pub async fn preferred_lyrics(
+        &self,
+        media_uri: &str,
+        prefer_source: bool,
+    ) -> LibraryResult<Vec<LyricsCacheRow>> {
+        let mut reader = self.acquire_reader().await?;
+        Ok(sqlx::query_as(
+            "SELECT media_uri,authority,role,language,script,lyrics,updated_at,picked FROM lyrics_cache
+             WHERE media_uri=?1 AND lyrics<>''
+             ORDER BY picked DESC,(authority='source')=?2 DESC,role='original' DESC,updated_at DESC",
+        )
+        .bind(media_uri)
+        .bind(prefer_source)
+        .fetch_all(&mut *reader)
+        .await?)
     }
 
     /// The lyrics people picked, all of them or those of `uris`, in URI order.

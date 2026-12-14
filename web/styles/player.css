@@ -189,7 +189,7 @@
   min-height: 0;
   flex: 1;
   scrollbar-width: thin;
-  scrollbar-color: #666 transparent;
+  scrollbar-color: color-mix(in srgb, var(--text) 35%, transparent) transparent;
 }
 #queue-history-list {
   flex: 1;
@@ -197,7 +197,7 @@
   overflow: auto;
   padding: 4px 9px 8px;
   scrollbar-width: thin;
-  scrollbar-color: #666 transparent;
+  scrollbar-color: color-mix(in srgb, var(--text) 35%, transparent) transparent;
 }
 /* Select mode's round mark, in front of the row's number. */
 .queue-mark {
@@ -264,7 +264,7 @@
   height: 34px;
 }
 #queue-remove {
-  color: var(--destructive, #e01b24);
+  color: var(--destructive-color);
 }
 
 .queue-total {
@@ -339,11 +339,11 @@
 }
 
 .queue-row:hover {
-  background: #ffffff06;
+  background: color-mix(in srgb, currentColor 2%, transparent);
 }
 
 .queue-row.current {
-  background: #3584e419;
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
 }
 
 .queue-row.current .queue-track {
@@ -561,7 +561,7 @@ button.history-row:active {
   flex: 1;
   min-height: 0;
   scrollbar-width: thin;
-  scrollbar-color: #666 transparent;
+  scrollbar-color: color-mix(in srgb, var(--text) 35%, transparent) transparent;
 }
 
 /* The lines as the lyrics settings say: the current one whole, the others fainter and smaller
@@ -682,10 +682,6 @@ button.lyric-row:hover {
   width: min(340px, calc(100% - 16px));
   background: var(--pane);
   box-shadow: 0 8px 40px #0005;
-}
-
-:root[data-theme="light"] .queue-row:hover {
-  background: #00000005;
 }
 
 .queue-row.selected {
@@ -1640,7 +1636,7 @@ button.lyric-row:hover {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--red, #e01b24);
+  background: var(--error-color);
 }
 .seek-row .live-mark {
   font-size: 12px;
@@ -1825,7 +1821,7 @@ button.lyric-row:hover {
   background: transparent;
 }
 #sleep-timer .pill.destructive {
-  color: var(--red, #e01b24);
+  color: var(--destructive-color);
 }
 .sleep-timer-custom {
   display: flex;

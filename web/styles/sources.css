@@ -128,7 +128,7 @@
 #welcome-library > .icon {
   width: 16px;
   height: 16px;
-  color: var(--green, #2ec27e);
+  color: var(--success-color);
 }
 #welcome-library:not(.ready) > .icon {
   display: none;

@@ -147,6 +147,7 @@ pub struct PlayerControls {
     pub video_button: gtk::ToggleButton,
     pub artist: gtk::Label,
     pub artist_links: RefCell<Option<DetailLinkBinding>>,
+    artist_fade: crate::widgets::edge_fade::TextFade,
     pub album: gtk::Label,
     pub album_links: RefCell<Option<DetailLinkBinding>>,
     album_fade: crate::widgets::edge_fade::TextFade,
@@ -211,6 +212,7 @@ pub struct NowPlayingControls {
     pub menu_button: gtk::Button,
     pub video_button: gtk::ToggleButton,
     pub artist: gtk::Label,
+    artist_fade: crate::widgets::edge_fade::TextFade,
     pub album: gtk::Label,
     album_fade: crate::widgets::edge_fade::TextFade,
     album_slide: gtk::ScrolledWindow,
@@ -512,6 +514,7 @@ pub fn build_bottom_player() -> PlayerControls {
         menu_button,
         video_button,
         artist,
+        artist_fade,
         album,
         album_fade,
         album_slide,
@@ -607,6 +610,7 @@ pub fn build_bottom_player() -> PlayerControls {
         video_button,
         artist,
         artist_links: RefCell::new(None),
+        artist_fade,
         album,
         album_links: RefCell::new(None),
         album_fade,
@@ -668,6 +672,7 @@ pub fn build_now_playing_controls(builder: &gtk::Builder, resource: &str) -> Now
         title_row: gtk::Box,
         title_slide: gtk::ScrolledWindow, title_viewport: gtk::Viewport,
         artist_slide: gtk::ScrolledWindow, artist_viewport: gtk::Viewport,
+        artist_fade: crate::widgets::edge_fade::TextFade,
         album_slide: gtk::ScrolledWindow, album_viewport: gtk::Viewport,
         album_fade: crate::widgets::edge_fade::TextFade,
         title: gtk::Label,
@@ -717,6 +722,7 @@ pub fn build_now_playing_controls(builder: &gtk::Builder, resource: &str) -> Now
         menu_button,
         video_button,
         artist,
+        artist_fade,
         album,
         album_fade,
         album_slide,
@@ -1498,9 +1504,13 @@ impl crate::player::PlayerUi {
         controls
             .album_slide
             .set_propagate_natural_width(beside_station);
+        // A track on no album or by no one shows no line for them.
+        controls
+            .artist_fade
+            .set_visible(!controls.artist.text().is_empty());
         controls
             .album_fade
-            .set_visible(!beside_station || !controls.album.text().is_empty());
+            .set_visible(!controls.album.text().is_empty());
     }
 
     fn apply_bottom_now_playing(self: &Rc<Self>, presentation: &NowPlayingPresentation) {
@@ -1545,6 +1555,7 @@ impl crate::player::PlayerUi {
             .chrome
             .topbar
             .set_now_playing(&presentation.title, &presentation.artist);
+        self.show_bottom_player_live();
         self.sync_bottom_player_rating();
         self.refresh_current_controls();
     }

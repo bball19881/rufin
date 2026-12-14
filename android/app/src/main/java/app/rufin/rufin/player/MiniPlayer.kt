@@ -111,7 +111,7 @@ private fun BarSubtitle(text: String, live: Boolean, style: androidx.compose.ui.
             fontWeight = FontWeight.SemiBold)
         if (text.isNotBlank()) Text("· $text", Modifier.weight(1f).basicMarquee(), maxLines = 1, style = style, color = color)
     }
-    else if (!live) Text(text, modifier.basicMarquee(), maxLines = 1, style = style, color = color)
+    else if (!live) { if (text.isNotEmpty()) Text(text, modifier.basicMarquee(), maxLines = 1, style = style, color = color) }
     else Row(modifier, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (text.isNotBlank()) Text(text, Modifier.weight(1f, fill = false).basicMarquee(), maxLines = 1, style = style, color = color)
         LiveMark(style)
@@ -288,7 +288,7 @@ internal fun NowPlayingChip(player: PlayerConnection, onOpen: () -> Unit) {
             Column(Modifier.widthIn(max = 180.dp)) {
                 Text(metadata.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                Text(metadata.artist, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                if (metadata.artist.isNotEmpty()) Text(metadata.artist, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             RufinIcon(if (playing) "rufin-media-playback-pause-symbolic" else "rufin-media-playback-start-symbolic", null, Modifier.size(18.dp))

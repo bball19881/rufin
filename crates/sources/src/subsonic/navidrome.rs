@@ -566,7 +566,7 @@ fn album_from_navidrome(
     let artist = clean_optional(field(album, "albumArtist"))
         .or_else(|| clean_optional(field(album, "artist")))
         .or_else(|| super::joined_artist_names(&album_artists))
-        .unwrap_or_else(|| "Unknown Artist".to_string());
+        .unwrap_or_default();
     if album_artists.is_empty() {
         album_artists = artist_credit(
             source,
@@ -588,8 +588,7 @@ fn album_from_navidrome(
                 .and_then(|year| year.parse().ok())
         })
         .unwrap_or_default();
-    let title =
-        clean_optional(field(album, "name")).unwrap_or_else(|| "Untitled Album".to_string());
+    let title = clean_optional(field(album, "name")).unwrap_or_default();
     Ok(library::AlbumObservation {
         metadata: library::AlbumMetadata {
             sort_text: clean_optional(field(album, "sortAlbumName"))
@@ -656,7 +655,7 @@ fn track_from_navidrome(
     );
     let artist = clean_optional(field(track, "artist"))
         .or_else(|| super::joined_artist_names(&artists))
-        .unwrap_or_else(|| "Unknown Artist".to_string());
+        .unwrap_or_default();
     if artists.is_empty() {
         artists = artist_credit(
             source,
@@ -729,8 +728,7 @@ fn track_from_navidrome(
                 .to_lowercase(),
             title: title,
             artist: artist,
-            album: clean_optional(field(track, "album"))
-                .unwrap_or_else(|| "Unknown Album".to_string()),
+            album: clean_optional(field(track, "album")).unwrap_or_default(),
             year: positive_u16(field(track, "year")).map(i64::from),
             release_date: item_release_date(track),
             date_added: normalized_date(field(track, "createdAt")),
@@ -809,8 +807,7 @@ fn artist_from_navidrome(
     raw_id: &str,
     artist: &Value,
 ) -> library::LibraryResult<library::ArtistObservation> {
-    let name =
-        clean_optional(field(artist, "name")).unwrap_or_else(|| "Unknown Artist".to_string());
+    let name = clean_optional(field(artist, "name")).unwrap_or_default();
     Ok(library::ArtistObservation {
         metadata: library::ArtistMetadata {
             sort_text: Some(
@@ -867,8 +864,7 @@ fn participant_credits(
                 sort_text: clean_optional(field::<String>(participant, "sortArtistName"))
                     .map(|name| name.to_lowercase()),
                 object_id: String::from(source.id("artist", &raw_id)),
-                name: clean_optional(field(participant, "name"))
-                    .unwrap_or_else(|| "Unknown Artist".to_string()),
+                name: clean_optional(field(participant, "name")).unwrap_or_default(),
                 musicbrainz_artist_id: clean_optional(field(participant, "mbzArtistId")),
                 ..Default::default()
             })

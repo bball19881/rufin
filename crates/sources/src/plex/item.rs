@@ -83,7 +83,7 @@ pub(super) fn read_items<'a>(
                     artists.push(input);
                 }
                 "album" => {
-                    let artist = item["parentTitle"].as_str().unwrap_or("Unknown Artist");
+                    let artist = item["parentTitle"].as_str().unwrap_or_default();
                     let artists = id(&item["parentRatingKey"])
                         .map(|raw| library::ArtistCredit {
                             object_id: plex_id("artist", &raw),
@@ -130,12 +130,8 @@ pub(super) fn read_items<'a>(
                     let artist = item["originalTitle"]
                         .as_str()
                         .or(item["grandparentTitle"].as_str())
-                        .unwrap_or("Unknown Artist");
-                    let album = (item["parentTitle"].as_str()).unwrap_or(if clip {
-                        ""
-                    } else {
-                        "Unknown Album"
-                    });
+                        .unwrap_or_default();
+                    let album = item["parentTitle"].as_str().unwrap_or_default();
                     let album_id = id(&item["parentRatingKey"]).map(|raw| plex_id("album", &raw));
                     let media = &item["Media"][0];
                     let part = &media["Part"][0];

@@ -128,7 +128,10 @@ pub struct FullscreenPlayerParts {
     pub title: gtk::Label,
     pub artist: gtk::Label,
     pub album: gtk::Label,
+    artist_row: gtk::Widget,
     album_row: gtk::Widget,
+    /// Whether the pane has room for the album row.
+    album_fits: Cell<bool>,
     /// Whether the pane has room for the facts row.
     meta_fits: Cell<bool>,
     pub artist_links: RefCell<Option<crate::widgets::detail_links::DetailLinkBinding>>,
@@ -321,6 +324,13 @@ impl FullscreenPlayerParts {
     }
 
     /// The facts row shows when there are facts and the pane has room for them.
+    /// A track on no album or by no one shows no row for them.
+    fn sync_credit_rows_visible(&self) {
+        self.artist_row.set_visible(!self.artist.text().is_empty());
+        self.album_row
+            .set_visible(self.album_fits.get() && !self.album.text().is_empty());
+    }
+
     fn sync_meta_visible(&self) {
         self.meta
             .set_visible(self.meta_fits.get() && self.meta.first_child().is_some());
@@ -457,6 +467,7 @@ pub fn build_fullscreen_player(
         title: gtk::Label,
         artist: gtk::Label,
         album: gtk::Label,
+        artist_fade: gtk::Widget,
         album_fade: gtk::Widget,
         meta: gtk::Box,
         stack: adw::ViewStack,
@@ -562,7 +573,9 @@ pub fn build_fullscreen_player(
         title,
         artist,
         album,
+        artist_row: artist_fade,
         album_row: album_fade,
+        album_fits: Cell::new(true),
         meta_fits: Cell::new(true),
         artist_links: RefCell::new(None),
         album_links: RefCell::new(None),
@@ -1872,8 +1885,9 @@ impl crate::player::PlayerUi {
             BOTTOM_PLAYER_HEIGHT + 48
         });
         parts
-            .album_row
-            .set_visible(!single || pane_height >= FULLSCREEN_PLAYER_ALBUM_MIN_HEIGHT);
+            .album_fits
+            .set(!single || pane_height >= FULLSCREEN_PLAYER_ALBUM_MIN_HEIGHT);
+        parts.sync_credit_rows_visible();
         parts
             .meta_fits
             .set(!single || pane_height >= FULLSCREEN_PLAYER_META_MIN_HEIGHT);
@@ -2016,6 +2030,7 @@ impl crate::player::PlayerUi {
             .album
             .set_sensitive(presentation.current && !presentation.album.is_empty());
         update_fullscreen_meta_row(&self.views.fullscreen_player.meta, &presentation.meta);
+        self.views.fullscreen_player.sync_credit_rows_visible();
         self.views.fullscreen_player.sync_meta_visible();
     }
 

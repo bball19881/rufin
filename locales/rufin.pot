@@ -5813,9 +5813,6 @@ msgstr ""
 msgid "Undo"
 msgstr ""
 
-msgid "Unknown artist"
-msgstr ""
-
 msgid "Unknown browser"
 msgstr ""
 

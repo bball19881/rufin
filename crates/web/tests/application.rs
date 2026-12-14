@@ -1,3 +1,7 @@
+// This binary links the whole runtime with unwinding, so on macOS its unwind tables pass ld's
+// 16 MB compact-unwind limit and ld warns about it.
+#![allow(linker_messages)]
+
 use std::time::Duration;
 
 use playback::{BackendCommand, BackendError, BackendEvent, PlaybackBackend};

@@ -275,13 +275,16 @@ fn code(key: &str) -> Option<Code> {
 #[cfg(target_os = "linux")]
 mod portal {
     use std::cell::{Cell, RefCell};
+    use std::collections::HashMap;
     use std::rc::{Rc, Weak};
 
     use ashpd::WindowIdentifier;
     use ashpd::desktop::global_shortcuts::{
-        BindShortcutsOptions, ConfigureShortcutsOptions, GlobalShortcuts, NewShortcut, Shortcut,
+        BindShortcuts, BindShortcutsOptions, ConfigureShortcutsOptions, GlobalShortcuts,
+        NewShortcut,
     };
     use ashpd::desktop::{CreateSessionOptions, Session};
+    use ashpd::zbus::{OwnedObjectPath, OwnedVariant};
     use futures_util::StreamExt;
     use gtk::glib;
     use gtk::prelude::*;
@@ -329,7 +332,9 @@ mod portal {
                 }
             };
             let activated = proxy.receive_activated().await;
-            let changed = proxy.receive_shortcuts_changed().await;
+            // ashpd drops a change whose shortcut has no key, which GNOME's portal sends once
+            // the user removed every key, so the signal is read here.
+            let changed = proxy.receive_signal("ShortcutsChanged").await;
             let Some(shell) = weak.upgrade() else { return };
             let portal = Rc::new(Portal {
                 proxy,
@@ -360,9 +365,26 @@ mod portal {
             if let Ok(mut changed) = changed {
                 let weak = Rc::downgrade(&shell);
                 glib::spawn_future_local(async move {
-                    while let Some(signal) = changed.next().await {
+                    while let Some(message) = changed.next().await {
                         let Some(shell) = weak.upgrade() else { break };
-                        show_triggers(&shell, signal.shortcuts());
+                        type Changed = (
+                            OwnedObjectPath,
+                            Vec<(String, HashMap<String, OwnedVariant>)>,
+                        );
+                        match message.body().deserialize::<Changed>() {
+                            Ok((_, shortcuts)) => show_triggers(
+                                &shell,
+                                shortcuts.iter().map(|(id, info)| {
+                                    let trigger = info
+                                        .get("trigger_description")
+                                        .and_then(|trigger| <&str>::try_from(&**trigger).ok());
+                                    (id.as_str(), trigger.unwrap_or_default())
+                                }),
+                            ),
+                            Err(error) => {
+                                tracing::warn!(%error, "could not read the desktop's new keys")
+                            }
+                        }
                     }
                 });
             }
@@ -379,16 +401,14 @@ mod portal {
         }
     }
 
-    fn show_triggers(shell: &Shell, bound: &[Shortcut]) {
+    /// Shows the desktop's keys: each shortcut's id and its key as the desktop words it.
+    fn show_triggers<'a>(shell: &Shell, bound: impl IntoIterator<Item = (&'a str, &'a str)>) {
         let keys = &shell.desktop.global_keys;
         keys.triggers.replace(
             bound
-                .iter()
-                .filter_map(|shortcut| {
-                    Some((
-                        ShortcutAction::from_id(shortcut.id())?,
-                        shortcut.trigger_description().to_owned(),
-                    ))
+                .into_iter()
+                .filter_map(|(id, trigger)| {
+                    Some((ShortcutAction::from_id(id)?, trigger.to_owned()))
                 })
                 .collect(),
         );
@@ -409,36 +429,12 @@ mod portal {
         let weak: Weak<Shell> = Rc::downgrade(shell);
         glib::spawn_future_local(async move {
             let identifier = parent_identifier(parent.as_ref()).await;
-            let actions: Vec<NewShortcut> = ShortcutAction::ALL
-                .iter()
-                .filter(|action| action.can_be_global())
-                .map(|action| NewShortcut::new(action.id(), tr(action.title())))
-                .collect();
-            let result = async {
-                let session = portal
-                    .proxy
-                    .create_session(CreateSessionOptions::default())
-                    .await?;
-                let bound = portal
-                    .proxy
-                    .bind_shortcuts(
-                        &session,
-                        &actions,
-                        identifier.as_ref(),
-                        BindShortcutsOptions::default(),
-                    )
-                    .await?
-                    .response()?;
-                Ok::<_, ashpd::Error>((session, bound))
-            }
-            .await;
+            let result = new_session(&portal, identifier.as_ref()).await;
             portal.binding.set(false);
             let Some(shell) = weak.upgrade() else { return };
             match result {
                 Ok((session, bound)) => {
-                    if let Some(previous) = portal.session.replace(Some(Rc::new(session))) {
-                        let _ = previous.close().await;
-                    }
+                    adopt(&portal, &shell, session, &bound).await;
                     if !shell.settings.current.borrow().input.portal_shortcuts_bound {
                         if let Err(error) =
                             shell.settings.persistence.set_portal_shortcuts_bound(true)
@@ -447,7 +443,6 @@ mod portal {
                         }
                         shell.settings.sync();
                     }
-                    show_triggers(&shell, bound.shortcuts());
                 }
                 Err(error) => {
                     tracing::warn!(%error, "the desktop did not bind the global shortcuts");
@@ -457,12 +452,75 @@ mod portal {
         });
     }
 
+    /// A new session that the desktop took every global action in, asking the user for keys
+    /// only for an action it has not seen.
+    async fn new_session(
+        portal: &Portal,
+        identifier: Option<&WindowIdentifier>,
+    ) -> Result<(Session<GlobalShortcuts>, BindShortcuts), ashpd::Error> {
+        let actions: Vec<NewShortcut> = ShortcutAction::ALL
+            .iter()
+            .filter(|action| action.can_be_global())
+            .map(|action| NewShortcut::new(action.id(), tr(action.title())))
+            .collect();
+        let session = portal
+            .proxy
+            .create_session(CreateSessionOptions::default())
+            .await?;
+        let bound = portal
+            .proxy
+            .bind_shortcuts(
+                &session,
+                &actions,
+                identifier,
+                BindShortcutsOptions::default(),
+            )
+            .await?
+            .response()?;
+        Ok((session, bound))
+    }
+
+    /// Makes `session` Rufin's, closing the one before, and shows its keys.
+    async fn adopt(
+        portal: &Portal,
+        shell: &Shell,
+        session: Session<GlobalShortcuts>,
+        bound: &BindShortcuts,
+    ) -> Rc<Session<GlobalShortcuts>> {
+        let session = Rc::new(session);
+        if let Some(previous) = portal.session.replace(Some(Rc::clone(&session))) {
+            let _ = previous.close().await;
+        }
+        show_triggers(
+            shell,
+            bound
+                .shortcuts()
+                .iter()
+                .map(|shortcut| (shortcut.id(), shortcut.trigger_description())),
+        );
+        session
+    }
+
+    /// Opens the desktop's dialog for Rufin's keys. GNOME's portal opens nothing on a session
+    /// whose every key the user removed, so the actions go to a new session first, which a
+    /// desktop takes without asking for keys it already has.
     pub(super) fn configure(shell: &Rc<Shell>, parent: gtk::Widget) {
         let Some(portal) = portal(shell) else { return };
+        if portal.binding.replace(true) {
+            return;
+        }
+        let weak: Weak<Shell> = Rc::downgrade(shell);
         glib::spawn_future_local(async move {
             let identifier = parent_identifier(Some(&parent)).await;
-            let Some(session) = portal.session.borrow().clone() else {
-                return;
+            let result = new_session(&portal, identifier.as_ref()).await;
+            portal.binding.set(false);
+            let Some(shell) = weak.upgrade() else { return };
+            let session = match result {
+                Ok((session, bound)) => adopt(&portal, &shell, session, &bound).await,
+                Err(error) => {
+                    tracing::warn!(%error, "the desktop did not bind the global shortcuts");
+                    return;
+                }
             };
             if let Err(error) = portal
                 .proxy

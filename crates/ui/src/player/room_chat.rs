@@ -98,8 +98,8 @@ impl RoomChat {
     }
 }
 
-/// One line of the chat: what happened, centred and quiet; a message under its sender's name,
-/// the listener's own at the other side; a few emoji alone, large.
+/// One line of the chat: what happened, centred and quiet; a message under its sender's name and
+/// when it came, the listener's own under its time at the other side; a few emoji alone, large.
 fn row(line: &RoomLine) -> gtk::ListBoxRow {
     let text = gtk::Label::builder()
         .label(&line.text)
@@ -133,15 +133,24 @@ fn row(line: &RoomLine) -> gtk::ListBoxRow {
                 gtk::Align::Start
             })
             .build();
+        let heading = match (line.you, line.time.is_empty()) {
+            (true, _) => line.time.clone(),
+            (false, true) => line.name.clone(),
+            (false, false) => format!("{} · {}", line.name, line.time),
+        };
+        let name = gtk::Label::builder()
+            .label(&heading)
+            .xalign(if line.you { 1.0 } else { 0.0 })
+            .build();
+        name.add_css_class("caption-heading");
+        name.add_css_class("dim-label");
+        if !heading.is_empty() {
+            message.append(&name);
+        }
+        message.append(&text);
         if line.you {
-            message.append(&text);
             message.upcast()
         } else {
-            let name = gtk::Label::builder().label(&line.name).xalign(0.0).build();
-            name.add_css_class("caption-heading");
-            name.add_css_class("dim-label");
-            message.append(&name);
-            message.append(&text);
             // Others' messages stand beside who said them.
             let avatar = adw::Avatar::new(28, None, true);
             avatar.set_valign(gtk::Align::End);

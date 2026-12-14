@@ -318,7 +318,7 @@ impl QueuePanel {
                 self.lead.set_visible_child_name("room");
                 self.room_name.set_text(&room.name);
                 let songs = tr_with(
-                    "You have {have} of {songs} songs",
+                    "Match: {have}/{songs}",
                     &[
                         ("have", &room.have.to_string()),
                         ("songs", &room.songs.to_string()),

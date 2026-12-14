@@ -240,12 +240,12 @@ async fn queue_on(
         .collect())
 }
 
-/// The rows of the queue's history. In a room, or while another device plays for this one,
-/// they are this device's own past queues alone. A server's row says what the server keeps
+/// The rows of the queue's history. While another device plays for this one, they are this
+/// device's own past queues alone; in a room, any of them plays into the room. A server's row says what the server keeps
 /// only once `server_rows` asked it.
 pub async fn list(products: &ProductHandles) -> Result<QueueHistory, String> {
     let past = (products.library.queue_history().await).map_err(|error| error.to_string())?;
-    let own = products.playback.holds_own_queue();
+    let own = products.playback.holds_own_queue() || products.playback.in_room();
     let devices = match own {
         true => products.connect.device_queues().await,
         false => Vec::new(),

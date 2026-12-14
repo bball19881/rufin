@@ -78,6 +78,11 @@ impl PlaybackOwner {
         self.room().is_none() && !self.casting() && (self.rufin.lock()).is_none()
     }
 
+    /// Whether a room leads this player.
+    pub(crate) fn in_room(&self) -> bool {
+        self.room().is_some()
+    }
+
     pub(super) fn room(&self) -> Option<Arc<Session>> {
         self.room.lock().clone()
     }

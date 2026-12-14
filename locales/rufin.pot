@@ -3263,6 +3263,10 @@ msgstr ""
 msgid "Match"
 msgstr ""
 
+#, rust-format
+msgid "Match: {have}/{songs}"
+msgstr ""
+
 msgid "Matched"
 msgstr ""
 
@@ -4687,6 +4691,9 @@ msgstr ""
 msgid "Rename preset"
 msgstr ""
 
+msgid "Rename room"
+msgstr ""
+
 msgid "Rename"
 msgstr ""
 
@@ -4819,6 +4826,9 @@ msgid "Rock"
 msgstr ""
 
 msgid "Romanization"
+msgstr ""
+
+msgid "Room name"
 msgstr ""
 
 msgid "Room"

@@ -15,6 +15,7 @@ struct Shown {
     pages: gtk::Stack,
     name: adw::EntryRow,
     avatar: adw::Avatar,
+    room_name: adw::EntryRow,
     create: gtk::Button,
     reach: adw::ActionRow,
     invite: adw::EntryRow,
@@ -22,7 +23,9 @@ struct Shown {
     failure: gtk::Label,
     room_group: adw::PreferencesGroup,
     room: adw::ActionRow,
+    room_title: adw::EntryRow,
     member_rows: RefCell<Vec<adw::ActionRow>>,
+    rename: gtk::Button,
     new_invite: gtk::Button,
     control: adw::SwitchRow,
     keep: adw::SwitchRow,
@@ -160,6 +163,12 @@ fn ask_join(shell: &Rc<Shell>, over: &gtk::MenuButton, invite: &str) {
             }
         },
     );
+}
+
+/// The room's row shows again in place of its name being edited.
+fn renamed(row: &adw::ActionRow, entry: &adw::EntryRow) {
+    entry.set_visible(false);
+    row.set_visible(true);
 }
 
 fn run(shell: &Rc<Shell>, action: Action, failure: Option<gtk::Label>) {
@@ -368,6 +377,7 @@ fn show(shell: &Rc<Shell>, shown: &Shown, status: &Status) {
         // The button is the row's own: only the link is held still.
         shown.invite.set_editable(!joining);
         shown.create.set_sensitive(!joining);
+        shown.room_name.set_editable(!joining);
         return;
     };
     shown.pages.set_visible_child_name("room");
@@ -383,6 +393,10 @@ fn show(shell: &Rc<Shell>, shown: &Shown, status: &Status) {
     shown.leave.set_tooltip_text(Some(&leave));
     (shown.leave).update_property(&[gtk::accessible::Property::Label(&leave)]);
     shown.room_reach.set_title(&room.reach);
+    shown.rename.set_visible(room.hosting);
+    if !room.hosting {
+        renamed(&shown.room, &shown.room_title);
+    }
     shown.new_invite.set_visible(room.hosting);
     shown.control.set_visible(room.hosting);
     shown.rules.set_visible(!room.hosting && !room.control);
@@ -453,6 +467,7 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
         name: adw::EntryRow,
         avatar_button: gtk::MenuButton,
         avatar: adw::Avatar,
+        room_name: adw::EntryRow,
         create: gtk::Button,
         reach: adw::ActionRow,
         reach_change: gtk::Button,
@@ -461,6 +476,8 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
         failure: gtk::Label,
         room_group: adw::PreferencesGroup,
         room: adw::ActionRow,
+        room_title: adw::EntryRow,
+        rename: gtk::Button,
         copy_invite: gtk::Button,
         copy_invite_icon: gtk::Image,
         new_invite: gtk::Button,
@@ -470,6 +487,34 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
         rules: adw::ActionRow,
         room_reach: adw::ActionRow,
         leave: gtk::Button,
+    });
+    // The room's row becomes its name to edit; applying renames the room.
+    let (row, entry) = (room.downgrade(), room_title.downgrade());
+    rename.connect_clicked(move |_| {
+        let (Some(row), Some(entry)) = (row.upgrade(), entry.upgrade()) else {
+            return;
+        };
+        entry.set_text(&row.title());
+        row.set_visible(false);
+        entry.set_visible(true);
+        entry.grab_focus();
+    });
+    let (weak, row) = (Rc::downgrade(shell), room.downgrade());
+    room_title.connect_apply(move |entry| {
+        if let Some(shell) = weak.upgrade() {
+            let room = entry.text().into();
+            run(&shell, Action::Rename { room }, None);
+        }
+        if let Some(row) = row.upgrade() {
+            renamed(&row, entry);
+        }
+    });
+    // Closing the popover gives the edit up.
+    let (row, entry) = (room.downgrade(), room_title.downgrade());
+    popover.connect_closed(move |_| {
+        if let (Some(row), Some(entry)) = (row.upgrade(), entry.upgrade()) {
+            renamed(&row, &entry);
+        }
     });
     let weak = Rc::downgrade(shell);
     new_invite.connect_clicked(move |_| {
@@ -550,13 +595,23 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
             name.select_region(-1, -1);
         }
     });
-    let (weak, called, failed) = (Rc::downgrade(shell), name.downgrade(), failure.downgrade());
-    create.connect_clicked(move |_| {
-        if let (Some(shell), Some(name)) = (weak.upgrade(), called.upgrade()) {
-            let name = name.text().into();
-            run(&shell, Action::Create { name }, failed.upgrade());
+    let (weak, called, titled, failed) = (
+        Rc::downgrade(shell),
+        name.downgrade(),
+        room_name.downgrade(),
+        failure.downgrade(),
+    );
+    let creating = move || {
+        if let (Some(shell), Some(name), Some(room)) =
+            (weak.upgrade(), called.upgrade(), titled.upgrade())
+        {
+            let (name, room) = (name.text().into(), room.text().into());
+            run(&shell, Action::Create { name, room }, failed.upgrade());
         }
-    });
+    };
+    let entered = creating.clone();
+    room_name.connect_entry_activated(move |_| entered());
+    create.connect_clicked(move |_| creating());
     let (weak, button) = (Rc::downgrade(shell), join.downgrade());
     invite.connect_changed(move |invite| {
         if let (Some(shell), Some(button)) = (weak.upgrade(), button.upgrade()) {
@@ -620,6 +675,7 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
         pages,
         name,
         avatar,
+        room_name,
         create,
         reach,
         invite,
@@ -627,7 +683,9 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
         failure,
         room_group,
         room,
+        room_title,
         member_rows: RefCell::default(),
+        rename,
         new_invite,
         control,
         keep,

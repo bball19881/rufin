@@ -3909,14 +3909,15 @@ button.video-switch.osd:checked {
   color: white;
 }
 
-button.bar-video-switch {
+/* The bar cover's switch is small: it overrides the pill above, so it is as specific. */
+button.video-switch.bar-video-switch {
   min-height: 22px;
   min-width: 22px;
   padding: 0;
   margin: 2px;
 }
 
-button.bar-video-switch image {
+button.video-switch.bar-video-switch image {
   -gtk-icon-size: 12px;
 }
 
@@ -4038,7 +4039,8 @@ scale.equalizer-surface-scale > trough > slider {
 }
 
 /* The sidebar's split leaves its separator above the pane's buttons; here they keep that distance from the pane's edge. */
-.fullscreen-player .lyrics-top-controls {
+/* The top tools stand as far from the pane's top as the bottom row from its bottom. */
+.lyrics-top-controls {
   margin-top: 10px;
 }
 

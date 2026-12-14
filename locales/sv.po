@@ -1768,6 +1768,11 @@ msgstr "Kopiera inbjudan"
 msgid "Copy link"
 msgstr "Kopiera länk"
 
+#, fuzzy
+#| msgid "Select Download Folder"
+msgid "Copy lyrics to download folders"
+msgstr "Välj nedladdningsmapp"
+
 msgid "Copy"
 msgstr "Kopiera"
 
@@ -3488,6 +3493,9 @@ msgstr "Mars {year}"
 msgid "Match"
 msgstr "Matcha"
 
+msgid "Match: {have}/{songs}"
+msgstr ""
+
 msgid "Matched"
 msgstr "Matchad"
 
@@ -4984,6 +4992,11 @@ msgstr "Byt namn på mapp"
 msgid "Rename preset"
 msgstr "Byt namn på förinställning"
 
+#, fuzzy
+#| msgid "Leave room"
+msgid "Rename room"
+msgstr "Lämna rummet"
+
 msgid "Rename"
 msgstr "Byt namn"
 
@@ -5126,6 +5139,11 @@ msgstr "Rock"
 msgid "Romanization"
 msgstr "Romanisering"
 
+#, fuzzy
+#| msgid "Sort name"
+msgid "Room name"
+msgstr "Sorteringsnamn"
+
 msgid "Room"
 msgstr "Rum"
 
@@ -5176,6 +5194,9 @@ msgstr "Rufin släpper den efter 10 sekunders paus."
 
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin behöver lokal åtkomst till {path}"
+
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
+msgstr ""
 
 msgid "Rufin's volume sets this device's own level."
 msgstr "Rufins volym ställer in enhetens egen nivå."

@@ -1797,6 +1797,11 @@ msgstr "Copier l’invitation"
 msgid "Copy link"
 msgstr "Copier le lien"
 
+#, fuzzy
+#| msgid "Select Download Folder"
+msgid "Copy lyrics to download folders"
+msgstr "Sélectionner le dossier de téléchargement"
+
 msgid "Copy"
 msgstr "Copier"
 
@@ -3540,6 +3545,9 @@ msgstr "Mars {year}"
 msgid "Match"
 msgstr "Correspondance"
 
+msgid "Match: {have}/{songs}"
+msgstr ""
+
 msgid "Matched"
 msgstr "Correspondance"
 
@@ -5062,6 +5070,11 @@ msgstr "Renommer le dossier"
 msgid "Rename preset"
 msgstr "Renommer le préréglage"
 
+#, fuzzy
+#| msgid "Leave room"
+msgid "Rename room"
+msgstr "Quitter le salon"
+
 msgid "Rename"
 msgstr "Renommer"
 
@@ -5207,6 +5220,11 @@ msgstr "Rock"
 msgid "Romanization"
 msgstr "Romanisation"
 
+#, fuzzy
+#| msgid "Sort name"
+msgid "Room name"
+msgstr "Nom de tri"
+
 msgid "Room"
 msgstr "Salon"
 
@@ -5261,6 +5279,9 @@ msgstr ""
 
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin a besoin d’un accès local à {path}"
+
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
+msgstr ""
 
 msgid "Rufin's volume sets this device's own level."
 msgstr ""

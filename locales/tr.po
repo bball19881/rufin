@@ -1796,6 +1796,11 @@ msgstr "Daveti kopyala"
 msgid "Copy link"
 msgstr "Bağlantıyı kopyala"
 
+#, fuzzy
+#| msgid "Select Download Folder"
+msgid "Copy lyrics to download folders"
+msgstr "İndirme Klasörünü Seç"
+
 msgid "Copy"
 msgstr "Kopyala"
 
@@ -3547,6 +3552,9 @@ msgstr "Mart {year}"
 msgid "Match"
 msgstr "Eşleşme"
 
+msgid "Match: {have}/{songs}"
+msgstr ""
+
 msgid "Matched"
 msgstr "Eşleşti"
 
@@ -5076,6 +5084,11 @@ msgstr "Klasörü yeniden adlandır"
 msgid "Rename preset"
 msgstr "Ön ayarı yeniden adlandır"
 
+#, fuzzy
+#| msgid "Leave room"
+msgid "Rename room"
+msgstr "Odadan ayrıl"
+
 msgid "Rename"
 msgstr "Yeniden adlandır"
 
@@ -5223,6 +5236,11 @@ msgstr "Rock"
 msgid "Romanization"
 msgstr "Özelleştirme"
 
+#, fuzzy
+#| msgid "Sort name"
+msgid "Room name"
+msgstr "Sıralama adı"
+
 msgid "Room"
 msgstr "Oda"
 
@@ -5277,6 +5295,9 @@ msgstr ""
 
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin'in {path} için yerel erişime ihtiyacı var"
+
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
+msgstr ""
 
 msgid "Rufin's volume sets this device's own level."
 msgstr ""

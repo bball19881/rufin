@@ -1789,6 +1789,11 @@ msgstr "Kopioi kutsu"
 msgid "Copy link"
 msgstr "Kopioi linkki"
 
+#, fuzzy
+#| msgid "Select Download Folder"
+msgid "Copy lyrics to download folders"
+msgstr "Valitse latauskansio"
+
 msgid "Copy"
 msgstr "Kopioi"
 
@@ -3638,6 +3643,9 @@ msgstr "maaliskuu {year}"
 msgid "Match"
 msgstr "Välimuistissa"
 
+msgid "Match: {have}/{songs}"
+msgstr ""
+
 #, fuzzy
 #| msgid "Cached"
 msgid "Matched"
@@ -5307,6 +5315,11 @@ msgstr "Nimeä kansio uudelleen"
 msgid "Rename preset"
 msgstr "Nimeä esiasetus uudelleen"
 
+#, fuzzy
+#| msgid "Rename"
+msgid "Rename room"
+msgstr "Nimeä uudelleen"
+
 msgid "Rename"
 msgstr "Nimeä uudelleen"
 
@@ -5465,6 +5478,11 @@ msgstr "Rock"
 msgid "Romanization"
 msgstr "Mukauttaminen"
 
+#, fuzzy
+#| msgid "Artist name"
+msgid "Room name"
+msgstr "Esittäjän nimi"
+
 msgid "Room"
 msgstr "Huone"
 
@@ -5517,6 +5535,9 @@ msgstr ""
 
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin tarvitsee paikallisen pääsyn polkuun {path}"
+
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
+msgstr ""
 
 msgid "Rufin's volume sets this device's own level."
 msgstr ""

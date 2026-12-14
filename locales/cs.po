@@ -1950,6 +1950,11 @@ msgstr "Kopírovat"
 msgid "Copy link"
 msgstr "Kopírovat"
 
+#, fuzzy
+#| msgid "Select Download Folder"
+msgid "Copy lyrics to download folders"
+msgstr "Vyberte složku pro stažení"
+
 msgid "Copy"
 msgstr "Kopírovat"
 
@@ -4026,6 +4031,9 @@ msgstr ""
 msgid "Match"
 msgstr "V mezipaměti"
 
+msgid "Match: {have}/{songs}"
+msgstr ""
+
 #, fuzzy
 #| msgid "Cached"
 msgid "Matched"
@@ -5827,6 +5835,11 @@ msgstr "Předvolba"
 
 #, fuzzy
 #| msgid "Rename"
+msgid "Rename room"
+msgstr "Přejmenovat"
+
+#, fuzzy
+#| msgid "Rename"
 msgid "Rename"
 msgstr "Přejmenovat"
 
@@ -5987,6 +6000,11 @@ msgstr "Rock"
 msgid "Romanization"
 msgstr "Sbírka"
 
+#, fuzzy
+#| msgid "Artist name"
+msgid "Room name"
+msgstr "Jméno interpreta"
+
 msgid "Room"
 msgstr ""
 
@@ -6038,6 +6056,9 @@ msgid "Rufin lets go of it after 10 seconds paused."
 msgstr ""
 
 msgid "Rufin needs local access to {path}"
+msgstr ""
+
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
 msgstr ""
 
 msgid "Rufin's volume sets this device's own level."

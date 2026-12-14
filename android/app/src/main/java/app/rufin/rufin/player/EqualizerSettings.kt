@@ -238,10 +238,16 @@ internal fun EqualizerSettings(player: PlayerConnection, active: Boolean) {
             else SettingsSliderNumber(translate("Preamp"), profile.manualPreampDb, -36.0..12.0, .1, unit = "dB", default = 0.0, marks = listOf(-36.0, -24.0, -12.0, 0.0, 12.0), origin = 0.0,
                 preview = { preview(EqEdit.Preamp(it)) }, save = { commit() })
             val peak = view.peakDb.maxOrNull()
-            if (!view.cast || peak != null) SettingsRow(translate(if (view.cast) "Encoding peak" else "Peak"), trailing = {
-                Text(if (clippingUntil > 0) translate("Clipping") else peak?.let { "${number(it)} dBFS" } ?: "-",
-                    color = if (clippingUntil > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-            })
+            val clipped = view.clippedDb
+            if (!view.cast || peak != null) SettingsRow(translate(if (view.cast) "Encoding peak" else "Peak"),
+                summary = clipped?.let { translate("Clipped by {amount} dB").replace("{amount}", number(round(it * 10) / 10)) },
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(if (clippingUntil > 0) translate("Clipping") else peak?.let { "${number(it)} dBFS" } ?: "-",
+                            color = if (clippingUntil > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                        if (clipped != null) Button({ change(EqEdit.LowerPreamp) }) { Text(translate("Lower preamp")) }
+                    }
+                })
         }
         SettingsGroup(translate("Audio effects")) {
             val tone = listOf(-12.0, -6.0, 0.0, 6.0, 12.0)
@@ -724,7 +730,7 @@ internal fun PresetTransferDialog(importing: Boolean, text: String, onText: (Str
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) operation {
             val contents = withContext(Dispatchers.IO) {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                context.contentResolver.openInputStream(uri)?.use { presetFileText(it.readBytes()) }
                     ?: kotlin.error(translate("Import"))
             }
             onText(contents)

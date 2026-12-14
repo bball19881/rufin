@@ -31,6 +31,7 @@ pub use jellyfin_emby::ServerKind;
 pub use listen_moe::{ListenMoeSong, listen_moe_feed, listen_moe_songs};
 mod remote_http;
 mod remote_json;
+pub mod smart_rules;
 mod subsonic;
 
 /// What a test's Catalog committed since the last call, merged as the one publication clients
@@ -109,6 +110,7 @@ pub(crate) async fn searched(
     let page = source
         .live_search(catalog, query, [Some(0); 3], None)
         .await
+        .unwrap()
         .unwrap();
     let mut searched = Searched {
         tracks: Vec::new(),

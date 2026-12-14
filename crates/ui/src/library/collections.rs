@@ -21,11 +21,13 @@ use super::grid_cells::{
 use crate::library::route_layout::{PRIMARY_ROUTE_MARGIN_END, PRIMARY_ROUTE_MARGIN_START};
 use crate::library::track_selection::TrackSelection;
 use crate::library::track_selection::install_track_drag_source;
+use crate::shell::shell::shortcuts::open_or_play;
 use crate::widgets::library_fields::TrackPresentation;
 use crate::widgets::library_fields::{
     column_fit_width, column_width, compact_header_column_width, grid_label_with_label,
 };
 use crate::widgets::recycled_cells::TrackRowPlayingIndicator;
+use crate::widgets::selection::PlayTarget;
 use crate::widgets::table_header::{ColumnViewHeader, HeaderSort, TableFrame};
 use crate::widgets::table_sizing::{ColumnViewWidthFit, install_column_view_width_fit};
 use rufin_core::route::Route;
@@ -184,10 +186,6 @@ impl CollectionTableProjection {
         );
         columns.extend(edges.trailing.iter().map(opened));
         columns
-    }
-
-    pub fn frame(&self, scroller: &gtk::ScrolledWindow) -> gtk::Widget {
-        TableFrame::new(scroller, Some(&self.header.widget())).widget()
     }
 
     pub fn apply_display(&self, settings: &rufin_core::settings::layout::DisplaySettings) {
@@ -764,7 +762,8 @@ pub fn track_grid(
     let cell_shell = Rc::clone(shell);
     let cell_play = Rc::clone(&play_from_collection);
     let activate = Rc::clone(&play_from_collection);
-    super::grid_cells::collection_grid(
+    let activate_shell = Rc::clone(shell);
+    let grid = super::grid_cells::collection_grid(
         model,
         Some(selection.selection_model()),
         &fields,
@@ -777,8 +776,16 @@ pub fn track_grid(
                 Some((selection.clone(), playing.clone())),
             )
         },
-        move |position, _: TrackRow| activate(position, rufin_core::playback::QueuePlacement::Now),
-    )
+        move |position, _: TrackRow| {
+            if let Some(placement) =
+                crate::shell::shell::shortcuts::track_placement(&activate_shell)
+            {
+                activate(position, placement);
+            }
+        },
+    );
+    crate::shell::shell::shortcuts::install_middle_click(&grid.widget(), shell);
+    grid
 }
 pub fn album_table<M>(
     shell: &Rc<CatalogUi>,
@@ -800,7 +807,9 @@ where
         move |field| album_column(&column_shell, field),
         |field| column_fit_width(field, column_width(field)),
         Some(Box::new(move |_, album: AlbumRow| {
-            activate_shell.open_route(Route::AlbumDetail(album.media_uri.clone()));
+            open_or_play(&activate_shell, Some(PlayTarget::of_album(&album)), || {
+                activate_shell.open_route(Route::AlbumDetail(album.media_uri.clone()))
+            });
         })),
         None,
         shell.table_initial_width(0),
@@ -827,7 +836,11 @@ where
         move |field| artist_column(&column_shell, field),
         |field| column_fit_width(field, column_width(field)),
         Some(Box::new(move |_, artist: ArtistRow| {
-            activate_shell.open_route(Route::of_artist(&artist));
+            open_or_play(
+                &activate_shell,
+                Some(PlayTarget::of_artist(&artist)),
+                || activate_shell.open_route(Route::of_artist(&artist)),
+            );
         })),
         None,
         shell.table_initial_width(0),
@@ -876,8 +889,12 @@ where
             .iter()
             .map(|(field, column)| (column.clone(), width_for_field(*field))),
     );
+    let activates = activate.is_some();
     let (table, width_fit, navigation) =
         collection_table_with_width(model, active, initial_width, activate, selection);
+    if activates {
+        crate::shell::shell::shortcuts::install_middle_click(&table, shell);
+    }
     table.add_css_class("external-header");
     let sort_shell = Rc::downgrade(shell);
     let sort_by = Rc::new(move |field| {
@@ -989,57 +1006,6 @@ where
     (table, width_fit, navigation)
 }
 
-impl CatalogUi {
-    pub fn related_tracks_view(
-        self: &Rc<Self>,
-        rows: Vec<TrackRow>,
-    ) -> (gtk::Widget, Rc<dyn Fn()>) {
-        let key = LibraryListKey::FullscreenTracks;
-        let model = Rows::seeded(rows.into_iter().map(Row::Track).collect());
-        self.shown_rows
-            .borrow_mut()
-            .push(model.list_model().downgrade());
-        let selection = TrackSelection::new(&model);
-        self.register_current_route_track_selection_owner(selection.clone());
-        let table = track_table(
-            self,
-            model.clone(),
-            key,
-            TrackTableOptions {
-                detail: false,
-                content_inset: 0,
-                fields: None,
-            },
-            selection,
-        );
-        let scroller = gtk::ScrolledWindow::builder()
-            .hscrollbar_policy(gtk::PolicyType::Never)
-            .vscrollbar_policy(gtk::PolicyType::Automatic)
-            .hexpand(true)
-            .vexpand(true)
-            .child(&table.widget())
-            .build();
-        scroller.add_css_class("sidebar-scroller");
-        scroller.add_css_class("right-panel-scroller");
-        crate::widgets::layout::configure_fill_width_clip(&scroller, gtk::PolicyType::Automatic);
-        let settings = Rc::clone(&self.settings);
-        let update_table = table.clone();
-        let changed: Rc<dyn Fn()> = Rc::new(move || {
-            let config = settings.current.borrow().library_list(key);
-            update_table.apply_display(&config.display);
-            update_table.apply_fields(&config.row_fields);
-        });
-        let weak = scroller.downgrade();
-        let root =
-            crate::widgets::layout::width_allocation_owner(&table.frame(&scroller), move |width| {
-                if let Some(scroller) = weak.upgrade() {
-                    table.fit_scroller_allocation(&scroller, width);
-                }
-            });
-        (root.upcast(), changed)
-    }
-}
-
 pub fn track_table(
     shell: &Rc<CatalogUi>,
     model: Rows<Row>,
@@ -1061,15 +1027,17 @@ pub fn track_table(
     } else {
         shell.settings.current.borrow().library_list(key).row_fields
     };
-    let products = shell.products.clone();
+    let activate_shell = Rc::clone(shell);
     let play_model = model.clone();
     let activate = Box::new(move |position, _: TrackRow| {
-        play_model.play(
-            &products,
-            position as usize,
-            rufin_core::playback::QueuePlacement::Now,
-            false,
-        );
+        if let Some(placement) = crate::shell::shell::shortcuts::track_placement(&activate_shell) {
+            play_model.play(
+                &activate_shell.products,
+                position as usize,
+                placement,
+                false,
+            );
+        }
     });
     let column_shell = Rc::clone(shell);
     let column_playing_indicator = playing_indicator;

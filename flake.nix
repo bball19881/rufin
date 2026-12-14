@@ -212,7 +212,6 @@
                 android-tools
                 ast-grep
                 cargo-deny
-                cargo-nextest
                 cmake
                 curl
                 debugedit
@@ -255,24 +254,71 @@
             # Use Nix's linker to embed library paths with rustup toolchains.
             CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS = "-C linker-features=-lld";
           };
-        in
-        {
-          default = defaultShell;
-          packaging = pkgs.mkShell {
-            inputsFrom = [ defaultShell ];
+          shellEnvironment = {
             inherit (defaultShell)
               JAVA_HOME
               RUSTUP_TOOLCHAIN
               CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS
               ;
-            packages = with pkgs; [
-              bubblewrap
-              dbus
-              docker-client
-              flatpak
-              flatpak-builder
-            ];
           };
+        in
+        {
+          default = defaultShell;
+          packaging = pkgs.mkShell (
+            shellEnvironment
+            // {
+              inputsFrom = [ defaultShell ];
+              packages = with pkgs; [
+                bubblewrap
+                dbus
+                docker-client
+                flatpak
+                flatpak-builder
+              ];
+            }
+          );
+        }
+        # The NDK runs only on x86_64 Linux hosts.
+        // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
+          # The SDK comes from nixpkgs, whose tools run on NixOS too. Entering this shell accepts
+          # the Android SDK licence.
+          android =
+            let
+              versions = builtins.fromTOML (builtins.readFile ./android/sdk.toml);
+              androidPkgs = import nixpkgs {
+                inherit system;
+                config = {
+                  allowUnfree = true;
+                  android_sdk.accept_license = true;
+                };
+              };
+              sdk =
+                (androidPkgs.androidenv.composeAndroidPackages {
+                  platformVersions = [
+                    versions.platform
+                    (toString versions.emulator-api)
+                  ];
+                  buildToolsVersions = [ versions.build-tools ];
+                  includeNDK = true;
+                  ndkVersions = [ versions.ndk ];
+                  includeEmulator = true;
+                  includeSystemImages = true;
+                  systemImageTypes = [ "default" ];
+                  abiVersions = [ "x86_64" ];
+                }).androidsdk;
+              home = "${sdk}/libexec/android-sdk";
+            in
+            pkgs.mkShell (
+              shellEnvironment
+              // {
+                inputsFrom = [ defaultShell ];
+                ANDROID_HOME = home;
+                # Gradle stops when a deprecated location from the user's own environment differs.
+                shellHook = "unset ANDROID_SDK_ROOT";
+                # Gradle's own AAPT2 download is a generic Linux binary, which NixOS cannot run.
+                GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${home}/build-tools/${versions.build-tools}/aapt2";
+              }
+            );
         }
       );
 

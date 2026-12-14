@@ -416,7 +416,7 @@ internal class PlayerConnection(private val connection: RufinConnection) {
     suspend fun createQueuePlaylist(name: String, sourceId: String?, public: Boolean?) {
         val source = sourceOwner ?: return
         val selection = playbackOwner?.selection() ?: return
-        try { createPlaylist(source, sourceId, name, selection, public)?.settingsError?.let { error(it) } }
+        try { createPlaylist(source, sourceId, name, selection, public, null)?.settingsError?.let { error(it) } }
         finally { selection.destroy() }
         connection.showFeedback(translate("Saved"))
     }
@@ -467,6 +467,15 @@ internal class PlayerConnection(private val connection: RufinConnection) {
         withContext(Dispatchers.IO) { playbackOwner?.saveBitPerfectOptions(options) }
     }
     fun volume(value: Double) = action { service?.setVolume(value) }
+    /** Moves the volume one volume step up (1) or down (-1), as a volume shortcut does. */
+    fun stepVolume(direction: Int) = action {
+        val step = (connection.preferences?.volumeStep?.toInt() ?: 5) / 100.0
+        playbackOwner?.adjustVolume(direction * step)
+    }
+    fun toggleMute() = action {
+        val muted = playbackOwner?.toggleMute() ?: return@action
+        connection.showFeedback(translate(if (muted) "Muted" else "Unmuted"), control = true)
+    }
     fun reportError(error: Exception) = action { throw error }
 }
 

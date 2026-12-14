@@ -451,8 +451,6 @@ mod freedesktop {
         let mut builder = Metadata::builder()
             .trackid(mpris_track_id(&entry.id))
             .title(entry.row.track.metadata.title.clone())
-            .artist([entry.row.track.metadata.artist.clone()])
-            .album(entry.row.track.metadata.album.clone())
             .genre(details.genres)
             // The length playback found, which a catalog without durations lacks.
             .length(Time::from_micros(
@@ -463,6 +461,14 @@ mod freedesktop {
         }
         if let Some(lyrics) = lyrics {
             builder = builder.lyrics(lyrics);
+        }
+        // A track on no album or by no one names none.
+        let metadata = &entry.row.track.metadata;
+        if !metadata.artist.is_empty() {
+            builder = builder.artist([metadata.artist.clone()]);
+        }
+        if !metadata.album.is_empty() {
+            builder = builder.album(metadata.album.clone());
         }
         if let Some(album_artist) = details.album_artist {
             builder = builder.album_artist([album_artist]);
@@ -730,11 +736,12 @@ mod freedesktop {
 
 #[cfg(target_os = "windows")]
 mod windows {
+    use parking_lot::Mutex;
     use std::cell::{Cell, RefCell};
     use std::ffi::c_void;
     use std::rc::Rc;
+    use std::sync::Arc;
     use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
-    use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
     use playback::{PlaybackView, PositionDiscontinuity, QueueRepeatMode, TransportStatus};
@@ -982,12 +989,8 @@ mod windows {
             let (startup_tx, startup_rx) = mpsc::channel();
             let queued = queue
                 .TryEnqueue(&DispatcherQueueHandler::new(move || {
-                    let result = create_windows_context(event_tx.clone()).and_then(|created| {
-                        let mut context = context_for_startup.lock().map_err(|_| {
-                            "failed to lock Windows media controls during startup".to_string()
-                        })?;
-                        *context = Some(created);
-                        Ok(())
+                    let result = create_windows_context(event_tx.clone()).map(|created| {
+                        *context_for_startup.lock() = Some(created);
                     });
                     let _sent = startup_tx.send(result);
                     Ok(())
@@ -1003,12 +1006,12 @@ mod windows {
                 controller,
                 queue,
                 context,
-                event_rx: std::sync::Mutex::new(Some(event_rx)),
+                event_rx: parking_lot::Mutex::new(Some(event_rx)),
             })
         }
 
         fn take_event_rx(&self) -> Option<Receiver<WindowsMediaEvent>> {
-            self.event_rx.lock().ok()?.take()
+            self.event_rx.lock().take()
         }
 
         fn update(&self, state: Option<WindowsMediaState>) {
@@ -1022,9 +1025,7 @@ mod windows {
         fn send(&self, command: WindowsMediaCommand) {
             let context = Arc::clone(&self.context);
             match self.queue.TryEnqueue(&DispatcherQueueHandler::new(move || {
-                let Ok(mut context) = context.lock() else {
-                    return Ok(());
-                };
+                let mut context = context.lock();
                 let Some(context) = context.as_mut() else {
                     return Ok(());
                 };
@@ -1053,9 +1054,7 @@ mod windows {
         fn shut_down(&mut self) {
             let context = Arc::clone(&self.context);
             if let Err(error) = self.queue.TryEnqueue(&DispatcherQueueHandler::new(move || {
-                if let Ok(mut context) = context.lock() {
-                    context.take();
-                }
+                context.lock().take();
                 Ok(())
             })) {
                 warn!(%error, "failed to clear Windows media controls");
@@ -1204,8 +1203,12 @@ mod windows {
             let _updated = display.SetType(MediaPlaybackType::Music);
             if let Ok(properties) = display.MusicProperties() {
                 let _updated = properties.SetTitle(&HSTRING::from(&state.title));
-                let _updated = properties.SetArtist(&HSTRING::from(&state.artist));
-                let _updated = properties.SetAlbumTitle(&HSTRING::from(&state.album));
+                if !state.artist.is_empty() {
+                    let _updated = properties.SetArtist(&HSTRING::from(&state.artist));
+                }
+                if !state.album.is_empty() {
+                    let _updated = properties.SetAlbumTitle(&HSTRING::from(&state.album));
+                }
                 if let Some(album_artist) = &state.details.album_artist {
                     let _updated = properties.SetAlbumArtist(&HSTRING::from(album_artist));
                 }
@@ -1448,8 +1451,12 @@ mod macos {
             // key documents.
             unsafe {
                 text(MPMediaItemPropertyTitle, &state.title);
-                text(MPMediaItemPropertyArtist, &state.artist);
-                text(MPMediaItemPropertyAlbumTitle, &state.album);
+                if !state.artist.is_empty() {
+                    text(MPMediaItemPropertyArtist, &state.artist);
+                }
+                if !state.album.is_empty() {
+                    text(MPMediaItemPropertyAlbumTitle, &state.album);
+                }
                 number(
                     MPMediaItemPropertyPlaybackDuration,
                     state.duration_millis as f64 / 1_000.0,

@@ -1,9 +1,10 @@
 //! The small pictures a seek bar shows of the video that plays: made once per video when it
 //! first plays, and kept in the cache.
 
+use parking_lot::Mutex;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tracing::{debug, warn};
@@ -92,7 +93,7 @@ impl VideoPreviewOwner {
 
     /// The pictures of the video that plays, once they are made.
     pub(crate) fn current(&self) -> Option<VideoPreviews> {
-        let current = self.current.lock().unwrap_or_else(|lock| lock.into_inner());
+        let current = self.current.lock();
         current
             .as_ref()
             .and_then(|(_, _, previews)| previews.clone())
@@ -108,7 +109,7 @@ impl VideoPreviewOwner {
             paired.unwrap_or_else(|| track.metadata.video.then(|| track.media_uri.clone()))
         });
         let request = {
-            let mut current = self.current.lock().unwrap_or_else(|lock| lock.into_inner());
+            let mut current = self.current.lock();
             if current.as_ref().map(|(uri, _, _)| uri) == video.as_ref() {
                 return;
             }
@@ -140,10 +141,7 @@ impl VideoPreviewOwner {
             let (Some(owner), Some((interval_millis, count))) = (owner.upgrade(), made) else {
                 return;
             };
-            let mut current = owner
-                .current
-                .lock()
-                .unwrap_or_else(|lock| lock.into_inner());
+            let mut current = owner.current.lock();
             if let Some((_, _, previews)) = current
                 .as_mut()
                 .filter(|(current, turn, _)| *current == uri && *turn == request)
@@ -159,7 +157,7 @@ impl VideoPreviewOwner {
     }
 
     fn matches(&self, uri: &str, request: u64) -> bool {
-        let current = self.current.lock().unwrap_or_else(|lock| lock.into_inner());
+        let current = self.current.lock();
         current
             .as_ref()
             .is_some_and(|(current, turn, _)| current == uri && *turn == request)

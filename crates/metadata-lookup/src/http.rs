@@ -158,8 +158,8 @@ fn read_bounded(mut reader: impl Read, limit: usize, context: &str) -> Result<Ve
     }
 }
 
-pub(crate) fn wait_for_slot(slot: &std::sync::Mutex<Option<Instant>>, interval: Duration) {
-    let mut next = slot.lock().unwrap_or_else(|error| error.into_inner());
+pub(crate) fn wait_for_slot(slot: &parking_lot::Mutex<Option<Instant>>, interval: Duration) {
+    let mut next = slot.lock();
     let now = Instant::now();
     let start = next.map_or(now, |next| next.max(now));
     *next = Some(start + interval);

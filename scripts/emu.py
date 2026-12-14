@@ -28,12 +28,12 @@ import xml.etree.ElementTree as ElementTree
 
 SDK = pathlib.Path(os.environ.get("ANDROID_HOME") or pathlib.Path.home() / "Android/Sdk")
 PACKAGE = "app.rufin.rufin.Devel"
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The emulator Rufin is checked on, and the Android version of its image.
-API = 35
+API = tomllib.loads((ROOT / "android/sdk.toml").read_text())["emulator-api"]
 AVD = f"RufinAOSP{API}"
 PORT = 5556
 SERIAL = f"emulator-{PORT}"
-ROOT = pathlib.Path(__file__).resolve().parent.parent
 # Outside the checkout, so every checkout and agent session sees the same emulator.
 STATE = pathlib.Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "emu"
 USED = STATE / "used"
@@ -52,15 +52,19 @@ def avd():
 
 
 def create_avd():
-    tools = SDK / "cmdline-tools/latest/bin"
-    if not (tools / "avdmanager").exists():
-        sys.exit(f"no AVD named {AVD} and no Android command-line tools in {tools} to create it with: "
-                 "install them (Android Studio: SDK Manager, SDK Tools), or name an AVD in RUFIN_AVD")
+    # sdkmanager installs them as latest; nixpkgs names them by version. "latest" sorts last.
+    found = sorted(SDK.glob("cmdline-tools/*/bin/avdmanager"))
+    if not found:
+        sys.exit(f"no AVD named {AVD} and no Android command-line tools in {SDK / 'cmdline-tools'} to create "
+                 "it with: install them (Android Studio: SDK Manager, SDK Tools), or name an AVD in RUFIN_AVD")
+    tools = found[-1].parent
     abi = "arm64-v8a" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64"
     image = f"system-images;android-{API};default;{abi}"
     print(f"creating the emulator {AVD} from {image}", file=sys.stderr)
-    # sdkmanager asks about a licence that was not accepted yet, on this terminal.
-    subprocess.run([str(tools / "sdkmanager"), "emulator", image], check=True)
+    # The flake's android shell has the image in its read-only SDK already.
+    if not (SDK / image.replace(";", "/")).is_dir():
+        # sdkmanager asks about a licence that was not accepted yet, on this terminal.
+        subprocess.run([str(tools / "sdkmanager"), "emulator", image], check=True)
     # avdmanager asks whether to make a custom hardware profile.
     subprocess.run([str(tools / "avdmanager"), "create", "avd", "--name", AVD, "--package", image],
                    input="no\n", text=True, check=True, stdout=subprocess.DEVNULL)

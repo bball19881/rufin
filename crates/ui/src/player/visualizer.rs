@@ -4,16 +4,19 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::subclass::prelude::*;
 use rufin_core::settings::visualizer::{
-    VISUALIZER_REFERENCE_FRAME_MICROS, VISUALIZER_STALE_MICROS, VisualizerAppearance,
-    VisualizerPeak as Peak, VisualizerStyle, visualizer_accent_gradient, visualizer_bar_levels,
-    visualizer_column_geometry, visualizer_lerp as lerp, visualizer_radial_shadow_geometry,
-    visualizer_row_geometry, visualizer_shadow_geometry, visualizer_smoothed_level,
-    visualizer_smoothing_weights, visualizer_spectrum_levels,
+    VISUALIZER_REFERENCE_FRAME_MICROS, VISUALIZER_SIDE_MARGIN, VISUALIZER_STALE_MICROS,
+    VisualizerAppearance, VisualizerPeak as Peak, VisualizerStyle, visualizer_accent_gradient,
+    visualizer_bar_levels, visualizer_column_geometry, visualizer_lerp as lerp,
+    visualizer_radial_shadow_geometry, visualizer_row_geometry, visualizer_shadow_geometry,
+    visualizer_smoothed_level, visualizer_smoothing_weights, visualizer_spectrum_levels,
 };
 
 pub struct VisualizerParts {
     pub sidebar_area: Visualizer,
+    /// The fullscreen player's visualizer over the stage, and its part behind the bar: one
+    /// visualizer from under the header to the window's bottom.
     pub fullscreen_area: Visualizer,
+    pub bar_area: Visualizer,
     pub levels: Rc<RefCell<Vec<f64>>>,
     pub targets: Rc<RefCell<Vec<f64>>>,
     pub generation: Rc<Cell<u64>>,
@@ -39,6 +42,14 @@ mod imp {
         pub(super) levels: OnceCell<Rc<RefCell<Vec<f64>>>>,
         pub(super) appearance: OnceCell<Rc<RefCell<VisualizerAppearance>>>,
         pub(super) peaks: OnceCell<Rc<RefCell<Vec<Peak>>>>,
+        /// The colour bars that follow take in place of the accent: the cover's, while it
+        /// tones the fullscreen player.
+        pub(super) base: Cell<Option<[f32; 3]>>,
+        /// The widget the ring styles stand around, when it shows.
+        pub(super) ring: glib::WeakRef<gtk::Widget>,
+        /// The widget whose top the visualizer starts at, when it runs from there to the
+        /// window's bottom edge to edge, this widget drawing its part of it.
+        pub(super) frame: glib::WeakRef<gtk::Widget>,
     }
 
     #[glib::object_subclass]
@@ -54,8 +65,31 @@ mod imp {
         fn snapshot(&self, snapshot: &gtk::Snapshot) {
             let widget = self.obj();
             let appearance = self.appearance.get().unwrap().borrow();
+            // Framed, the visualizer spans the window's width from the frame's top to the
+            // window's bottom, and this widget shows the part it covers; a hidden frame shows
+            // none.
+            let frame = self.frame.upgrade();
+            if frame.as_ref().is_some_and(|frame| !frame.is_mapped()) {
+                return;
+            }
+            let own = (f64::from(widget.width()), f64::from(widget.height()));
+            let (dx, dy, width, height) = frame
+                .zip(widget.root())
+                .and_then(|(frame, root)| {
+                    let root = root.upcast_ref::<gtk::Widget>();
+                    let top = frame.compute_point(&*widget, &gtk::graphene::Point::zero())?;
+                    let corner = root.compute_point(&*widget, &gtk::graphene::Point::zero())?;
+                    Some((
+                        f64::from(corner.x()),
+                        f64::from(top.y()),
+                        f64::from(root.width()),
+                        f64::from(corner.y()) + f64::from(root.height()) - f64::from(top.y()),
+                    ))
+                })
+                .unwrap_or((0.0, 0.0, own.0, own.1));
+            let edges = self.frame.upgrade().is_some();
             let (main_height, shadow_height) =
-                visualizer_shadow_geometry(f64::from(widget.height().max(1)), &appearance);
+                visualizer_shadow_geometry(height.max(1.0), &appearance);
             // The device pixel grid, which the coverage geometry aligns with.
             let native = widget.native();
             let scale = native
@@ -71,19 +105,42 @@ mod imp {
                         .map(|point| (f64::from(point.x()) + x, f64::from(point.y()) + y))
                 })
                 .unwrap_or_default();
+            let origin = (origin.0 + dx, origin.1 + dy);
             let columns = Axis {
                 scale,
                 offset: origin.0 * scale,
             };
+            let accent = self.base.get().map_or_else(
+                || widget.color(),
+                |[red, green, blue]| gtk::gdk::RGBA::new(red, green, blue, 1.0),
+            );
+            // The ring stands around its widget's middle, just outside it.
+            let ring = self
+                .ring
+                .upgrade()
+                .filter(|ring| ring.is_mapped())
+                .and_then(|ring| {
+                    let bounds = ring.compute_bounds(&*widget)?;
+                    Some((
+                        f64::from(bounds.x() + bounds.width() / 2.0) - dx,
+                        f64::from(bounds.y() + bounds.height() / 2.0) - dy,
+                        f64::from(bounds.width().max(bounds.height())) * 0.6,
+                    ))
+                });
+            snapshot.push_clip(&rect(0.0, 0.0, own.0, own.1));
+            snapshot.save();
+            snapshot.translate(&gtk::graphene::Point::new(dx as f32, dy as f32));
             let draw = |snapshot: &gtk::Snapshot, rows: Axis| {
                 draw_visualizer(
                     snapshot,
-                    widget.width(),
+                    width,
+                    edges,
                     main_height,
                     &self.levels.get().unwrap().borrow(),
                     &self.peaks.get().unwrap().borrow(),
                     &appearance,
-                    widget.color(),
+                    accent,
+                    ring,
                     (columns, rows),
                 );
             };
@@ -94,18 +151,49 @@ mod imp {
                     offset: origin.1 * scale,
                 },
             );
-            if shadow_height == 0.0 {
-                return;
+            if shadow_height > 0.0 {
+                let reflection = Reflection {
+                    size: (width, height),
+                    main_height,
+                    shadow_height,
+                    scale,
+                    origin_y: origin.1,
+                };
+                self.draw_reflection(snapshot, &draw, reflection);
             }
-            // The reflection is drawn again for the squashed grid it lands on, so its edges
-            // get the same antialiasing as the visualizer's.
+            snapshot.restore();
+            snapshot.pop();
+        }
+    }
+
+    /// Where the reflection lands: the frame's size, the visualizer's and the reflection's
+    /// heights, and the device pixel grid's scale and vertical origin.
+    struct Reflection {
+        size: (f64, f64),
+        main_height: f64,
+        shadow_height: f64,
+        scale: f64,
+        origin_y: f64,
+    }
+
+    impl Visualizer {
+        /// The reflection under the visualizer, drawn again for the squashed grid it lands on,
+        /// so its edges get the same antialiasing as the visualizer's.
+        fn draw_reflection(
+            &self,
+            snapshot: &gtk::Snapshot,
+            draw: &dyn Fn(&gtk::Snapshot, Axis),
+            Reflection {
+                size: (width, height),
+                main_height,
+                shadow_height,
+                scale,
+                origin_y,
+            }: Reflection,
+        ) {
+            let appearance = self.appearance.get().unwrap().borrow();
             let squash = shadow_height / main_height;
-            snapshot.push_clip(&rect(
-                0.0,
-                0.0,
-                widget.width().into(),
-                widget.height().into(),
-            ));
+            snapshot.push_clip(&rect(0.0, 0.0, width, height));
             snapshot.save();
             snapshot.translate(&gtk::graphene::Point::new(
                 0.0,
@@ -122,7 +210,7 @@ mod imp {
                 snapshot,
                 Axis {
                     scale: -squash * scale,
-                    offset: (origin.1 + main_height + shadow_height) * scale,
+                    offset: (origin_y + main_height + shadow_height) * scale,
                 },
             );
             snapshot.pop();
@@ -139,6 +227,26 @@ glib::wrapper! {
         @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
 }
 
+impl Visualizer {
+    /// Bars that follow take `base`'s tones instead of the accent's.
+    pub fn set_base_color(&self, base: Option<[f32; 3]>) {
+        if self.imp().base.replace(base) != base {
+            self.queue_draw();
+        }
+    }
+
+    /// The ring styles stand around `target` while it shows, and in the middle otherwise.
+    pub fn set_ring_target(&self, target: &impl IsA<gtk::Widget>) {
+        self.imp().ring.set(Some(target.as_ref()));
+    }
+
+    /// Runs the visualizer edge to edge from `top`'s top edge to the window's bottom, of which
+    /// this widget draws the part it covers; nothing while `top` is hidden.
+    pub fn set_frame(&self, top: &impl IsA<gtk::Widget>) {
+        self.imp().frame.set(Some(top.as_ref()));
+    }
+}
+
 pub fn build_visualizer() -> VisualizerParts {
     let levels = Rc::new(RefCell::new(Vec::new()));
     let appearance = Rc::new(RefCell::new(VisualizerAppearance::default()));
@@ -148,6 +256,12 @@ pub fn build_visualizer() -> VisualizerParts {
         Rc::clone(&appearance),
         Rc::clone(&peaks),
     );
+    let bar_area = build_visualizer_area(
+        Rc::clone(&levels),
+        Rc::clone(&appearance),
+        Rc::clone(&peaks),
+    );
+    bar_area.set_can_target(false);
     let sidebar_area = build_visualizer_area(
         Rc::clone(&levels),
         Rc::clone(&appearance),
@@ -158,6 +272,7 @@ pub fn build_visualizer() -> VisualizerParts {
     VisualizerParts {
         sidebar_area,
         fullscreen_area,
+        bar_area,
         levels,
         targets: Rc::new(RefCell::new(Vec::new())),
         generation: Rc::new(Cell::new(0)),
@@ -187,28 +302,34 @@ fn build_visualizer_area(
     area
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_visualizer(
     snapshot: &gtk::Snapshot,
-    width: i32,
+    width: f64,
+    edges: bool,
     height: f64,
     levels: &[f64],
     peaks: &[Peak],
     appearance: &VisualizerAppearance,
     accent: gtk::gdk::RGBA,
+    ring: Option<(f64, f64, f64)>,
     grid: (Axis, Axis),
 ) {
     if levels.len() < 2 {
         return;
     }
-    let width = f64::from(width.max(1));
+    let width = width.max(1.0);
     let height = height.max(1.0);
     let column_gap = appearance.spacing;
     let row_gap = 2.0;
-    let left = width * 0.008;
+    // Edge to edge, bars meet the sides and a line runs from one side to the other.
+    let side_margin = if edges { 0.0 } else { VISUALIZER_SIDE_MARGIN };
+    let left = width * side_margin;
     let (columns, cell) = visualizer_column_geometry(
         width,
         appearance.bar_count.clamp(8, 256) as usize,
         column_gap,
+        side_margin,
     );
     let (rows, row_height) = visualizer_row_geometry(height, cell, row_gap);
     let row_stride = row_height + row_gap;
@@ -244,8 +365,10 @@ fn draw_visualizer(
             ],
         );
     };
-    let center = (width / 2.0, height / 2.0);
-    let radius = width.min(height) * 0.22;
+    let (center, radius) = match ring {
+        Some((x, y, radius)) => ((x, y), radius),
+        None => ((width / 2.0, height / 2.0), width.min(height) * 0.22),
+    };
     let extent = width.min(height) * 0.25;
     let (shadow_scale, shadow_limit) =
         visualizer_radial_shadow_geometry(radius, extent, appearance);
@@ -281,7 +404,11 @@ fn draw_visualizer(
                         (center.0 + radius * cos, center.1 + radius * sin)
                     } else {
                         (
-                            left + cell / 2.0 + column as f64 * (cell + column_gap),
+                            if edges {
+                                column as f64 * width / columns.saturating_sub(1).max(1) as f64
+                            } else {
+                                left + cell / 2.0 + column as f64 * (cell + column_gap)
+                            },
                             if ribbon {
                                 height / 2.0 - level * graph_height / 2.0
                             } else {
@@ -768,7 +895,8 @@ mod visualizer_tests {
         let width = 213.0;
         let gap = 1.0;
         for (count, expected_columns) in [(8, 8), (24, 24), (52, 52), (96, 70), (128, 70)] {
-            let (columns, cell) = visualizer_column_geometry(width, count, gap);
+            let (columns, cell) =
+                visualizer_column_geometry(width, count, gap, VISUALIZER_SIDE_MARGIN);
             let occupied = columns as f64 * cell + columns.saturating_sub(1) as f64 * gap;
             assert_eq!(columns, expected_columns);
             if count == 52 {
@@ -780,7 +908,8 @@ mod visualizer_tests {
             );
             assert!(cell >= 2.0);
             assert!(occupied <= width * 0.984 + f64::EPSILON);
-            let (wide_columns, _) = visualizer_column_geometry(1200.0, count, gap);
+            let (wide_columns, _) =
+                visualizer_column_geometry(1200.0, count, gap, VISUALIZER_SIDE_MARGIN);
             assert_eq!(wide_columns, count);
         }
         let interpolated = visualizer_bar_levels(&[0.0, 1.0], 3, false);
@@ -857,23 +986,21 @@ impl crate::player::PlayerUi {
             } else {
                 1.0
             };
-        let fullscreen_opacity = appearance.opacity
-            * if self.views.fullscreen_player.lyrics_enabled.get() {
-                appearance.fullscreen_lyrics_opacity
-            } else {
-                1.0
-            };
+        // The visualizer is always behind the fullscreen player's content.
+        let fullscreen_opacity = appearance.opacity * appearance.fullscreen_lyrics_opacity;
         *self.views.visualizer.appearance.borrow_mut() = appearance;
         self.views
             .visualizer
             .sidebar_area
             .set_opacity(sidebar_opacity);
-        self.views
-            .visualizer
-            .fullscreen_area
-            .set_opacity(fullscreen_opacity);
+        for area in [
+            &self.views.visualizer.fullscreen_area,
+            &self.views.visualizer.bar_area,
+        ] {
+            area.set_opacity(fullscreen_opacity);
+            area.queue_draw();
+        }
         self.views.visualizer.sidebar_area.queue_draw();
-        self.views.visualizer.fullscreen_area.queue_draw();
         self.queue_visualizer_stage_draw();
     }
 
@@ -945,9 +1072,8 @@ impl crate::player::PlayerUi {
                 .fullscreen_pane
                 .set_lyrics_visible(self.views.fullscreen_player.lyrics_enabled.get());
         }
-        let fullscreen_visible = self.fullscreen_player_visible()
-            && self.views.fullscreen_player.experience_visible()
-            && self.views.fullscreen_player.visualizer_enabled.get();
+        let fullscreen_visible =
+            self.fullscreen_player_visible() && self.views.fullscreen_player.visualizer_shown();
         let sidebar_visible = !self.fullscreen_player_visible()
             && self.right_sidebar_visible()
             && self.right_panel.visualizer_visible.get()
@@ -1000,6 +1126,7 @@ impl crate::player::PlayerUi {
         let appearance = Rc::clone(&self.views.visualizer.appearance);
         let peaks = Rc::clone(&self.views.visualizer.peaks);
         let fullscreen_area = self.views.visualizer.fullscreen_area.clone();
+        let bar_area = self.views.visualizer.bar_area.clone();
         let sidebar_area = self.views.visualizer.sidebar_area.clone();
         let stage = Rc::clone(&self.views.visualizer.stage);
         let window = shell.chrome.window.clone();
@@ -1073,6 +1200,7 @@ impl crate::player::PlayerUi {
             }
             if fullscreen_area.is_mapped() {
                 fullscreen_area.queue_draw();
+                bar_area.queue_draw();
             } else if sidebar_area.is_mapped() {
                 sidebar_area.queue_draw();
             }
@@ -1101,6 +1229,7 @@ impl crate::player::PlayerUi {
         self.views.visualizer.levels.borrow_mut().clear();
         self.views.visualizer.targets.borrow_mut().clear();
         self.views.visualizer.fullscreen_area.queue_draw();
+        self.views.visualizer.bar_area.queue_draw();
         self.views.visualizer.sidebar_area.queue_draw();
         self.queue_visualizer_stage_draw();
     }

@@ -56,19 +56,6 @@ pub(crate) fn install_source_menu_actions(shell: &Rc<Shell>) {
         }
     });
     shell.chrome.window.add_action(&select);
-    for position in 1..=10u32 {
-        let target = position.to_variant();
-        let action = gio::Action::print_detailed_name("win.select-source", Some(&target));
-        let digit = position % 10;
-        #[cfg(target_os = "macos")]
-        let accelerator = format!("<Meta><Alt>{digit}");
-        #[cfg(not(target_os = "macos"))]
-        let accelerator = format!("<Control><Alt>{digit}");
-        shell
-            .chrome
-            .application
-            .set_accels_for_action(&action, &[&accelerator]);
-    }
 
     let next = gio::SimpleAction::new("next-source", None);
     let next_shell = Rc::clone(shell);
@@ -82,14 +69,6 @@ pub(crate) fn install_source_menu_actions(shell: &Rc<Shell>) {
         }
     });
     shell.chrome.window.add_action(&next);
-    #[cfg(target_os = "macos")]
-    let next_accelerator = "<Meta><Alt>Tab";
-    #[cfg(not(target_os = "macos"))]
-    let next_accelerator = "<Control><Alt>Tab";
-    shell
-        .chrome
-        .application
-        .set_accels_for_action("win.next-source", &[next_accelerator]);
 
     let manage_libraries = gio::SimpleAction::new(MANAGE_LIBRARIES_ACTION, None);
     let manage_libraries_shell = Rc::clone(shell);
@@ -308,6 +287,7 @@ mod tests {
             half_stars_enabled: false,
             owns_playlists: false,
             supports_playlist_public: false,
+            smart_playlists: false,
             file_library: false,
             stores_lyrics_locally: false,
             unreachable: false,
@@ -386,6 +366,7 @@ mod tests {
             half_stars_enabled: false,
             owns_playlists: false,
             supports_playlist_public: false,
+            smart_playlists: false,
             file_library: true,
             stores_lyrics_locally: true,
             unreachable: false,

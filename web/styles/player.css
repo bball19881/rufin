@@ -1,48 +1,187 @@
+/* The queue and the lyrics are panes of their own, 8px apart, as GTK's sidebar has them. */
 #right-panel {
-  background: var(--pane);
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
 }
-
-.panel-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: var(--pane-header-top) 10px 12px;
-  flex-shrink: 0;
+#right-panel > :is(#queue-panel, #lyrics-panel) {
+  background: var(--pane);
+  border-radius: var(--radius);
 }
 
-.panel-header h2 {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 6px;
-  margin-right: auto;
-}
-
-/* The queue and its history take the same room: one shows, and both while they change places. */
-#queue-pages {
+/* The queue panel, the same wherever it shows: its tabs, then one page under them that owns
+   everything below: Up next's count row and rows, Queues or Chat, all in the same place. */
+#queue-panel {
   display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   flex: var(--queue-share, 1) 1 0;
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
 }
-
+.queue-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  padding: var(--pane-header-top) 8px 4px;
+}
+.queue-tabs > [role="tab"] {
+  flex: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.queue-tabs > [role="tab"]:hover {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.queue-tabs > [aria-selected="true"] {
+  color: var(--window-fg-color, var(--text));
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.queue-tabs > [role="tab"][hidden] {
+  display: none;
+}
+.queue-tabs[data-compact] > [aria-selected="false"] > .tab-name {
+  display: none;
+}
+.queue-tabs .icon {
+  width: 16px;
+  height: 16px;
+}
+#queue-panel > :not(.queue-tabs) {
+  grid-area: 2 / 1;
+}
 #queue-page,
-#queue-history {
-  grid-area: 1 / 1;
+#queue-history,
+#room-chat {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
 }
-
-#queue,
-#queue-history-list {
+:is(#queue-page, #queue-history, #room-chat)[hidden]:not([data-leaving]) {
+  display: none;
+}
+/* The page a switch leaves fades out where it stands, under the one it shows. */
+#queue-panel > [data-leaving] {
+  pointer-events: none;
+}
+/* Up next's row and Select mode's row are one height, so the list never moves on the swap. */
+.queue-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 8px 0 14px;
+}
+.queue-head[hidden] {
+  display: none;
+}
+/* Where the row is too narrow for the count, the tools and the limit's word, the word gives way. */
+#queue-head {
+  container-type: inline-size;
+}
+@container (max-width: 360px) {
+  .queue-limit > span {
+    display: none;
+  }
+}
+.queue-lead {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.queue-lead > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.queue-lead > [hidden] {
+  display: none;
+}
+#queue-count {
+  font-variant-numeric: tabular-nums;
+}
+#queue-room-songs {
+  font-size: 12px;
+  color: var(--muted);
+}
+.queue-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.queue-tool {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+}
+.queue-tool[aria-pressed="true"] {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+/* While searching, the field takes the row up to Search, which stays pressed at the tools' end;
+   the other tools give way. */
+.queue-search {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin-right: 4px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.queue-search[hidden],
+.queue-head[data-searching] :is(.queue-lead, .queue-tool:not(#queue-search-open)) {
+  display: none;
+}
+.queue-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+.queue-search .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  opacity: 0.7;
+}
+#queue-selected {
+  flex: 1;
+  min-width: 0;
+  padding-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.queue-text-button {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-weight: 600;
+}
+#queue {
   list-style: none;
   margin: 0;
   padding: 0 9px 8px;
@@ -52,16 +191,80 @@
   scrollbar-width: thin;
   scrollbar-color: #666 transparent;
 }
-
-#queue-count {
-  margin-left: 0;
-  padding: 2px 6px;
-  border-radius: 5px;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--blue) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+#queue-history-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 9px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: #666 transparent;
+}
+/* Select mode's round mark, in front of the row's number. */
+.queue-mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 45%, transparent);
+  background: transparent;
+}
+.queue-mark[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.queue-mark[aria-pressed="true"]::after {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--accent-foreground, white);
+  mask: url("/icons/rufin-object-select-symbolic.svg") center / 12px no-repeat;
+}
+.queue-row.marked {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+/* Select mode's bar, with the playlist edit bar's parts, over the list's end, which keeps its
+   height. */
+#queue-page {
+  position: relative;
+}
+.queue-select-bar {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 52px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  background: var(--pane);
+  box-shadow: inset 0 1px var(--border-color, var(--line));
+}
+.queue-select-bar[hidden] {
+  display: none;
+}
+.queue-select-gap {
+  flex: 1;
+}
+.queue-select-bar > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+.queue-select-bar .icon {
+  width: 16px;
+  height: 16px;
+}
+.queue-select-bar .edit-moves button {
+  height: 34px;
+}
+#queue-remove {
+  color: var(--destructive, #e01b24);
 }
 
 .queue-total {
@@ -201,6 +404,37 @@
   color: var(--muted);
 }
 
+.queue-duration {
+  flex: none;
+  color: var(--muted);
+  font-size: calc(11px * var(--display-text, 1));
+  font-variant-numeric: tabular-nums;
+}
+#right-panel .queue-duration {
+  display: none;
+}
+/* The fullscreen queue's rows end with the duration at the count row's tool edge; the row's menu
+   takes no width until the pointer or the keys reach the row, and then shows over its end. */
+#fullscreen-queue #queue {
+  padding-right: 2px;
+}
+#fullscreen-queue .queue-row {
+  position: relative;
+}
+#fullscreen-queue .queue-row > .icon-button {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  translate: 0 -50%;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: 6px;
+  background: var(--card-bg-color, var(--surface));
+}
+#fullscreen-queue .queue-row:is(:hover, :focus-within) > .icon-button {
+  opacity: 1;
+  pointer-events: auto;
+}
 .queue-row.drag-over {
   box-shadow: inset 0 2px var(--accent);
 }
@@ -215,10 +449,10 @@
 .history-caption:first-child {
   margin-top: 0;
 }
+/* The Queues tab's rows sit on the panel as Up next's do, without a card around them. */
 .history-group {
-  border-radius: 12px;
-  background: var(--card-bg-color, var(--surface));
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 .history-row {
   display: flex;
@@ -227,12 +461,9 @@
   gap: 12px;
   width: 100%;
   padding: 9px 12px 9px 14px;
-  border-radius: 0;
+  border-radius: 8px;
   background: transparent;
   text-align: left;
-}
-.history-row + .history-row {
-  border-top: 1px solid color-mix(in srgb, currentColor 9%, transparent);
 }
 button.history-row:hover {
   background: color-mix(in srgb, currentColor 7%, transparent);
@@ -248,8 +479,8 @@ button.history-row:active {
   margin: 4px 6px 0 0;
   border-radius: 6px;
   box-shadow:
-    3px -3px 0 -1px color-mix(in srgb, var(--text) 26%, var(--pane)),
-    6px -6px 0 -2px color-mix(in srgb, var(--text) 13%, var(--pane));
+    3px -3px 0 -1px color-mix(in srgb, var(--text) 26%, transparent),
+    6px -6px 0 -2px color-mix(in srgb, var(--text) 13%, transparent);
 }
 .history-pile > .cover {
   width: 100%;
@@ -281,7 +512,15 @@ button.history-row:active {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.history-text small,
+/* Its names read as Up next's: the title at its size, the line under it as the artist's. */
+.history-text strong {
+  font-size: calc(12px * var(--display-text, 1));
+}
+.history-text small {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: calc(11px * var(--display-text, 1));
+}
 .history-when {
   color: var(--muted);
   font-size: 12px;
@@ -312,10 +551,9 @@ button.history-row:active {
 }
 
 #queue-lyrics-divider {
-  flex: 0 0 10px;
+  flex: 0 0 8px;
   cursor: row-resize;
   touch-action: none;
-  box-shadow: inset 0 1px var(--border-color, var(--line));
 }
 #lyrics {
   padding: 0 max(8px, 2%);
@@ -442,6 +680,7 @@ button.lyric-row:hover {
   bottom: var(--player-height, 90px);
   right: 8px;
   width: min(340px, calc(100% - 16px));
+  background: var(--pane);
   box-shadow: 0 8px 40px #0005;
 }
 
@@ -768,11 +1007,11 @@ button.lyric-row:hover {
   aspect-ratio: 1;
 }
 
-/* The fullscreen player covers the pages above the bar: its top bar, then the details and lyrics
-   in the first pane beside the queue in the second. With the dynamic background, the cover tints
-   it and shows through the panes. */
+/* The fullscreen player, as GTK's: the page's header and bar stay over it, and the stage between
+   them holds the cover block, the lyrics and the queue panel. With the dynamic background, the
+   cover tints all of it, under the header and the bar too. */
 #fullscreen-player {
-  grid-row: 1 / 3;
+  grid-row: 1 / -1;
   grid-column: 1 / -1;
   position: relative;
   z-index: 4;
@@ -780,6 +1019,8 @@ button.lyric-row:hover {
   flex-direction: column;
   min-height: 0;
   margin: 0 -8px;
+  padding: 46px 0 calc(var(--player-height, 98px) - 8px);
+  box-sizing: border-box;
   overflow: hidden;
   background: var(--bg);
 }
@@ -823,283 +1064,339 @@ button.lyric-row:hover {
 :root[data-theme="light"] #fullscreen-backdrop img:first-child {
   opacity: 0.45;
 }
-.fullscreen-topbar {
+/* The header and the bar stay over the player. The header's leading buttons change: Search and
+   Customize display in place of the sidebar, Back and Forward; Select Source leaves too, as on
+   GTK, and the rest follow. */
+#app[data-fullscreen]:not([data-mini]) #topbar {
   position: relative;
-  display: flex;
+  z-index: 5;
+}
+#app[data-fullscreen]:not([data-mini]) .player {
+  z-index: 5;
+  background: transparent;
+}
+/* Search stands in for the central search field, which keeps its room so nothing shifts. */
+#app[data-fullscreen]:not([data-mini]) #topbar-search {
+  visibility: hidden;
+}
+#app:is(:not([data-fullscreen]), [data-mini]) .fullscreen-lead,
+#app[data-fullscreen]:not([data-mini]) :is(#sidebar-toggle, #back, #forward, #source-menu-button) {
+  display: none;
+}
+/* Close and Lyrics take the bar's now-playing seat. */
+#app[data-fullscreen]:not([data-mini]) .player-track > :not(#close-fullscreen, #fullscreen-lyrics-toggle) {
+  display: none;
+}
+#close-fullscreen {
+  margin-inline-end: 6px;
+}
+#fullscreen-lyrics-toggle[hidden] {
+  display: none;
+}
+/* The toggles show their on state with the active-toggle fill, never the accent. */
+#app[data-fullscreen]:not([data-mini]) :is(#fullscreen-lyrics-toggle, #fullscreen-queue-toggle, #toggle-right)[aria-pressed="true"] {
+  color: var(--window-fg-color, var(--text));
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+/* A tight end folds the volume slider away, so Favorite and Queue stay. */
+#app[data-volume-folded] #volume {
+  display: none;
+}
+/* With the dynamic background, the bar's accent is the cover's colour. */
+#app[data-fullscreen][data-bar-accent]:not([data-mini]) :is(.player, #fullscreen-row) {
+  --accent: var(--bar-accent);
+  --blue: var(--bar-accent);
+}
+#app[data-fullscreen][data-bar-accent]:not([data-mini]) .player .play-button {
+  color: var(--bar-accent-fg);
+}
+/* Under the bar's narrow width, Close and the toggles take a row of their own above the bar. */
+#fullscreen-row {
+  position: relative;
+  display: none;
   align-items: center;
-  gap: 2px;
-  min-height: 46px;
+  gap: 4px;
+  height: 44px;
   padding: 0 8px;
 }
-.fullscreen-topbar .icon-button {
+#fullscreen-player[data-form="narrow"] #fullscreen-row {
+  display: flex;
+}
+#fullscreen-row #close-fullscreen {
+  margin-inline-end: auto;
+}
+/* The stage: the rest, then the queue pane at its end, 8 px from the window's edge. */
+#fullscreen-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+#fullscreen-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  padding: 0 48px;
+}
+#fullscreen-queue {
+  display: none;
+  flex: none;
+  flex-direction: column;
+  width: calc(var(--queue-width) + 16px);
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 8px 8px 0;
+}
+#fullscreen-player[data-queue] #fullscreen-queue {
+  display: flex;
+}
+#fullscreen-queue > #queue-panel {
+  flex: 1;
+}
+#fullscreen-queue #close-right {
+  display: none;
+}
+/* The cover block: the cover, with the Video switch on it, then the names and the chips, centred
+   in the stage's height; the cover takes what the names leave, up to the block's width. */
+#fullscreen-block {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: var(--block-width);
+  min-width: 0;
+}
+#fullscreen-player[data-form="narrow"] #fullscreen-block {
+  width: min(440px, 100%);
+}
+#fullscreen-cover-box {
+  position: relative;
+  flex: none;
+}
+#fullscreen-cover {
+  position: relative;
+  z-index: 1;
+  width: var(--cover-size, 96px);
+  height: var(--cover-size, 96px);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 35%);
+}
+#fullscreen-video {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
   width: 32px;
   height: 32px;
   padding: 0;
+  border-radius: 50%;
+  color: white;
+  background: rgb(0 0 0 / 0.55);
 }
-.fullscreen-topbar .icon {
-  width: 16px;
-  height: 16px;
+#fullscreen-video[aria-pressed="true"] {
+  color: var(--accent-foreground, white);
+  background: var(--accent);
 }
-/* The cover stands in its own column with one view beside it; alone, either takes the window. */
-.fullscreen-panes {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 42% minmax(0, 1fr);
-  gap: 12px;
-  margin: 8px 12px 12px;
-}
-#fullscreen-player[data-layout="cover"] .fullscreen-panes,
-#fullscreen-player[data-layout="view"] .fullscreen-panes {
-  grid-template-columns: minmax(0, 1fr);
-}
-#fullscreen-player[data-layout="cover"] #fullscreen-view,
-#fullscreen-player[data-layout="view"] #fullscreen-stage {
+#fullscreen-video[hidden] {
   display: none;
 }
-#fullscreen-stage {
+.fullscreen-details {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  min-height: 0;
-}
-#fullscreen-view {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-#fullscreen-view > [data-view] {
-  display: none;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-#fullscreen-player[data-view="lyrics"] #fullscreen-lyrics,
-#fullscreen-player[data-view="queue"] #fullscreen-queue,
-#fullscreen-player[data-view="related"] #fullscreen-related,
-#fullscreen-player[data-view="equalizer"] #fullscreen-equalizer {
-  display: flex;
-}
-#fullscreen-related {
-  padding: 8px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-.related-row {
-  display: flex;
   align-items: center;
-  justify-content: flex-start;
-  align-self: stretch;
-  gap: 12px;
-  flex: none;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  text-align: left;
-}
-.related-row:hover {
-  background: color-mix(in srgb, currentColor 8%, transparent);
-}
-.related-row .cover {
-  flex: none;
-}
-.related-text {
-  display: flex;
-  flex-direction: column;
+  gap: 2px;
+  width: 100%;
   min-width: 0;
-  line-height: 1.35;
+  text-align: center;
 }
-.related-text > * {
+.fullscreen-details > * {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.related-text > span {
-  font-size: 12.5px;
-  opacity: 0.65;
+#fullscreen-title {
+  color: var(--window-fg-color, var(--text));
+  font-size: 26px;
+  font-weight: 800;
 }
-.related-status {
-  margin: auto;
-  opacity: 0.65;
+#fullscreen-player[data-form="narrow"] #fullscreen-title {
+  font-size: 22px;
 }
-#fullscreen-equalizer {
-  padding: 12px;
-  overflow: auto;
+#fullscreen-artist {
+  font-size: 15px;
 }
-/* The dialog's Close has nothing to close here. */
-#fullscreen-equalizer [data-close="equalizer-dialog"] {
+#fullscreen-album {
+  color: var(--muted);
+  font-size: 13px;
+}
+/* Each fact is a bubble of its own: the year, how the track is encoded, where it plays from. */
+#fullscreen-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+#fullscreen-meta:empty {
   display: none;
+}
+#fullscreen-meta span {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+/* Customize display's "Under the cover": a short block of lyrics under the names. */
+#fullscreen-under {
+  display: none;
+  flex-direction: column;
+  align-self: stretch;
+  height: var(--under-height, 132px);
+}
+#fullscreen-player[data-under] #fullscreen-under {
+  display: flex;
+}
+/* The lyrics: one text block beside the cover block, or under the strip; the lyrics alignment
+   lines them up inside it. */
+#fullscreen-lyrics {
+  display: none;
+  flex: none;
+  flex-direction: column;
+  align-self: stretch;
+  width: var(--lyrics-width);
+  min-height: 0;
+}
+#fullscreen-player[data-shape="beside"] #fullscreen-lyrics {
+  display: flex;
+}
+:is(#fullscreen-lyrics, #fullscreen-under) > #lyrics-panel {
+  flex: 1;
+}
+/* Where the cover and the lyrics don't fit side by side, the strip leads the stage: the small
+   cover and names in a row, the lyrics centred under it. */
+#fullscreen-strip {
+  display: none;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 8px;
+}
+#fullscreen-strip-cover {
+  flex: none;
+  width: 64px;
+  height: 64px;
+}
+#fullscreen-player[data-form="narrow"] #fullscreen-strip-cover {
+  width: 44px;
+  height: 44px;
+}
+.fullscreen-strip-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.fullscreen-strip-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#fullscreen-strip-byline {
+  color: var(--muted);
+  font-size: 13px;
+}
+#fullscreen-player[data-shape="strip"] #fullscreen-main {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 16px 32px 0;
+}
+#fullscreen-player[data-shape="strip"] #fullscreen-strip {
+  display: flex;
+}
+#fullscreen-player[data-shape="strip"] #fullscreen-block {
+  display: none;
+}
+#fullscreen-player[data-shape="strip"][data-lyrics] #fullscreen-lyrics {
+  display: flex;
+  flex: 1;
+  align-self: center;
+  width: min(720px, 100%);
+}
+/* The narrow form: one of the lyrics and the queue under the strip, at the stage's width. */
+#fullscreen-player[data-form="narrow"] #fullscreen-stage {
+  flex-direction: column;
+}
+/* Alone, the narrow form's cover block is the window less 36 px at each side. */
+#fullscreen-player[data-form="narrow"] #fullscreen-main {
+  padding: 0 36px;
+}
+#fullscreen-player[data-form="narrow"][data-shape="strip"] #fullscreen-main {
+  padding: 12px 8px 0;
+}
+#fullscreen-player[data-form="narrow"][data-lyrics] #fullscreen-lyrics {
+  align-self: stretch;
+  width: auto;
+}
+#fullscreen-player[data-form="narrow"][data-queue] #fullscreen-main {
+  flex: none;
+}
+#fullscreen-player[data-form="narrow"] #fullscreen-queue {
+  flex: 1;
+  width: auto;
+}
+/* A closing pane fades where it stood while the cover block slides. */
+#fullscreen-player [data-leaving] {
+  position: fixed;
+  display: flex;
+  z-index: 1;
+  pointer-events: none;
 }
 /* The cover travels over the bar while the player closes. */
 #fullscreen-player[data-closing] {
   overflow: visible;
   pointer-events: none;
 }
-#fullscreen-cover {
-  position: relative;
-  z-index: 1;
-}
-.fullscreen-card {
+.fullscreen-card,
+#fullscreen-queue > #queue-panel {
   min-height: 0;
   overflow: hidden;
   border-radius: var(--radius);
 }
 /* A shade away from the text: darker under light text, lighter under dark text. */
-#fullscreen-player[data-pane-boxes] .fullscreen-card {
+#fullscreen-player[data-pane-boxes] :is(.fullscreen-card, #fullscreen-queue > #queue-panel) {
   background: rgb(0 0 0 / var(--pane-box-opacity));
 }
-:root[data-theme="light"] #fullscreen-player[data-pane-boxes] .fullscreen-card {
+:root[data-theme="light"] #fullscreen-player[data-pane-boxes] :is(.fullscreen-card, #fullscreen-queue > #queue-panel) {
   background: rgb(255 255 255 / var(--pane-box-opacity));
 }
-#fullscreen-hero {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  min-height: 0;
-  padding: 16px;
-}
-/* The lyrics under the cover take what the cover leaves. */
-#fullscreen-under {
-  display: none;
-  flex: 1 1 58%;
-  flex-direction: column;
-}
-#fullscreen-player[data-under] #fullscreen-under {
-  display: flex;
-}
-#fullscreen-player[data-under] #fullscreen-hero {
-  flex: 0 0 auto;
-}
-#fullscreen-player[data-beside] #fullscreen-hero {
-  flex-direction: row;
-  justify-content: flex-start;
-}
-#fullscreen-cover {
-  flex: 0 0 auto;
-  --cover-shadow: 0 2px 8px #0000000f;
-  width: var(--cover-size, 96px);
-  height: var(--cover-size, 96px);
-  box-shadow: var(--cover-shadow);
-}
-.fullscreen-details {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  max-width: 100%;
-  text-align: center;
-}
-#fullscreen-player[data-beside] .fullscreen-details {
-  flex: 1;
-  align-items: flex-start;
-  text-align: left;
-}
-.fullscreen-details > * {
-  max-width: 100%;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  white-space: nowrap;
-}
-#fullscreen-title {
-  color: var(--window-fg-color, var(--text));
-  font-size: 22px;
-  font-weight: 800;
-}
-#fullscreen-artist {
-  font-size: 16px;
-  font-weight: 500;
-}
-#fullscreen-album {
-  font-size: 14px;
-}
-#fullscreen-meta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: inherit;
-  gap: 6px;
-  padding-top: 6px;
-  font-size: 12px;
-  white-space: normal;
-}
-/* Each fact is a bubble of its own: the year, how the track is encoded, where it plays from. */
-#fullscreen-meta span {
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: color-mix(in srgb, currentColor 10%, transparent);
-}
-#fullscreen-player[data-without-album] #fullscreen-album,
-#fullscreen-player[data-without-meta] #fullscreen-meta {
-  display: none;
-}
-#fullscreen-lyrics #lyrics-panel,
-#fullscreen-under #lyrics-panel {
-  flex: 1;
-}
-#fullscreen-queue #close-right {
-  display: none;
-}
-/* While the player is open the bar shows the views' toggles where the track stood. */
-#fullscreen-views {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-#fullscreen-views[hidden] {
-  display: none;
-}
-#fullscreen-views > button[hidden] {
-  display: none;
-}
-#fullscreen-views > button[aria-pressed="true"] {
-  background: color-mix(in srgb, currentColor 12%, transparent);
-}
-#app[data-fullscreen] .player-track > :not(#fullscreen-views, #close-fullscreen) {
-  display: none;
-}
-/* A resting pointer fades the header and the bar, as GTK's fullscreen-idle. */
-#app[data-fullscreen] .player,
-#app[data-fullscreen] .fullscreen-topbar {
+/* A resting pointer fades the header and the bar, the toggles' row included, as GTK's
+   fullscreen-idle. */
+#app[data-fullscreen] :is(#topbar, .player, #fullscreen-row) {
   transition: opacity 200ms ease;
 }
-#app[data-fullscreen-idle]:not([data-mini]) .player,
-#app[data-fullscreen-idle]:not([data-mini]) .fullscreen-topbar {
+#app[data-fullscreen-idle]:not([data-mini]) :is(#topbar, .player, #fullscreen-row) {
   opacity: 0;
   transition: opacity 500ms ease;
 }
-/* Close leads the views' toggles, where the bar's cover opened the player. */
-#close-fullscreen {
-  margin-inline-end: 6px;
-}
-#close-fullscreen[hidden] {
-  display: none;
-}
-/* Above the narrow bars the toggles spread across a row of their own. */
-#fullscreen-tabs {
-  display: flex;
-  align-items: center;
-  padding: 4px 8px;
-}
-#fullscreen-tabs[hidden] {
-  display: none;
-}
-#fullscreen-tabs #fullscreen-views {
-  flex: 1;
-}
-#fullscreen-tabs #fullscreen-views > button {
-  flex: 1;
+/* Customize display, the Layout rows Preferences has too. */
+#fullscreen-settings-popover.settings-popover {
+  width: min(380px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 10px;
+  box-sizing: border-box;
 }
 
 #playback-settings,
 #sleep-timer,
+#fullscreen-settings-popover,
 .menu-tip {
   position: fixed;
   inset: auto;
@@ -1140,7 +1437,7 @@ button.lyric-row:hover {
    offset at the bottom. */
 #lyrics-top-controls {
   position: absolute;
-  top: 6px;
+  top: 10px;
   right: 8px;
   display: flex;
   gap: 2px;
@@ -1181,6 +1478,12 @@ button.lyric-row:hover {
   #lyrics-top-controls {
     opacity: 1;
   }
+}
+/* Hide lyrics controls: hovering the fullscreen player's lyrics shows only the scrollbar; the
+   keyboard still reaches the tools. */
+#fullscreen-player[data-hide-lyrics-controls] #lyrics-panel :is(#lyrics-controls, #lyrics-top-controls):not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
 }
 #lyrics-offset {
   min-height: 30px;
@@ -1296,13 +1599,6 @@ button.lyric-row:hover {
   height: 24px;
   padding: 4px;
 }
-/* The Video toggle stands before the album. */
-#player-video {
-  flex: 0 0 18px;
-  width: 18px;
-  height: 18px;
-  padding: 2px;
-}
 
 /* The album's row, which a radio station ends with Live where the bar shows no times. */
 .player-album-row {
@@ -1313,9 +1609,6 @@ button.lyric-row:hover {
 }
 .player-album-row .metadata-link {
   min-width: 0;
-}
-.player-album-row .metadata-link:empty {
-  display: none;
 }
 #player-live {
   line-height: 18px;

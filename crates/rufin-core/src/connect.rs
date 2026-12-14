@@ -11,6 +11,7 @@ use crate::{
     settings::{AgeKey, SettingsOwner},
     source::SourceOwner,
 };
+use parking_lot::Mutex;
 use records::{DeviceValue, Receiving, Records};
 use rufin_connect::{
     ConnectNetwork, Credentials, IrohRelay, NetworkConfig, NetworkEvent, Store,
@@ -20,12 +21,7 @@ use secrets::{SecretKey, SecretStore};
 use serde::{Deserialize, Serialize};
 pub use session::Continuation;
 pub(crate) use session::{Observed, Observing};
-use std::{
-    collections::HashMap,
-    path::PathBuf,
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Duration};
 use tokio_util::sync::CancellationToken;
 
 const PRESENCE: Duration = Duration::from_secs(300);
@@ -507,10 +503,7 @@ impl ConnectOwner {
     }
 
     fn session(&self) -> Option<Arc<Session>> {
-        self.session
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clone()
+        self.session.lock().clone()
     }
 
     fn active(&self) -> Result<Arc<Session>, String> {
@@ -519,10 +512,7 @@ impl ConnectOwner {
     }
 
     fn device_config(&self) -> DeviceConfig {
-        self.config
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clone()
+        self.config.lock().clone()
     }
 
     fn save(&self, edit: impl FnOnce(&mut DeviceConfig)) -> Result<(), String> {
@@ -541,7 +531,7 @@ impl ConnectOwner {
                 status.settings.folder.clone(),
             );
         });
-        *self.config.lock().unwrap_or_else(|p| p.into_inner()) = config;
+        *self.config.lock() = config;
         Ok(())
     }
 
@@ -706,7 +696,7 @@ impl ConnectOwner {
             folder: folder::State::default(),
             pulling: tokio::sync::Mutex::new(()),
         });
-        *self.session.lock().unwrap_or_else(|p| p.into_inner()) = Some(Arc::clone(&session));
+        *self.session.lock() = Some(Arc::clone(&session));
         let config = self.device_config();
         self.status.send_modify(|status| {
             status.settings =
@@ -829,7 +819,7 @@ impl ConnectOwner {
             let network = self.network().await?;
             let presence = serde_json::to_vec(&Request::Presence).map_err(string_error)?;
             let probe = {
-                let mut probes = self.probes.lock().unwrap();
+                let mut probes = self.probes.lock();
                 let latest = probes.entry(peer.to_owned()).or_default();
                 *latest += 1;
                 *latest
@@ -843,7 +833,7 @@ impl ConnectOwner {
                         .map(|presence| (route, presence))
                         .map_err(string_error)
                 });
-            if self.probes.lock().unwrap().get(peer) == Some(&probe) {
+            if self.probes.lock().get(peer) == Some(&probe) {
                 self.update_device(peer, |device| match &answer {
                     Ok((route, _)) => {
                         device.reachable = true;
@@ -1143,12 +1133,7 @@ impl ConnectOwner {
         network: Option<&ConnectNetwork>,
         removed: bool,
     ) -> Result<(), String> {
-        let Some(session) = self
-            .session
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .take()
-        else {
+        let Some(session) = self.session.lock().take() else {
             return Ok(());
         };
         session.stop.cancel();
@@ -1310,18 +1295,12 @@ impl ConnectOwner {
     async fn configure_network(self: &Arc<Self>) -> Result<(), String> {
         let config = self.device_config();
         let mut current = self.network.lock().await;
-        let Some(network) = current.as_ref() else {
+        let Some(network) = current.take_if(|network| {
+            !network.matches_configuration(config.nearby, &self.settings.iroh_relay())
+        }) else {
             return Ok(());
         };
-        if network.matches_configuration(config.nearby, &self.settings.iroh_relay()) {
-            return Ok(());
-        }
-        current
-            .take()
-            .unwrap()
-            .shutdown()
-            .await
-            .map_err(string_error)?;
+        network.shutdown().await.map_err(string_error)?;
         drop(current);
         let network = self.network().await?;
         if let Some(session) = self.session() {

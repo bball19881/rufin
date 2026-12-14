@@ -13,7 +13,7 @@ use reqwest::Url;
 use reqwest::header::HeaderName;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
 use crate::policy::normalized_date;
@@ -468,6 +468,133 @@ impl SubsonicSource {
         .await
     }
 
+    /// The rules of the smart playlist `object`; none for a playlist of tracks, or where
+    /// Navidrome's own API is closed to Rufin.
+    pub async fn smart_playlist(
+        &self,
+        object: &str,
+    ) -> SourceResult<Option<crate::smart_rules::ServerSmartPlaylist>> {
+        if !self.has_navidrome_api() {
+            return Ok(None);
+        }
+        let raw = crate::policy::raw_item_id(object);
+        let playlist: Value = self.navidrome_json(&format!("playlist/{raw}"), &[]).await?;
+        let rules = &playlist["rules"];
+        if !rules.is_object() {
+            return Ok(None);
+        }
+        let rules = super::smart_rules::read(rules)?;
+        Ok(Some(crate::smart_rules::ServerSmartPlaylist {
+            server: crate::smart_rules::SmartServer::Navidrome,
+            catalog: super::smart_rules::catalog(&rules, self.rule_playlists(raw).await?),
+            rules,
+            // Navidrome reads a playlist file's rules again at its next scan.
+            editable: playlist["path"].as_str().is_none_or(str::is_empty),
+        }))
+    }
+
+    /// A new smart playlist's editor: no rules yet.
+    pub async fn new_smart_playlist(
+        &self,
+    ) -> SourceResult<crate::smart_rules::ServerSmartPlaylist> {
+        let rules = crate::smart_rules::ServerSmartRules::default();
+        Ok(crate::smart_rules::ServerSmartPlaylist {
+            server: crate::smart_rules::SmartServer::Navidrome,
+            catalog: super::smart_rules::catalog(&rules, self.rule_playlists("").await?),
+            rules,
+            editable: true,
+        })
+    }
+
+    /// The playlists a rule can name, by their Navidrome ids: all but the playlist `editing`.
+    async fn rule_playlists(
+        &self,
+        editing: &str,
+    ) -> SourceResult<Vec<crate::smart_rules::RuleChoice>> {
+        if !self.has_navidrome_api() {
+            return Ok(Vec::new());
+        }
+        let playlists: Vec<Value> = self.navidrome_json("playlist", &[]).await?;
+        Ok(playlists
+            .iter()
+            .filter_map(|playlist| {
+                let key = playlist["id"].as_str()?;
+                (key != editing).then(|| crate::smart_rules::RuleChoice {
+                    key: key.to_owned(),
+                    title: playlist["name"].as_str().unwrap_or(key).to_owned(),
+                })
+            })
+            .collect())
+    }
+
+    fn criteria(&self, rules: &crate::smart_rules::ServerSmartRules) -> SourceResult<Value> {
+        if !self.has_navidrome_api() {
+            return Err(SourceError::InvalidRequest(
+                "Rufin needs this server's password to edit its smart playlists",
+            ));
+        }
+        super::smart_rules::write(rules)
+    }
+
+    pub async fn save_smart_rules(
+        &self,
+        object: &str,
+        rules: &crate::smart_rules::ServerSmartRules,
+    ) -> SourceResult<()> {
+        let body = json!({"rules": self.criteria(rules)?});
+        let raw = crate::policy::raw_item_id(object);
+        let url = navidrome_endpoint(&self.base_url(), &format!("api/playlist/{raw}"))?;
+        let (url, body) = (&url, &body);
+        self.navidrome_authenticated(|token| async move {
+            let request = self
+                .navidrome_client
+                .put(url.clone())
+                .json(body)
+                .header(&NAVIDROME_AUTH_HEADER, format!("Bearer {token}"));
+            remote_http::unit_with_header(request, NAVIDROME_HTTP, &NAVIDROME_AUTH_HEADER)
+                .await
+                .map(|rotated| ((), rotated))
+        })
+        .await
+    }
+
+    /// Makes a smart playlist on the server; its object id.
+    pub async fn create_smart_playlist(
+        &self,
+        name: &str,
+        public: Option<bool>,
+        rules: &crate::smart_rules::ServerSmartRules,
+    ) -> SourceResult<String> {
+        let body = json!({
+            "name": name.trim(),
+            "public": public.unwrap_or(false),
+            "rules": self.criteria(rules)?,
+        });
+        let url = navidrome_endpoint(&self.base_url(), "api/playlist")?;
+        let (url, body) = (&url, &body);
+        let created: Value = self
+            .navidrome_authenticated(|token| async move {
+                remote_http::json_with_header(
+                    self.navidrome_client
+                        .post(url.clone())
+                        .json(body)
+                        .header(&NAVIDROME_AUTH_HEADER, format!("Bearer {token}")),
+                    NAVIDROME_HTTP,
+                    BodyLimit {
+                        max_bytes: NAVIDROME_JSON_MAX_BYTES,
+                        context: "Navidrome playlist response",
+                    },
+                    &NAVIDROME_AUTH_HEADER,
+                )
+                .await
+            })
+            .await?;
+        let id = created["id"]
+            .as_str()
+            .ok_or(SourceError::Other("Navidrome named no new playlist".into()))?;
+        Ok(self.id("playlist", id))
+    }
+
     async fn navidrome_token(&self) -> SourceResult<String> {
         let mut token = self.navidrome_session.0.lock().await;
         if let Some(token) = token.as_ref() {
@@ -566,7 +693,7 @@ fn album_from_navidrome(
     let artist = clean_optional(field(album, "albumArtist"))
         .or_else(|| clean_optional(field(album, "artist")))
         .or_else(|| super::joined_artist_names(&album_artists))
-        .unwrap_or_else(|| "Unknown Artist".to_string());
+        .unwrap_or_default();
     if album_artists.is_empty() {
         album_artists = artist_credit(
             source,
@@ -588,8 +715,7 @@ fn album_from_navidrome(
                 .and_then(|year| year.parse().ok())
         })
         .unwrap_or_default();
-    let title =
-        clean_optional(field(album, "name")).unwrap_or_else(|| "Untitled Album".to_string());
+    let title = clean_optional(field(album, "name")).unwrap_or_default();
     Ok(library::AlbumObservation {
         metadata: library::AlbumMetadata {
             sort_text: clean_optional(field(album, "sortAlbumName"))
@@ -656,7 +782,7 @@ fn track_from_navidrome(
     );
     let artist = clean_optional(field(track, "artist"))
         .or_else(|| super::joined_artist_names(&artists))
-        .unwrap_or_else(|| "Unknown Artist".to_string());
+        .unwrap_or_default();
     if artists.is_empty() {
         artists = artist_credit(
             source,
@@ -729,8 +855,7 @@ fn track_from_navidrome(
                 .to_lowercase(),
             title: title,
             artist: artist,
-            album: clean_optional(field(track, "album"))
-                .unwrap_or_else(|| "Unknown Album".to_string()),
+            album: clean_optional(field(track, "album")).unwrap_or_default(),
             year: positive_u16(field(track, "year")).map(i64::from),
             release_date: item_release_date(track),
             date_added: normalized_date(field(track, "createdAt")),
@@ -809,8 +934,7 @@ fn artist_from_navidrome(
     raw_id: &str,
     artist: &Value,
 ) -> library::LibraryResult<library::ArtistObservation> {
-    let name =
-        clean_optional(field(artist, "name")).unwrap_or_else(|| "Unknown Artist".to_string());
+    let name = clean_optional(field(artist, "name")).unwrap_or_default();
     Ok(library::ArtistObservation {
         metadata: library::ArtistMetadata {
             sort_text: Some(
@@ -867,8 +991,7 @@ fn participant_credits(
                 sort_text: clean_optional(field::<String>(participant, "sortArtistName"))
                     .map(|name| name.to_lowercase()),
                 object_id: String::from(source.id("artist", &raw_id)),
-                name: clean_optional(field(participant, "name"))
-                    .unwrap_or_else(|| "Unknown Artist".to_string()),
+                name: clean_optional(field(participant, "name")).unwrap_or_default(),
                 musicbrainz_artist_id: clean_optional(field(participant, "mbzArtistId")),
                 ..Default::default()
             })
@@ -1366,6 +1489,7 @@ mod tests {
             source_owner
                 .live_search(&catalog, "Track", [Some(0); 3], None)
                 .await
+                .unwrap()
                 .unwrap();
             let catalog_source_id = ("source").to_string();
             let mut observation = catalog.observe(&catalog_source_id).await.unwrap();

@@ -143,11 +143,11 @@ pub struct AndroidRows {
 /// What committed while a page read, which the page handles as any other change once it shows
 /// what it read.
 #[derive(uniffi::Object)]
-pub struct AndroidReading(std::sync::Mutex<Option<rufin_core::shown::Reading>>);
+pub struct AndroidReading(parking_lot::Mutex<Option<rufin_core::shown::Reading>>);
 
 impl AndroidReading {
     pub(super) fn new(reading: rufin_core::shown::Reading) -> Arc<Self> {
-        Arc::new(Self(std::sync::Mutex::new(Some(reading))))
+        Arc::new(Self(parking_lot::Mutex::new(Some(reading))))
     }
 }
 
@@ -156,11 +156,7 @@ impl AndroidReading {
     /// Everything committed since the page started reading, everything when it fell behind;
     /// None when nothing was, or when it was taken already.
     pub fn missed(&self) -> Option<rufin_core::source::feed::Changed> {
-        self.0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take()?
-            .missed()
+        self.0.lock().take()?.missed()
     }
 }
 
@@ -520,7 +516,7 @@ type DownloadRead = std::pin::Pin<
 /// The downloads a committed change shows in a page's rows, read in the background.
 #[derive(uniffi::Object)]
 pub struct AndroidDownloads {
-    read: std::sync::Mutex<Option<DownloadRead>>,
+    read: parking_lot::Mutex<Option<DownloadRead>>,
     /// The rows passed.
     rows: Vec<AndroidBrowseRow>,
 }
@@ -543,11 +539,7 @@ impl AndroidDownloads {
     /// a newer change of the same page superseded it. A page takes each into the row it shows
     /// now with [`AndroidLibrary::take_downloads`].
     pub async fn read(&self) -> Vec<AndroidShownRow> {
-        let read = self
-            .read
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take();
+        let read = self.read.lock().take();
         let Some(read) = read else {
             return Vec::new();
         };
@@ -616,7 +608,7 @@ impl AndroidLibrary {
                 .collect(),
             downloads: showing.downloads.map(|read| {
                 Arc::new(AndroidDownloads {
-                    read: std::sync::Mutex::new(Some(Box::pin(read))),
+                    read: parking_lot::Mutex::new(Some(Box::pin(read))),
                     rows,
                 })
             }),

@@ -2,7 +2,8 @@
 //! keeps none shows the ones Rufin keeps. `radio-stations/` is Rufin's list: it gives a station
 //! its description, genres, picture and channels, and suggests the ones not added yet.
 
-use std::sync::{Arc, Mutex, OnceLock};
+use parking_lot::Mutex;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use library::{
@@ -1140,9 +1141,7 @@ impl Heard {
     /// Notes the current item: a station's newly announced song joins the list, and another
     /// station or a track starts it again.
     pub(crate) fn note(heard: &Mutex<Self>, media: Option<&playback::CurrentMedia>) {
-        let mut heard = heard
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut heard = heard.lock();
         let Some((media, live)) = media.and_then(|media| Some((media, media.live.as_ref()?)))
         else {
             *heard = Self::default();
@@ -1175,11 +1174,7 @@ impl Heard {
     }
 
     pub(crate) fn songs(heard: &Mutex<Self>) -> Vec<HeardSong> {
-        heard
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .songs
-            .clone()
+        heard.lock().songs.clone()
     }
 }
 

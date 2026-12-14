@@ -36,15 +36,17 @@
         </div>
         <div id="metadata-artwork-results" class="metadata-artwork-results"></div>
       </section>
-      <section id="metadata-lyrics" hidden>
-        <div class="metadata-search">
-          <input id="metadata-lyrics-artist" placeholder="{{ localization::tr("Artist") }}" aria-label="{{ localization::tr("Artist") }}" />
-          <input id="metadata-lyrics-title" placeholder="{{ localization::tr("Song") }}" aria-label="{{ localization::tr("Song") }}" />
-          <button type="button" id="metadata-lyrics-search">{% call m::icon("rufin-search-symbolic") %}{% endcall %}{{ localization::tr("Search") }}</button>
+      <section id="metadata-lyrics" class="metadata-lyrics" hidden>
+        <div class="metadata-lyrics-search">
+          <div class="metadata-search">
+            <input id="metadata-lyrics-artist" placeholder="{{ localization::tr("Artist") }}" aria-label="{{ localization::tr("Artist") }}" />
+            <input id="metadata-lyrics-title" placeholder="{{ localization::tr("Song") }}" aria-label="{{ localization::tr("Song") }}" />
+            <button type="button" id="metadata-lyrics-search">{% call m::icon("rufin-search-symbolic") %}{% endcall %}{{ localization::tr("Search") }}</button>
+          </div>
+          <div id="metadata-lyrics-results" class="metadata-lyrics-results"></div>
+          <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Lyrics") }}</span></span><select id="metadata-lyrics-storage"><option value="Sidecar">{{ localization::tr("Save in folder") }}</option><option value="Embedded">{{ localization::tr("Embed in track") }}</option><option value="Server">{{ localization::tr("Server") }}</option></select></label>
         </div>
-        <div id="metadata-lyrics-results" class="metadata-lyrics-results"></div>
         <textarea id="metadata-lyrics-text" rows="12" aria-label="{{ localization::tr("Lyrics") }}"></textarea>
-        <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Lyrics") }}</span></span><select id="metadata-lyrics-storage"><option value="Sidecar">{{ localization::tr("Save in folder") }}</option><option value="Embedded">{{ localization::tr("Embed in track") }}</option><option value="Server">{{ localization::tr("Server") }}</option></select></label>
       </section>
     </div>
     <footer class="dialog-actions metadata-footer">
@@ -69,14 +71,24 @@
           <button type="button" id="lookup-refresh">{% call m::icon("rufin-view-refresh-symbolic") %}{% endcall %}{{ localization::tr("Refresh") }}</button>
         </div>
         <p id="lookup-status" class="error" role="status"></p>
-        <div id="lookup-matches" class="pref-group" role="radiogroup"></div>
-        <div class="pref-group">
-          <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Only fill missing information") }}</span></span><input type="checkbox" role="switch" id="lookup-fill-missing" /></label>
+        <!-- As GTK: where the matches do not fit beside the comparison, the picked one stands here
+             and the matches open from it. -->
+        <button type="button" id="lookup-match" class="lookup-match" aria-haspopup="listbox" hidden>
+          <span class="pref-label"><span id="lookup-match-title"></span><small id="lookup-match-detail"></small></span>
+          <small id="lookup-match-position"></small>{% call m::icon("rufin-pan-down-symbolic") %}{% endcall %}
+        </button>
+        <div class="lookup-columns">
+          <div id="lookup-matches" class="pref-group" role="radiogroup"></div>
+          <div class="lookup-compare">
+            <div class="pref-group">
+              <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Only fill missing information") }}</span></span><input type="checkbox" role="switch" id="lookup-fill-missing" /></label>
+            </div>
+            <table id="lookup-comparison" class="lookup-comparison">
+              <thead><tr><th>{{ localization::tr("Field") }}</th><th>{{ localization::tr("Original") }}</th><th>{{ localization::tr("Suggested") }}</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
         </div>
-        <table id="lookup-comparison" class="lookup-comparison">
-          <thead><tr><th>{{ localization::tr("Field") }}</th><th>{{ localization::tr("Original") }}</th><th>{{ localization::tr("Suggested") }}</th></tr></thead>
-          <tbody></tbody>
-        </table>
       </section>
     </div>
     <footer class="dialog-actions metadata-footer">

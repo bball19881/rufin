@@ -240,10 +240,8 @@ fn activity_json(activity: &Activity) -> Value {
     };
     let mut value = json!({
         "details": discord_text(&track.row.track.metadata.title, "Idle"),
-        "state": discord_text(&track.row.track.metadata.artist, "Unknown artist"),
         "assets": {
             "large_image": activity.large_image,
-            "large_text": discord_text(&track.row.track.metadata.album, "Unknown album"),
             "small_image": small_image,
             "small_text": small_text,
         },
@@ -252,6 +250,14 @@ fn activity_json(activity: &Activity) -> Value {
         "status_display_type": status_display_type(activity.settings.display_type),
         "type": if activity.settings.show_as_listening { 2 } else { 0 },
     });
+    // A track by no one leaves its artist out, and one on no album its cover's caption.
+    let metadata = &track.row.track.metadata;
+    if !metadata.artist.trim().is_empty() {
+        value["state"] = json!(discord_text(&metadata.artist, ""));
+    }
+    if !metadata.album.trim().is_empty() {
+        value["assets"]["large_text"] = json!(discord_text(&metadata.album, ""));
+    }
     if let Some(start) = activity.started_at_millis {
         value["timestamps"]["start"] = json!(start / 1_000);
     }

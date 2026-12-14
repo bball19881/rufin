@@ -2,13 +2,13 @@
 //! and JACK hand ALSA cards to each other with (their reserve.c).
 
 use super::alsa::{AlsaDevice, watch_removal};
-use crate::lock_recover;
 use gio::glib;
 use gio::glib::prelude::*;
+use parking_lot::Mutex;
 use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::{Arc, mpsc};
 use std::thread;
 use tracing::{debug, info, warn};
 
@@ -129,7 +129,7 @@ impl Hold {
 
     /// Whom the hold gives its card to from now on: playing refuses whoever waits.
     pub fn set_state(&self, state: HoldState) {
-        let previous = std::mem::replace(&mut *lock_recover(&self.state), state);
+        let previous = std::mem::replace(&mut *self.state.lock(), state);
         if previous != state && state == HoldState::Playing {
             self.context.invoke(|| answer_pending(false));
         }
@@ -233,7 +233,7 @@ impl Reservation {
                 let priority = parameters
                     .get::<(i32,)>()
                     .map_or(i32::MIN, |(priority,)| priority);
-                let releases = !done.get() && gives_way(*lock_recover(&state), priority);
+                let releases = !done.get() && gives_way(*state.lock(), priority);
                 debug!(
                     priority,
                     releases,

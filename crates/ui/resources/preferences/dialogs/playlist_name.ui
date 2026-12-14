@@ -40,7 +40,7 @@
                 </child>
               </object>
             </child>
-            <!-- Public at the start when the owner offers it, Create at the end. -->
+            <!-- Public and Smart playlist at the start when the owner offers them, Create at the end. -->
             <child><object class="GtkBox">
                 <property name="spacing">8</property>
                 <child><object class="GtkBox" id="new_public_options">
@@ -51,6 +51,15 @@
                         <accessibility><relation name="labelled-by">new_public_label</relation></accessibility>
                       </object></child>
                     <child><object class="GtkLabel" id="new_public_label"><property name="label" translatable="yes">Public</property></object></child>
+                  </object></child>
+                <child><object class="GtkBox" id="new_smart_options">
+                    <property name="visible">false</property>
+                    <property name="spacing">8</property>
+                    <child><object class="GtkSwitch" id="new_smart">
+                        <property name="valign">center</property>
+                        <accessibility><relation name="labelled-by">new_smart_label</relation></accessibility>
+                      </object></child>
+                    <child><object class="GtkLabel" id="new_smart_label"><property name="label" translatable="yes">Smart playlist</property></object></child>
                   </object></child>
                 <child><object class="GtkButton" id="new_create">
                     <property name="label" translatable="yes">Create</property>

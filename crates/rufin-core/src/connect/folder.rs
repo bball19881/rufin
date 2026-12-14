@@ -3,10 +3,11 @@
 //! `Rufin Connect/<profile>/<device>/` and reads the directories of the other trusted
 //! devices. A segment is encrypted whole with the profile key, because the folder leaves the
 //! device; one written halfway does not decrypt and is read again later.
+use parking_lot::Mutex;
 use std::{
     io::{Read as _, Write as _},
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::Arc,
     time::Duration,
 };
 
@@ -80,11 +81,7 @@ pub(super) async fn sync(owner: &Arc<ConnectOwner>, session: &Arc<Session>) {
 pub(super) fn watch(owner: &Arc<ConnectOwner>, session: &Arc<Session>) {
     use notify::Watcher as _;
     let folder = owner.status.borrow().settings.folder.clone();
-    let mut watcher = session
-        .folder
-        .watcher
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let mut watcher = session.folder.watcher.lock();
     *watcher = None;
     let Some(SyncFolder::Path { path }) = folder else {
         return;

@@ -43,11 +43,7 @@ impl PreparedLyrics {
         dictionary: Option<&std::path::Path>,
         current: impl FnOnce() -> bool,
     ) -> Option<Self> {
-        let mut reader = dictionary.map(|_| {
-            crate::JAPANESE_READER
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-        });
+        let mut reader = dictionary.map(|_| crate::JAPANESE_READER.lock());
         if !current() {
             return None;
         }

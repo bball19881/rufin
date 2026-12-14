@@ -682,6 +682,19 @@ impl LyricsPane {
         });
     }
 
+    /// Hovering shows only the scrollbar: the tools stay transparent and take no clicks, and
+    /// the keyboard still reaches them.
+    pub fn set_hover_controls_hidden(&self, hidden: bool) {
+        if hidden {
+            self.root.add_css_class("lyrics-controls-hidden");
+        } else {
+            self.root.remove_css_class("lyrics-controls-hidden");
+        }
+        for controls in [&self.top_controls, &self.controls] {
+            controls.set_can_target(!hidden);
+        }
+    }
+
     /// A preview shows the lines alone: no tools, no offset editor.
     pub fn hide_controls(&self) {
         self.top_controls.set_visible(false);

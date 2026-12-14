@@ -5,7 +5,6 @@ use library::Row;
 use adw::prelude::*;
 use gtk::subclass::prelude::ObjectSubclassIsExt;
 use localization::{msgid, tr};
-use rufin_core::playback::QueuePlacement;
 
 use crate::library::{CatalogUi, LibraryField, LibraryListKey};
 use crate::widgets::interactions::install_context_menu_openers;
@@ -175,13 +174,23 @@ fn folder_table(
     let activate_shell = Rc::clone(shell);
     let activate_rows = rows.clone();
     let activate = move |position: u32, row: Row| match row {
-        Row::Folder(_) => open_child(&activate_shell, &activate_rows, &row),
-        Row::Track(_) => activate_rows.play(
-            &activate_shell.products,
-            position as usize,
-            QueuePlacement::Now,
-            false,
+        Row::Folder(_) => crate::shell::shell::shortcuts::open_or_play(
+            &activate_shell,
+            activate_rows.view().and_then(|view| view.row_target(&row)),
+            || open_child(&activate_shell, &activate_rows, &row),
         ),
+        Row::Track(_) => {
+            if let Some(placement) =
+                crate::shell::shell::shortcuts::track_placement(&activate_shell)
+            {
+                activate_rows.play(
+                    &activate_shell.products,
+                    position as usize,
+                    placement,
+                    false,
+                );
+            }
+        }
         _ => {}
     };
     let table = crate::library::collections::dynamic_collection_table(

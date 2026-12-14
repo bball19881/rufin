@@ -1,8 +1,8 @@
+use parking_lot::Mutex;
 use std::{
     collections::{BTreeSet, HashMap},
     fmt,
     net::{IpAddr, SocketAddr},
-    sync::Mutex,
     time::Duration,
 };
 
@@ -210,7 +210,7 @@ impl AddressLookup for Nearby {
         .into_iter()
         .filter_map(|(key, value)| Some((key, value?)))
         .collect::<Vec<_>>();
-        let mut published = self.published.lock().unwrap();
+        let mut published = self.published.lock();
         let mut current = BTreeSet::new();
         for (port, ips) in ports {
             let instance = format!("{}-{port}", self.name);

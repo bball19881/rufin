@@ -1,10 +1,11 @@
 //! Source-owned HTTP byte access for existing playback and download consumers.
 //! URLs carry an observed path; Library remains the owner of media identity.
 
+use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::io;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Weak};
 
 use bytes::Bytes;
 use futures_util::TryStreamExt;
@@ -184,7 +185,7 @@ impl FileInputServer {
     }
 
     fn spooled(&self, key: &(String, String)) -> Option<Arc<tempfile::TempPath>> {
-        let mut spooled = self.spooled.lock().unwrap_or_else(|p| p.into_inner());
+        let mut spooled = self.spooled.lock();
         spooled.retain(|_, file| file.strong_count() > 0);
         spooled.get(key).and_then(Weak::upgrade)
     }
@@ -206,10 +207,7 @@ impl FileInputServer {
             .map_err(io_error)?;
         drop(file);
         let path = Arc::new(path);
-        self.spooled
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .insert(key, Arc::downgrade(&path));
+        self.spooled.lock().insert(key, Arc::downgrade(&path));
         temporary_stream(path, media_uri)
     }
 }

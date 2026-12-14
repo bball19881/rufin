@@ -1,6 +1,6 @@
 //! The tempo, estimated by `bpm-key` from a mono excerpt of the decoded audio.
 
-use std::sync::{Mutex, PoisonError};
+use parking_lot::Mutex;
 
 /// The excerpt starts this far in, past most intros, in audio long enough to have one.
 const EXCERPT_START_SECONDS: usize = 30;
@@ -64,7 +64,7 @@ impl Tempo {
         };
         // One estimate at a time: each holds spectra several times its audio.
         static ESTIMATING: Mutex<()> = Mutex::new(());
-        let _estimating = ESTIMATING.lock().unwrap_or_else(PoisonError::into_inner);
+        let _estimating = ESTIMATING.lock();
         let config = bpm_key::Config::builder()
             .only([bpm_key::Analysis::Tempo])
             .build()

@@ -1,0 +1,44 @@
+<dialog id="server-smart-dialog" aria-labelledby="server-smart-title">
+  <form id="server-smart-form" class="smart">
+    <header class="smart-header">
+      <button type="button" data-close="server-smart-dialog">{{ localization::tr("Cancel") }}</button>
+      <div class="smart-heading">
+        <h2 id="server-smart-title">{{ localization::tr("New Smart Playlist") }}</h2>
+        <small id="server-smart-server"></small>
+      </div>
+      <button type="submit" id="server-smart-save" class="primary">{{ localization::tr("Create") }}</button>
+    </header>
+    <div class="smart-body">
+      <div id="server-smart-cover" class="smart-cover" hidden><div class="cover"></div></div>
+      <div class="smart-main">
+        <input id="server-smart-name" placeholder="{{ localization::tr("Playlist name") }}" aria-label="{{ localization::tr("Playlist name") }}" />
+        <section id="server-smart-rules-section" class="smart-section">
+          <h3 id="server-smart-match" class="smart-match"></h3>
+          <div id="server-smart-rules" class="smart-rules"></div>
+          <div class="smart-adds">
+            <button type="button" class="smart-add" id="server-smart-add-rule">{% call m::icon("rufin-list-add-symbolic") %}{% endcall %}{{ localization::tr("Add rule") }}</button>
+            <button type="button" class="smart-add" id="server-smart-add-group">{% call m::icon("rufin-list-add-symbolic") %}{% endcall %}{{ localization::tr("Add group") }}</button>
+          </div>
+        </section>
+        <section id="server-smart-order" class="smart-section">
+          <h3>{{ localization::tr("Order") }}</h3>
+          <div class="pref-group">
+            <div id="server-smart-sorts" class="pref-rows"></div>
+            <button type="button" class="pref-row pref-action" id="server-smart-add-sort">{% call m::icon("rufin-list-add-symbolic") %}{% endcall %}{{ localization::tr("Add sort") }}</button>
+          </div>
+          <div class="pref-group">
+            <div class="pref-row">
+              <span class="pref-label" id="server-smart-limit-title">{{ localization::tr("Limit") }}</span>
+              <input id="server-smart-limit" inputmode="numeric" aria-labelledby="server-smart-limit-title" placeholder="{{ localization::tr("No limit") }}" />
+              <select id="server-smart-limit-unit" aria-label="{{ localization::tr("Limit") }}" hidden>
+                <option value="Tracks">{{ localization::tr("tracks") }}</option>
+                <option value="Percent">{{ localization::tr("percent") }}</option>
+              </select>
+            </div>
+            <label class="pref-row" id="server-smart-public-row" hidden><span class="pref-label">{{ localization::tr("Public") }}</span><input type="checkbox" role="switch" id="server-smart-public" /></label>
+          </div>
+        </section>
+      </div>
+    </div>
+  </form>
+</dialog>

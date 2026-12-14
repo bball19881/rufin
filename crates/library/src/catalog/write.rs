@@ -2143,7 +2143,7 @@ struct Applier<'a> {
     catalog: &'a Catalog,
     /// The stamps each hold raises, so nothing read between holds is kept for a later state.
     changed: [bool; 5],
-    guard: Option<std::sync::RwLockWriteGuard<'a, Snapshot>>,
+    guard: Option<parking_lot::RwLockWriteGuard<'a, Snapshot>>,
     held: usize,
 }
 
@@ -2387,6 +2387,7 @@ mod tests {
                 length_micros: Some(180_000_000),
                 audible_micros: None,
                 bpm: Some(92.4),
+                cues: None,
             }),
             ..Default::default()
         };

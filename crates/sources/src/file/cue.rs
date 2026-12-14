@@ -337,12 +337,12 @@ pub(crate) fn cue_track(
         .into_iter()
         .map(|name| media::artist_credit(name, None))
         .collect();
-    track.album_object_id = Some(media::album_id(
+    track.album_object_id = media::album_id(
         &track.metadata,
         media::Owner::AlbumArtists,
         cue_path,
         Some(cue_path),
-    ));
+    );
     track.metadata.title = cue
         .title
         .clone()

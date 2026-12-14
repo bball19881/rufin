@@ -116,6 +116,14 @@ async function select(path, body, source = state.source) {
   updateSources(await api("/sources"));
 }
 
+// Selects the library at `index` of the source menu, from 0; a digit row and Next library's key pick it.
+async function selectSourceAt(index) {
+  const item = sources[(index + sources.length) % Math.max(sources.length, 1)];
+  if (item && item.id !== state.source) await select("/sources/select", { id: item.id }, item.id);
+}
+
+const selectNextSource = () => selectSourceAt(sources.findIndex((item) => item.id === state.source) + 1);
+
 let editingSource = null;
 // The first run's pending add, settled by the source form's response.
 let firstSource = null;
@@ -631,6 +639,8 @@ function sourceInput() {
 }
 export {
   openSource,
+  selectNextSource,
+  selectSourceAt,
   openWelcome,
   ratings,
   showSourceProgress,

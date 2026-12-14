@@ -44,8 +44,8 @@ install target device="":
     @if [[ "{{ target }}" == "android" ]]; then \
         just _android cargo run -p xtask -- android install {{ device }}; \
     elif [[ "{{ target }}" == "android-sdk" && -z "{{ device }}" ]]; then \
-        just _android "${ANDROID_HOME:-$HOME/Android/Sdk}/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-37.2" "build-tools;36.1.0" "ndk;29.0.14206865" "platform-tools"; \
+        just _android bash -c '"${ANDROID_HOME:-$HOME/Android/Sdk}/cmdline-tools/latest/bin/sdkmanager" \
+            $(cargo run --quiet --locked -p xtask -- android sdk-packages)'; \
     elif [[ "{{ target }}" == "flatpak" && -z "{{ device }}" ]]; then \
         just build flatpak; \
         flatpak install --user --reinstall --noninteractive --bundle \
@@ -297,8 +297,7 @@ _ci:
     else \
         echo "ast-grep is unavailable; skipping RefCell checks."; \
     fi
-    @just _lint
-    @just _test --locked
+    @RUSTC_WORKSPACE_WRAPPER=clippy-driver just _test --locked
 
 _check-cmake:
     @preset=development; \
@@ -350,16 +349,25 @@ setup-macos-signing:
         | grep -F "$signing_identity" >/dev/null
     echo "Created $signing_identity."
 
-# Build and run the development app. A checkout with a .local/profile folder runs on the config,
-# data, cache and state folders in it instead of the user's.
-debug *args:
+# A checkout with a .local/profile folder runs on the config, data, cache and state folders in it
+# instead of the user's.
+# Build and start the development app, or with flatpak, install or update its Flatpak and start that.
+run *args:
     @if [[ "${RUFIN_CONTAINER:-0}" == "1" ]]; then \
-        echo "Run 'just debug' on the host." >&2; \
+        echo "Run 'just run' on the host." >&2; \
         exit 1; \
     fi; \
     set -- {{ args }}; \
     if [[ "${1:-}" == "--" ]]; then \
         shift; \
+    fi; \
+    if [[ "${1:-}" == "flatpak" ]]; then \
+        shift; \
+        if [[ "${1:-}" == "--" ]]; then \
+            shift; \
+        fi; \
+        just install flatpak; \
+        exec flatpak run --user --env=RUST_LOG="${RUST_LOG:-debug}" app.rufin.rufin.Devel "$@"; \
     fi; \
     executable_name=rufin; \
     if [[ "${1:-}" == "headless" ]]; then \
@@ -460,21 +468,7 @@ _test *args:
         export GETTEXT_DIR="$gettext_prefix"; \
         export PATH="$gettext_prefix/bin:$PATH"; \
     fi; \
-    if command -v cargo-nextest >/dev/null 2>&1; then \
-        nextest_jobs="${NEXTEST_JOBS:-4}"; \
-        if [[ ! "$nextest_jobs" =~ ^[1-9][0-9]*$ ]]; then \
-            echo "NEXTEST_JOBS must be a positive integer." >&2; \
-            exit 1; \
-        fi; \
-        cargo nextest run --config-file nextest.toml --features app-identity/development --test-threads "$nextest_jobs" "$@"; \
-    else \
-        cargo_args=(--features app-identity/development); \
-        if [[ -z "$*" || "$*" == "--locked" ]]; then \
-            cargo_args+=(--lib --bins --tests --benches --examples); \
-        fi; \
-        echo "cargo-nextest is unavailable; falling back to cargo test." >&2; \
-        cargo test "${cargo_args[@]}" "$@"; \
-    fi
+    cargo test --all-targets --no-fail-fast --features app-identity/development "$@"
 
 container action="status":
     @scripts/container {{ action }}
@@ -482,12 +476,6 @@ container action="status":
 _ast-grep:
     @ast-grep test --skip-snapshot-tests
     @ast-grep scan --error crates
-
-_lint:
-    @if [[ "$(uname -s)" == Darwin ]]; then \
-        export GETTEXT_DIR="$(brew --prefix gettext)"; \
-    fi; \
-    cargo clippy --workspace --all-targets --locked --features app-identity/development
 
 _build-native-package identity:
     @build_identity="{{ identity }}"; \

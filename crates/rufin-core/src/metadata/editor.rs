@@ -1,13 +1,14 @@
 use super::{ArtworkResult, MetadataItemId};
 use crate::source::SourceOwner;
 use localization::{msgid, tr, trn_with};
+use parking_lot::{Mutex, MutexGuard};
 use sources::{
     ArtworkChange, ArtworkEdit, ArtworkStorage, ImageBytes, MetadataChanges, MetadataDraft,
     MetadataEdit, MetadataField, SourceEntityKind, SourceMetadataError,
 };
 use std::{
     collections::{HashMap, HashSet},
-    sync::{Arc, Mutex, MutexGuard},
+    sync::Arc,
 };
 
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
@@ -91,9 +92,7 @@ impl MetadataEditor {
 
 impl MetadataEditor {
     pub(super) fn state(&self) -> MutexGuard<'_, Editing> {
-        self.state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.state.lock()
     }
 }
 
@@ -117,7 +116,12 @@ impl MetadataEditor {
                     scope.batch.clone().scope_editor().await
                 }
             } else {
-                let uri = self.session.as_ref().unwrap().media_uri.clone();
+                let uri = self
+                    .session
+                    .as_ref()
+                    .ok_or(SourceMetadataError::Unavailable)?
+                    .media_uri
+                    .clone();
                 let item = match self.draft.kind {
                     SourceEntityKind::Track => MetadataItemId::Track(uri),
                     SourceEntityKind::Album => MetadataItemId::Album(uri),
@@ -200,7 +204,7 @@ impl MetadataEditor {
         let runtime = self.source.shared.runtime.clone();
         super::on_runtime(runtime, async {
             if let Some(scope) = &self.batch {
-                scope.batch.stage(self).await?;
+                scope.batch.stage(self, scope).await?;
             }
             Ok(())
         })
@@ -302,7 +306,7 @@ impl MetadataEditor {
         let runtime = self.source.shared.runtime.clone();
         super::on_runtime(runtime, async {
             if let Some(scope) = &self.batch {
-                scope.batch.stage(&self).await?;
+                scope.batch.stage(&self, scope).await?;
                 let result = scope.batch.save(&scope.indices).await;
                 if let Err(error) = result {
                     self.reload_batch().await?;
@@ -318,12 +322,11 @@ impl MetadataEditor {
             if edit.changes.is_empty() && edit.artwork.is_none() && lyrics.is_none() {
                 return Ok(self.clone());
             }
-            let result = self
+            let session = self
                 .session
                 .as_ref()
-                .unwrap()
-                .save(&self.source, edit, lyrics)
-                .await;
+                .ok_or(SourceMetadataError::Unavailable)?;
+            let result = session.save(&self.source, edit, lyrics).await;
             self.state().committed = match &result {
                 Ok(()) | Err(SourceMetadataError::SavedRefreshFailed(_)) => Some(true),
                 Err(SourceMetadataError::PartiallySaved { .. }) => Some(false),

@@ -1240,7 +1240,7 @@ mod tests {
                     .expect("initial catalog update")
                     .1;
             }
-            let progress = std::sync::Mutex::new(Vec::new());
+            let progress = parking_lot::Mutex::new(Vec::new());
             catalog
                 .reconcile_source(
                     &library::SourceId::new("source"),
@@ -1257,7 +1257,7 @@ mod tests {
                     .acquire_catalog(
                         &mut observation,
                         &|value| {
-                            progress.lock().unwrap().push(value);
+                            progress.lock().push(value);
                         },
                         &|| false,
                     )
@@ -1299,7 +1299,6 @@ mod tests {
             assert_eq!(
                 progress
                     .lock()
-                    .unwrap()
                     .iter()
                     .filter(|progress| progress.stage == crate::SourceProgressStage::Tracks)
                     .map(|progress| progress.completed)
@@ -1439,12 +1438,12 @@ mod tests {
             }
             // getScanStatus and optional collection endpoints are deliberately absent.
             // Automatic refresh must still acquire the catalog and keep no-ops quiet.
-            progress.lock().unwrap().clear();
+            progress.lock().clear();
             let source = source_owner;
             source
                 .acquire_catalog(
                     &catalog,
-                    &|value| progress.lock().unwrap().push(value),
+                    &|value| progress.lock().push(value),
                     std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
                     crate::Refresh::Check,
                 )
@@ -1457,7 +1456,6 @@ mod tests {
             assert!(
                 progress
                     .lock()
-                    .unwrap()
                     .iter()
                     .any(|value| value.stage == crate::SourceProgressStage::Tracks)
             );

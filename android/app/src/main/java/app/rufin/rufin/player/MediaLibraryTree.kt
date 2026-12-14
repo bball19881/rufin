@@ -179,6 +179,7 @@ internal class MediaLibraryTree(private val service: RufinService, private val c
             }
             id.startsWith(SAVED) -> {
                 val saved = pinned { it.saved?.id == id.removePrefix(SAVED) }?.saved ?: return@withContext false
+                core.source().selectSaved(saved.list)
                 library.open(saved.list.route, saved.list.category, "", null, false, saved.list.filters, null, null, true)
                     .view.playAll(placement, shuffled, saved.name)
             }

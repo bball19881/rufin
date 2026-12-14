@@ -100,6 +100,7 @@ const SETTINGS: &[&str] = &[
     "/playback/transition_mode",
     "/playback/crossfade_seconds",
     "/playback/skip_same_album_crossfade",
+    "/playback/skip_silence_between_tracks",
     "/playback/playback_rate",
     "/playback/preserve_pitch",
     "/playback/show_video",
@@ -113,7 +114,6 @@ const SETTINGS: &[&str] = &[
     "/playback/loudness_normalization_scope",
     "/playback/ebu_r128_target_lufs",
     "/analysis_form",
-    "/store_library_waveforms",
     "/playback/volume_scale",
     "/volume_step",
     "/playback/stream_quality",
@@ -126,6 +126,7 @@ const SETTINGS: &[&str] = &[
     "/auto_dj_similar_artists",
     "/auto_dj_same_artist",
     "/auto_dj_skip_low_rated",
+    "/auto_dj_steady_tempo",
     "/clear_queue_includes_current",
     "/fullscreen_lyrics_visible",
     "/fullscreen_lyrics_under_cover",
@@ -137,12 +138,17 @@ const SETTINGS: &[&str] = &[
     "/fullscreen_pane_boxes",
     "/fullscreen_pane_box_opacity",
     "/fullscreen_auto_hide",
+    "/fullscreen_hide_lyrics_controls",
     "/fullscreen_auto_hide_seconds",
+    "/video_click_toggles_playback",
     "/show_downloaded_badges",
     "/download_artwork_automatically",
     "/download_lyrics_automatically",
     "/private_mode",
     "/cast_proxy_enabled",
+    "/type_to_search_enabled",
+    "/input/track_activation",
+    "/input/track_middle_click",
 ];
 
 /// The sections whose Reset the browser's Preferences show.
@@ -158,6 +164,12 @@ const SECTIONS: &[SettingsSection] = &[
     SettingsSection::AutoDj,
     SettingsSection::Behavior,
     SettingsSection::LibraryReading,
+    SettingsSection::ShortcutsPlayback,
+    SettingsSection::ShortcutsQueueAndSelection,
+    SettingsSection::ShortcutsNavigation,
+    SettingsSection::ShortcutsPlaylists,
+    SettingsSection::ShortcutsView,
+    SettingsSection::ShortcutsApp,
 ];
 
 async fn values(products: &ProductHandles) -> Result<Value, Error> {
@@ -239,6 +251,7 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
     });
     let sources = products.source.list_sources();
     let playback_rows = rufin_core::settings::playback_rows(settings.playback.clone());
+    let transition = rufin_core::settings::transition_texts(settings.playback.transition_mode);
     drop(settings);
     let blocks = products
         .settings
@@ -269,7 +282,7 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         "playlists": quick_mix.playlists.into_iter().map(quick_mix_choice).collect::<Vec<_>>(),
     });
     Ok(
-        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "pane_styles": rufin_core::settings::PaneStyle::ALL.map(|style| json!({"style": style, "title": localization::tr(style.title())})), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "playback_rows": playback_rows, "analysis": rufin_core::settings::analysis_texts(), "ranges": ranges, "page_size": page_size, "queue_size": queue_size, "lyrics": lyrics}),
+        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "pane_styles": rufin_core::settings::PaneStyle::ALL.map(|style| json!({"style": style, "title": localization::tr(style.title())})), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "playback_rows": playback_rows, "transition": transition, "analysis": rufin_core::settings::analysis_texts(), "ranges": ranges, "page_size": page_size, "queue_size": queue_size, "lyrics": lyrics}),
     )
 }
 
@@ -616,8 +629,7 @@ async fn write(
     Ok(json_response(StatusCode::OK, values(&products).await?))
 }
 
-const CACHES: [(&str, CacheKind); 9] = [
-    ("waveforms", CacheKind::Waveforms),
+const CACHES: [(&str, CacheKind); 8] = [
     ("loudness", CacheKind::Loudness),
     ("fingerprints", CacheKind::Fingerprints),
     ("metadata_lookups", CacheKind::MetadataLookups),

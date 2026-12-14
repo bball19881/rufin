@@ -1,0 +1,8 @@
+# The Android SDK packages Rufin builds against. Gradle, xtask, `just install android-sdk`, CI,
+# scripts/emu.py and the flake's android shell read them here. The android shell takes them from
+# nixpkgs, so a version nixpkgs does not carry yet fails the Nix check of the pull request.
+platform = "37.2"
+build-tools = "36.1.0"
+ndk = "29.0.14206865"
+# The Android version of the emulator image Rufin is checked on.
+emulator-api = 35

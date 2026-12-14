@@ -61,7 +61,7 @@ fn notification_icon_path(path: &Path) -> Option<Vec<u8>> {
 
 #[cfg(not(target_os = "windows"))]
 fn notification_icon_bytes(bytes: &[u8]) -> Option<Vec<u8>> {
-    artwork::square_thumbnail_png(bytes, NOTIFICATION_ARTWORK_SIZE).ok()
+    artwork::square_thumbnail(bytes, NOTIFICATION_ARTWORK_SIZE).ok()
 }
 
 #[cfg(all(unix, not(any(target_os = "android", target_vendor = "apple"))))]
@@ -161,10 +161,12 @@ impl Notifications {
             return;
         };
         let title = entry.row.track.metadata.title.clone();
-        let body = format!(
-            "{} - {}",
-            entry.row.track.metadata.artist, entry.row.track.metadata.album
-        );
+        let metadata = &entry.row.track.metadata;
+        let body = [metadata.artist.as_str(), metadata.album.as_str()]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" - ");
         self.pending.replace(Some((run, title, body, artwork_path)));
         if self.sending.replace(true) {
             return;

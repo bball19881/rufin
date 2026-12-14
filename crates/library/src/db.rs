@@ -1,10 +1,11 @@
 //! Owns the Store (the fixed SQLite writer, bounded read pools and read cancellation) and the
 //! resident Catalog state. It creates no runtime and contains no product query policy.
 
+use parking_lot::{Condvar, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::time::{Duration, Instant};
 
 use sqlx::pool::PoolConnection;
@@ -74,7 +75,7 @@ impl ReadCancellation {
 struct Store {
     path: PathBuf,
     /// The lock on the Store's `.lock` file while this Catalog has it open.
-    held: std::sync::Mutex<Option<std::fs::File>>,
+    held: parking_lot::Mutex<Option<std::fs::File>>,
     writer: Arc<Mutex<Option<SqliteConnection>>>,
     readers: SqlitePool,
     /// Playback's own reader, so a track change never waits behind general reads.
@@ -119,18 +120,18 @@ struct CatalogInner {
     /// Memory is behind the Store; the next Write reloads before anything else.
     reload: AtomicBool,
     changes: broadcast::Sender<Arc<Change>>,
-    walks: std::sync::Mutex<Walks>,
+    walks: parking_lot::Mutex<Walks>,
     /// An image matching the Store's commit counter may exist, so the next commit raises it.
     image_current: AtomicBool,
     /// Shared with the image thread, which holds no strong handle while it waits.
-    image: Arc<(std::sync::Mutex<ImageState>, Condvar)>,
-    views: std::sync::Mutex<crate::catalog::views::Views>,
+    image: Arc<(parking_lot::Mutex<ImageState>, Condvar)>,
+    views: parking_lot::Mutex<crate::catalog::views::Views>,
     /// Held while totals are built, so readers that need the same ones wait for one build.
-    deriving: std::sync::Mutex<()>,
+    deriving: parking_lot::Mutex<()>,
     /// The saved folder mappings by source id.
     local_access: RwLock<HashMap<String, crate::LocalAccess>>,
     /// Playlist orders an editor holds before it saves them, by playlist key.
-    drafts: std::sync::Mutex<HashMap<i64, Arc<[i64]>>>,
+    drafts: parking_lot::Mutex<HashMap<i64, Arc<[i64]>>>,
 }
 
 /// The one public handle: the Store's connections and the resident catalog loaded from it.
@@ -324,11 +325,8 @@ impl Catalog {
         true
     }
 
-    fn walks(&self) -> std::sync::MutexGuard<'_, Walks> {
-        self.inner
-            .walks
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+    fn walks(&self) -> parking_lot::MutexGuard<'_, Walks> {
+        self.inner.walks.lock()
     }
 
     pub(crate) fn mark(&self, walk: u64, family: Family, key: i64) -> Option<Mark> {
@@ -394,33 +392,24 @@ impl Catalog {
         self.inner.changed(facts);
     }
 
-    pub(crate) fn drafts_lock(&self) -> &std::sync::Mutex<HashMap<i64, Arc<[i64]>>> {
+    pub(crate) fn drafts_lock(&self) -> &parking_lot::Mutex<HashMap<i64, Arc<[i64]>>> {
         &self.inner.drafts
     }
 
-    pub(crate) fn views_lock(&self) -> &std::sync::Mutex<crate::catalog::views::Views> {
+    pub(crate) fn views_lock(&self) -> &parking_lot::Mutex<crate::catalog::views::Views> {
         &self.inner.views
     }
 
-    pub(crate) fn deriving(&self) -> std::sync::MutexGuard<'_, ()> {
-        self.inner
-            .deriving
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+    pub(crate) fn deriving(&self) -> parking_lot::MutexGuard<'_, ()> {
+        self.inner.deriving.lock()
     }
 
     pub(crate) fn snapshot(&self) -> RwLockReadGuard<'_, Snapshot> {
-        self.inner
-            .snapshot
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
+        self.inner.snapshot.read()
     }
 
     pub(crate) fn snapshot_mut(&self) -> RwLockWriteGuard<'_, Snapshot> {
-        self.inner
-            .snapshot
-            .write()
-            .unwrap_or_else(PoisonError::into_inner)
+        self.inner.snapshot.write()
     }
 
     /// The revision of the last committed Change.
@@ -473,11 +462,7 @@ impl Catalog {
 impl Catalog {
     /// The saved folder mappings by source id; reads resolve tracks through them.
     pub fn set_local_access(&self, rules: HashMap<String, crate::LocalAccess>) {
-        *self
-            .inner
-            .local_access
-            .write()
-            .unwrap_or_else(PoisonError::into_inner) = rules;
+        *self.inner.local_access.write() = rules;
     }
 
     /// Where a source's track would be under the source's mapping.
@@ -490,7 +475,6 @@ impl Catalog {
         self.inner
             .local_access
             .read()
-            .unwrap_or_else(PoisonError::into_inner)
             .get(source_id)?
             .mapped(source_path, size)
     }
@@ -627,7 +611,7 @@ impl Catalog {
         let store = &self.inner.store;
         {
             let (state, wake) = &*self.inner.image;
-            state.lock().unwrap_or_else(PoisonError::into_inner).closed = true;
+            state.lock().closed = true;
             wake.notify_all();
         }
         tokio::join!(
@@ -644,13 +628,7 @@ impl Catalog {
         if let Some(writer) = store.writer.lock().await.take() {
             writer.close().await?;
         }
-        drop(
-            store
-                .held
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .take(),
-        );
+        drop(store.held.lock().take());
         Ok(())
     }
 
@@ -667,14 +645,17 @@ impl Catalog {
             loaded: watch::channel(false).0,
             reload: AtomicBool::new(false),
             changes: broadcast::channel(CHANGE_BUFFER).0,
-            walks: std::sync::Mutex::new(Walks::default()),
+            walks: parking_lot::Mutex::new(Walks::default()),
             // An image written by an earlier run may match the counter.
             image_current: AtomicBool::new(true),
-            image: Arc::new((std::sync::Mutex::new(ImageState::default()), Condvar::new())),
+            image: Arc::new((
+                parking_lot::Mutex::new(ImageState::default()),
+                Condvar::new(),
+            )),
             views: Default::default(),
-            deriving: std::sync::Mutex::new(()),
+            deriving: parking_lot::Mutex::new(()),
             local_access: RwLock::new(HashMap::new()),
-            drafts: std::sync::Mutex::default(),
+            drafts: parking_lot::Mutex::default(),
         });
         // The load reads on connections and threads of its own, beside the clients' first
         // frames. Writes wait for it, so nothing it reads changes under it.
@@ -764,7 +745,7 @@ impl Catalog {
 impl CatalogInner {
     fn changed(&self, facts: bool) {
         let (state, wake) = &*self.image;
-        let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut state = state.lock();
         state.dirty = true;
         if facts {
             state.changed = Some(Instant::now());
@@ -782,11 +763,7 @@ impl CatalogInner {
                     from_image,
                     "loaded the Catalog"
                 );
-                let (revision, previous) = self
-                    .snapshot
-                    .write()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .succeed(snapshot);
+                let (revision, previous) = self.snapshot.write().succeed(snapshot);
                 drop(previous);
                 process_memory::request_reclaim();
                 if !from_image {
@@ -808,10 +785,7 @@ impl CatalogInner {
                         "the Store does not read as this version's; the next start rebuilds it"
                     );
                 }
-                self.snapshot
-                    .read()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .revision
+                self.snapshot.read().revision
             }
         };
         // Rows read by key before the load, such as now playing, showed no state or covers.
@@ -868,7 +842,7 @@ impl Store {
         let playable_readers = open_readers(path, 0, 1, ROW_BUFFER).await?;
         Ok(Self {
             path: path.to_owned(),
-            held: std::sync::Mutex::new(Some(held)),
+            held: parking_lot::Mutex::new(Some(held)),
             writer: Arc::new(Mutex::new(Some(writer))),
             readers,
             playable_readers,
@@ -910,25 +884,22 @@ async fn load(path: &Path) -> LibraryResult<Snapshot> {
 /// Writes the Catalog image once the Catalog has been quiet for a while after a change.
 fn write_images(
     weak: &std::sync::Weak<CatalogInner>,
-    image: &(std::sync::Mutex<ImageState>, Condvar),
+    image: &(parking_lot::Mutex<ImageState>, Condvar),
 ) {
     let (state, wake) = image;
-    let mut guard = state.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut guard = state.lock();
     loop {
         if guard.closed {
             return;
         }
         let Some(changed) = guard.changed else {
-            guard = wake.wait(guard).unwrap_or_else(PoisonError::into_inner);
+            wake.wait(&mut guard);
             continue;
         };
         let due = changed + IMAGE_QUIET;
         let now = Instant::now();
         if now < due {
-            guard = wake
-                .wait_timeout(guard, due - now)
-                .unwrap_or_else(PoisonError::into_inner)
-                .0;
+            wake.wait_for(&mut guard, due - now);
             continue;
         }
         guard.changed = None;
@@ -938,7 +909,7 @@ fn write_images(
             return;
         };
         Catalog { inner }.write_image();
-        guard = state.lock().unwrap_or_else(PoisonError::into_inner);
+        guard = state.lock();
     }
 }
 
@@ -950,7 +921,7 @@ impl Catalog {
     fn write_image(&self) {
         let writer = futures_executor::block_on(self.inner.store.writer.lock());
         let (state, _) = &*self.inner.image;
-        let dirty = std::mem::take(&mut state.lock().unwrap_or_else(PoisonError::into_inner).dirty);
+        let dirty = std::mem::take(&mut state.lock().dirty);
         // A Write whose apply failed left memory behind the Store.
         if writer.is_none() || self.reload_pending() || !dirty {
             return;
@@ -986,7 +957,7 @@ impl Catalog {
 impl Drop for CatalogInner {
     fn drop(&mut self) {
         let (state, wake) = &*self.image;
-        state.lock().unwrap_or_else(PoisonError::into_inner).closed = true;
+        state.lock().closed = true;
         wake.notify_all();
     }
 }

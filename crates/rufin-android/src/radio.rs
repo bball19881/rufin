@@ -1,7 +1,5 @@
-use std::{
-    future::Future,
-    sync::{Arc, Mutex},
-};
+use parking_lot::Mutex;
+use std::{future::Future, sync::Arc};
 
 use rufin_core::{
     playback::PlaybackOwner,
@@ -55,8 +53,7 @@ impl AndroidRadio {
 impl AndroidRadio {
     /// The page, read in the library selected now.
     pub async fn page(&self) -> Result<RadioPage, AndroidError> {
-        *self.opened_with.lock().unwrap_or_else(|p| p.into_inner()) =
-            self.source.selected_library();
+        *self.opened_with.lock() = self.source.selected_library();
         let (source, playback) = (self.source.clone(), self.playback.clone());
         self.run(async move { stations::page(&source, &playback).await })
             .await
@@ -64,11 +61,7 @@ impl AndroidRadio {
 
     /// What a committed change means for the page, as core decides it for every client.
     pub fn refresh(&self, changed: Changed) -> Refresh {
-        let opened_with = self
-            .opened_with
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clone();
+        let opened_with = self.opened_with.lock().clone();
         refresh_unread(
             &Route::Radio,
             opened_with.as_ref(),

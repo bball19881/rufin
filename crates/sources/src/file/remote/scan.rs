@@ -1,5 +1,6 @@
+use parking_lot::Mutex;
 use std::collections::BTreeSet;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use library::{LocalFileKind, LocalFileState, LocalFileWrite};
 
@@ -10,7 +11,7 @@ use crate::file::remote::input::{FileInput, FileInputServer};
 use crate::file::walk::{self, Entry, Root};
 use crate::{LocalImageRef, SourceError, SourceResult};
 
-pub const PARSER_VERSION: i64 = 27;
+pub const PARSER_VERSION: i64 = 29;
 
 pub(crate) fn audio_revision(
     path: &str,
@@ -227,7 +228,7 @@ impl FileSource {
         let revision = file.revision.clone().unwrap_or_default();
         let display_path = file.relative_path.clone();
         let mut parsed = tokio::task::spawn_blocking(move || {
-            let mut worker = worker.lock().unwrap_or_else(|p| p.into_inner());
+            let mut worker = worker.lock();
             let mut parsed =
                 media::read_media_input(&mut worker, display_path.into(), &mut reader, &uri, None);
             if let media::MediaRead::Accepted(track) = &mut parsed {
@@ -401,30 +402,25 @@ impl walk::FileSource for FileSource {
                 }
             }
             FileInput::Smb(client) => {
-                let found = std::sync::Mutex::new(Vec::new());
+                let found = parking_lot::Mutex::new(Vec::new());
                 client
                     .list(relative, |entry: crate::file::remote::smb::Entry| {
                         let name = entry.path.rsplit('/').next().unwrap_or_default().to_owned();
-                        found
-                            .lock()
-                            .unwrap_or_else(|error| error.into_inner())
-                            .push(Entry {
-                                name,
-                                directory: entry.directory,
-                                size: (!entry.directory)
-                                    .then(|| i64::try_from(entry.size).ok())
-                                    .flatten(),
-                                native_id: entry.native_id,
-                                revision: Some(entry.revision),
-                                mtime_ns: entry.mtime_ns,
-                                ..Entry::default()
-                            });
+                        found.lock().push(Entry {
+                            name,
+                            directory: entry.directory,
+                            size: (!entry.directory)
+                                .then(|| i64::try_from(entry.size).ok())
+                                .flatten(),
+                            native_id: entry.native_id,
+                            revision: Some(entry.revision),
+                            mtime_ns: entry.mtime_ns,
+                            ..Entry::default()
+                        });
                         std::future::ready(Ok(()))
                     })
                     .await?;
-                entries = found
-                    .into_inner()
-                    .unwrap_or_else(|error| error.into_inner());
+                entries = found.into_inner();
             }
             FileInput::WebDav(client) => {
                 let mut collection = url::Url::parse(&self.input_path(input.input(), relative)?)

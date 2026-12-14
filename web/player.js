@@ -5,8 +5,9 @@ import {
   clearSticky,
   cover,
   openFullscreen,
-  switchPane,
-  toggleView,
+  openPopup,
+  toneBar,
+  togglePane,
   $,
   el,
   icon,
@@ -109,16 +110,11 @@ function showPlayback(value) {
   state.playback = value;
   receivedAt = performance.now();
   const track = value?.current?.track;
-  // The Related view follows the track while it shows.
-  if (!$("fullscreen-player").hidden && $("fullscreen-player").dataset.view === "related")
-    void import("./related.js").then(({ showRelated }) => showRelated());
   $("player-menu").disabled = !track;
-  // The Video toggle, beside More in the bar and among Now Playing's toggles.
+  // The Video switch, on the fullscreen player's cover.
   const video = value?.current?.video;
-  for (const toggle of [$("player-video"), $("fullscreen-video")]) {
-    toggle.hidden = video == null;
-    toggle.setAttribute("aria-pressed", String(video === true));
-  }
+  $("fullscreen-video").hidden = video == null;
+  $("fullscreen-video").setAttribute("aria-pressed", String(video === true));
   for (const [id, text] of [
     ["player-title", track?.title || tr("Nothing playing")],
     ["player-artist", track?.artist || ""],
@@ -126,6 +122,8 @@ function showPlayback(value) {
     ["fullscreen-title", track?.title || tr("Nothing playing")],
     ["fullscreen-artist", track?.artist || ""],
     ["fullscreen-album", track?.album || ""],
+    ["fullscreen-strip-title", track?.title || tr("Nothing playing")],
+    ["fullscreen-strip-byline", [track?.artist, track?.album].filter(Boolean).join(" · ")],
   ])
     if ($(id).textContent !== text || !$(id).classList.contains("text-slide")) {
       $(id).textContent = text;
@@ -740,6 +738,15 @@ function updateVolumeIcon() {
 
 let volumeEditing = false;
 
+// Moves the volume one volume step up (1) or down (-1), as GTK's keys and wheel do.
+function stepVolume(direction) {
+  if ($("volume").disabled) return;
+  const step = Number($("volume").dataset.step) / 100;
+  $("volume").value = Math.min(1, Math.max(0, Number($("volume").value) + direction * step));
+  run(() => setVolume(false));
+  run(() => setVolume(true));
+}
+
 let volumeRequest = null;
 
 let sendingVolume = false;
@@ -760,11 +767,16 @@ async function setVolume(persist) {
   }
 }
 
-// The fullscreen player shows the bar's cover, and the dynamic background is drawn from it.
+// The fullscreen player's cover and strip show the bar's cover, and the dynamic background and
+// the bar's accent are drawn from it.
 function mirrorCover() {
   const copy = () => [...$("mini-cover").children].map((node) => node.cloneNode(true));
   $("fullscreen-cover").replaceChildren(...copy());
-  $("fullscreen-backdrop").replaceChildren(...[...copy(), ...copy()].filter((node) => node.tagName === "IMG"));
+  $("fullscreen-strip-cover").replaceChildren(...copy());
+  const images = [...copy(), ...copy()].filter((node) => node.tagName === "IMG");
+  for (const image of images) image.addEventListener("load", toneBar, { once: true });
+  $("fullscreen-backdrop").replaceChildren(...images);
+  toneBar();
 }
 
 function init() {
@@ -776,10 +788,15 @@ function init() {
     run(showSettings);
   });
   $("close-fullscreen").addEventListener("click", closeFullscreen);
-  $("fullscreen-pane").addEventListener("click", switchPane);
-  for (const toggle of $("fullscreen-views").querySelectorAll("[data-view]")) toggle.addEventListener("click", () => toggleView(toggle.dataset.view));
+  for (const toggle of $("fullscreen-player").querySelectorAll("[data-pane]")) toggle.addEventListener("click", () => togglePane(toggle.dataset.pane));
+  $("fullscreen-customize").addEventListener("click", () => {
+    const popover = $("fullscreen-settings-popover");
+    if (popover.matches(":popover-open")) return popover.hidePopover();
+    run(showSettings);
+    openPopup(popover, $("fullscreen-customize"), "start");
+  });
   // Video: every track with a video plays it, until it is turned off again.
-  for (const toggle of [$("player-video"), $("fullscreen-video")]) toggle.addEventListener("click", () => run(async () => {
+  $("fullscreen-video").addEventListener("click", () => run(async () => {
     const video = state.playback?.current?.video;
     if (video == null) return;
     await api("/preferences", "POST", { operation: "set", path: "/playback/video_mode", value: !video });
@@ -793,6 +810,13 @@ function init() {
     if (state.playback?.current)
       run(() => showQueueMenu(state.playback.current, $("player-menu")));
   });
+  // A right-click or long press on the fullscreen player's cover or strip opens the same menu.
+  for (const node of [$("fullscreen-cover-box"), $("fullscreen-strip")])
+    node.addEventListener("contextmenu", (event) => {
+      if (!state.playback?.current) return;
+      event.preventDefault();
+      run(() => showQueueMenu(state.playback.current, node, event));
+    });
   const panel = lyricsPane($("lyrics"));
   new ResizeObserver(() => scrollLyrics(panel)).observe($("lyrics"));
   $("lyrics-settings").addEventListener("click", () =>
@@ -848,10 +872,7 @@ function init() {
   $("volume").addEventListener("wheel", (event) => {
     if (!event.deltaY || $("volume").disabled) return;
     event.preventDefault();
-    const step = Number($("volume").dataset.step) / 100;
-    $("volume").value = Math.min(1, Math.max(0, Number($("volume").value) - Math.sign(event.deltaY) * step));
-    run(() => setVolume(false));
-    run(() => setVolume(true));
+    stepVolume(-Math.sign(event.deltaY));
   }, { passive: false });
   $("volume").addEventListener("pointerdown", () => {
     volumeEditing = true;
@@ -884,19 +905,6 @@ function init() {
     seeking = false;
     seekPreview = null;
     updatePosition();
-  });
-  document.addEventListener("keydown", (event) => {
-    if (
-      event.code === "Space" &&
-      !event.defaultPrevented &&
-      !["INPUT", "TEXTAREA", "SELECT", "BUTTON", "SUMMARY"].includes(
-        event.target.tagName,
-      ) &&
-      !document.querySelector("dialog[open]")
-    ) {
-      event.preventDefault();
-      $("play-pause").click();
-    }
   });
   setInterval(() => {
     if (!document.hidden) updatePosition();
@@ -1036,6 +1044,7 @@ export {
   restoreLyricsOffset,
   seek,
   setLyricsOffset,
+  stepVolume,
   showDictionary,
   showLyrics,
   showLyricsStage,

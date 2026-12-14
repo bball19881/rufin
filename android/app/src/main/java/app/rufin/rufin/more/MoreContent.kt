@@ -6,6 +6,7 @@ import app.rufin.rufin.settings.ThemeSettingsPage
 import app.rufin.rufin.settings.StorageSettingsPage
 import app.rufin.rufin.settings.OverviewSettingsPage
 import app.rufin.rufin.settings.BackupsPage
+import app.rufin.rufin.settings.KeyboardSettingsPage
 import app.rufin.rufin.activity.ListeningOverviewPage
 import app.rufin.rufin.player.PlayerConnection
 import app.rufin.rufin.player.PlayerSettingsContent
@@ -43,6 +44,7 @@ import kotlinx.coroutines.delay
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.shared.playback.PlaybackTransitionMode
 import app.rufin.rufin.shared.playback.LoudnessNormalization
+import app.rufin.rufin.shared.rufin_core.transitionTexts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,10 +72,11 @@ internal enum class MoreDestination(val title: String) {
     Integrations("Integrations"), Integration("Integrations"),
     Playback("Playback"), Equalizer("Equalizer"), Library("Library"), Downloads("Downloads"),
     Connect("Connect"), Controller("Controller"), Storage("Storage"), Backups("Backups"), Privacy("Privacy & Security"),
-    Advanced("Advanced"),
+    Keyboard("Controls"), Advanced("Advanced"),
     DownloadSettings("Downloads");
 
-    // The sidebar opens Settings and the Listening overview; About and Logs are pages of Settings.
+    // The sidebar opens Settings, Logs and the Listening overview; About and Logs are pages of Settings, and Logs
+    // is also a page of its own.
     val parent get() = when (this) {
         Root, Overview -> null
         Versions -> About
@@ -83,8 +86,6 @@ internal enum class MoreDestination(val title: String) {
         else -> Root
     }
     val depth: Int get() = parent?.let { it.depth + 1 } ?: 0
-    /** Which of the sidebar's two this page is under: the Listening overview or Settings. */
-    val section: MoreDestination get() = parent?.section ?: this
     /** The page Settings' root lists that this one is under, or this one. */
     val category: MoreDestination get() = parent?.takeIf { it != Root }?.category ?: this
     /** The icon of a page on Settings' root, on About or at the sidebar's foot. */
@@ -107,6 +108,7 @@ internal enum class MoreDestination(val title: String) {
         Storage -> "rufin-drive-harddisk-symbolic"
         Backups -> "rufin-drawer-symbolic"
         Privacy -> "rufin-system-lock-screen-symbolic"
+        Keyboard -> "rufin-input-keyboard-symbolic"
         Advanced -> "rufin-preferences-other-symbolic"
         else -> null
     }
@@ -119,6 +121,8 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
     integration: IntegrationPage?, openIntegration: (IntegrationPage) -> Unit, back: () -> Unit,
     onAddSource: () -> Unit, onEditSource: (String) -> Unit, onOpen: () -> Unit, onOutput: () -> Unit,
     navigationDepth: Int,
+    /** The window shows side panels: Controls lists their keys. */
+    wideKeys: Boolean,
     /** What Search on Settings' root looks for, while it is open there. */
     settingsQuery: String?,
     /** Opens the page a search result names; its row then shows itself. */
@@ -161,7 +165,14 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
             }
             val start = preferences.applicationSettings?.let { settings -> browse.routes.firstOrNull { it.item.name == settings.startingPage.name }?.title }
             val playback = player.settings?.playback?.let { playback ->
-                listOf(translate(if (playback.transitionMode == PlaybackTransitionMode.CROSSFADE) "Crossfade" else "Gapless"),
+                val mode = playback.transitionMode
+                val transition = remember(mode) { transitionTexts(mode) }
+                val behavior = when (mode) {
+                    PlaybackTransitionMode.OFF -> transition.off
+                    PlaybackTransitionMode.FIXED -> transition.fixed
+                    PlaybackTransitionMode.ADAPTIVE -> transition.adaptive
+                }
+                listOf("${transition.title}: $behavior",
                     when (playback.loudnessNormalization) {
                         LoudnessNormalization.OFF -> null
                         LoudnessNormalization.REPLAY_GAIN -> "ReplayGain"
@@ -194,6 +205,7 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
                 SettingsCategory(MoreDestination.Storage, navigate, open)
                 SettingsCategory(MoreDestination.Backups, navigate, open)
                 SettingsCategory(MoreDestination.Privacy, navigate, open)
+                SettingsCategory(MoreDestination.Keyboard, navigate, open)
                 SettingsCategory(MoreDestination.Advanced, navigate, open)
             }
             SettingsGroup {
@@ -236,6 +248,7 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
         MoreDestination.Widgets -> app.rufin.rufin.settings.WidgetSettingsPage()
         MoreDestination.Storage -> StorageSettingsPage(model, preferences)
         MoreDestination.Equalizer -> PlayerSettingsContent(player, PlayerSettingsPage.EQUALIZER)
+        MoreDestination.Keyboard -> KeyboardSettingsPage(model, preferences, wideKeys)
         MoreDestination.Controller -> ControllerPage(model)
         MoreDestination.Connect -> ConnectPage(model, preferences, { openIntegration(relayPage()) })
         MoreDestination.Overview -> ListeningOverviewPage(model, more, player)

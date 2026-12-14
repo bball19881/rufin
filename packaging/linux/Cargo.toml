@@ -58,6 +58,8 @@ apple-native-keyring-store = { version = "1.0.1", features = ["keychain"] }
 async-channel = "2.5.0"
 ashpd = { version = "0.14.0", default-features = false, features = [
     "background",
+    "global_shortcuts",
+    "gtk4_wayland",
     "tokio",
 ] }
 base64 = "0.23.0"
@@ -66,7 +68,7 @@ block2 = "0.6.2"
 blurhash = { version = "0.2.3", default-features = false }
 bytes = "1"
 chromaprint-next = "0.1.0"
-digest_auth = "0.3.1"
+digest_auth = "0.4.0"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["server", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio", "service"] }
@@ -78,6 +80,7 @@ futures-util = "0.3.32"
 getrandom = "0.4.0"
 gettext-rs = { version = "0.9.0", features = ["gettext-system"] }
 spiritless_po = "1.1.0"
+global-hotkey = "0.11.0"
 gio = "0.22.6"
 gstreamer = "0.25.2"
 gstreamer-app = "0.25.2"
@@ -96,13 +99,13 @@ jxl = "0.7.4"
 jxl-image-rs-integration = "0.8.0"
 gif = "0.14.2"
 fast_image_resize = { version = "6.1.0", features = ["image"] }
-if-addrs = "0.15.0"
-mdns-sd = { version = "0.21.0", default-features = false }
+if-addrs = "0.16.0"
+mdns-sd = { version = "0.22.0", default-features = false }
 ksni = "0.3.4"
 keyring-core = "1.0.0"
 lofty = "0.26.0"
 md5_digest = { package = "md-5", version = "0.11" }
-mpris-server = "0.10.0"
+mpris-server = "0.11.0"
 notify = "8.2.0"
 objc2 = "0.6.4"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
@@ -141,6 +144,7 @@ objc2-media-player = { version = "0.3.2", default-features = false, features = [
 ] }
 oo7 = "0.6.0"
 percent-encoding = "2.3.2"
+parking_lot = "0.12.5"
 quick-xml = { version = "0.42", features = ["async-tokio"] }
 pulldown-cmark = { version = "0.13.0", default-features = false }
 smb = { version = "0.13.0", default-features = false, features = ["multi_threaded", "sign", "encrypt"] }
@@ -205,6 +209,7 @@ exit = "deny"
 fallible_impl_from = "deny"
 panic_in_result_fn = "deny"
 string_slice = "deny"
+disallowed_types = "deny"
 
 [profile.release]
 lto = "thin"

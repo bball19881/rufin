@@ -3,8 +3,9 @@ mod ipc;
 
 pub(super) use ipc::SUPPORTED;
 
+use parking_lot::Mutex;
 use std::sync::{
-    Arc, Mutex, Weak,
+    Arc, Weak,
     mpsc::{Receiver, RecvTimeoutError, SyncSender, TrySendError, sync_channel},
 };
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -22,9 +23,7 @@ pub(crate) struct LatestSender<T> {
 
 impl<T> LatestSender<T> {
     fn publish(&self, value: T) {
-        let Ok(mut latest) = self.value.lock() else {
-            return;
-        };
+        let mut latest = self.value.lock();
         *latest = Some(value);
         drop(latest);
         if let Err(TrySendError::Disconnected(())) = self.wake.try_send(()) {
@@ -33,9 +32,7 @@ impl<T> LatestSender<T> {
     }
 
     fn clear(&self) {
-        if let Ok(mut latest) = self.value.lock() {
-            *latest = None;
-        }
+        *self.value.lock() = None;
     }
 }
 
@@ -64,7 +61,7 @@ impl<T> LatestReceiver<T> {
     }
 
     fn take(&self) -> Option<T> {
-        self.value.lock().ok()?.take()
+        self.value.lock().take()
     }
 }
 
@@ -192,9 +189,7 @@ impl Discord {
 
     /// The presence settings changed.
     pub(super) fn settings_changed(&self, projection: Option<&PlaybackProjection>) {
-        let Ok(mut state) = self.inner.state.lock() else {
-            return;
-        };
+        let mut state = self.inner.state.lock();
         let transport = projection.map(PlaybackProjection::reporting_transport);
         self.refresh(
             &mut state,
@@ -208,9 +203,7 @@ impl Discord {
         let transport = projection.map(PlaybackProjection::reporting_transport);
         let view = transport.as_ref();
         let committed = self.committed();
-        let Ok(mut state) = self.inner.state.lock() else {
-            return;
-        };
+        let mut state = self.inner.state.lock();
         if state.matches(&committed.settings, view)
             && transport.as_ref().is_none_or(|transport| {
                 projection.is_none_or(|projection| {
@@ -453,9 +446,7 @@ impl Inner {
         key: &ArtworkKey,
         result: Result<Option<String>, String>,
     ) {
-        let Ok(mut state) = self.state.lock() else {
-            return;
-        };
+        let mut state = self.state.lock();
         if let Some(activity) = state.complete_artwork(revision, key, result) {
             state.publish(Some(activity));
         }

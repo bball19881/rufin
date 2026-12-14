@@ -57,9 +57,14 @@ impl AlbumCover {
             }
         });
         let controls = CoverHoverControls::new(localization::msgid("Play album"), CoverParts::ALL);
+        install_cover_marks(shell, &current, &controls, |album| {
+            FavoriteTarget::Album(album.media_uri.clone())
+        });
+        let overlay = cover_overlay(button.upcast_ref(), &controls, Some(open_menu));
         super::grid_cells::install_grid_play(
             shell,
             &current,
+            &overlay,
             [
                 controls.play.clone(),
                 controls.play_next.clone(),
@@ -74,10 +79,6 @@ impl AlbumCover {
                 );
             },
         );
-        install_cover_marks(shell, &current, &controls, |album| {
-            FavoriteTarget::Album(album.media_uri.clone())
-        });
-        let overlay = cover_overlay(button.upcast_ref(), &controls, Some(open_menu));
         tile.slot().wrap(|frame| {
             button.set_child(Some(frame));
             overlay.clone().upcast()

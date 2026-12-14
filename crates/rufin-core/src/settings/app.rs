@@ -304,10 +304,6 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     write_tags: bool = false;
     #[serde(default)]
     analysis_form: AnalysisForm = AnalysisForm::Off => set_analysis_form;
-    /// Whether the whole-library analysis keeps each track's seekbar outline. Off, only
-    /// tracks that play get one.
-    #[serde(default = "default_true")]
-    store_library_waveforms: bool = true => set_store_library_waveforms;
     /// Android: whether the whole-library analysis waits until the device charges.
     #[serde(default = "default_true")]
     analysis_while_charging: bool = true => set_analysis_while_charging;
@@ -353,6 +349,10 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     /// Leaves tracks rated two stars or lower out of radio and Auto DJ.
     #[serde(default)]
     auto_dj_skip_low_rated: bool = false => set_auto_dj_skip_low_rated;
+    /// Whether Rufin's radio and Auto DJ picks prefer tracks near the tempo of the track they
+    /// follow.
+    #[serde(default = "default_true")]
+    auto_dj_steady_tempo: bool = true => set_auto_dj_steady_tempo;
     #[serde(default)]
     external_site_links: ExternalSiteLinkSettings = ExternalSiteLinkSettings::default() => set_external_site_links;
     #[serde(default)]
@@ -399,13 +399,21 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Play
     fullscreen_auto_hide_seconds: f64 = default_fullscreen_auto_hide_seconds();
     #[serde(default = "default_lyrics_panel_visible")]
     fullscreen_lyrics_visible: bool = true => set_fullscreen_lyrics_visible;
+    /// Hovering the fullscreen player's lyrics shows only their scrollbar, not their tools.
+    #[serde(default)]
+    fullscreen_hide_lyrics_controls: bool = false;
     #[serde(default = "default_lyrics_panel_visible")]
     fullscreen_current_lyrics_line_visible: bool = true => set_fullscreen_current_lyrics_line_visible;
-    #[serde(default = "default_lyrics_panel_visible")]
-    fullscreen_visualizer_visible: bool = true => set_fullscreen_visualizer_visible;
+    /// The visualizer fills the fullscreen player under everything else.
+    #[serde(default)]
+    fullscreen_visualizer_visible: bool = false => set_fullscreen_visualizer_visible;
     /// The fullscreen player shows lyrics and the visualizer under the cover, not beside it.
     #[serde(default)]
     fullscreen_lyrics_under_cover: bool = false => set_fullscreen_lyrics_under_cover;
+    /// A click on a playing video plays or pauses it (a tap on a touch screen shows its
+    /// controls).
+    #[serde(default = "default_true")]
+    video_click_toggles_playback: bool = true => set_video_click_toggles_playback;
     #[serde(default)]
     seekbar_waveform_enabled: bool = false => set_seekbar_waveform_enabled;
 });
@@ -423,47 +431,35 @@ preference_group!(#[derive(Eq)] AppearancePreferences, appearance, {
     language: String = default_language_preference() => set_language;
 });
 
-/// A view the fullscreen player shows beside the cover.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum FullscreenView {
-    Lyrics,
-    Queue,
-    Related,
-    Equalizer,
-}
-
-impl FullscreenView {
-    pub const ALL: [Self; 4] = [Self::Lyrics, Self::Queue, Self::Related, Self::Equalizer];
-
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::Lyrics => "lyrics",
-            Self::Queue => "queue",
-            Self::Related => "related",
-            Self::Equalizer => "equalizer",
-        }
-    }
-}
-
-/// How the fullscreen player's pane was left, so it opens the same way.
+/// Which of the fullscreen player's panes were open when it was left, so it opens the same way.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default)]
 pub struct FullscreenPaneSettings {
-    /// The view beside the cover; none shows the cover alone.
-    pub view: Option<FullscreenView>,
-    /// The view has the player to itself.
-    pub view_only: bool,
-    /// Lyrics and the visualizer show while they sit under the cover.
-    pub lyrics_under_shown: bool,
+    pub lyrics: bool,
+    pub queue: bool,
 }
 
 impl Default for FullscreenPaneSettings {
     fn default() -> Self {
         Self {
-            view: Some(FullscreenView::Queue),
-            view_only: false,
-            lyrics_under_shown: false,
+            lyrics: true,
+            queue: true,
+        }
+    }
+}
+
+impl FullscreenPaneSettings {
+    /// The pane state as it was saved before the player could show its panes together: one view
+    /// (Lyrics, Queue, Related or Equalizer) beside the cover, and lyrics shown under it.
+    pub(crate) fn from_legacy(legacy: &serde_json::Value) -> Self {
+        let view = legacy.get("view").and_then(serde_json::Value::as_str);
+        let under = legacy
+            .get("lyrics_under_shown")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false);
+        Self {
+            lyrics: view == Some("lyrics") || under,
+            queue: view == Some("queue"),
         }
     }
 }
@@ -515,6 +511,8 @@ pub struct Settings {
     pub start_minimized: bool,
     #[serde(default = "default_true")]
     pub type_to_search_enabled: bool,
+    #[serde(default)]
+    pub input: super::shortcuts::InputSettings,
     #[serde(flatten)]
     pub rich_presence: RichPresenceSettings,
     #[serde(default)]
@@ -573,6 +571,7 @@ impl Default for Settings {
             keep_running_after_close: false,
             start_minimized: false,
             type_to_search_enabled: true,
+            input: super::shortcuts::InputSettings::default(),
             rich_presence: RichPresenceSettings::default(),
             lastfm_api_key: String::new(),
             auto_dj_enabled: true,
@@ -1050,7 +1049,7 @@ mod tests {
         }
         let restored: Settings = serde_json::from_value(old).unwrap();
         assert!(restored.player_display.fullscreen_lyrics_visible);
-        assert!(restored.player_display.fullscreen_visualizer_visible);
+        assert!(!restored.player_display.fullscreen_visualizer_visible);
         assert!(restored.player_display.fullscreen_dynamic_background);
         for choice in 0..16 {
             let settings = Settings {

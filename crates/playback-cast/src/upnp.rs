@@ -260,6 +260,7 @@ impl UpnpController {
             BackendCommand::SetOutputVolume { .. } => "SetOutputVolume",
             BackendCommand::SetVisualizerEnabled(_) => "SetVisualizerEnabled",
             BackendCommand::ConfigureAudio(_) => "ConfigureAudio",
+            BackendCommand::SetLoudness { .. } => "SetLoudness",
             BackendCommand::SetPlaybackRate(_) => "SetPlaybackRate",
             BackendCommand::SetPictureEnabled(_) => "SetPictureEnabled",
             BackendCommand::Release => "Release",
@@ -431,7 +432,7 @@ impl UpnpController {
                     let next = PreparedNext::new(
                         next.run,
                         next.stream.clone(),
-                        playback::NextTransition::Gapless,
+                        playback::NextTransition::GAPLESS,
                     );
                     return self.prepare_next(
                         self.current_run().expect("current media"),
@@ -443,6 +444,7 @@ impl UpnpController {
             }
             BackendCommand::PrepareNext { .. }
             | BackendCommand::ConfigureAudio(_)
+            | BackendCommand::SetLoudness { .. }
             | BackendCommand::SetPlaybackRate(_)
             | BackendCommand::SetPictureEnabled(_)
             | BackendCommand::Release
@@ -555,7 +557,7 @@ impl UpnpController {
             let next = PreparedNext::new(
                 next.run,
                 next.stream.clone(),
-                playback::NextTransition::Gapless,
+                playback::NextTransition::GAPLESS,
             );
             events.extend(self.prepare_next(run, Some(next), relay)?);
         }
@@ -1543,10 +1545,11 @@ fn xml_escape(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use parking_lot::Mutex;
     use std::fs::File;
     use std::io::Write;
     use std::sync::atomic::AtomicBool;
-    use std::sync::{Arc, Mutex, mpsc};
+    use std::sync::{Arc, mpsc};
 
     use url::Url;
     use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -1603,7 +1606,7 @@ mod tests {
                 let body = String::from_utf8(request.body.clone()).expect("SOAP body");
                 sent.send((action.clone(), body.clone()))
                     .expect("record SOAP request");
-                match respond.lock().unwrap()(&action, &body) {
+                match respond.lock()(&action, &body) {
                     Ok(values) => ResponseTemplate::new(200).set_body_string(format!(
                             r#"<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:Response xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">{values}</u:Response></s:Body></s:Envelope>"#,
                         )),
@@ -1945,6 +1948,8 @@ mod tests {
                         next: None,
                         start_position_millis: 0,
                         playback_rate: 1.0,
+                        skip_fade_millis: 0,
+                        fade_in_millis: 0,
                     },
                     &relay,
                 )
@@ -2138,7 +2143,7 @@ mod tests {
                     .expect("next track URL")
                     .to_string(),
             )),
-            playback::NextTransition::Gapless,
+            playback::NextTransition::GAPLESS,
         );
         let relay =
             RelayServer::start(address, Arc::new(AtomicBool::new(false)), None).expect("relay");

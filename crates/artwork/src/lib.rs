@@ -26,8 +26,7 @@ pub use animation::{Animation, AnimationFrame};
 pub use band::showcase_band;
 pub use cache::{ArtworkCacheEntries, ArtworkCacheEntry};
 pub use decode::{
-    DecodedImage, RgbaImage, collage_png, decode_cover, decode_rgba, image_mime,
-    square_thumbnail_png,
+    DecodedImage, RgbaImage, collage, decode_cover, decode_rgba, image_mime, square_thumbnail,
 };
 pub use selection::ArtworkBinding;
 
@@ -230,7 +229,7 @@ impl Drop for PendingArtwork {
 #[derive(Clone, Debug)]
 pub struct ArtworkPreview {
     pub image: RgbaImage,
-    pub png: Arc<Vec<u8>>,
+    pub bytes: Arc<Vec<u8>>,
 }
 
 #[derive(Debug, Error)]
@@ -559,7 +558,7 @@ mod tests {
             &preview,
             &artwork.preview(binding, false).unwrap()
         ));
-        assert_eq!(&preview.png[..8], b"\x89PNG\r\n\x1a\n");
+        assert_eq!(image_mime(&preview.bytes), Some("image/jpeg"));
         assert!(Arc::ptr_eq(
             &preview,
             &artwork

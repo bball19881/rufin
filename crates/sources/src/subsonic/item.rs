@@ -257,7 +257,7 @@ pub(super) fn track_from_json(
                 .to_lowercase(),
             title: title,
             artist: artist,
-            album: json::field(song, "album").unwrap_or_else(|| "Unknown Album".to_string()),
+            album: json::field(song, "album").unwrap_or_default(),
             year: Some(i64::from(u16_from_option(json::field(song, "year"))))
                 .filter(|year| *year > 0),
             release_date: None,
@@ -385,7 +385,7 @@ pub(super) fn artist_from_json(
     let Some(raw_id) = json::id(&artist["id"]) else {
         return Ok(None);
     };
-    let name = json::field(artist, "name").unwrap_or_else(|| "Unknown Artist".to_string());
+    let name = json::field::<String>(artist, "name").unwrap_or_default();
     Ok(Some(library::ArtistObservation {
         metadata: library::ArtistMetadata {
             sort_text: Some(
@@ -428,7 +428,7 @@ pub(super) fn album_title(album: &Value) -> String {
     json::field(album, "title")
         .or_else(|| json::field(album, "name"))
         .or_else(|| json::field(album, "album"))
-        .unwrap_or_else(|| "Untitled Album".to_string())
+        .unwrap_or_default()
 }
 
 pub(super) fn display_artist(item: &Value) -> String {
@@ -444,7 +444,7 @@ pub(super) fn display_artist(item: &Value) -> String {
                 .collect::<Vec<_>>();
             (!names.is_empty()).then(|| names.join(", "))
         })
-        .unwrap_or_else(|| "Unknown Artist".to_string())
+        .unwrap_or_default()
 }
 
 pub(super) fn playlist_from_json(

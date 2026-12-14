@@ -471,6 +471,13 @@
                     <property name="visible">false</property>
                   </object>
                 </child>
+                <child>
+                  <object class="GtkButton" id="lower_preamp">
+                    <property name="label" translatable="yes">Lower preamp</property>
+                    <property name="valign">center</property>
+                    <property name="visible">false</property>
+                  </object>
+                </child>
               </object>
             </child>
           </object>

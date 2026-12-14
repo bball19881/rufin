@@ -4,10 +4,11 @@
 mod avatars;
 mod state;
 
+use parking_lot::Mutex;
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     sync::{
-        Arc, Mutex,
+        Arc,
         atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
@@ -94,7 +95,7 @@ pub(crate) fn lacking_uri(song: &library::RoomSong) -> String {
 
 impl Session {
     pub(crate) fn read<T>(&self, read: impl FnOnce(&Shared) -> T) -> T {
-        read(&self.shared.lock().unwrap_or_else(|p| p.into_inner()))
+        read(&self.shared.lock())
     }
 
     pub(crate) fn ask(&self, ask: Ask) {
@@ -978,12 +979,7 @@ impl Part {
                 Err(error) => warn!(%error, "could not follow the room's queue"),
             }
             self.mirror.apply(change);
-            (self
-                .session
-                .shared
-                .lock()
-                .unwrap_or_else(|p| p.into_inner()))
-            .apply(change);
+            (self.session.shared.lock()).apply(change);
             led |= matches!(change, Change::Timeline(_));
         }
         if let Some(Ok((found, missing))) = replaced {
@@ -1099,12 +1095,7 @@ impl RoomOwner {
 
     /// The room this device listens in.
     fn listening(&self) -> Option<Arc<Session>> {
-        (self
-            .running
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .as_ref())
-        .map(|running| Arc::clone(&running.session))
+        (self.running.lock().as_ref()).map(|running| Arc::clone(&running.session))
     }
 
     pub fn subscribe(&self) -> watch::Receiver<RoomStatus> {
@@ -1172,14 +1163,10 @@ impl RoomOwner {
         let task = self.runtime.spawn(async move {
             lead(role).await;
             owner.playback.leave_room().await;
-            owner
-                .running
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-                .take();
+            owner.running.lock().take();
             owner.status.send_modify(|status| status.room = None);
         });
-        *self.running.lock().unwrap_or_else(|p| p.into_inner()) = Some(Running {
+        *self.running.lock() = Some(Running {
             stop,
             session,
             task,
@@ -1289,7 +1276,7 @@ impl RoomOwner {
             playing,
         };
         part.mirror.timeline = state.shared.timeline;
-        *session.shared.lock().unwrap_or_else(|p| p.into_inner()) = part.mirror.clone();
+        *session.shared.lock() = part.mirror.clone();
         part.counts = state.counts();
         (part.voters, part.needed) = state.votes();
         part.show();
@@ -1375,12 +1362,8 @@ impl RoomOwner {
     async fn join(self: &Arc<Self>, invite: String, name: String) -> Result<(), String> {
         let given_up = CancellationToken::new();
         let waits = |token| {
-            *self.joining.lock().unwrap_or_else(|p| p.into_inner()) = token;
-            let joining = self
-                .joining
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-                .is_some();
+            *self.joining.lock() = token;
+            let joining = self.joining.lock().is_some();
             self.status.send_modify(|status| status.joining = joining);
         };
         waits(Some(given_up.clone()));
@@ -1426,11 +1409,7 @@ impl RoomOwner {
     }
 
     async fn leave(&self) {
-        let running = self
-            .running
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .take();
+        let running = self.running.lock().take();
         if let Some(running) = running {
             running.stop.cancel();
             let _ = running.task.await;
@@ -1525,11 +1504,7 @@ impl RoomOwner {
     pub async fn execute(self: &Arc<Self>, action: RoomAction) -> Result<RoomStatus, ActionError> {
         // Leaving gives up a join that is still under way.
         if matches!(action, RoomAction::Leave)
-            && let Some(joining) = self
-                .joining
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-                .take()
+            && let Some(joining) = self.joining.lock().take()
         {
             joining.cancel();
         }

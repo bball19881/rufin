@@ -18,9 +18,6 @@ pub(crate) const USER: &str = "user";
 /// A scan's or a server's pair the user took away, which stays away.
 pub(crate) const REMOVED: &str = "removed";
 
-/// The artist a scan gives a file that names none.
-const UNKNOWN_ARTIST: &str = "Unknown Artist";
-
 /// Videos named this way belong to their artist, not to a track.
 const ARTIST_VIDEOS: [&str; 4] = ["-live", "-concert", "-interview", "-behindthescenes"];
 
@@ -145,7 +142,7 @@ pub(super) async fn pair_folders(
         let mut artists = tracks.iter().map(|(track, _)| &track.facts.artist);
         let folder_artist = artists
             .next()
-            .filter(|artist| artist.as_str() != UNKNOWN_ARTIST)
+            .filter(|artist| !artist.is_empty())
             .filter(|artist| artists.all(|other| other == *artist));
         if let Some((named, _)) = tracks.first().filter(|_| folder_artist.is_some()) {
             let named_key = named.key.raw();
@@ -163,7 +160,7 @@ pub(super) async fn pair_folders(
                 let Some((details, credits, folders)) = details else {
                     continue;
                 };
-                if (video.facts.artist != UNKNOWN_ARTIST && !folders)
+                if (!video.facts.artist.is_empty() && !folders)
                     || video.facts.artist == named.facts.artist
                 {
                     continue;

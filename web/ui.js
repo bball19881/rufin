@@ -246,6 +246,8 @@ function applyColors(colors) {
   root.dataset.theme = colors["color-scheme"] ?? (systemDark.matches ? "dark" : "light");
   root.removeAttribute("style");
   for (const [name, value] of Object.entries(colors)) root.style.setProperty(name, value);
+  // The bar's accent is lifted or deepened for the style.
+  if (document.getElementById("fullscreen-player")?.hidden === false) toneBar();
 }
 
 // Motion stays calm while Reduce motion is on or the system asks for it, as GTK's does.
@@ -500,119 +502,166 @@ function placeBarButtons(bar, up) {
   }
 }
 
-// An open fullscreen player's close and view toggles take the track's seat in the desktop row,
-// and a row of their own above the narrow bars, as GTK's host_view_switcher moves them.
-function hostViewSwitcher(open, desktop) {
-  const host = desktop ? document.querySelector(".player-track") : $("fullscreen-tabs");
-  if ($("close-fullscreen").parentElement !== host) host.prepend($("close-fullscreen"), $("fullscreen-views"));
-  $("fullscreen-tabs").hidden = !open || desktop;
-}
-
-// The fullscreen player, as GTK's: the cover with one view beside it, the cover alone, or the
-// view alone, which is all a window under 800px has room for. Its arrangement is the stored
-// one every client shares.
-const pane = { view: "queue", view_only: false, lyrics_under_shown: false, ...(appLayout.fullscreen_pane || {}) };
-let lastView = pane.view || "queue";
-// The queue and its history, which move together.
-const queuePages = $("queue-pages");
-const lyricsUnder = () => appLayout.fullscreen_lyrics_under === true;
+// The fullscreen player, as GTK's: the page's header and bar stay, and the stage between them
+// holds the cover block, the lyrics and the queue panel, which Lyrics and Queue open and close.
+// Which are open is the stored arrangement every client shares. The bar's narrow form shows one
+// of them at a time, under the strip.
+const pane = { lyrics: true, queue: true, ...(appLayout.fullscreen_pane || {}) };
+// The queue pane at the stage's end, 8 px from the window's edge and 16 px from the rest.
+const queueWidth = (width) => Math.min(400, width - 400);
+// The rest holds the cover block and the lyrics side by side from this width, with this padding
+// at each side and this gap between them; under it the cover gives way to the strip.
+const BESIDE = 700, SIDE = 48, BETWEEN = 40;
+const queuePanel = $("queue-panel");
 const hasLyrics = () => appLayout.fullscreen_lyrics !== false;
+const lyricsUnder = () => appLayout.fullscreen_lyrics_under === true;
+// The pane opened last, which a window narrowed into the narrow form keeps; Queue when unknown.
+let openedLast = null;
 
-function paneLayout(collapsed) {
-  return !pane.view ? "cover" : pane.view_only || collapsed ? "view" : "both";
+function arrangement(width) {
+  const narrow = width < NARROW_BAR;
+  const lyrics = hasLyrics() && pane.lyrics;
+  // Under the cover, the lyrics stay in the cover block, which is placed as with Lyrics off.
+  const under = lyrics && lyricsUnder();
+  const beside = lyrics && !under;
+  const rest = width - (pane.queue && !narrow ? queueWidth(width) + 16 : 0);
+  const shape = narrow ? (beside || pane.queue ? "strip" : "cover") : !beside ? "cover" : rest >= BESIDE ? "beside" : "strip";
+  return { narrow, lyrics, under, queue: pane.queue, rest, shape };
 }
 
-function setView(view) {
-  if (view) lastView = view;
-  else pane.view_only = false;
-  pane.view = view;
-}
-
-function savePane() {
-  applyLayout();
+function storePane() {
   void import("./connection.js").then(({ api }) =>
-    api("/preferences", "POST", { operation: "set", path: "/fullscreen_pane", value: pane }).catch(() => {}),
+    api("/preferences", "POST", { operation: "set", path: "/fullscreen_pane", value: { lyrics: pane.lyrics, queue: pane.queue } }).catch(() => {}),
   );
 }
 
-// A toggle shows its view, or hides the one it already shows.
-function toggleView(view) {
-  if (view === "lyrics" && lyricsUnder()) pane.lyrics_under_shown = !pane.lyrics_under_shown;
-  else setView(pane.view === view ? null : view);
+// Opening or closing a pane slides the cover block between its places while the pane fades in
+// or out where it stands, together; a resize snaps.
+const PANE_MOTION = { duration: 250, easing: "ease-out" };
+function savePane() {
+  const section = $("fullscreen-player"), block = $("fullscreen-block");
+  const panes = [$("fullscreen-lyrics"), $("fullscreen-queue"), $("fullscreen-strip")];
+  const before = block.offsetWidth && block.getBoundingClientRect();
+  const was = panes.map((node) => node.offsetWidth && node.getBoundingClientRect());
+  applyLayout();
+  storePane();
+  if (calm() || section.hidden) return;
+  const after = block.offsetWidth && block.getBoundingClientRect();
+  if (before && after && (before.left !== after.left || before.top !== after.top))
+    block.animate([{ transform: `translate(${before.left - after.left}px, ${before.top - after.top}px)` }, { transform: "none" }], PANE_MOTION);
+  for (const [index, node] of panes.entries()) {
+    const rect = was[index];
+    if (!rect && node.offsetWidth) node.animate([{ opacity: 0 }, { opacity: 1 }], PANE_MOTION);
+    else if (rect && !node.offsetWidth) {
+      // A closing pane stays where it stood while it fades.
+      Object.assign(node.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+      node.toggleAttribute("data-leaving", true);
+      node.animate([{ opacity: 1 }, { opacity: 0 }], PANE_MOTION).finished.finally(() => {
+        node.removeAttribute("data-leaving");
+        for (const property of ["left", "top", "width", "height"]) node.style.removeProperty(property);
+      });
+    }
+  }
+}
+
+// A toggle opens its pane or closes it; in the narrow form opening one closes the other.
+function togglePane(name) {
+  pane[name] = !pane[name];
+  if (pane[name]) {
+    openedLast = name;
+    if ($("app").clientWidth < NARROW_BAR) pane[name === "lyrics" ? "queue" : "lyrics"] = false;
+  }
   savePane();
 }
 
-// Switch pane: both, the cover alone, the view alone.
-function switchPane() {
-  const collapsed = $("app").clientWidth < 800;
-  const layout = paneLayout(collapsed);
-  if (layout === "both") setView(null);
-  else if (layout === "cover") {
-    setView(lastView);
-    pane.view_only = true;
-  } else if (collapsed) setView(null);
-  else pane.view_only = false;
-  savePane();
+// With Dynamic background on, the bar's accent is the colour the background is toned from: the
+// cover's, mixed toward the text (toward black on the light style) until it reads at 3:1 on the
+// toned background, with Play's icon black or white, whichever reads on it.
+const probe = Object.assign(document.createElement("canvas"), { width: 16, height: 16 });
+const paint = probe.getContext("2d", { willReadFrequently: true });
+const rgb = (color) => {
+  paint.clearRect(0, 0, 1, 1);
+  paint.fillStyle = color;
+  paint.fillRect(0, 0, 1, 1);
+  return [...paint.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+};
+const luminance = (color) => {
+  const [r, g, b] = color.map((value) => (value /= 255) <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+};
+const mix = (a, b, share) => a.map((value, index) => Math.round(value + (b[index] - value) * share));
+function toneBar() {
+  const app = $("app"), section = $("fullscreen-player");
+  const image = $("fullscreen-backdrop").querySelector("img");
+  let cover = null;
+  if (section.dataset.background && image?.complete && image.naturalWidth)
+    try {
+      paint.clearRect(0, 0, 16, 16);
+      paint.drawImage(image, 0, 0, 16, 16);
+      const data = paint.getImageData(0, 0, 16, 16).data;
+      cover = [0, 1, 2].map((channel) => {
+        let sum = 0;
+        for (let index = channel; index < data.length; index += 4) sum += data[index];
+        return Math.round(sum / 256);
+      });
+    } catch {
+      cover = null;
+    }
+  app.toggleAttribute("data-bar-accent", !!cover);
+  if (!cover) return;
+  const light = document.documentElement.dataset.theme === "light";
+  const toned = mix(rgb(getComputedStyle(section).backgroundColor), cover, light ? 0.45 : 0.22);
+  const toward = light ? [0, 0, 0] : rgb(getComputedStyle(document.body).color);
+  let accent = cover;
+  for (let step = 1; step <= 20 && contrast(accent, toned) < 3; step++) accent = mix(cover, toward, step / 20);
+  app.style.setProperty("--bar-accent", `rgb(${accent.join(" ")})`);
+  app.style.setProperty("--bar-accent-fg", contrast(accent, [0, 0, 0]) >= contrast(accent, [255, 255, 255]) ? "black" : "white");
 }
 
-// GTK's apply_fullscreen_responsive_layout_for_size: which panes show, where the lyrics are,
-// and the cover's size.
-function applyFullscreen(width, height) {
+// Where the cover block, the strip, the lyrics and the queue sit at this width, and the cover's
+// size: the height the names leave, up to the block's width. A window narrowed into the narrow
+// form with both open keeps the one opened last.
+function applyFullscreen(width) {
   const section = $("fullscreen-player");
-  const collapsed = width < 800;
-  const single = height - 90 < 320;
-  const under = lyricsUnder();
-  // The lyrics are the first of the views, or sit under the cover.
-  if (!hasLyrics() || (under && single)) {
-    if (pane.view === "lyrics") setView(null);
-  } else if (under && pane.view === "lyrics") {
-    pane.lyrics_under_shown = true;
-    setView(null);
+  let at = arrangement(width);
+  if (at.narrow && at.lyrics && at.queue) {
+    pane[openedLast === "lyrics" ? "queue" : "lyrics"] = false;
+    storePane();
+    at = arrangement(width);
   }
-  const layout = paneLayout(collapsed);
-  const lyricsBelow = under && hasLyrics() && pane.lyrics_under_shown && !single && layout !== "view";
-  const host = $(under ? "fullscreen-under" : "fullscreen-lyrics");
+  const host = $(at.under ? "fullscreen-under" : "fullscreen-lyrics");
   if ($("lyrics-panel").parentElement !== host) host.append($("lyrics-panel"));
-  section.dataset.layout = layout;
-  section.dataset.view = pane.view || "";
-  section.toggleAttribute("data-under", lyricsBelow);
-  section.toggleAttribute("data-beside", single);
-  for (const toggle of $("fullscreen-views").querySelectorAll("[data-view]")) {
-    const view = toggle.dataset.view;
-    const shown = view === "lyrics" && under ? lyricsBelow : pane.view === view;
-    toggle.setAttribute("aria-pressed", String(shown));
-    if (view === "lyrics") toggle.hidden = !hasLyrics() || (under && single);
-  }
-  setIcon(
-    $("fullscreen-pane").firstElementChild,
-    layout === "view" ? "rufin-pane-right-focus-symbolic" : layout === "cover" ? "rufin-pane-left-focus-symbolic" : "rufin-view-dual-symbolic",
-  );
-  // The cover's column is 42% of the window beside a view and all of it alone.
-  const stageWidth = layout === "both" ? (width - 24) * 0.42 : width - 16;
-  const stageHeight = height - 90 - 48;
-  section.toggleAttribute("data-without-album", single && stageHeight < 112);
-  section.toggleAttribute("data-without-meta", single && stageHeight < 140);
-  const clamp = (value, low, high) => Math.max(low, Math.min(high, Math.floor(value)));
-  let size;
-  // The cover grows with the window, as far as its height and column let it.
-  if (single) size = clamp(Math.min((stageWidth - 48) * 0.4, stageHeight - 32), 48, Infinity);
-  else if (lyricsBelow) size = clamp(Math.min(stageWidth - 48, (height - 90) * 0.42 - 150), 96, Infinity);
-  else size = clamp(Math.min(height - 90 - 228, stageWidth - 48, height * 0.5), 96, Infinity);
-  section.style.setProperty("--cover-size", `${size}px`);
-  showEqualizer(pane.view === "equalizer" && layout !== "cover");
-  if (pane.view === "related" && layout !== "cover") void import("./related.js").then(({ showRelated }) => showRelated());
+  section.dataset.form = at.narrow ? "narrow" : "bar";
+  section.dataset.shape = at.shape;
+  section.toggleAttribute("data-lyrics", at.lyrics && !at.under);
+  section.toggleAttribute("data-under", at.under && at.shape === "cover");
+  section.toggleAttribute("data-queue", at.queue);
+  // Close and Lyrics take the bar's now-playing seat, or the narrow form's row above the bar.
+  const seat = at.narrow ? $("fullscreen-row") : document.querySelector(".player-track");
+  if ($("close-fullscreen").parentElement !== seat) seat.prepend($("close-fullscreen"), $("fullscreen-lyrics-toggle"));
+  $("fullscreen-lyrics-toggle").hidden = !hasLyrics();
+  $("fullscreen-lyrics-toggle").setAttribute("aria-pressed", String(at.lyrics));
+  $("fullscreen-queue-toggle").setAttribute("aria-pressed", String(at.queue));
+  const block = Math.round(Math.max(240, Math.min(440, 0.42 * (at.rest - 2 * SIDE - BETWEEN))));
+  section.style.setProperty("--queue-width", `${queueWidth(width)}px`);
+  section.style.setProperty("--block-width", `${block}px`);
+  section.style.setProperty("--lyrics-width", `${Math.min(720, at.rest - 2 * SIDE - BETWEEN - block)}px`);
+  const room = $("fullscreen-stage").clientHeight;
+  const names = section.querySelector(".fullscreen-details").offsetHeight;
+  // The lyrics under the names keep today's height for them.
+  const under = Math.round(Math.max(132, room * 0.3));
+  const below = at.under && at.shape === "cover" ? under + 18 : 0;
+  const widest = at.narrow ? Math.min(440, width - 72) : block;
+  section.style.setProperty("--under-height", `${under}px`);
+  section.style.setProperty("--cover-size", `${Math.max(96, Math.floor(Math.min(widest, room - names - below - 56)))}px`);
+  toneBar();
 }
 
-// The equalizer reads its meters only while its view shows.
-let equalizerShown = false;
-function showEqualizer(show) {
-  if (equalizerShown === show) return;
-  equalizerShown = show;
-  void import("./equalizer.js").then(({ host, leave }) => (show ? host : leave)($("fullscreen-equalizer")));
-}
-
-// The queue, the lyrics and the equalizer move into the fullscreen player while it shows, as
-// GTK's do, and the bar shows the views' toggles where the track stood.
+// The queue panel and the lyrics move into the fullscreen player while it shows, as GTK's do.
 // How long the cover travels between the bar and the player, and its easing, as on GTK.
 const COVER_FLIGHT = { duration: 380, easing: "cubic-bezier(0.3, 0, 0.15, 1)" };
 // Moves `node` from where `from` stood to its own place, or the other way round.
@@ -629,11 +678,9 @@ function openFullscreen() {
   if (!section.hidden) return;
   // Only the cover moves: it leaves the bar and grows into the stage while the rest fades in.
   const bar = $("mini-cover").getBoundingClientRect();
-  $("fullscreen-queue").append(queuePages);
+  $("fullscreen-queue").append(queuePanel);
   $("right-panel").classList.remove("open");
   section.hidden = false;
-  $("fullscreen-views").hidden = false;
-  $("close-fullscreen").hidden = false;
   $("app").toggleAttribute("data-fullscreen", true);
   applyLayout();
   if (!calm()) section.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: "ease-out" });
@@ -651,6 +698,21 @@ function wakeFullscreen() {
   if (!seconds || !app.hasAttribute("data-fullscreen") || app.dataset.mini) return;
   idleTimer = setTimeout(() => app.toggleAttribute("data-fullscreen-idle", true), seconds * 1000);
 }
+// While they are faded, the first press or tap only wakes them: it never reaches the control
+// under it, nor does the click that follows.
+addEventListener("pointerdown", (event) => {
+  if (!$("app").hasAttribute("data-fullscreen-idle")) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const swallow = new AbortController();
+  addEventListener("click", (click) => {
+    click.preventDefault();
+    click.stopPropagation();
+    swallow.abort();
+  }, { capture: true, signal: swallow.signal });
+  setTimeout(() => swallow.abort(), 1000);
+  wakeFullscreen();
+}, { capture: true });
 for (const type of ["pointermove", "pointerdown", "wheel", "keydown"])
   addEventListener(type, wakeFullscreen, { capture: true, passive: true });
 
@@ -661,17 +723,16 @@ function closeFullscreen() {
     delete section.dataset.closing;
     section.hidden = true;
     $("mini-cover").style.visibility = "";
-    $("room-chat").before(queuePages);
+    $("queue-lyrics-divider").before(queuePanel);
     $("right-panel").append($("lyrics-panel"));
-    showEqualizer(false);
     applyLayout();
   };
-  // The bar takes its track back at once; the cover travels to it while the player fades.
-  $("fullscreen-views").hidden = true;
-  $("close-fullscreen").hidden = true;
+  // The header's slots and the bar's seat return at once; the cover travels to the bar while
+  // the player fades.
+  $("fullscreen-row").prepend($("close-fullscreen"), $("fullscreen-lyrics-toggle"));
   $("app").removeAttribute("data-fullscreen");
   wakeFullscreen();
-  const flight = section.dataset.layout === "view" ? null : fly($("fullscreen-cover"), $("mini-cover").getBoundingClientRect(), true);
+  const flight = fly($("fullscreen-cover"), $("mini-cover").getBoundingClientRect(), true);
   if (!flight) return done();
   section.dataset.closing = "true";
   $("mini-cover").style.visibility = "hidden";
@@ -689,12 +750,11 @@ function applyLayout() {
   const bar = barLayout(app.clientWidth);
   const fullscreen = !mini && !$("fullscreen-player").hidden;
   const narrow = !mini && app.clientWidth < NARROW_BAR;
-  // GTK's bottom_player_layout.
+  // GTK's bottom_player_layout: the fullscreen player's narrow form takes the controls layout.
   const kind = mini === "short" ? "strip" : mini || (narrow && fullscreen) ? "controls" : narrow ? "compact" : "desktop";
   const transport = Math.max(app.clientWidth - 16, 220);
   const row = controlsRow(transport);
   placeBarButtons(kind, row.up);
-  hostViewSwitcher(fullscreen, kind === "desktop");
   if (mini) app.dataset.mini = mini;
   else delete app.dataset.mini;
   $("mini-title").hidden = !mini;
@@ -702,7 +762,11 @@ function applyLayout() {
   app.dataset.right = layout.right ? "visible" : "hidden";
   app.dataset.bar = kind;
   app.toggleAttribute("data-narrow", narrow);
-  app.dataset.actions = bar.actions;
+  // In the fullscreen player a tight end folds the volume slider away, as the narrow bars do,
+  // so Favorite and Queue stay.
+  const folded = fullscreen && kind === "desktop" && bar.actions !== "queue";
+  app.dataset.actions = folded ? "queue" : bar.actions;
+  app.toggleAttribute("data-volume-folded", folded);
   app.toggleAttribute("data-sleep-label", kind === "desktop" && bar.sleepLabel);
   // The controls layout's seek bar gives way to the buttons beside it.
   app.toggleAttribute("data-seek-hidden", kind === "controls" && transport < (6 - row.up) * 34 + 132);
@@ -711,7 +775,7 @@ function applyLayout() {
   app.style.setProperty("--right-w", `${layout.rightWidth}px`);
   app.style.setProperty("--progress-width", `${bar.progress}px`);
   app.style.setProperty("--player-height", `${document.querySelector(".player").offsetHeight + GAP}px`);
-  if (fullscreen) applyFullscreen(app.clientWidth, app.clientHeight);
+  if (fullscreen) applyFullscreen(app.clientWidth);
   if (layout.left !== "hidden") $("navigation").classList.remove("open");
   if (layout.right) $("right-panel").classList.remove("open");
   const sidebarLabel = tr({ full: "Collapse sidebar", compact: "Expand sidebar", hidden: "Show sidebar" }[layout.left]);
@@ -721,17 +785,26 @@ function applyLayout() {
   }
   $("menu-sidebar").lastElementChild.textContent = tr(layout.left === "full" ? "Collapse sidebar" : "Expand sidebar");
   const rightShown = layout.right || $("right-panel").classList.contains("open");
-  const rightLabel = tr(rightShown ? "Hide sidebar" : "Show sidebar");
-  $("toggle-right").title = rightLabel;
-  $("toggle-right").setAttribute("aria-label", rightLabel);
-  $("toggle-right").setAttribute("aria-expanded", String(rightShown));
-  setIcon($("toggle-right").firstElementChild, rightShown ? "rufin-sidebar-collapse-right-symbolic" : "rufin-sidebar-expand-right-symbolic");
+  // In the fullscreen player the bar's sidebar button is Queue, which opens the queue pane.
+  const queueButton = fullscreen && kind === "desktop";
+  const rightLabel = tr(queueButton ? "Queue" : rightShown ? "Hide sidebar" : "Show sidebar");
+  const toggle = $("toggle-right");
+  toggle.title = rightLabel;
+  toggle.setAttribute("aria-label", rightLabel);
+  if (queueButton) {
+    toggle.removeAttribute("aria-expanded");
+    toggle.setAttribute("aria-pressed", String(pane.queue));
+  } else {
+    toggle.removeAttribute("aria-pressed");
+    toggle.setAttribute("aria-expanded", String(rightShown));
+  }
+  setIcon(toggle.firstElementChild, queueButton ? "rufin-queue-symbolic" : rightShown ? "rufin-sidebar-collapse-right-symbolic" : "rufin-sidebar-expand-right-symbolic");
 }
 
 // The layout settings Preferences just saved.
 function setLayoutSettings(layout) {
   Object.assign(appLayout, layout);
-  if (layout.fullscreen_pane && $("fullscreen-player").hidden) Object.assign(pane, layout.fullscreen_pane);
+  if (layout.fullscreen_pane) Object.assign(pane, layout.fullscreen_pane);
   applyLayout();
 }
 
@@ -745,6 +818,8 @@ function toggleLeft() {
 }
 
 function toggleRight() {
+  // In the fullscreen player it is Queue.
+  if (!$("fullscreen-player").hidden && !$("app").dataset.mini) return togglePane("queue");
   const panel = $("right-panel");
   if ($("app").dataset.right === "visible") toggled.right_sidebar = "Hidden";
   else if (toggled.right_sidebar === "Hidden") delete toggled.right_sidebar;
@@ -774,7 +849,7 @@ function initLayout() {
   });
   divider.addEventListener("pointermove", (event) => {
     if (!divider.hasPointerCapture(event.pointerId)) return;
-    const top = $(panel.hasAttribute("data-chat") ? "room-chat" : "queue-pages").getBoundingClientRect().top;
+    const top = queuePanel.getBoundingClientRect().top;
     const height =
       panel.getBoundingClientRect().bottom - top - divider.offsetHeight;
     resize(((event.clientY - top) / height) * 100);
@@ -821,6 +896,15 @@ function initLayout() {
     $(anchor).addEventListener("click", () => {
       if ($(popup).matches(":popover-open")) $(popup).hidePopover();
       else openPopup($(popup), $(anchor), anchor === "main-menu-button" ? "end" : "center");
+    });
+  }
+  // A tip opens over its button, wherever its row is.
+  for (const button of document.querySelectorAll("[data-tip]")) {
+    button.removeAttribute("popovertarget");
+    button.addEventListener("click", () => {
+      const tip = $(button.dataset.tip);
+      if (tip.matches(":popover-open")) tip.hidePopover();
+      else openPopup(tip, button, "center");
     });
   }
   new ResizeObserver(applyLayout).observe($("app"));
@@ -1002,8 +1086,8 @@ export {
   openFullscreen,
   closeFullscreen,
   wakeFullscreen,
-  switchPane,
-  toggleView,
+  toneBar,
+  togglePane,
   slideText,
   bindGenres,
   button,

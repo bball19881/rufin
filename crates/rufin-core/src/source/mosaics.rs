@@ -4,8 +4,9 @@
 //! mood's added tracks. A smart playlist is picked again on each full pass. New owners and
 //! removed pictures come with the list read again.
 
+use parking_lot::Mutex;
 use std::collections::HashSet;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Weak};
 
 use library::{Catalog, Change, MosaicOwner, Scope};
 
@@ -64,7 +65,7 @@ impl Feature for Mosaics {
 async fn pick(shared: Arc<Shared>, state: &Mutex<Picks>, changes: Option<Vec<Arc<Change>>>) {
     let catalog = &shared.catalog;
     let (mut wanted, own) = {
-        let mut picks = state.lock().unwrap_or_else(|p| p.into_inner());
+        let mut picks = state.lock();
         (std::mem::take(&mut picks.wanted), picks.own.clone())
     };
     // Whether smart playlists, whose members follow plays and dates, are picked again.
@@ -115,7 +116,7 @@ async fn pick(shared: Arc<Shared>, state: &Mutex<Picks>, changes: Option<Vec<Arc
             Err(error) => shared.warn_nonfatal(&error.to_string()),
         }
     }
-    let mut picks = state.lock().unwrap_or_else(|p| p.into_inner());
+    let mut picks = state.lock();
     picks.wanted = wanted;
     if !own.is_empty() {
         picks.own = own;

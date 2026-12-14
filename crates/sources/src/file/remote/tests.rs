@@ -1,5 +1,6 @@
+use parking_lot::RwLock;
 use std::sync::{
-    Arc, RwLock,
+    Arc,
     atomic::{AtomicUsize, Ordering},
 };
 
@@ -105,19 +106,19 @@ async fn dav_scan_attempts_remaining_files_after_an_unreadable_file() {
             .reconcile_source(source.source_id(), "webdav", "DAV")
             .await
             .unwrap();
-        let progress = std::sync::Mutex::new(Vec::new());
+        let progress = parking_lot::Mutex::new(Vec::new());
         for _ in 0..2 {
-            progress.lock().unwrap().clear();
+            progress.lock().clear();
             source
                 .acquire_catalog(
                     &catalog,
-                    &|value| progress.lock().unwrap().push(value),
+                    &|value| progress.lock().push(value),
                     Arc::new(false.into()),
                     crate::Refresh::Changed,
                 )
                 .await
                 .unwrap();
-            let updates = progress.lock().unwrap();
+            let updates = progress.lock();
             let counts = updates
                 .iter()
                 .filter(|p| p.stage == crate::SourceProgressStage::Tracks)
@@ -155,7 +156,7 @@ async fn dav_scan_attempts_remaining_files_after_an_unreadable_file() {
                     .any(|r| r.method == "GET" && r.url.path() == name)
             );
         }
-        let progress = progress.lock().unwrap();
+        let progress = progress.lock();
         let counts = progress
             .iter()
             .filter(|p| p.stage == crate::SourceProgressStage::Tracks)
@@ -393,7 +394,7 @@ async fn dav_inventory_reuses_tags_and_follows_native_file_identity() {
     let audio = wave();
     Mock::given(any()).respond_with(move |request: &Request| {
         assert_eq!(request.headers.get("authorization").unwrap(), "Basic bGlzdGVuZXI6c2VjcmV0");
-        let path = current_path.read().unwrap();
+        let path = current_path.read();
         match request.method.as_str() {
             "PROPFIND" => {
                 let file = if request.headers.get("depth").unwrap() == "1" {
@@ -451,7 +452,7 @@ async fn dav_inventory_reuses_tags_and_follows_native_file_identity() {
     let mut reads_after_first = 0;
     for round in 0..4 {
         if round == 3 {
-            *path.write().unwrap() = "renamed.wav".into();
+            *path.write() = "renamed.wav".into();
             catalog
                 .reconcile_source(
                     &library::SourceId::new(configuration.source_id.as_str()),

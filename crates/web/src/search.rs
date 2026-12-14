@@ -9,56 +9,10 @@ use rufin_core::settings::app::{RecentSearchKind, RecentSearchResult};
 const SHOWN: usize = 30;
 
 pub(super) fn routes() -> Router<ProductHandles> {
-    Router::new()
-        .route("/api/search", get(find))
-        .route(
-            "/api/search/recent",
-            get(recent).post(remember).delete(forget),
-        )
-        .route("/api/related", get(related))
-}
-
-/// How many tracks the fullscreen player's Related view lists, as on GTK.
-const RELATED: usize = 20;
-
-/// The tracks a radio of the track `uri` names would play: what the fullscreen player lists as
-/// related to what is playing.
-async fn related(
-    State(products): State<ProductHandles>,
-    Query(parameters): Query<HashMap<String, String>>,
-) -> Result<Response<Body>, Error> {
-    let uri = parameters.get("uri").cloned().unwrap_or_default();
-    let cancel = ReadCancellation::new();
-    let items = products
-        .playback
-        .candidates(library::RadioSeed::Track(uri), RELATED, cancel.clone())
-        .await
-        .map_err(internal)?
-        .into_iter()
-        .map(|key| library::Item::Track { key, entry: None })
-        .collect::<Vec<_>>();
-    let rows = products
-        .library
-        .rows_of(&items, true, &cancel)
-        .await
-        .map_err(internal)?;
-    let settings = products.settings.load();
-    let scope = page::PageToken::selected(&products);
-    let tracks = rows
-        .iter()
-        .filter(|row| matches!(row, library::Row::Track(_)))
-        .map(|row| {
-            browser::row_data(
-                &products,
-                row,
-                true,
-                &rufin_core::menu::menu(&products.source, &settings, row),
-                &scope,
-                None,
-            )
-        })
-        .collect::<Vec<_>>();
-    Ok(json_response(StatusCode::OK, json!({"tracks":tracks})))
+    Router::new().route("/api/search", get(find)).route(
+        "/api/search/recent",
+        get(recent).post(remember).delete(forget),
+    )
 }
 
 /// The results opened from a search, newest first, as every client lists them.

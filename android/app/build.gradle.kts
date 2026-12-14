@@ -15,6 +15,8 @@ val metadata = JsonSlurper().parseText(providers.exec {
 }.standardOutput.asText.get()) as Map<*, *>
 val version = metadata["version"] as String
 val abis = providers.gradleProperty("androidAbis").orElse(metadata["abis"] as String).get()
+val sdk = metadata["sdk"] as Map<*, *>
+val (platformMajor, platformMinor) = (sdk["platform"] as String).split('.').map(String::toInt)
 
 val signingProperties = Properties().apply {
     val config = rootProject.file("keystore.properties")
@@ -31,8 +33,9 @@ repositories {
 
 android {
     namespace = "app.rufin.rufin"
-    compileSdk { version = release(37) { minorApiLevel = 2 } }
-    ndkVersion = "29.0.14206865"
+    compileSdk { version = release(platformMajor) { minorApiLevel = platformMinor } }
+    buildToolsVersion = sdk["buildTools"] as String
+    ndkVersion = sdk["ndk"] as String
     defaultConfig {
         applicationId = metadata["stableId"] as String
         minSdk = 24
@@ -118,6 +121,8 @@ android {
             "IconDuplicates",
             // Releases build x86_64; local checks build one ABI.
             "ChromeOsAbiSupport",
+            // Translators own their spelling, regional forms included ("Grösse" in de).
+            "Typos",
         )
     }
 }

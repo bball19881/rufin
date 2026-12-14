@@ -1,6 +1,7 @@
+use parking_lot::{Condvar, Mutex, MutexGuard};
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
+use std::sync::{Arc, Weak};
 use std::thread;
 
 use sources::{ImageSize, SourceId};
@@ -321,11 +322,7 @@ impl Pipeline {
             None => self.shared.cache.invalidate_source(source_id)?,
         }
         {
-            let mut previews = self
-                .shared
-                .previews
-                .lock()
-                .unwrap_or_else(|p| p.into_inner());
+            let mut previews = self.shared.previews.lock();
             match image {
                 Some(image) => previews.retain(|(key, _, _)| key != &image.key),
                 None => previews.clear(),
@@ -569,10 +566,7 @@ fn next_work(shared: &Shared, foreground_reserved: bool, completed_work: &mut bo
             state = lock_state(shared);
             continue;
         }
-        state = shared
-            .wake
-            .wait(state)
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        shared.wake.wait(&mut state);
     }
 }
 
@@ -745,7 +739,7 @@ fn compose_playlist(
         mark_missing(shared, work, candidate).map_err(|error| error.to_string())?;
         return Ok(Resolution::Missing);
     }
-    let bytes = crate::collage_png(&images, 1024).map_err(|error| error.to_string())?;
+    let bytes = crate::collage(&images, 1024).map_err(|error| error.to_string())?;
     store_image(shared, work, candidate, bytes, None).map_err(|error| error.to_string())
 }
 
@@ -899,7 +893,7 @@ fn cached_preview(
 ) -> Option<(String, Arc<crate::ArtworkPreview>)> {
     let family = FilesystemCache::candidate_family(candidate);
     let cached = {
-        let mut previews = shared.previews.lock().unwrap_or_else(|p| p.into_inner());
+        let mut previews = shared.previews.lock();
         let of_family = |sized_only: bool| {
             previews
                 .iter()
@@ -927,17 +921,17 @@ fn cached_preview(
         None => {
             let source = supplied?;
             let image = RgbaImage::from_preview(source).ok()?;
-            let png = image.encode_png().ok()?;
+            let bytes = image.encode().ok()?;
             (
                 source.to_owned(),
                 Arc::new(crate::ArtworkPreview {
                     image,
-                    png: Arc::new(png),
+                    bytes: Arc::new(bytes),
                 }),
             )
         }
     };
-    let mut previews = shared.previews.lock().unwrap_or_else(|p| p.into_inner());
+    let mut previews = shared.previews.lock();
     previews.retain(|(key, _, _)| key != &family);
     previews.push_back((family, source.clone(), Arc::clone(&preview)));
     if previews.len() > 256 {
@@ -1057,17 +1051,11 @@ fn finish(shared: &Shared, work: Work, resolution: Resolution) {
 }
 
 fn lock_state(shared: &Shared) -> MutexGuard<'_, State> {
-    shared
-        .state
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    shared.state.lock()
 }
 
 fn lock_cache_commit(shared: &Shared) -> MutexGuard<'_, ()> {
-    shared
-        .cache_commit
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    shared.cache_commit.lock()
 }
 
 #[cfg(test)]

@@ -6,6 +6,7 @@ import app.rufin.rufin.shared.rufin_core.ArtistTrackSection
 import app.rufin.rufin.shared.rufin_core.Changed
 import app.rufin.rufin.shared.rufin_core.Refresh
 import app.rufin.rufin.shared.rufin_core.Route
+import app.rufin.rufin.shared.rufin_core.TrackClick
 import app.rufin.rufin.shared.rufin_core.SidebarRouteItem
 import app.rufin.rufin.shared.library.SearchMode
 import app.rufin.rufin.shared.library.FavoriteTarget
@@ -312,9 +313,23 @@ internal class BrowseConnection(private val connection: RufinConnection, private
             ?: arrival?.takeIf { it.route == route }?.let { PageOpening(title, it.identity, route is Route.AlbumDetail) }
         details = details + BrowseLocation(route, title, options, playbackTitle, opening)
     }
-    /** Turns the open playlist page editable, or else opens the playlist's page so. */
+    /** The editor of a server's smart playlist that is open, if any. */
+    var serverSmart by mutableStateOf<ServerSmartOpening?>(null)
+
+    /** Turns the open playlist page editable, or else opens the playlist's page so. A server's smart playlist
+     *  opens its rules' editor instead, as its rules pick its tracks. */
     fun editPlaylist(route: Route.PlaylistDetail, title: String) {
         val library = library ?: return
+        connection.runAction {
+            val owner = connection.sourceOwner ?: return@runAction
+            val smart = app.rufin.rufin.shared.rufin_core.serverSmartPlaylist(owner, route.v1)
+            if (smart != null) serverSmart = ServerSmartOpening(
+                ServerSmartTarget.Edit(route.v1, title, library.playlistPublic(route.v1)), smart)
+            else editPlaylistPage(library, route, title)
+        }
+    }
+
+    private fun editPlaylistPage(library: AndroidLibrary, route: Route.PlaylistDetail, title: String) {
         if (details.lastOrNull()?.route != route) openRoute(route, title)
         val options = details.last().options
         // A page that lists the playlist in its order already keeps its rows; any other reads them in it.
@@ -338,9 +353,10 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     /** How many saved filters were opened: the screen shows the list each opens, over its library page. */
     var savedOpens by mutableIntStateOf(0)
         private set
-    /** Opens a saved filter's list, in the library selected, with its filters on. */
-    fun openSaved(list: app.rufin.rufin.shared.rufin_core.SavedList) {
-        val root = routes.firstOrNull { it.route == list.route } ?: return
+    /** Opens a saved filter's list with its filters on, in the library it was saved in. */
+    fun openSaved(list: app.rufin.rufin.shared.rufin_core.SavedList) = connection.runAction {
+        connection.sourceOwner?.selectSaved(list)
+        val root = routes.firstOrNull { it.route == list.route } ?: return@runAction
         Snapshot.withMutableSnapshot {
             optionsFor(root.id).category = list.category
             openRoot(root.id, list.filters)
@@ -360,7 +376,7 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     fun open(item: BrowseItem) {
         item.row.saved?.let { return openSaved(it.list) }
         openedFrom = item.tile()
-        val route = item.row.route ?: return play(item)
+        val route = item.row.route ?: return click(item, connection.preferences?.shortcuts?.trackActivation ?: TrackClick.PLAY)
         arrival = app.rufin.rufin.ui.CoverPlaces.of(item.tile())?.takeIf { section != AppSection.Browse }
             ?.let { app.rufin.rufin.ui.CoverArrival(route, it, item.row.artworkIdentity) }
         openRoute(route, item.row.title, from = item.row)
@@ -422,6 +438,29 @@ internal class BrowseConnection(private val connection: RufinConnection, private
             library.play(item.row, item.view, item.section, item.index, placement, shuffled, item.contextTitle)
         }
         rememberSearchResult(item)
+    }
+    /** A tap on a row that plays: a track plays, plays next or is queued as Controls sets the tap; a station plays. */
+    fun click(item: BrowseItem, click: TrackClick) {
+        if (item.row.station != null) return play(item)
+        placement(click)?.let { play(item, it) }
+    }
+    /** A middle-click: anything whose menu plays it plays, plays next or is queued as Controls sets; the rest does
+     *  nothing. */
+    fun middleClick(item: BrowseItem) {
+        val placement = middlePlacement() ?: return
+        if (library?.swipes(item.row)?.play == true) play(item, placement)
+    }
+    /** A middle-click on a Quick mix, which plays as its menu's Play group does. */
+    fun middleClickQuickMix(entry: UInt) {
+        val placement = middlePlacement() ?: return
+        if (library?.quickMixSwipes(null, null)?.play == true) playQuickMix(entry, placement)
+    }
+    private fun middlePlacement() = placement(connection.preferences?.shortcuts?.trackMiddleClick ?: TrackClick.NOTHING)
+    private fun placement(click: TrackClick) = when (click) {
+        TrackClick.PLAY -> QueuePlacement.Replace(0UL)
+        TrackClick.PLAY_NEXT -> QueuePlacement.AfterCurrent
+        TrackClick.PLAY_LATER -> QueuePlacement.End
+        TrackClick.NOTHING -> null
     }
     fun favorite(item: BrowseItem) {
         val value = !item.row.favorite

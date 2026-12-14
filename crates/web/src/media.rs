@@ -1033,13 +1033,15 @@ async fn artwork(
         match playing {
             Some(playing) => playing,
             None => {
-                let png = tokio::task::spawn_blocking(move || {
-                    image.pixels().resized_to_cover(size)?.encode_png()
+                let bytes = tokio::task::spawn_blocking(move || {
+                    image.pixels().resized_to_cover(size)?.encode()
                 })
                 .await
                 .map_err(internal)?
                 .map_err(internal)?;
-                (png, "image/png")
+                let mime = rufin_core::artwork::image_mime(&bytes)
+                    .ok_or_else(|| internal("cover encoding has no image type"))?;
+                (bytes, mime)
             }
         }
     };

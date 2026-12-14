@@ -21,6 +21,7 @@ on:
       - web/**
       - flake.lock
       - flake.nix
+      - android/sdk.toml
       - '!**/*.md'
   workflow_call:
     inputs:

@@ -7,11 +7,11 @@
 uniffi::setup_scaffolding!();
 
 use lindera::segmenter::Segmenter;
+use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::Mutex;
 use wana_kana::ConvertJapanese;
 
 mod prepared;
@@ -32,7 +32,7 @@ mod subtitles;
 mod ttml;
 pub use subtitles::{
     SUBTITLE_SIDECAR_EXTENSIONS, SubtitleFormat, Subtitles, is_subtitle_sidecar, parse_subtitles,
-    subtitle_sidecar, subtitle_sidecar_language,
+    subtitle_sidecar, subtitle_sidecar_language, subtitles_srt_text,
 };
 
 pub use dictionary::{JapaneseDictionaryStatus, japanese_dictionary_path, prepare_dictionary};
@@ -437,6 +437,10 @@ pub struct LyricsDocument {
     /// subtitles have it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+    /// The server's path of the subtitle file these lines came from: a save over them
+    /// replaces that file. Only a server video's external subtitles have it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subtitle_file: Option<String>,
     pub lines: Vec<LyricsLine>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub agents: Vec<LyricsAgent>,
@@ -1174,11 +1178,11 @@ fn japanese_reader_needed(
 }
 
 pub fn release_japanese_reader() {
-    *JAPANESE_READER.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *JAPANESE_READER.lock() = None;
 }
 
 pub fn clear_japanese_dictionary(directory: &Path) -> std::io::Result<()> {
-    let mut reader = JAPANESE_READER.lock().unwrap_or_else(|e| e.into_inner());
+    let mut reader = JAPANESE_READER.lock();
     *reader = None;
     // Keep readers closed until deletion finishes, including mapped files on Windows.
     match std::fs::remove_dir_all(directory) {
@@ -1526,6 +1530,7 @@ mod tests {
             offset_millis: 0,
             length_millis: None,
             label: None,
+            subtitle_file: None,
             lines: lines
                 .iter()
                 .map(|(text, start)| LyricsLine {
@@ -1741,7 +1746,7 @@ mod tests {
         assert!(japanese_reading("한국어 가사", Some("ko"), true, true, None, None).is_none());
         assert!(japanese_reading("中文歌词", Some("zh"), true, true, None, None).is_none());
         assert!(japanese_reading("君の名は", Some("ja"), false, false, None, None).is_none());
-        assert!(JAPANESE_READER.lock().unwrap().is_none());
+        assert!(JAPANESE_READER.lock().is_none());
     }
 
     fn document(role: LyricsRole, language: Option<&str>, text: &str) -> LyricsDocument {
@@ -1751,6 +1756,7 @@ mod tests {
             offset_millis: 0,
             length_millis: None,
             label: None,
+            subtitle_file: None,
             lines: vec![LyricsLine {
                 text: text.to_string(),
                 start_millis: None,

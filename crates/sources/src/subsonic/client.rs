@@ -342,20 +342,20 @@ impl SubsonicSource {
                 let body: Value = self
                     .get_json("getArtist", &[("id", raw_item_id(id).to_string())])
                     .await?;
-                json::items(&body["artist"]["album"])
-                    .iter()
-                    .filter(|album| json::id(&album["id"]).is_some())
-                    .cloned()
-                    .collect()
+                json::items(&body["artist"]["album"]).to_vec()
             }
         };
         for mut album in albums {
-            let album_id = json::id(&album["id"]).expect("album identity");
+            let Some(album_id) = json::id(&album["id"]) else {
+                continue;
+            };
             let mut body = self
                 .get_json("getAlbum", &[("id", album_id.clone())])
                 .await?;
-            if let Value::Object(detail) = body["album"].take() {
-                album.as_object_mut().expect("album summary").extend(detail);
+            if let (Value::Object(summary), Value::Object(detail)) =
+                (&mut album, body["album"].take())
+            {
+                summary.extend(detail);
             }
             let metadata = self
                 .read_albums(source_id, std::slice::from_ref(&album))
@@ -611,7 +611,9 @@ impl SubsonicSource {
             .iter()
             .find(|item| json::id(&item["id"]).as_deref() == Some(raw_item_id(playlist_id)))
             .ok_or(SourceError::NotFound)?;
-        Ok(json::boolean(&playlist["public"]))
+        // Navidrome leaves out public for a private playlist.
+        Ok(json::boolean(&playlist["public"])
+            .or((self.flavor == SubsonicFlavor::Navidrome).then_some(false)))
     }
 
     /// A public link to the item. Without a description Navidrome names the share after what it
@@ -906,6 +908,7 @@ impl SubsonicSource {
                 offset_millis: 0,
                 length_millis: None,
                 label: None,
+                subtitle_file: None,
                 lines: value
                     .lines()
                     .filter(|line| !line.trim().is_empty())
@@ -1011,6 +1014,7 @@ pub(super) fn native_lyrics_from_structured(entries: &[Value]) -> LyricsBundle {
                     offset_millis: json::field(entry, "offset").unwrap_or_default(),
                     length_millis: None,
                     label: None,
+                    subtitle_file: None,
                     lines,
                     agents,
                 };

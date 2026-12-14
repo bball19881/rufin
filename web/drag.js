@@ -81,7 +81,7 @@ function queueMedia(media, mode = "append", options = {}) {
 async function playlistMedia(id, media) {
   const result = await api("/playlists/entries", "POST", {
     id,
-    ...(media.uris ? { uris: media.uris } : { page: media.page, ranges: media.ranges }),
+    ...(media.queue ? { queue: media.queue } : media.uris ? { uris: media.uris } : { page: media.page, ranges: media.ranges }),
   });
   if (result.added) showNotice(result.feedback);
 }

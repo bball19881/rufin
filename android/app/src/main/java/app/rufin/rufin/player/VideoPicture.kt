@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.graphics.Rect
 import android.graphics.SurfaceTexture
@@ -24,6 +25,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -35,11 +37,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -49,10 +56,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
@@ -75,8 +85,16 @@ import app.rufin.rufin.NativeHost
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.settings.LocalReduceMotion
 import app.rufin.rufin.settings.SettingsSwitch
+import app.rufin.rufin.settings.SettingsGroup
+import app.rufin.rufin.settings.SettingsLeads
+import app.rufin.rufin.settings.SettingsPage
+import app.rufin.rufin.settings.SettingsRow
+import app.rufin.rufin.shared.playback.PlaybackOutput
 import app.rufin.rufin.shared.playback.MediaTrack
 import app.rufin.rufin.shared.playback.PictureSize
+import app.rufin.rufin.shared.library.QueueRepeatMode
+import app.rufin.rufin.shared.rufin_core.chapterTitle
+import app.rufin.rufin.shared.rufin_core.videoCaption
 import app.rufin.rufin.shared.playback.TransportStatus
 import app.rufin.rufin.ui.Cover
 import app.rufin.rufin.ui.Artwork
@@ -352,18 +370,21 @@ internal fun rememberCoverUntilDrawn(before: Cover?): Pair<Cover?, () -> Unit> {
     return before.takeIf { !drawn } to { drawn = true }
 }
 
-private tailrec fun Context.activity(): Activity? = this as? Activity ?: (this as? ContextWrapper)?.baseContext?.activity()
+internal tailrec fun Context.activity(): Activity? = this as? Activity ?: (this as? ContextWrapper)?.baseContext?.activity()
 
 /** How long the title and controls stay once the screen is left alone. */
 private const val CONTROLS_REST = 3000L
 
+/** Which of the fullscreen video's sheets is open. */
+private enum class VideoSheet { TRACKS, SETTINGS, CHAPTERS, QUEUE }
+
 /**
  * A video's picture over the whole screen: the title, the position and the transport show on a
- * tap and leave after a rest. A double tap at a side seeks ten seconds, a drag up or down at the
- * left sets the screen's brightness and at the right the volume, and a pinch fills the screen.
+ * tap and leave after a rest. A double tap at a side seeks ten seconds, and a drag up or down at
+ * the left sets the screen's brightness and at the right the volume. [onMore] opens the track's menu.
  */
 @Composable
-internal fun VideoFullscreen(player: PlayerConnection) {
+internal fun VideoFullscreen(player: PlayerConnection, onMore: () -> Unit) {
     val pictures = player.pictures
     val picture = rememberPicture(player, PicturePlace.FULLSCREEN)
     val alone = PictureInPicture.shown
@@ -385,10 +406,18 @@ internal fun VideoFullscreen(player: PlayerConnection) {
         val turned = activity.requestedOrientation
         onDispose { activity.requestedOrientation = turned }
     }
-    LaunchedEffect(activity, wide, alone) {
-        if (activity != null && wide != null && !alone) activity.requestedOrientation =
-            if (wide) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+    // Locked, the screen keeps the rotation it had then; unlocked, it turns to the picture again.
+    var locked by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(activity, wide, alone, locked) {
+        if (activity != null && !alone) activity.requestedOrientation = when {
+            locked != null -> locked!!
+            wide == null -> activity.requestedOrientation
+            wide -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        }
     }
+    // Fill crops the picture to the screen's shape; fit shows all of it.
+    var fill by remember { mutableStateOf(false) }
     DisposableEffect(activity, alone) {
         val window = activity?.window?.takeIf { !alone } ?: return@DisposableEffect onDispose {}
         val bars = WindowCompat.getInsetsController(window, window.decorView)
@@ -404,7 +433,10 @@ internal fun VideoFullscreen(player: PlayerConnection) {
     }
     var controls by remember { mutableStateOf(true) }
     var touched by remember { mutableIntStateOf(0) }
-    var choosing by remember { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf<VideoSheet?>(null) }
+    // How tall the bottom controls stand, from the seek bar down.
+    var bar by remember { mutableIntStateOf(0) }
+    val choosing = sheet != null
     // What a drag set, shown while it is set: "Volume 60%".
     var level by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(controls, touched, choosing) { if (controls && !choosing) { delay(CONTROLS_REST); controls = false } }
@@ -460,59 +492,293 @@ internal fun VideoFullscreen(player: PlayerConnection) {
         }, contentAlignment = Alignment.Center) {
         if (shape != null) BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val ratio = shape
-            val width = minOf(maxWidth, maxHeight * ratio)
-            VideoPicture(Modifier.size(width, width / ratio))
+            val width = if (fill) maxOf(maxWidth, maxHeight * ratio) else minOf(maxWidth, maxHeight * ratio)
+            // Filled, the picture is larger than the screen, which clips it.
+            VideoPicture(Modifier.wrapContentSize(unbounded = true).requiredSize(width, width / ratio))
         }
         val fade = if (LocalReduceMotion.current) 0 else 200
-        // The sung line stands above the controls, and lower once they have left.
-        val under by animateDpAsState(if (controls) 132.dp else 28.dp,
+        // The sung line stands just above the seek bar, and lower once the controls have left.
+        val under by animateDpAsState(if (controls) with(LocalDensity.current) { bar.toDp() } + 8.dp else 28.dp,
             androidx.compose.animation.core.tween(fade, delayMillis = if (controls) 0 else fade), label = "pictureLyricsLine")
-        if (!alone) PictureLyricsLine(player, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-            .padding(start = 32.dp, end = 32.dp, bottom = under), MaterialTheme.typography.titleLarge)
-        level?.let {
-            Surface(shape = RoundedCornerShape(18.dp), color = Color.Black.copy(alpha = .6f), contentColor = Color.White) {
-                Text(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
-            }
-        }
         AnimatedVisibility(controls && !alone, Modifier.fillMaxSize(), enter = fadeIn(androidx.compose.animation.core.tween(fade)),
             exit = fadeOut(androidx.compose.animation.core.tween(fade))) {
+            // White over the picture in either theme: the seek bar and its times take the scheme's on-surface colors.
+            val scheme = MaterialTheme.colorScheme.copy(onSurface = Color.White, onSurfaceVariant = Color.White.copy(alpha = .78f))
+            MaterialTheme(scheme, MaterialTheme.shapes, MaterialTheme.typography) {
             CompositionLocalProvider(LocalContentColor provides Color.White) {
-                Box(Modifier.fillMaxSize()) {
-                    Column(Modifier.align(Alignment.TopStart).fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .6f), Color.Transparent)))
-                        .statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 36.dp)) {
-                        Text(player.currentItem?.metadata?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(player.currentItem?.metadata?.artist.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .75f))
-                    }
-                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .72f))))
-                        .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 36.dp, bottom = 8.dp)) {
-                        VideoPosition(player) { touched++ }
-                        Box(Modifier.fillMaxWidth()) {
-                            val playing = player.playback?.transport?.desiredPlaying == true
-                            Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                PlayerIconButton("rufin-media-skip-backward-symbolic", "Previous Track", { touched++; player.previous() },
-                                    Modifier.size(48.dp), enabled = !player.held, iconSize = 24.dp, glyph = true)
-                                PlayerIconButton(if (playing) "rufin-media-playback-pause-symbolic" else "rufin-media-playback-start-symbolic",
-                                    if (playing) "Pause" else "Play", { touched++; player.togglePlayback() }, Modifier.size(56.dp), iconSize = 30.dp, glyph = true)
-                                PlayerNextButton(player, true, Modifier.size(48.dp), iconSize = 24.dp, glyph = true) { touched++; player.next() }
-                            }
-                            Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
-                                PlayerIconButton("rufin-media-view-subtitles-symbolic", "Subtitles and audio", { touched++; choosing = true },
-                                    Modifier.size(44.dp), iconSize = 22.dp, glyph = true)
-                                PlayerIconButton("rufin-view-restore-symbolic", "Leave fullscreen", leave, Modifier.size(44.dp),
-                                    iconSize = 22.dp, glyph = true)
-                            }
+                // One dim over the whole picture, under every control, as video players do.
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f))) {
+                    VideoHeading(player) { touched++; onMore() }
+                    VideoTransport(player) { touched++ }
+                    val narrow = LocalWindowInfo.current.containerDpSize.width < 600.dp
+                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().onSizeChanged { bar = it.height }.navigationBarsPadding()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 4.dp)) {
+                        // Upright there is no room beside the buttons: the caption takes the line above the seek bar.
+                        if (narrow) VideoCaptionText(player, Modifier.padding(start = 4.dp, bottom = 4.dp))
+                        PlayerProgress(player, chapters = true) { touched++ }
+                        val playback = player.playback
+                        // Upright, the row spreads across the screen, and narrows its buttons to fit a chapters button.
+                        val button = if (!narrow) 44.dp else if (player.tracks?.chapters.orEmpty().isNotEmpty()) 32.dp else 36.dp
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = if (narrow) Arrangement.SpaceBetween else Arrangement.Start) {
+                            val repeat = playback?.controls?.repeatMode ?: QueueRepeatMode.OFF
+                            PlayerIconButton("rufin-shuffle-symbolic", "Shuffle", { touched++; player.shuffle() }, Modifier.size(button),
+                                selected = playback?.controls?.shuffleEnabled == true, iconSize = 22.dp, glyph = true)
+                            PlayerIconButton(if (repeat == QueueRepeatMode.ONE) "rufin-repeat-one-symbolic" else "rufin-repeat-symbolic",
+                                when (repeat) { QueueRepeatMode.ONE -> "Repeat one"; QueueRepeatMode.ALL -> "Repeat all"; else -> "Repeat off" },
+                                { touched++; player.repeat() }, Modifier.size(button), selected = repeat != QueueRepeatMode.OFF,
+                                iconSize = 22.dp, glyph = true)
+                            if (!narrow) VideoCaptionText(player, Modifier.weight(1f).padding(start = 8.dp))
+                            VideoTools(player, activity, button, locked != null, fill, { sheet = it },
+                                { locked = if (locked == null) activity?.let(::screenOrientation) else null; touched++ },
+                                { touched++; fill = !fill })
+                            // Leave fullscreen ends the row, where video players keep it.
+                            PlayerIconButton("rufin-view-restore-symbolic", "Leave fullscreen", leave, Modifier.size(button),
+                                iconSize = 22.dp, glyph = true)
                         }
                     }
                 }
             }
+            }
+        }
+        // Over the controls' dim, so the line reads the same whether they show or not.
+        if (!alone) PictureLyricsLine(player, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+            .padding(start = 32.dp, end = 32.dp, bottom = under), MaterialTheme.typography.titleLarge)
+        // A brightness or volume swipe's level, over the controls and above their middle row.
+        level?.let {
+            Surface(Modifier.align(Alignment.Center).offset(y = (-88).dp), shape = RoundedCornerShape(18.dp),
+                color = Color.Black.copy(alpha = .6f), contentColor = Color.White) {
+                Text(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
+            }
         }
     }
-    if (choosing && !alone) VideoTracksSheet(player) { choosing = false }
+    if (!alone) when (sheet) {
+        VideoSheet.TRACKS -> VideoTracksSheet(player) { sheet = null }
+        VideoSheet.SETTINGS -> VideoSettingsSheet(player) { sheet = null }
+        VideoSheet.CHAPTERS -> VideoChaptersSheet(player) { sheet = null }
+        VideoSheet.QUEUE -> VideoQueueSheet(player) { sheet = null }
+        null -> {}
+    }
+}
+
+/** Playback settings, as GTK's video has them: where it plays, the equalizer, then the player's own playback rows. */
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun VideoSettingsSheet(player: PlayerConnection, onDismiss: () -> Unit) {
+    var output by remember { mutableStateOf(false) }
+    var equalizer by remember { mutableStateOf(false) }
+    if (output) {
+        PlayerOutputSheet(player) { output = false }
+        return
+    }
+    RufinSheet(onDismissRequest = onDismiss, sheetState = videoSheetState()) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+            SettingsPage(embedded = true) {
+                if (equalizer) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton({ equalizer = false }) { RufinIcon("rufin-go-previous-symbolic", translate("Back")) }
+                        Text(translate("Equalizer"), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+                    }
+                    EqualizerSettings(player, true)
+                } else {
+                    val remote = (player.playback?.controls?.playbackOutput as? PlaybackOutput.Remote)?.v1
+                    val routes = player.service?.outputs?.routes?.collectAsState()?.value.orEmpty()
+                    val view = remember(player.playbackOwner) { player.playbackOwner?.equalizerView("") }
+                    SettingsGroup {
+                        SettingsRow(translate("Audio output"), Modifier.clickable { output = true },
+                            summary = remote?.name ?: routes.firstOrNull { it.selected }?.name ?: translate("This device"),
+                            trailing = { SettingsLeads() })
+                        SettingsRow(translate("Equalizer"), Modifier.clickable { equalizer = true },
+                            summary = when {
+                                view == null || !view.enabled -> translate("Off")
+                                view.presetBuiltin || view.presetId == null && view.saveTarget == null -> translate(view.name)
+                                else -> view.name
+                            }, trailing = { SettingsLeads() })
+                    }
+                    PlayerPlaybackSettings(player)
+                }
+            }
+        }
+    }
+}
+
+/** The orientation that keeps the screen as it is turned now, reversed or not. A tablet's natural turn is
+ *  landscape, where a quarter turn one way is the upright portrait and the other way is reversed. */
+private fun screenOrientation(activity: Activity): Int {
+    val rotation = androidx.core.content.ContextCompat.getDisplayOrDefault(activity).rotation
+    val landscape = activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val natural = landscape == (rotation == Surface.ROTATION_0 || rotation == Surface.ROTATION_180)
+    val reversed = when {
+        !natural -> rotation == Surface.ROTATION_180 || rotation == Surface.ROTATION_270
+        landscape -> rotation == Surface.ROTATION_180
+        else -> rotation == Surface.ROTATION_90
+    }
+    return when {
+        landscape && reversed -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+        landscape -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        reversed -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+        else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    }
+}
+
+/** The title with the track's menu on its line and the artist under it. */
+@Composable
+private fun BoxScope.VideoHeading(player: PlayerConnection, onMore: () -> Unit) {
+    Row(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding()
+        .padding(start = 20.dp, end = 16.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            // More reaches into the space above and below the title, so the artist stays close.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(player.currentItem?.metadata?.title.orEmpty(), Modifier.weight(1f, fill = false), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                PlayerIconButton("rufin-player-more-symbolic", "More actions", onMore, Modifier.padding(start = 4.dp).height(28.dp)
+                    .wrapContentHeight(unbounded = true).requiredSize(44.dp), iconSize = 14.dp, glyph = true)
+            }
+            player.currentItem?.metadata?.artist?.takeIf(String::isNotEmpty)?.let {
+                Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .75f))
+            }
+        }
+    }
+}
+
+/** The bottom row after shuffle, repeat and the caption: speed, the video's sheets, rotation, picture-in-picture and fill. */
+@Composable
+private fun VideoTools(player: PlayerConnection, activity: Activity?, button: Dp, locked: Boolean, fill: Boolean,
+    open: (VideoSheet) -> Unit, lock: () -> Unit, toggleFill: () -> Unit) {
+    // GTK's order: Subtitles and audio, Playback settings, Up next, Chapters, Fill the screen, then Android's own.
+    PlayerIconButton("rufin-media-view-subtitles-symbolic", "Subtitles and audio", { open(VideoSheet.TRACKS) },
+        Modifier.size(button), iconSize = 22.dp, glyph = true)
+    PlayerIconButton("rufin-mixer-sliders-symbolic", "Playback settings", { open(VideoSheet.SETTINGS) },
+        Modifier.size(button), iconSize = 22.dp, glyph = true)
+    PlayerIconButton("rufin-queue-symbolic", "Up next", { open(VideoSheet.QUEUE) }, Modifier.size(button), iconSize = 22.dp, glyph = true)
+    if (player.tracks?.chapters.orEmpty().isNotEmpty())
+        PlayerIconButton("rufin-view-list-ordered-symbolic", "Chapters", { open(VideoSheet.CHAPTERS) }, Modifier.size(button), iconSize = 22.dp, glyph = true)
+    PlayerIconButton("rufin-zoom-fit-best-symbolic", "Fill the screen", toggleFill,
+        Modifier.size(button).semantics { selected = fill }, selected = fill, iconSize = 22.dp, glyph = true)
+    PlayerIconButton(if (locked) "rufin-rotation-locked-symbolic" else "rufin-rotation-allowed-symbolic",
+        app.rufin.rufin.core.msgid("Lock rotation"), lock, Modifier.size(button).semantics { selected = locked }, selected = locked,
+        iconSize = 22.dp, glyph = true)
+    // The picture has told the activity its shape and bounds, which these parameters join.
+    if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+        activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE))
+        PlayerIconButton("rufin-picture-in-picture-symbolic", "Picture-in-picture",
+            { activity.enterPictureInPictureMode(PictureInPictureParams.Builder().build()) },
+            Modifier.size(button), iconSize = 22.dp, glyph = true)
+}
+
+/** The transport in the middle of the picture: Previous, back 10 seconds, Play, forward 10 seconds and Next. */
+@Composable
+private fun BoxScope.VideoTransport(player: PlayerConnection, onTouch: () -> Unit) {
+    val playback = player.playback ?: return
+    val playing = playback.transport.desiredPlaying
+    val canPrevious = playback.transport.current != null && !player.live && !player.held
+    val seekable = playback.transport.canSeek && !player.held
+    @Composable
+    fun Side(icon: String, label: String, enabled: Boolean = true, act: () -> Unit) =
+        PlayerIconButton(icon, label, { onTouch(); act() }, Modifier.size(56.dp), enabled = enabled, iconSize = 28.dp, glyph = true)
+    val gap = if (LocalWindowInfo.current.containerDpSize.width < 600.dp) 12.dp else 24.dp
+    Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
+        Side("rufin-media-skip-backward-symbolic", "Previous Track", enabled = canPrevious, act = player::previous)
+        Side("rufin-media-seek-backward-symbolic", "Back 10 seconds", enabled = seekable) { player.seekBy(-10_000) }
+        PlayerIconButton(if (playing) "rufin-media-playback-pause-symbolic" else "rufin-media-playback-start-symbolic",
+            if (playing) "Pause" else "Play", { onTouch(); player.togglePlayback() }, Modifier.size(72.dp), iconSize = 44.dp, glyph = true)
+        Side("rufin-media-seek-forward-symbolic", "Forward 10 seconds", enabled = seekable) { player.seekBy(10_000) }
+        PlayerNextButton(player, playback.queue.canNext, Modifier.size(56.dp), iconSize = 28.dp, glyph = true) { onTouch(); player.next() }
+    }
+}
+
+/** The chapter that plays, and when the video ends. */
+@Composable
+private fun VideoCaptionText(player: PlayerConnection, modifier: Modifier) {
+    val transport = player.playback?.transport ?: return
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(1_000); now = System.currentTimeMillis() } }
+    val rate = player.settings?.playback?.playbackRate ?: 1.0
+    val caption = remember(player.tracks?.chapters, transport.positionMillis / 1_000u, transport.durationMillis, rate, now / 1_000, player.live) {
+        videoCaption(player.tracks?.chapters.orEmpty(), player.positionNow(), if (player.live) 0UL else transport.durationMillis, rate, now)
+    }
+    Text(listOfNotNull(caption.chapter, caption.endsAt).joinToString(" · "), modifier, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .78f))
+}
+
+/** Rows that belong together, in one filled group with room on every side. */
+@Composable
+private fun VideoSheetList(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        Text(title, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
+        Surface(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh) { Column(content = content) }
+    }
+}
+
+/** A row of a video's sheet: the one that plays is named in the accent. */
+@Composable
+private fun VideoSheetRow(title: String, detail: String, current: Boolean, leading: @Composable () -> Unit, choose: () -> Unit) {
+    ListItem(supportingContent = { Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis) }, leadingContent = leading,
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent), modifier = Modifier.clickable(onClick = choose)) {
+        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (current) MaterialTheme.colorScheme.primary else Color.Unspecified)
+    }
+}
+
+/** The file's chapters, each with its picture and where it starts: one seeks there. */
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun VideoChaptersSheet(player: PlayerConnection, onDismiss: () -> Unit) {
+    val chapters = player.tracks?.chapters.orEmpty()
+    val position = player.positionNow()
+    val playing = chapters.indexOfLast { it.startMillis <= position }
+    RufinSheet(onDismissRequest = onDismiss, sheetState = videoSheetState()) {
+        VideoSheetList(translate("Chapters")) {
+            chapters.forEachIndexed { index, chapter ->
+                VideoSheetRow(chapterTitle(chapter, index.toUInt()), clockText(chapter.startMillis), index == playing,
+                    { ChapterPicture(player, chapter.startMillis) }) { player.seek(chapter.startMillis); onDismiss() }
+            }
+        }
+    }
+}
+
+/** The playing video's picture where a chapter starts, at a cover's height. */
+@Composable
+private fun ChapterPicture(player: PlayerConnection, millis: ULong) {
+    val file = player.bridge?.videoPreview(millis)
+    var picture by remember(file) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(file) { file?.let { withContext(Dispatchers.IO) { BitmapFactory.decodeFile(it) } }?.let { picture = it.asImageBitmap() } }
+    Box(Modifier.size(71.dp, 40.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black)) {
+        picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    }
+}
+
+/** The queue from the row that plays on: one plays from there. */
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun VideoQueueSheet(player: PlayerConnection, onDismiss: () -> Unit) {
+    val current = player.playback?.queue?.currentIndex
+    var rows by remember { mutableStateOf<List<app.rufin.rufin.shared.library.QueueRow>>(emptyList()) }
+    LaunchedEffect(player, current) { rows = player.queuePage(current ?: 0UL)?.rows.orEmpty() }
+    RufinSheet(onDismissRequest = onDismiss, sheetState = videoSheetState()) {
+        VideoSheetList(translate("Up next")) {
+            rows.forEach { row ->
+                val track = remember(row) { row.track() }
+                val position = remember(row) { row.position() }
+                val length = clockText(track.metadata.durationMillis.coerceAtLeast(0).toULong())
+                VideoSheetRow(track.metadata.title, listOf(track.metadata.artist, length).filter(String::isNotEmpty).joinToString(" · "), position == current,
+                    { QueueCover(player, track.artworkBinding) }) { player.activateQueue(position); onDismiss() }
+            }
+        }
+    }
+}
+
+/** A sheet over the video opens to its whole height: a short screen's half-way stop shows two rows,
+ *  and a list that loads after the sheet opens would settle there. */
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun videoSheetState() = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+
+@Composable
+private fun QueueCover(player: PlayerConnection, binding: ByteArray?) {
+    val pixels = with(androidx.compose.ui.platform.LocalDensity.current) { 40.dp.roundToPx() }
+    Artwork(app.rufin.rufin.ui.rememberArtwork(binding, player, pixels), Modifier.size(40.dp))
 }
 
 /**
@@ -530,7 +796,7 @@ private fun VideoTracksSheet(player: PlayerConnection, onDismiss: () -> Unit) {
         ListItem(leadingContent = { RadioButton(chosen, null) }, colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             modifier = Modifier.selectable(chosen, role = Role.RadioButton) { choose(); onDismiss() }) { Text(label) }
     }
-    RufinSheet(onDismissRequest = onDismiss) {
+    RufinSheet(onDismissRequest = onDismiss, sheetState = videoSheetState()) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(translate("Subtitles"), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
             player.videoSubtitles().forEach { choice ->
@@ -544,49 +810,6 @@ private fun VideoTracksSheet(player: PlayerConnection, onDismiss: () -> Unit) {
                 }
             }
         }
-    }
-}
-
-/** The position in the video and its length, either side of the line that seeks. */
-@Composable
-@OptIn(ExperimentalMaterial3Api::class)
-private fun VideoPosition(player: PlayerConnection, onTouch: () -> Unit) {
-    val transport = player.playback?.transport ?: return
-    var seeking by remember(transport.current?.id) { mutableStateOf<Float?>(null) }
-    var position by remember(transport.current?.id) { mutableStateOf(transport.positionMillis) }
-    val playing = transport.state == TransportStatus.PLAYING
-    LaunchedEffect(player, transport.current?.id, playing, transport.positionMillis) {
-        position = transport.positionMillis
-        if (playing) while (true) { withFrameNanos { }; position = player.positionNow() }
-    }
-    val duration = transport.durationMillis.toFloat().coerceAtLeast(1f)
-    val shown = seeking ?: position.toFloat().coerceIn(0f, duration)
-    val label = translate("Playback position")
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(clockText(shown.toLong().toULong()), style = MaterialTheme.typography.labelMedium)
-        val range = 0f..duration
-        val slider = remember(range) { SliderState(trackRange = range) }
-        slider.value = shown
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            seeking?.let { SeekPreview(player, it.toLong().toULong(), it / duration) }
-            Slider(slider, onValueChange = { seeking = it; onTouch() }, onValueChangeFinished = {
-                seeking?.let { player.seek(it.toLong().toULong()); position = it.toLong().toULong() }
-                seeking = null
-            }, modifier = Modifier.semantics { contentDescription = label }, enabled = transport.canSeek && !player.held,
-                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White,
-                    inactiveTrackColor = Color.White.copy(alpha = .3f)))
-            // The file's chapters, each marked where it starts.
-            val chapters = player.tracks?.chapters.orEmpty()
-            if (chapters.isNotEmpty()) Canvas(Modifier.fillMaxWidth().height(12.dp)) {
-                val rtl = layoutDirection == LayoutDirection.Rtl
-                chapters.forEach { chapter ->
-                    val along = (chapter.startMillis.toFloat() / duration).takeIf { it > 0f && it < 1f } ?: return@forEach
-                    val x = size.width * if (rtl) 1f - along else along
-                    drawLine(Color.Black.copy(alpha = .7f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
-                }
-            }
-        }
-        Text(clockText(transport.durationMillis), style = MaterialTheme.typography.labelMedium)
     }
 }
 

@@ -27,6 +27,11 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ("general.language", "/language"),
     ("general.starting_page", "/starting_page"),
     ("general.type_to_search", "/type_to_search_enabled"),
+    ("keyboard.shortcuts", "/input/shortcuts"),
+    ("keyboard.global_shortcuts", "/input/global_shortcuts"),
+    ("keyboard.digits", "/input/digits"),
+    ("mouse.track_activation", "/input/track_activation"),
+    ("mouse.track_middle_click", "/input/track_middle_click"),
     ("general.allow_permanent_delete", "/allow_permanent_delete"),
     ("general.new_playlist_current", "/new_playlist_current"),
     (
@@ -92,6 +97,10 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ),
     ("fullscreen.auto_hide", "/fullscreen_auto_hide"),
     (
+        "fullscreen.hide_lyrics_controls",
+        "/fullscreen_hide_lyrics_controls",
+    ),
+    (
         "fullscreen.auto_hide_seconds",
         "/fullscreen_auto_hide_seconds",
     ),
@@ -104,6 +113,10 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     (
         "fullscreen.lyrics_under_cover",
         "/fullscreen_lyrics_under_cover",
+    ),
+    (
+        "fullscreen.video_click_toggles_playback",
+        "/video_click_toggles_playback",
     ),
     ("library.use_sort_tags", "/use_sort_tags"),
     ("library.folder_albums", "/folder_albums"),
@@ -118,7 +131,6 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
         "/playback/write_ebu_r128_tags",
     ),
     ("analysis.form", "/analysis_form"),
-    ("analysis.store_waveforms", "/store_library_waveforms"),
     ("analysis.while_charging", "/analysis_while_charging"),
     (
         "library.prefer_distinct_track_covers",
@@ -129,6 +141,10 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     (
         "playback.skip_same_album_crossfade",
         "/playback/skip_same_album_crossfade",
+    ),
+    (
+        "playback.skip_silence_between_tracks",
+        "/playback/skip_silence_between_tracks",
     ),
     ("playback.playback_rate", "/playback/playback_rate"),
     ("playback.preserve_pitch", "/playback/preserve_pitch"),
@@ -195,6 +211,7 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ("auto_dj.similar_artists", "/auto_dj_similar_artists"),
     ("auto_dj.same_artist", "/auto_dj_same_artist"),
     ("auto_dj.skip_low_rated", "/auto_dj_skip_low_rated"),
+    ("auto_dj.steady_tempo", "/auto_dj_steady_tempo"),
     ("mix.albums", "/mix/albums"),
     ("mix.limit", "/mix/limit"),
     ("mix.album_limit", "/mix/album_limit"),
@@ -357,6 +374,7 @@ const STATE: &[&str] = &[
     "/equalizer",
     "/fullscreen_pane",
     "/home_blocks_known",
+    "/input/portal_shortcuts_bound",
     "/jellyfin_device_id",
     "/kept_room",
     "/layout/preferred_left_sidebar_width",

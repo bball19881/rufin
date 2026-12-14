@@ -417,6 +417,21 @@ impl ListFilters {
         }
     }
 
+    /// The name a list saved with these filters starts with: what each filter keeps, as its
+    /// chip says it, joined. A value that reads on its own goes without its filter's name.
+    pub fn name(&self) -> String {
+        self.chips()
+            .into_iter()
+            .map(|chip| match chip.kind {
+                ListFilter::Genre | ListFilter::Year | ListFilter::Added | ListFilter::Fidelity => {
+                    self.value(chip.kind)
+                }
+                _ => chip.label,
+            })
+            .collect::<Vec<_>>()
+            .join(" · ")
+    }
+
     /// A chip for each filter that is on, in the order the filters are listed.
     pub fn chips(&self) -> Vec<FilterChip> {
         ListFilter::ALL

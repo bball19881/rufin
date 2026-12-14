@@ -1,48 +1,20 @@
-// The queue's history: the queues to bring back, shown in the queue's place.
+// The queue panel's Queues tab: the queues to bring back.
 import { api, session } from "./connection.js";
-import { $, button, calm, cover, el, icon, run, tr } from "./ui.js";
+import { setQueueTab } from "./queue.js";
+import { $, button, cover, el, icon, run, tr } from "./ui.js";
 
-// The page's reads and covers, while it shows.
+// The tab's reads and covers, while it shows.
 let shown = null;
 
-// The page that comes slides in a quarter of the width as it fades in, the one that goes
-// fades out; Back runs it the other way. It slows evenly, so the page does not creep its last
-// pixels after it looks arrived.
-const PAGE_CHANGE = 200;
-function turn(from, to, back) {
-  const settle = () => {
-    for (const animation of [...from.getAnimations(), ...to.getAnimations()]) animation.cancel();
-  };
-  settle();
-  to.hidden = to.inert = false;
-  from.inert = true;
-  if (calm()) {
-    from.hidden = true;
-    return;
-  }
-  const shift = ($("queue-pages").clientWidth / 4) * (back ? -1 : 1);
-  const timing = (duration) => ({ duration, easing: "cubic-bezier(0.5, 1, 0.89, 1)", fill: "both" });
-  to.animate({ transform: [`translateX(${shift}px)`, "none"] }, timing(PAGE_CHANGE));
-  to.animate({ opacity: [0, 1] }, timing((PAGE_CHANGE * 3) / 4));
-  from.animate({ opacity: [1, 0] }, timing(PAGE_CHANGE / 4));
-  from.animate({ transform: ["none", `translateX(${-shift}px)`] }, timing(PAGE_CHANGE)).finished.then(() => {
-    from.hidden = true;
-    settle();
-  }, () => {});
-}
-
 function close() {
-  if (!shown) return;
-  shown.abort();
+  shown?.abort();
   shown = null;
-  turn($("queue-history"), $("queue-page"), true);
-  $("queue-pages").removeAttribute("data-history");
-  $("queue-history-open").focus({ preventScroll: true });
 }
 
+// A queue brought back plays in Up next.
 async function restore(id) {
   await api("/queue/history/restore", "POST", id);
-  close();
+  setQueueTab("upnext");
 }
 
 function text(title, subtitle) {
@@ -102,9 +74,9 @@ function showServers(group, rows, signal) {
 async function open() {
   const page = new AbortController();
   const signal = AbortSignal.any([session.signal, page.signal]);
-  const history = await api("/queue/history", "GET", undefined, signal);
-  if (shown) return;
+  close();
   shown = page;
+  const history = await api("/queue/history", "GET", undefined, signal);
   // A session that ends takes its history with it.
   session.signal.addEventListener("abort", close, { once: true, signal: page.signal });
   const group = (rows) => {
@@ -130,17 +102,16 @@ async function open() {
   }
   $("queue-history-list").replaceChildren(...sections);
   $("queue-history-list").scrollTop = 0;
-  $("queue-pages").toggleAttribute("data-history", true);
-  turn($("queue-page"), $("queue-history"), false);
-  $("queue-history-back").focus({ preventScroll: true });
   // A server's row says what the server keeps once it answered.
   if (history.servers.length)
     showServers(servers, await api("/queue/history/servers", "GET", undefined, signal), signal);
 }
 
 function init() {
-  $("queue-history-open").addEventListener("click", () => run(open));
-  $("queue-history-back").addEventListener("click", close);
+  $("queue-panel").addEventListener("queuetab", (event) => {
+    if (event.detail === "queues") run(open);
+    else close();
+  });
 }
 
 export { init };

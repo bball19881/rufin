@@ -6,7 +6,7 @@ compositor and XDG folders), so it never meets the desktop, a running Rufin or a
 Playback is silent. Coordinates are screenshot pixels; the window fills the screen.
 
 A run plays on its own copy of the development app's profile (rufin.devel, or the checkout's
-.local/profile as `just debug` uses it): the library, settings and covers, with sources still
+.local/profile as `just run` uses it): the library, settings and covers, with sources still
 signed in. The copy is silent and sends nothing out: no notifications, scrobbling, online lookups,
 rooms or keyring. The first start makes it and later starts and stops keep it, with what a check
 set up; `start --fresh` makes a new one. Without a development profile a run starts empty.
@@ -132,7 +132,7 @@ def build(project):
 
 def devel(kind):
     """One of the development app's own folders: the checkout's .local/profile when it has one, as for
-    `just debug`."""
+    `just run`."""
     if (CHECKOUT / ".local/profile").is_dir():
         return CHECKOUT / ".local/profile" / kind / DEVEL
     variable, fallback = XDG[kind]
@@ -705,6 +705,9 @@ def serve(folder):
     # Socket paths are limited to 108 bytes, which a deep checkout's run folder can exceed.
     os.environ["XDG_RUNTIME_DIR"] = tempfile.mkdtemp(prefix="rufin-check-")
     (folder / "runtime").write_text(os.environ["XDG_RUNTIME_DIR"])
+    # The run's own session bus, which the app's single instance is on: a command line sent on
+    # another bus reaches the app on the desktop.
+    (folder / "bus").write_text(os.environ["DBUS_SESSION_BUS_ADDRESS"])
     try:
         run = Run(folder, options)
     except Exception as error:
@@ -765,8 +768,13 @@ def rufin(folder, arguments):
     is gone refuses: the command line would then reach the app on the desktop."""
     request(folder, command="running")
     options = json.loads((folder / "options.json").read_text())
-    env = profile_env(folder / "profile") | {"XDG_RUNTIME_DIR": (folder / "runtime").read_text()}
-    command = [options["run"][0], *arguments]
+    bus = folder / "bus"
+    if not bus.exists():
+        sys.exit("this run has no bus of its own: start it again, so the command cannot reach the desktop's app")
+    env = profile_env(folder / "profile") | {"XDG_RUNTIME_DIR": (folder / "runtime").read_text(),
+                                            "DBUS_SESSION_BUS_ADDRESS": bus.read_text()}
+    # argparse keeps the `--` that separates the app's arguments from check.py's.
+    command = [options["run"][0], *arguments[arguments[:1] == ["--"]:]]
     if in_container():
         command = [str(CHECKOUT / "scripts/container"), "run", "check", "env",
                    *(f"{key}={value}" for key, value in env.items()), *command]

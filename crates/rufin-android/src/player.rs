@@ -1,10 +1,10 @@
+use parking_lot::Mutex;
 use rufin_core::settings::visualizer::{
     VisualizerPeak, visualizer_accent_gradient, visualizer_bar_levels, visualizer_column_geometry,
     visualizer_radial_shadow_geometry, visualizer_row_geometry, visualizer_shadow_geometry,
     visualizer_smoothed_level, visualizer_smoothing_weights, visualizer_spectrum_levels,
 };
 use std::sync::Arc;
-use std::sync::Mutex;
 
 use rufin_core::runtime::{ProductHandles, VisualizerPublication};
 
@@ -449,10 +449,7 @@ impl AndroidPlayer {
     ) -> AndroidVisualizerDrawing {
         let (fps_limit, appearance) = self.products.settings.visualizer_render_settings();
         let targets = visualizer_spectrum_levels(&targets, &appearance);
-        let mut state = self
-            .drawing
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut state = self.drawing.lock();
         if targets.is_empty() {
             state.levels.clear();
             state.peaks.clear();
@@ -493,6 +490,7 @@ impl AndroidPlayer {
             width,
             appearance.bar_count.clamp(8, 256) as usize,
             appearance.spacing,
+            rufin_core::settings::visualizer::VISUALIZER_SIDE_MARGIN,
         );
         let (main_height, shadow_height) = visualizer_shadow_geometry(height, &appearance);
         let (inward_shadow_scale, inward_shadow_limit) = if matches!(
@@ -609,6 +607,32 @@ impl AndroidPlayer {
             .map_err(error)?
     }
 
+    /// The cover as an image file, for readers in other processes (the media session, Android Auto).
+    pub async fn artwork_file(
+        &self,
+        identity: Vec<u8>,
+        size: u32,
+    ) -> Result<Option<Vec<u8>>, AndroidError> {
+        let request = self.artwork_request(&identity, size);
+        let artwork = self.products.artwork.clone();
+        self.products
+            .runtime
+            .spawn(async move {
+                let image = match artwork.load(request).finish().await {
+                    rufin_core::artwork::ArtworkOutcome::Ready(image) => image,
+                    rufin_core::artwork::ArtworkOutcome::Missing => {
+                        return Ok(None);
+                    }
+                    rufin_core::artwork::ArtworkOutcome::Failed(message) => {
+                        return Err(error(message));
+                    }
+                };
+                image.pixels().encode().map(Some).map_err(error)
+            })
+            .await
+            .map_err(error)?
+    }
+
     /// The cover's frames when it is an animated image, read from the original.
     pub async fn artwork_animation(
         &self,
@@ -649,11 +673,7 @@ impl AndroidPlayer {
 
     pub fn set_visualizer_enabled(&self, enabled: bool) {
         if !enabled {
-            *self
-                .drawing
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner()) =
-                VisualizerDrawingState::default();
+            *self.drawing.lock() = VisualizerDrawingState::default();
         }
         self.products.playback.set_visualizer_enabled(enabled);
     }
@@ -851,12 +871,7 @@ impl AndroidArtworkAnimation {
     /// Decodes the next frame, starting over after the last; none once its plays are over.
     pub fn next_frame(&self) -> Option<AndroidArtworkFrame> {
         self.wanted.send(()).ok()?;
-        self.frames
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .recv()
-            .ok()
-            .flatten()
+        self.frames.lock().recv().ok().flatten()
     }
 }
 

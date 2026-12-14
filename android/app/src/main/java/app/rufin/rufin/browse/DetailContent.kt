@@ -416,7 +416,7 @@ private fun DetailHeader(
     var creating by remember { mutableStateOf(false) }
     if (creating && quickMix != null) PlaylistCreateSheet(player.model, { creating = false }, item.row.title) { name, sourceId, public ->
         val source = player.model.sourceOwner ?: return@PlaylistCreateSheet
-        quickMix.tracks()?.use { selection -> createPlaylist(source, sourceId, name, selection, public)?.settingsError?.let { error(it) } }
+        quickMix.tracks()?.use { selection -> createPlaylist(source, sourceId, name, selection, public, null)?.settingsError?.let { error(it) } }
         creating = false
     }
     if (editing) item.row.smartPlaylist?.let { SmartPlaylistEditor(player.model, browse, { editing = false }, it) }
@@ -840,7 +840,7 @@ internal fun FieldRow(
     BrowseSwipeActions(item, allowSwipe && pick == null) {
     Row(Modifier.fillMaxWidth().heightIn(min = rowHeight).pickedRow(item).background(pickFill)
         .then(if (pick != null) Modifier.clickable(onClick = pick.onToggle).carries(pick.carrying, hold = true)
-            else Modifier.combinedClickable(onClick = { activate(item) }, onLongClick = { menu(projected) }))
+            else Modifier.combinedClickable(onClick = { activate(item) }, onLongClick = { menu(projected) }).middleClick(item, LocalMiddleClick.current))
         .padding(start = 8.dp, end = 4.dp, top = rowPadding, bottom = rowPadding),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         androidx.compose.animation.AnimatedVisibility(pick != null,

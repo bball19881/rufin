@@ -1,4 +1,5 @@
-use std::{collections::HashMap, sync::RwLock};
+use parking_lot::RwLock;
+use std::collections::HashMap;
 
 use spiritless_po::Catalog;
 
@@ -32,14 +33,12 @@ pub fn install_catalogs(catalogs: &[&str]) -> Result<HashMap<String, String>, St
                 .map(|message| (message.clone(), catalog.gettext(message).to_owned()))
         })
         .collect();
-    *CATALOGS
-        .write()
-        .map_err(|error| format!("could not update translation catalogs: {error}"))? = catalogs;
+    *CATALOGS.write() = catalogs;
     Ok(messages)
 }
 
 pub fn tr(message: &str) -> String {
-    let catalogs = CATALOGS.read().expect("translation catalogs lock poisoned");
+    let catalogs = CATALOGS.read();
     catalogs
         .iter()
         .find(|catalog| catalog.index().contains_key(message))
@@ -49,7 +48,7 @@ pub fn tr(message: &str) -> String {
 
 pub fn trn(singular: &str, plural: &str, count: u64) -> String {
     let count = count.min(u64::from(u32::MAX)) as usize;
-    let catalogs = CATALOGS.read().expect("translation catalogs lock poisoned");
+    let catalogs = CATALOGS.read();
     catalogs
         .iter()
         .find(|catalog| catalog.index().contains_key(singular))

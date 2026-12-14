@@ -1,9 +1,10 @@
+use parking_lot::{Condvar, Mutex};
 use std::collections::{BTreeMap, HashMap};
 use std::io::{Read, SeekFrom, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, UdpSocket};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
 
 use audio_processing::{TranscodeOptions, effects::ProcessingConfig};
@@ -208,19 +209,16 @@ impl RelayServer {
         let needs_relay_resource = !direct || artwork_path.is_some();
         let token = needs_relay_resource.then(random_token).transpose()?;
         if let Some(token) = &token {
-            self.resources
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .insert(
-                    token.clone(),
-                    RelayResource {
-                        stream: stream.clone(),
-                        artwork_path: artwork_path.clone(),
-                        content_type: content_type.clone(),
-                        content_length,
-                        generated,
-                    },
-                );
+            self.resources.lock().insert(
+                token.clone(),
+                RelayResource {
+                    stream: stream.clone(),
+                    artwork_path: artwork_path.clone(),
+                    content_type: content_type.clone(),
+                    content_length,
+                    generated,
+                },
+            );
         }
         let uri = if direct {
             stream.uri().to_string()
@@ -263,10 +261,7 @@ impl RelayServer {
     }
 
     pub(crate) fn source_seekable(&self, resource: &PublishedResource) -> Option<bool> {
-        let resources = self
-            .resources
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
+        let resources = self.resources.lock();
         resources
             .get(resource.relay_token.as_ref()?)?
             .generated
@@ -284,10 +279,7 @@ impl RelayServer {
         run: playback::RunId,
         position_millis: u64,
     ) -> Option<BackendEvent> {
-        let resources = self
-            .resources
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
+        let resources = self.resources.lock();
         let file = resources
             .get(resource.relay_token.as_ref()?)?
             .generated
@@ -299,7 +291,6 @@ impl RelayServer {
         let levels = file
             .visualizer
             .lock()
-            .unwrap_or_else(|error| error.into_inner())
             .at(position_millis.saturating_sub(resource.logical_offset_millis))
             .ok()??;
         Some(BackendEvent::Visualizer { run, levels })
@@ -310,10 +301,7 @@ impl RelayServer {
         resource: &PublishedResource,
         output: &str,
     ) -> Vec<BackendEvent> {
-        let resources = self
-            .resources
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
+        let resources = self.resources.lock();
         let Some(generated) = resource
             .relay_token
             .as_ref()
@@ -332,10 +320,7 @@ impl RelayServer {
         let Some((config, rate, preamp)) = &progress.processing.applied else {
             return Vec::new();
         };
-        let mut previous = generated
-            .reported_processing
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
+        let mut previous = generated.reported_processing.lock();
         let mut events = Vec::new();
         let applied_changed = previous.applied != progress.processing.applied;
         if applied_changed {
@@ -360,10 +345,7 @@ impl RelayServer {
     }
 
     pub(crate) fn error(&self, resource: &PublishedResource) -> Option<String> {
-        let resources = self
-            .resources
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
+        let resources = self.resources.lock();
         let generated = resources
             .get(resource.relay_token.as_ref()?)?
             .generated
@@ -378,7 +360,6 @@ impl RelayServer {
         };
         self.resources
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
             .remove(token)
             .inspect(|resource| resource.cancel());
     }
@@ -386,7 +367,6 @@ impl RelayServer {
     pub(crate) fn clear(&self) {
         self.resources
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
             .drain()
             .for_each(|(_, resource)| resource.cancel());
     }
@@ -400,7 +380,6 @@ impl RelayServer {
         }
         self.resources
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
             .drain()
             .for_each(|(_, resource)| resource.cancel());
     }
@@ -604,11 +583,7 @@ async fn respond(
     let mut segments = path.split('/');
     let token = segments.next().unwrap_or_default();
     let artwork = segments.next() == Some("artwork");
-    let resource = resources
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .get(token)
-        .cloned();
+    let resource = resources.lock().get(token).cloned();
     tracing::debug!(
         ?method,
         artwork,
@@ -749,10 +724,7 @@ impl GeneratedFile {
             let mut buffer = [0; 32 * 1024];
             let mut written = 0_u64;
             loop {
-                let mut demand = self
-                    .demand
-                    .lock()
-                    .unwrap_or_else(|error| error.into_inner());
+                let mut demand = self.demand.lock();
                 while !self.cancelled.load(Ordering::Acquire)
                     && !demand.complete
                     && (demand.readers.is_empty()
@@ -765,10 +737,7 @@ impl GeneratedFile {
                                 .unwrap_or(0)
                                 .saturating_add(1024 * 1024))
                 {
-                    demand = self
-                        .wake
-                        .wait(demand)
-                        .unwrap_or_else(|error| error.into_inner());
+                    self.wake.wait(&mut demand);
                 }
                 drop(demand);
                 if self.cancelled.load(Ordering::Acquire) {
@@ -780,7 +749,6 @@ impl GeneratedFile {
                 let length = reader.read(&mut buffer)?;
                 self.visualizer
                     .lock()
-                    .unwrap_or_else(|error| error.into_inner())
                     .append(reader.take_visualizer_frames())?;
                 file.write_all(&buffer[..length])?;
                 written += length as u64;
@@ -815,10 +783,7 @@ impl GeneratedFile {
         complete: bool,
     ) -> Result<GeneratedReader, String> {
         let file = self.file.reopen().map_err(|error| error.to_string())?;
-        let mut demand = self
-            .demand
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
+        let mut demand = self.demand.lock();
         let reader_id = demand.next_reader;
         demand.next_reader += 1;
         demand.complete |= complete;
@@ -837,12 +802,7 @@ impl GeneratedFile {
 
 impl Drop for GeneratedReader {
     fn drop(&mut self) {
-        self.generated
-            .demand
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .readers
-            .remove(&self.reader_id);
+        self.generated.demand.lock().readers.remove(&self.reader_id);
         self.generated.wake.notify_all();
     }
 }
@@ -885,11 +845,7 @@ impl GeneratedReader {
                 reader.file.read_exact(&mut bytes).await?;
                 reader.position += length as u64;
                 {
-                    let mut demand = reader
-                        .generated
-                        .demand
-                        .lock()
-                        .unwrap_or_else(|error| error.into_inner());
+                    let mut demand = reader.generated.demand.lock();
                     demand
                         .readers
                         .insert(reader.reader_id, reader.end.unwrap_or(reader.position));
@@ -1483,7 +1439,6 @@ mod tests {
         let resource = relay
             .resources
             .lock()
-            .expect("relay resources")
             .get(published.relay_token.as_ref().expect("relay token"))
             .cloned()
             .expect("published resource");

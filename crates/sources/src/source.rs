@@ -1,10 +1,11 @@
 //! Provider operations write canonical catalog data directly.
 //! Source owns native client lifetimes and publishes committed changes.
 
+use parking_lot::Mutex;
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
 
 use crate::{AudioQuality, ResolvedDownload};
 use async_channel::{Receiver, Sender};
@@ -222,10 +223,7 @@ impl SelectedFeed {
     }
 
     fn keep(&self, incoming: SelectedFeedChange) {
-        let mut pending = self
-            .pending
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut pending = self.pending.lock();
         *pending = Some(match pending.take() {
             Some(current) => current.merge(incoming),
             None => incoming,
@@ -258,12 +256,7 @@ impl SelectedFeedChange {
 impl SelectedFeed {
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::Release);
-        if let Some(task) = self
-            .remote_task
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .take()
-        {
+        if let Some(task) = self.remote_task.lock().take() {
             task.abort();
         }
         let _ = self.wake.try_send(());
@@ -285,12 +278,7 @@ impl SelectedFeed {
             if self.cancelled.load(Ordering::Acquire) {
                 return false;
             }
-            if self
-                .pending
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .is_some()
-            {
+            if self.pending.lock().is_some() {
                 return true;
             }
         }
@@ -300,7 +288,6 @@ impl SelectedFeed {
     pub fn pending_listing(&self) -> bool {
         self.pending
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
             .as_ref()
             .is_some_and(SelectedFeedChange::lists)
     }
@@ -318,7 +305,6 @@ impl SelectedFeed {
         let change = self
             .pending
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
             .take()
             .ok_or(SourceError::InvalidRequest(
                 "Selected feed has no pending change",
@@ -1692,21 +1678,22 @@ impl Source {
 
     /// One page of what the server finds for `query`: of each kind (tracks, albums, artists)
     /// `offsets` asks for, the results from that offset. It searches in music folder
-    /// `music_folder` (its key and object id).
+    /// `music_folder` (its key and object id). None for a source with no server to search: the
+    /// Catalog searches its files.
     pub async fn live_search(
         &self,
         catalog: &Catalog,
         query: &str,
         offsets: [Option<usize>; 3],
         music_folder: Option<(library::FolderKey, &str)>,
-    ) -> SourceResult<SearchPage> {
-        self.reach(async {
-            if matches!(
-                self.implementation,
-                Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_)
-            ) {
-                return Err(SourceError::InvalidRequest("File Search is Catalog-owned"));
-            }
+    ) -> Option<SourceResult<SearchPage>> {
+        if matches!(
+            self.implementation,
+            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_)
+        ) {
+            return None;
+        }
+        let searched = self.reach(async {
             self.catalog_operation(catalog, async |changes| {
                 // As a walk, feed writes newer than the request win; the server searches the folder.
                 changes.start_observation().await?;
@@ -1728,7 +1715,9 @@ impl Source {
                             .live_search(source_id, query, offsets, folder_id)
                             .await?
                     }
-                    _ => return Err(SourceError::InvalidRequest("File Search is Catalog-owned")),
+                    Implementation::Local(_)
+                    | Implementation::Files(_)
+                    | Implementation::Peer(_) => unreachable!("only a server searches live"),
                 };
                 let tracks = batch
                     .tracks
@@ -1750,10 +1739,7 @@ impl Source {
                 }
                 let partial = self.unheld_collections(catalog, &batch);
                 changes.apply_catalog(&(batch), true).await?;
-                self.partial
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner())
-                    .extend(partial);
+                self.partial.lock().extend(partial);
                 let keys = catalog
                     .search_keys_by_objects(
                         changes.source,
@@ -1767,8 +1753,8 @@ impl Source {
                 Ok(SearchPage { keys, more })
             })
             .await
-        })
-        .await
+        });
+        Some(searched.await)
     }
 
     pub async fn set_favorite(
@@ -2409,6 +2395,63 @@ impl Source {
         }
     }
 
+    /// The server's smart playlist `playlist`: its rules and what its editor offers; none for a
+    /// playlist of tracks or a server whose smart playlists Rufin does not edit.
+    pub async fn smart_playlist(
+        &self,
+        playlist: &str,
+    ) -> SourceResult<Option<crate::smart_rules::ServerSmartPlaylist>> {
+        match &self.implementation {
+            Implementation::Plex(provider) => provider.smart_playlist(playlist).await,
+            Implementation::OpenSubsonic(provider) => provider.smart_playlist(playlist).await,
+            _ => Ok(None),
+        }
+    }
+
+    /// What a new smart playlist's editor offers, with no rules yet.
+    pub async fn new_smart_playlist(
+        &self,
+    ) -> SourceResult<crate::smart_rules::ServerSmartPlaylist> {
+        match &self.implementation {
+            Implementation::Plex(provider) => provider.new_smart_playlist().await,
+            Implementation::OpenSubsonic(provider) => provider.new_smart_playlist().await,
+            _ => Err(NO_SERVER_PLAYLISTS),
+        }
+    }
+
+    pub async fn save_smart_rules(
+        &self,
+        playlist: &str,
+        rules: &crate::smart_rules::ServerSmartRules,
+    ) -> SourceResult<()> {
+        match &self.implementation {
+            Implementation::Plex(provider) => provider.save_smart_rules(playlist, rules).await,
+            Implementation::OpenSubsonic(provider) => {
+                provider.save_smart_rules(playlist, rules).await
+            }
+            _ => Err(NO_SERVER_PLAYLISTS),
+        }
+    }
+
+    /// Makes a smart playlist on the server with `rules` and reads it into the Catalog.
+    pub async fn create_smart_playlist(
+        &self,
+        catalog: &Catalog,
+        name: &str,
+        public: Option<bool>,
+        rules: &crate::smart_rules::ServerSmartRules,
+    ) -> SourceResult<String> {
+        let object = match &self.implementation {
+            Implementation::Plex(provider) => provider.create_smart_playlist(name, rules).await?,
+            Implementation::OpenSubsonic(provider) => {
+                provider.create_smart_playlist(name, public, rules).await?
+            }
+            _ => return Err(NO_SERVER_PLAYLISTS),
+        };
+        self.refresh_playlist(catalog, Some(&object), None).await?;
+        Ok(object)
+    }
+
     pub async fn change_playlist_artwork(
         &self,
         playlist: &str,
@@ -3040,12 +3083,7 @@ impl Source {
         media_uri: &str,
     ) -> SourceResult<()> {
         self.reach(async {
-            if !self
-                .partial
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .contains(media_uri)
-            {
+            if !self.partial.lock().contains(media_uri) {
                 return Ok(());
             }
             let Some((_, kind, object_id)) = library::source_entity_parts(media_uri) else {
@@ -3084,10 +3122,7 @@ impl Source {
                 Ok::<_, SourceError>(())
             })
             .await?;
-            self.partial
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .remove(media_uri);
+            self.partial.lock().remove(media_uri);
             Ok(())
         })
         .await
@@ -3182,8 +3217,7 @@ impl Source {
                         source.listen_library_changes(ready, changed).await;
                     }
                 });
-                *feed.remote_task.lock().unwrap_or_else(|p| p.into_inner()) =
-                    Some(task.abort_handle());
+                *feed.remote_task.lock() = Some(task.abort_handle());
             }
             Implementation::JellyfinEmby(_) => {
                 let producer = Arc::clone(&feed);
@@ -3219,10 +3253,7 @@ impl Source {
                     }
                     producer.submit(SelectedFeedChange::Remote(RemoteItemChange::BoundaryLost));
                 });
-                *feed
-                    .remote_task
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(task.abort_handle());
+                *feed.remote_task.lock() = Some(task.abort_handle());
             }
             Implementation::Files(files) if files.has_notifications() => {
                 let producer = Arc::clone(&feed);
@@ -3233,8 +3264,7 @@ impl Source {
                             .await;
                     }
                 });
-                *feed.remote_task.lock().unwrap_or_else(|p| p.into_inner()) =
-                    Some(task.abort_handle());
+                *feed.remote_task.lock() = Some(task.abort_handle());
             }
             Implementation::OpenSubsonic(source) if source.has_navidrome_library() => {
                 let producer = Arc::clone(&feed);
@@ -3250,8 +3280,7 @@ impl Source {
                         }
                     }
                 });
-                *feed.remote_task.lock().unwrap_or_else(|p| p.into_inner()) =
-                    Some(task.abort_handle());
+                *feed.remote_task.lock() = Some(task.abort_handle());
             }
             Implementation::Peer(_) => {
                 let producer = Arc::clone(&feed);
@@ -3269,8 +3298,7 @@ impl Source {
                         source.listen_changes(ready, changed).await;
                     }
                 });
-                *feed.remote_task.lock().unwrap_or_else(|p| p.into_inner()) =
-                    Some(task.abort_handle());
+                *feed.remote_task.lock() = Some(task.abort_handle());
             }
             // No feed: the first check runs now unless a listing does, the next ones on the
             // owner's interval.
@@ -3497,7 +3525,7 @@ mod live_acquisition_tests {
     use super::*;
 
     #[tokio::test]
-    async fn local_search_is_unavailable_not_successfully_empty() {
+    async fn local_search_has_no_server_to_ask() {
         let directory = tempfile::tempdir().unwrap();
         let local =
             crate::file::local::LocalSource::from_roots(vec![directory.path().to_path_buf()])
@@ -3506,7 +3534,7 @@ mod live_acquisition_tests {
             SourceId::new(crate::file::local::LOCAL_LIBRARY_SOURCE_ID),
             Implementation::Local(local),
         );
-        assert!(matches!(
+        assert!(
             source
                 .live_search(
                     &Catalog::open(directory.path().join("search.db"))
@@ -3516,9 +3544,9 @@ mod live_acquisition_tests {
                     [Some(0); 3],
                     None
                 )
-                .await,
-            Err(SourceError::InvalidRequest(_))
-        ));
+                .await
+                .is_none()
+        );
     }
 }
 

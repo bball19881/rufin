@@ -140,7 +140,7 @@ internal fun PinRow(model: RufinConnection, browse: BrowseConnection, player: Pl
     val saved = item.row.saved
     // A saved filter's menu is its editor, which renames it, changes its picture and removes it.
     var editing by remember { mutableStateOf(false) }
-    if (editing && saved != null) SavedFilterSheet(browse, saved, pin, saved.list, saved.chips) { editing = false }
+    if (editing && saved != null) SavedFilterSheet(browse, saved, pin, saved.list, saved.chips, saved.name) { editing = false }
     if (picked != null && pin != null) PinSelectRow(item, player, pin in picked,
         { onPicked(if (pin in picked) picked - pin else picked + pin) }) { rowsMoved ->
         val target = (index + rowsMoved).coerceIn(0, pins.lastIndex)
@@ -152,7 +152,7 @@ internal fun PinRow(model: RufinConnection, browse: BrowseConnection, player: Pl
             leadingContent = { PinCover(item, player, 50.dp) },
             colors = if (clear) ListItemDefaults.colors(containerColor = Color.Transparent) else ListItemDefaults.colors(),
             modifier = Modifier.combinedClickable(onClick = { browse.open(item) },
-                onLongClick = { if (saved != null) editing = true else onMenu(item) }),
+                onLongClick = { if (saved != null) editing = true else onMenu(item) }).middleClick(item, LocalMiddleClick.current),
         ) { BrowseTitle(page.shown(item), player = player) }
     }
 }

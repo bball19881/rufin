@@ -20,6 +20,7 @@ mod playlists;
 mod preferences;
 mod scrobbling;
 mod search;
+mod shortcuts;
 mod smart_playlists;
 mod source;
 mod stations;
@@ -42,13 +43,14 @@ use futures_util::StreamExt;
 use http_body_util::{BodyExt, StreamBody};
 use hyper::{Request, Response, StatusCode, body::Frame};
 use hyper_util::{rt::TokioIo, service::TowerToHyperService};
+use parking_lot::Mutex;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
 use tokio::task::JoinSet;
@@ -77,11 +79,12 @@ fn artwork_previews<'a>(
                     rufin_core::artwork::ArtworkBinding::opaque(binding),
                     allow_external,
                 )
-                .map(|preview| {
-                    format!(
-                        "data:image/png;base64,{}",
-                        base64::engine::general_purpose::STANDARD.encode(preview.png.as_slice())
-                    )
+                .and_then(|preview| {
+                    Some(format!(
+                        "data:{};base64,{}",
+                        rufin_core::artwork::image_mime(&preview.bytes)?,
+                        base64::engine::general_purpose::STANDARD.encode(preview.bytes.as_slice())
+                    ))
                 })
         })
         .collect()
@@ -222,6 +225,7 @@ fn routes() -> Router<ProductHandles> {
         .route("/api/queue/mood", post(queue_play))
         .route("/api/queue/smart-playlist", post(queue_play))
         .route("/api/queue/source", post(queue_play))
+        .route("/api/queue/search", get(queue_search))
         .route("/api/queue/activate", post(queue_activate))
         .route("/api/queue/item", delete(queue_remove).post(queue_remove))
         .route("/api/queue/clear", post(queue_clear))
@@ -239,6 +243,7 @@ fn routes() -> Router<ProductHandles> {
         .merge(equalizer::routes())
         .merge(logs::routes())
         .merge(preferences::routes())
+        .merge(shortcuts::routes())
         .merge(scrobbling::routes())
         .merge(activity::routes())
         .merge(metadata::routes())
@@ -309,6 +314,40 @@ async fn queue_state(
     ))
 }
 
+/// The queue's rows that hold `q`, the whole queue searched as GTK's Search does, a page at a time
+/// from `offset`.
+async fn queue_search(
+    State(products): State<ProductHandles>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response<Body>, Error> {
+    let offset = number(&parameters, "offset", 0)? as u64;
+    let filter = parameters.get("q").cloned().unwrap_or_default();
+    let page = products
+        .playback
+        .clone()
+        .queue_page(offset, library::QUEUE_CONTEXT_LIMIT as u32, filter)
+        .await
+        .map_err(internal)?;
+    let scope = page::PageToken::selected(&products);
+    Ok(json_response(
+        StatusCode::OK,
+        json!({
+            "total": page.total,
+            "rows": page.rows.iter().map(|row| queue_row_json(&products, &scope, row)).collect::<Vec<_>>(),
+        }),
+    ))
+}
+
+/// A queue row as the queue panel draws it.
+fn queue_row_json(
+    products: &ProductHandles,
+    scope: &page::PageToken,
+    row: &Arc<playback::QueueRow>,
+) -> Value {
+    json!({"position": row.position, "track": track_json(products, scope, &row.track, false),
+        "playlist_entry": rufin_core::playlists::queued_playlist_entry(&products.source, Arc::clone(row))})
+}
+
 fn queue_json(
     products: &ProductHandles,
     state: Option<&playback::PlaybackView>,
@@ -321,9 +360,9 @@ fn queue_json(
         let rows = state.queue_window.iter().skip(start).take(limit);
         let offset = rows.clone().next().map_or(0, |row| row.position);
         json!({
-            "total": state.queue.total, "current_index": state.queue.current_index, "loading": state.queue_loading,
-            "offset": offset, "window": rows.map(|row| json!({"position": row.position, "track": track_json(products, &scope, &row.track, false),
-                "playlist_entry": rufin_core::playlists::queued_playlist_entry(&products.source, Arc::clone(row))})).collect::<Vec<_>>()
+            "total": state.queue.total, "total_text": localization::track_count_text(state.queue.total as u64),
+            "current_index": state.queue.current_index, "loading": state.queue_loading,
+            "offset": offset, "window": rows.map(|row| queue_row_json(products, &scope, row)).collect::<Vec<_>>()
         })
     }).unwrap_or(json!({"total": 0, "current_index": null, "loading": false, "offset": 0, "window": []}))
 }
@@ -638,11 +677,23 @@ async fn queue_remove(
     State(products): State<ProductHandles>,
     request: Request<Body>,
 ) -> Result<Response<Body>, Error> {
-    let position = body::<QueuePosition>(request).await?.position;
+    /// One entry, as a row's menu removes it, or the queue's selection.
+    #[derive(Deserialize)]
+    struct Input {
+        position: Option<usize>,
+        #[serde(default)]
+        positions: Vec<usize>,
+    }
+    let input = body::<Input>(request).await?;
     let queue = products.playback.clone();
-    tokio::task::spawn_blocking(move || queue.remove(position))
-        .await
-        .map_err(internal)?;
+    tokio::task::spawn_blocking(move || match input.position {
+        Some(position) => queue.remove(position),
+        None => queue.remove_many(rufin_core::playback::QueueSelection::Positions(
+            input.positions,
+        )),
+    })
+    .await
+    .map_err(internal)?;
     Ok(accepted())
 }
 
@@ -1251,7 +1302,7 @@ impl Pages {
         token: &page::PageToken,
     ) -> Option<(u64, u64, bool)> {
         let stream = headers.get("x-rufin-events")?.to_str().ok()?.parse().ok()?;
-        let mut pages = self.0.lock().expect("event pages");
+        let mut pages = self.0.lock();
         let (reads, shown) = pages.get_mut(&stream)?;
         *reads += 1;
         Some((
@@ -1264,7 +1315,7 @@ impl Pages {
     }
 
     fn show(&self, (stream, place, _): (u64, u64, bool), token: page::PageToken, page: Reads) {
-        let mut pages = self.0.lock().expect("event pages");
+        let mut pages = self.0.lock();
         if let Some((reads, shown)) = pages.get_mut(&stream)
             && *reads == place
         {
@@ -1273,7 +1324,7 @@ impl Pages {
     }
 
     fn page(&self, stream: u64) -> Option<Reads> {
-        let pages = self.0.lock().expect("event pages");
+        let pages = self.0.lock();
         pages
             .get(&stream)
             .and_then(|(_, shown)| Some(shown.as_ref()?.1.clone()))
@@ -1288,7 +1339,7 @@ struct Stream {
 
 impl Drop for Stream {
     fn drop(&mut self) {
-        self.pages.0.lock().expect("event pages").remove(&self.id);
+        self.pages.0.lock().remove(&self.id);
     }
 }
 
@@ -1314,7 +1365,7 @@ async fn events(
             .map(|opened| (opened.token, Reads::View(opened.view))),
         Err(_) => None,
     };
-    pages.0.lock().expect("event pages").insert(id, (0, page));
+    pages.0.lock().insert(id, (0, page));
     let stream = Stream { id, pages };
     let receivers = (
         products.playback.updates.subscribe(),

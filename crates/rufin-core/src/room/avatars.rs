@@ -1,9 +1,10 @@
 //! The avatars listeners pick for themselves in rooms: Rufin's sets, from `resources/avatars/`.
 //! A room carries only an avatar's name, `set/avatar`; every member draws it from its own copy,
 //! and one it does not have shows the listener's initials.
+use parking_lot::Mutex;
 use std::{
     collections::{BTreeMap, HashMap},
-    sync::{Mutex, OnceLock},
+    sync::OnceLock,
 };
 
 use resvg::{tiny_skia, usvg};
@@ -106,7 +107,7 @@ pub fn image(avatar: &str, size: u32) -> Option<Vec<u8>> {
     static DRAWN: OnceLock<Mutex<HashMap<(String, u32), Vec<u8>>>> = OnceLock::new();
     let drawn = DRAWN.get_or_init(Mutex::default);
     let key = (avatar.to_owned(), size.clamp(16, 512));
-    if let Some(png) = drawn.lock().unwrap_or_else(|p| p.into_inner()).get(&key) {
+    if let Some(png) = drawn.lock().get(&key) {
         return Some(png.clone());
     }
     let (file, svg) = file(avatar)?;
@@ -123,10 +124,7 @@ pub fn image(avatar: &str, size: u32) -> Option<Vec<u8>> {
             pixmap.encode_png().ok()?
         }
     };
-    drawn
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .insert(key, png.clone());
+    drawn.lock().insert(key, png.clone());
     Some(png)
 }
 

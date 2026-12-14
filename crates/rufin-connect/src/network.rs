@@ -4,7 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use futures_util::{
     StreamExt,
     stream::{self, BoxStream},
@@ -12,7 +12,10 @@ use futures_util::{
 use iroh::{
     Endpoint, EndpointAddr, EndpointId, SecretKey, TransportAddr, Watcher,
     address_lookup::{AddressLookup, Error, Item},
-    endpoint::{ConnectOptions, Connection, ConnectionError, VarInt, presets},
+    endpoint::{
+        ConnectError, ConnectingError, Connection, ConnectionError, TransportErrorCode, VarInt,
+        presets,
+    },
     protocol::{AcceptError, ProtocolHandler, Router},
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -32,15 +35,11 @@ use crate::{
 pub(crate) const RPC_PROTOCOL: &[u8] = b"rufin/connect/rpc/2";
 pub(crate) const PAIR_PROTOCOL: &[u8] = b"rufin/connect/pair/4";
 const INVITE_PROTOCOL: &[u8] = b"rufin/connect/invite/2";
-// An older device does not answer a newer protocol at all. Pairing and media also offer the
-// previous versions, so one that picks them is reported as incompatible.
-const PREVIOUS_PAIR_PROTOCOL: &[u8] = b"rufin/connect/pair/3";
-const PREVIOUS_INVITE_PROTOCOL: &[u8] = b"rufin/connect/invite/1";
 const MEDIA_PROTOCOL: &[u8] = b"rufin/connect/media/3";
 // A receiver using the hosted relay requests media only from a sender that can pin it.
 const DIRECT_MEDIA_PROTOCOL: &[u8] = b"rufin/connect/media-direct/1";
-// This device answers the previous media version too, to tell a paired device that asks on
-// it that it is incompatible.
+// This device answers the previous media version too, so a released device that asks on it
+// reads the notice as its error: its own release does not recognize the handshake's refusal.
 const PREVIOUS_MEDIA_PROTOCOL: &[u8] = b"rufin/connect/media/2";
 pub(crate) const SYNC_PROTOCOL: &[u8] = b"rufin/connect/sync/4";
 pub(crate) const MAX_FRAME: usize = 16 * 1024 * 1024;
@@ -54,6 +53,8 @@ const MEDIA_WAIT: Duration = Duration::from_secs(10);
 // A device that had no such path is answered at once for this long; one request then waits
 // again, in case a path opened since.
 const MEDIA_RETRY: Duration = Duration::from_secs(30);
+// The TLS alert a device sends when it speaks none of the protocol versions offered to it.
+const NO_APPLICATION_PROTOCOL: u8 = 120;
 
 pub const INCOMPATIBLE: &str = localization::msgid(
     "Devices using Rufin Connect are no longer compatible. Please update Rufin.",
@@ -70,6 +71,21 @@ pub fn install_dns_resolver(resolver: fn() -> iroh::dns::DnsResolver) {
 
 pub(crate) fn dns_resolver() -> Option<iroh::dns::DnsResolver> {
     DNS_RESOLVER.get().map(|resolver| resolver())
+}
+
+/// True when the device ended the handshake because it speaks no version of the protocol
+/// asked for, being older or newer than this one.
+fn refused_version(error: &ConnectError) -> bool {
+    matches!(
+        error,
+        ConnectError::Connecting {
+            source: ConnectingError::ConnectionError {
+                source: ConnectionError::ConnectionClosed(close),
+                ..
+            },
+            ..
+        } if close.error_code == TransportErrorCode::crypto(NO_APPLICATION_PROTOCOL)
+    )
 }
 
 pub(crate) fn canonical_relay(relay: iroh::RelayUrl) -> iroh::RelayUrl {
@@ -99,7 +115,7 @@ const ROUTES: usize = 8;
 
 /// The routes this device knows to others, newest first. Iroh looks devices up here.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Routes(Arc<std::sync::Mutex<HashMap<EndpointId, Vec<TransportAddr>>>>);
+pub(crate) struct Routes(Arc<parking_lot::Mutex<HashMap<EndpointId, Vec<TransportAddr>>>>);
 
 /// A device's routes as saved, newest first. An `EndpointAddr` keeps its routes sorted, so
 /// the saved list keeps the order that decides which fall off.
@@ -121,13 +137,7 @@ impl Routes {
     /// True when the routes kept changed.
     pub(crate) fn hear(&self, address: EndpointAddr) -> bool {
         let address = canonical_address(address);
-        let known = self
-            .0
-            .lock()
-            .unwrap()
-            .get(&address.id)
-            .cloned()
-            .unwrap_or_default();
+        let known = self.0.lock().get(&address.id).cloned().unwrap_or_default();
         let new = address
             .addrs
             .into_iter()
@@ -137,7 +147,7 @@ impl Routes {
     }
 
     fn put(&self, peer: EndpointId, mut taken: Vec<TransportAddr>) -> bool {
-        let mut routes = self.0.lock().unwrap();
+        let mut routes = self.0.lock();
         let kept = routes.entry(peer).or_default();
         let before = kept.iter().cloned().collect::<BTreeSet<_>>();
         kept.retain(|route| !taken.contains(route));
@@ -156,7 +166,7 @@ impl Routes {
 
     /// The routes to a device as saved, newest first.
     fn saved(&self, peer: EndpointId) -> Result<Option<String>> {
-        let routes = self.0.lock().unwrap();
+        let routes = self.0.lock();
         let Some(addrs) = routes.get(&peer).filter(|addrs| !addrs.is_empty()) else {
             return Ok(None);
         };
@@ -169,7 +179,7 @@ impl Routes {
     /// The routes to a device. An in-flight lookup can predate a newly learned route, so
     /// connections name them directly.
     pub(crate) fn get(&self, peer: EndpointId) -> EndpointAddr {
-        let routes = self.0.lock().unwrap();
+        let routes = self.0.lock();
         EndpointAddr::from_parts(peer, routes.get(&peer).into_iter().flatten().cloned())
     }
 }
@@ -270,7 +280,7 @@ pub struct ConnectNetwork {
     pub(crate) name: RwLock<String>,
     pub(crate) profile: RwLock<Option<Arc<Profile>>>,
     // Device id and whether it is trusted, from Connect's device records.
-    devices: std::sync::RwLock<HashMap<String, (bool, i64)>>,
+    devices: parking_lot::RwLock<HashMap<String, (bool, i64)>>,
     pub(crate) approvals: Mutex<HashMap<String, watch::Sender<Option<bool>>>>,
     pub(crate) events: mpsc::Sender<NetworkEvent>,
     routes: Routes,
@@ -280,10 +290,10 @@ pub struct ConnectNetwork {
     router: Mutex<Option<Router>>,
     pub(crate) pairing_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
     // The devices already reported as incompatible.
-    incompatible: std::sync::Mutex<BTreeSet<EndpointId>>,
+    incompatible: parking_lot::Mutex<BTreeSet<EndpointId>>,
     // The devices whose last media request found no path that may carry media, and when one
     // of their requests waits for a path again.
-    media_refused: std::sync::Mutex<HashMap<EndpointId, Instant>>,
+    media_refused: parking_lot::Mutex<HashMap<EndpointId, Instant>>,
 }
 
 impl ConnectNetwork {
@@ -324,7 +334,7 @@ impl ConnectNetwork {
             endpoint,
             name: RwLock::new(config.name),
             profile: RwLock::new(None),
-            devices: std::sync::RwLock::new(HashMap::new()),
+            devices: parking_lot::RwLock::new(HashMap::new()),
             approvals: Mutex::new(HashMap::new()),
             events,
             routes,
@@ -346,9 +356,6 @@ impl ConnectNetwork {
             .accept(DIRECT_MEDIA_PROTOCOL, MediaProtocol(weak.clone()))
             .accept(PREVIOUS_MEDIA_PROTOCOL, PreviousMediaProtocol(weak.clone()))
             .spawn();
-        // A device is given the first protocol on this list that it offers, and the router
-        // sorts them: the previous media version goes after the current one, which a current
-        // device offers too.
         network.endpoint.set_alpns(
             [
                 RPC_PROTOCOL,
@@ -462,11 +469,11 @@ impl ConnectNetwork {
     /// The profile's devices, whether each is trusted and when it was last paired, from
     /// Connect's device records.
     pub fn set_devices(&self, devices: HashMap<String, (bool, i64)>) {
-        *self.devices.write().unwrap() = devices;
+        *self.devices.write() = devices;
     }
 
     fn device(&self, peer: EndpointId) -> Option<(bool, i64)> {
-        self.devices.read().unwrap().get(&peer.to_string()).copied()
+        self.devices.read().get(&peer.to_string()).copied()
     }
 
     fn trusted(&self, peer: EndpointId) -> Option<bool> {
@@ -477,7 +484,6 @@ impl ConnectNetwork {
         let identity = self.identity();
         self.devices
             .read()
-            .unwrap()
             .iter()
             .filter(|(peer, (trusted, _))| *trusted && **peer != identity)
             .map(|(peer, _)| peer.clone())
@@ -509,28 +515,17 @@ impl ConnectNetwork {
             self.trusted(peer) == Some(true),
             "Device is not a member of this profile"
         );
-        let previous = (protocol == MEDIA_PROTOCOL).then(|| PREVIOUS_MEDIA_PROTOCOL.to_vec());
-        let connection = self
-            .endpoint
-            .connect_with_opts(
-                self.routes.get(peer),
-                protocol,
-                ConnectOptions::new().with_additional_alpns(previous.into_iter().collect()),
-            )
-            .await?
-            .await?;
-        if connection.alpn() != protocol {
-            connection.close(1u32.into(), b"incompatible");
-            bail!(self.incompatible(peer).await);
+        match self.endpoint.connect(self.routes.get(peer), protocol).await {
+            Err(error) if refused_version(&error) => bail!(self.incompatible(peer).await),
+            result => Ok(result?),
         }
-        Ok(connection)
     }
 
     /// A paired device speaks another version of a protocol. Both devices are told to update:
-    /// this one once for each such device, the other by the error it is answered.
+    /// this one once for each such device, the other when it connects to this one in turn.
     async fn incompatible(&self, peer: EndpointId) -> String {
         let notice = localization::tr(INCOMPATIBLE);
-        if self.incompatible.lock().unwrap().insert(peer) {
+        if self.incompatible.lock().insert(peer) {
             let _ = self.events.send(NetworkEvent::Error(notice.clone())).await;
         }
         notice
@@ -660,28 +655,22 @@ impl ConnectNetwork {
         self.cancel_pairing().await;
         let network = self.clone();
         *self.pairing_task.lock().await = Some(tokio::spawn(async move {
-            let (protocol, previous) = if joining {
-                (PAIR_PROTOCOL, PREVIOUS_PAIR_PROTOCOL)
+            let protocol = if joining {
+                PAIR_PROTOCOL
             } else {
-                (INVITE_PROTOCOL, PREVIOUS_INVITE_PROTOCOL)
+                INVITE_PROTOCOL
             };
-            let connected = async {
-                let connection = network
-                    .endpoint
-                    .connect_with_opts(
-                        network.routes.get(peer),
-                        protocol,
-                        ConnectOptions::new().with_additional_alpns(vec![previous.to_vec()]),
-                    )
-                    .await?
-                    .await?;
-                if connection.alpn() != protocol {
-                    connection.close(1u32.into(), b"incompatible");
-                    bail!(localization::tr(INCOMPATIBLE));
+            let connected = match network
+                .endpoint
+                .connect(network.routes.get(peer), protocol)
+                .await
+            {
+                Err(error) if refused_version(&error) => {
+                    Err(anyhow!(localization::tr(INCOMPATIBLE)))
                 }
-                Ok(connection)
+                result => result.map_err(Into::into),
             };
-            match connected.await {
+            match connected {
                 Ok(connection) => {
                     let _ = pairing::run(network, connection, joining, true).await;
                 }
@@ -760,7 +749,7 @@ impl ConnectNetwork {
 
     /// How long a media response to `peer` waits for a path that may carry it.
     fn media_wait(&self, peer: EndpointId) -> Duration {
-        let mut refused = self.media_refused.lock().unwrap_or_else(|p| p.into_inner());
+        let mut refused = self.media_refused.lock();
         let now = Instant::now();
         match refused.get_mut(&peer) {
             Some(retry) if *retry > now => Duration::ZERO,
@@ -773,7 +762,7 @@ impl ConnectNetwork {
     }
 
     fn media_answered(&self, peer: EndpointId, carried: bool) {
-        let mut refused = self.media_refused.lock().unwrap_or_else(|p| p.into_inner());
+        let mut refused = self.media_refused.lock();
         if carried {
             refused.remove(&peer);
         } else {

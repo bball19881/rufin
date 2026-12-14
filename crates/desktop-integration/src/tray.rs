@@ -362,8 +362,9 @@ mod freedesktop {
 /// The Windows notification area's icon and the macOS menu bar's.
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 mod native {
+    use parking_lot::Mutex;
     use std::sync::mpsc::{Receiver, Sender, channel};
-    use std::sync::{Mutex, Once, OnceLock};
+    use std::sync::{Once, OnceLock};
 
     use app_identity::{APP_ID, DISPLAY_NAME};
     use localization::tr;
@@ -525,15 +526,11 @@ mod native {
     }
 
     fn set_event_sender(sender: Option<Sender<TrayIntent>>) {
-        if let Ok(mut current) = event_sender().lock() {
-            *current = sender;
-        }
+        *event_sender().lock() = sender;
     }
 
     fn send_event(intent: TrayIntent) {
-        if let Ok(current) = event_sender().lock()
-            && let Some(sender) = current.as_ref()
-        {
+        if let Some(sender) = event_sender().lock().as_ref() {
             let _ = sender.send(intent);
         }
     }

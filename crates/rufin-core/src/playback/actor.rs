@@ -1,5 +1,6 @@
+use parking_lot::Mutex;
 use std::sync::{
-    Arc, Mutex, Weak,
+    Arc, Weak,
     mpsc::{self, Receiver, RecvTimeoutError, Sender},
 };
 use std::thread::{self, JoinHandle};
@@ -66,13 +67,7 @@ impl WeakPlayback {
     }
     pub(crate) fn post(&self, apply: impl FnOnce(&mut Player, &ClockSample) + Send + 'static) {
         if let Some(playback) = self.upgrade() {
-            let _ = playback.0.sender.send(Message {
-                apply: Box::new(move |player, sample| {
-                    apply(player, sample);
-                    player.publish(sample);
-                }),
-                shutdown: false,
-            });
+            playback.post(apply);
         }
     }
 }
@@ -80,6 +75,27 @@ impl WeakPlayback {
 impl Playback {
     pub(super) fn downgrade(&self) -> WeakPlayback {
         WeakPlayback(Arc::downgrade(&self.0))
+    }
+
+    /// Hands `apply` to the worker without waiting for it; what it changes is published.
+    pub(super) fn post(&self, apply: impl FnOnce(&mut Player, &ClockSample) + Send + 'static) {
+        let _ = self.0.sender.send(Message {
+            apply: Box::new(move |player, sample| {
+                apply(player, sample);
+                player.publish(sample);
+            }),
+            shutdown: false,
+        });
+    }
+
+    /// Hands `command` to the worker without waiting for it. A command the player refuses
+    /// says why.
+    pub(crate) fn command(&self, command: Command) {
+        self.post(move |player, sample| {
+            if let Err(error) = player.handle_command(command, sample) {
+                player.report_error(error.to_string());
+            }
+        });
     }
 
     /// Starts the worker for this handle. What was posted to it before waits for the worker.
@@ -149,7 +165,7 @@ impl Playback {
                 }
             })
             .map_err(|error| PlaybackError::WorkerStart(error.to_string()))?;
-        *playback.0.thread.lock().unwrap_or_else(|p| p.into_inner()) = Some(thread);
+        *playback.0.thread.lock() = Some(thread);
         Ok(initial)
     }
 
@@ -179,9 +195,6 @@ impl Playback {
         result.recv().map_err(|_| PlaybackError::WorkerStopped)?
     }
 
-    pub(crate) fn command(&self, command: Command) -> PlaybackResult<()> {
-        self.request(move |player, sample| Ok(player.handle_command(command, sample)?))
-    }
     pub(crate) fn page_entries(
         &self,
         offset: usize,
@@ -207,21 +220,27 @@ impl Playback {
         output: PlaybackOutput,
         observation: ExternalPlayback,
     ) -> PlaybackResult<()> {
-        self.command(Command::ObserveExternal {
-            output,
-            observation,
+        self.request(move |player, sample| {
+            Ok(player.handle_command(
+                Command::ObserveExternal {
+                    output,
+                    observation,
+                },
+                sample,
+            )?)
         })
     }
     pub(crate) fn adopt_local(
         &self,
         queue: library::QueueRestore,
         stream: PreparedStream,
+        sound: Option<super::joins::Sound>,
         playing: bool,
         listen: Option<ContinuedListen>,
         backend: Box<dyn PlaybackBackend>,
     ) -> PlaybackResult<()> {
         self.request(move |player, sample| {
-            player.adopt_local(queue, stream, playing, listen, backend, sample)
+            player.adopt_local(queue, stream, sound, playing, listen, backend, sample)
         })
     }
     pub(crate) fn current_listen(&self) -> PlaybackResult<Option<ContinuedListen>> {
@@ -263,13 +282,7 @@ impl Playback {
             },
             true,
         );
-        if let Some(thread) = self
-            .0
-            .thread
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .take()
-        {
+        if let Some(thread) = self.0.thread.lock().take() {
             thread.join().map_err(|_| PlaybackError::WorkerStopped)?;
         }
         result

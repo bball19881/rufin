@@ -282,6 +282,9 @@ impl Shell {
     /// when they change them.
     fn follow_remote_settings(self: &Rc<Self>, previous: &rufin_core::settings::app::Settings) {
         let current = self.settings.current.borrow().clone();
+        if previous.input != current.input {
+            super::shortcuts::apply(self);
+        }
         if previous.sidebar != current.sidebar {
             self.rebuild_sidebar_navigation();
             self.refresh_mounted_radio();
@@ -353,8 +356,25 @@ impl Shell {
         request_sidebar_pins(self);
     }
 
-    /// Opens a saved filter's list with its filters on.
+    /// Opens a saved filter's list with its filters on, in the library it was saved in.
     pub(crate) fn open_saved(self: &Rc<Self>, list: &rufin_core::saved::SavedList) {
+        let shell = Rc::clone(self);
+        let list = list.clone();
+        glib::spawn_future_local(async move {
+            if shell
+                .products
+                .source
+                .select_saved(list.clone())
+                .await
+                .is_ok()
+            {
+                shell.open_list(&list);
+            }
+        });
+    }
+
+    /// Opens a list of the selected library with its filters on.
+    pub(crate) fn open_list(self: &Rc<Self>, list: &rufin_core::saved::SavedList) {
         if list.route == Route::Favorites {
             self.navigation.favorite_category.set(list.category);
         }
@@ -1447,6 +1467,7 @@ fn sidebar_pin_row(shell: &Rc<Shell>, pin: SidebarPinItem) -> gtk::Overlay {
     install_sidebar_pin_drag(&row, &cover, shell, &pin);
     install_playlist_pin_drop(&row, shell, &pin);
 
+    install_sidebar_pin_middle_click(&row, shell, &pin);
     if let Some(target) = pin.playback_target() {
         let shell = Rc::downgrade(shell);
         install_row_transport_controls(&row, move |placement| {
@@ -1467,6 +1488,19 @@ fn sidebar_pin_row(shell: &Rc<Shell>, pin: SidebarPinItem) -> gtk::Overlay {
         }),
     );
     row
+}
+
+/// A middle-click on a pin that plays something plays it with the middle-click's choice.
+fn install_sidebar_pin_middle_click(row: &gtk::Overlay, shell: &Rc<Shell>, pin: &SidebarPinItem) {
+    if let Some(target) = pin.playback_target() {
+        super::shortcuts::install_row_middle_click(
+            row,
+            Rc::downgrade(shell),
+            move |shell, placement| {
+                crate::menus::media_menus::play_target(&shell.products, &target, placement, false);
+            },
+        );
+    }
 }
 
 fn compact_sidebar_pin(shell: &Rc<Shell>, pin: SidebarPinItem) -> gtk::Overlay {
@@ -1502,6 +1536,7 @@ fn compact_sidebar_pin(shell: &Rc<Shell>, pin: SidebarPinItem) -> gtk::Overlay {
     install_sidebar_pin_drag(&row, &cover, shell, &pin);
     install_playlist_pin_drop(&row, shell, &pin);
 
+    install_sidebar_pin_middle_click(&row, shell, &pin);
     if let Some(playback_target) = pin.playback_target() {
         let controls = cover_play_only_hover_controls("Play");
         let play = controls.play.clone();

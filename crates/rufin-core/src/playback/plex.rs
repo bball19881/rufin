@@ -41,24 +41,14 @@ impl PlexPlayback {
     }
 
     fn connection(&self) -> (Arc<Source>, PlexCompanionContext) {
-        self.connection
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clone()
+        self.connection.lock().clone()
     }
 
     async fn resolve_timeline_source(&self, timeline: &Timeline) -> Result<(), String> {
         let Some(server) = timeline.machine_identifier.as_deref() else {
             return Ok(());
         };
-        if self
-            .connection
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .1
-            .server_id
-            == server
-        {
+        if self.connection.lock().1.server_id == server {
             return Ok(());
         }
         let owner = &self.source_owner;
@@ -88,7 +78,7 @@ impl PlexPlayback {
                 continue;
             };
             if context.server_id == server {
-                *self.connection.lock().unwrap_or_else(|p| p.into_inner()) = (source, context);
+                *self.connection.lock() = (source, context);
                 self.queue.lock().await.take();
                 return Ok(());
             }
@@ -288,12 +278,7 @@ impl PlexPlayback {
     }
     pub(super) fn cancel(&self) {
         self.cancelled.store(true, Ordering::Release);
-        if let Some(task) = self
-            .observer
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .take()
-        {
+        if let Some(task) = self.observer.lock().take() {
             task.abort();
         }
     }
@@ -329,7 +314,7 @@ impl PlexPlayback {
         }
         self.resolve_timeline_source(&timeline).await?;
         let mut cached = self.queue.lock().await;
-        *self.timeline.lock().unwrap_or_else(|p| p.into_inner()) = timeline.clone();
+        *self.timeline.lock() = timeline.clone();
         if timeline.play_queue_id.is_none() {
             let clear = cached.take().is_some()
                 || !self
@@ -351,11 +336,7 @@ impl PlexPlayback {
                         position_millis: timeline.time,
                         duration_millis: timeline.duration,
                         volume: f64::from(timeline.volume.unwrap_or(100)) / 100.0,
-                        muted: self
-                            .prior_volume
-                            .lock()
-                            .unwrap_or_else(|p| p.into_inner())
-                            .is_some(),
+                        muted: self.prior_volume.lock().is_some(),
                         repeat: repeat(&timeline),
                         shuffle: timeline.shuffle.unwrap_or(false),
                         rate: 1.0,
@@ -420,11 +401,7 @@ impl PlexPlayback {
                     position_millis: timeline.time,
                     duration_millis: timeline.duration,
                     volume: f64::from(timeline.volume.unwrap_or(100)) / 100.0,
-                    muted: self
-                        .prior_volume
-                        .lock()
-                        .unwrap_or_else(|p| p.into_inner())
-                        .is_some(),
+                    muted: self.prior_volume.lock().is_some(),
                     repeat: repeat(&timeline),
                     shuffle: timeline.shuffle.unwrap_or(false),
                     rate: 1.0,
@@ -502,7 +479,7 @@ impl PlexPlayback {
             Command::Previous => self.control(|client| client.previous()).await?,
             Command::Seek(offset) => self.control(move |client| client.seek(offset)).await?,
             Command::SetVolume(value) | Command::PersistVolume(value) => {
-                *self.prior_volume.lock().unwrap_or_else(|p| p.into_inner()) = None;
+                *self.prior_volume.lock() = None;
                 self.control(move |client| {
                     client.volume((value.clamp(0.0, 1.0) * 100.0).round() as u8)
                 })
@@ -511,7 +488,7 @@ impl PlexPlayback {
             Command::SetMuted(muted) => {
                 let volume = self.current().await?.volume.unwrap_or(100);
                 let target = {
-                    let mut saved = self.prior_volume.lock().unwrap_or_else(|p| p.into_inner());
+                    let mut saved = self.prior_volume.lock();
                     if muted {
                         saved.get_or_insert(volume);
                         0
@@ -927,12 +904,17 @@ fn repeat(timeline: &Timeline) -> QueueRepeatMode {
 
 impl PlaybackOwner {
     pub(super) fn request_plex_auto_dj(&self, request: &AutoDjRequest) -> bool {
-        let Some(plex) = self.plex.lock().unwrap_or_else(|p| p.into_inner()).clone() else {
+        let Some(plex) = self.plex.lock().clone() else {
             return false;
         };
         let request = request.clone();
         let seed = library::RadioSeed::Track(request.anchor_media_uri.clone());
-        let candidates = self.candidates(seed, request.requested_count, Default::default());
+        let candidates = self.picks(
+            seed,
+            library::SteadyTempo::QueueEnd,
+            request.requested_count,
+            Default::default(),
+        );
         self.runtime.spawn(async move {
             let result = async {
                 let (_, context) = {
@@ -987,7 +969,7 @@ impl PlaybackOwner {
         true
     }
     pub(super) fn radio_plex(&self, request: &RadioPlayRequest) -> bool {
-        let Some(plex) = self.plex.lock().unwrap_or_else(|p| p.into_inner()).clone() else {
+        let Some(plex) = self.plex.lock().clone() else {
             return false;
         };
         let request = request.clone();
@@ -1010,7 +992,7 @@ impl PlaybackOwner {
             }
             .await;
             if let Err(error) = result {
-                let _ = plex.playback.command(Command::OperationFailed(error));
+                plex.playback.command(Command::OperationFailed(error));
             }
         });
         true
@@ -1028,21 +1010,15 @@ impl PlaybackOwner {
         let player = self
             .plex_targets
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
             .get(&remote.id)
             .cloned()
             .ok_or("The Plex player is no longer available; search for outputs again")?;
         let active = self.active().ok_or("Playback is unavailable")?;
         let (local, _, _) = active.handoff_snapshot().map_err(string_error)?;
         let sources = self.plex_sources()?;
-        let transferring = !local.entries.is_empty()
-            && self
-                .plex
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-                .is_none();
-        let selected = if transferring {
-            let entry = local.entries.first().unwrap();
+        let first = local.entries.first().filter(|_| self.plex.lock().is_none());
+        let transferring = first.is_some();
+        let selected = if let Some(entry) = first {
             let uris = self
                 .runtime
                 .block_on(self.catalog.selected_track_uris(
@@ -1202,15 +1178,10 @@ impl PlaybackOwner {
             }
             Ok::<_, String>(())
         })?;
-        if let Some(previous) = self
-            .plex
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .replace(plex.clone())
-        {
+        if let Some(previous) = self.plex.lock().replace(plex.clone()) {
             previous.cancel();
         }
-        *self.output.lock().unwrap_or_else(|p| p.into_inner()) = output;
+        *self.output.lock() = output;
         let observed = plex.clone();
         let task = self.runtime.spawn(async move {
             let mut failed_since = None;
@@ -1237,7 +1208,7 @@ impl PlaybackOwner {
                             break;
                         }
                         if let Err(error) = observed.observe(timeline, false).await {
-                            let _ = observed.playback.command(Command::OperationFailed(error));
+                            observed.playback.command(Command::OperationFailed(error));
                         }
                     }
                     Ok(None) => {
@@ -1257,9 +1228,7 @@ impl PlaybackOwner {
                                         && let Err(error) =
                                             owner.leave_plex(Arc::new(AtomicBool::new(false)))
                                     {
-                                        let _ = observed
-                                            .playback
-                                            .command(Command::OperationFailed(error));
+                                        observed.playback.command(Command::OperationFailed(error));
                                     }
                                 });
                             }
@@ -1270,7 +1239,7 @@ impl PlaybackOwner {
                 }
             }
         });
-        *plex.observer.lock().unwrap_or_else(|p| p.into_inner()) = Some(task);
+        *plex.observer.lock() = Some(task);
         Ok(())
     }
 
@@ -1279,7 +1248,6 @@ impl PlaybackOwner {
         let plex = self
             .plex
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
             .clone()
             .ok_or("The Plex player is not selected")?;
         let backend =
@@ -1288,12 +1256,8 @@ impl PlaybackOwner {
             let _guard = plex.commands.lock().await;
             check_cancelled(&plex.cancelled)?;
             // Leaving a receiver never requires its permission or a fresh response.
-            let timeline = plex
-                .timeline
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-                .clone();
-            if timeline.play_queue_id.is_none() {
+            let timeline = plex.timeline.lock().clone();
+            let Some(queue_id) = timeline.play_queue_id.clone() else {
                 let playback = plex.playback.clone();
                 tokio::task::spawn_blocking(move || {
                     playback.replace_backend(PlaybackOutput::Local, backend)
@@ -1303,10 +1267,10 @@ impl PlaybackOwner {
                 .map_err(string_error)?;
                 plex.cancel();
                 return Ok(());
-            }
+            };
             let items = plex.all_items(&timeline, &cancelled).await?;
             let window = PlexQueueWindow {
-                id: timeline.play_queue_id.unwrap(),
+                id: queue_id,
                 version: timeline.play_queue_version.unwrap_or(0),
                 total: items.len(),
                 offset: 0,
@@ -1388,8 +1352,8 @@ impl PlaybackOwner {
             plex.cancel();
             Ok::<_, String>(())
         })?;
-        self.plex.lock().unwrap_or_else(|p| p.into_inner()).take();
-        *self.output.lock().unwrap_or_else(|p| p.into_inner()) = PlaybackOutput::Local;
+        self.plex.lock().take();
+        *self.output.lock() = PlaybackOutput::Local;
         self.runtime.spawn(async move {
             if let Err(error) = plex.control(|client| client.stop()).await {
                 tracing::debug!(%error, "Could not stop the previous Plex player");
@@ -1444,7 +1408,7 @@ impl PlaybackOwner {
                 }
             }
         }
-        let mut targets = self.plex_targets.lock().unwrap_or_else(|p| p.into_inner());
+        let mut targets = self.plex_targets.lock();
         targets.clear();
         for player in players
             .into_iter()
@@ -1463,7 +1427,7 @@ impl PlaybackOwner {
     }
 
     pub(super) fn send_plex(&self, command: Command) -> Option<Command> {
-        let Some(plex) = self.plex.lock().unwrap_or_else(|p| p.into_inner()).clone() else {
+        let Some(plex) = self.plex.lock().clone() else {
             return Some(command);
         };
         if matches!(
@@ -1478,21 +1442,21 @@ impl PlaybackOwner {
         }
         self.runtime.spawn(async move {
             if let Err(error) = plex.command(command).await {
-                let _ = plex.playback.command(Command::OperationFailed(error));
+                plex.playback.command(Command::OperationFailed(error));
             }
         });
         None
     }
 
     pub(super) fn play_plex(&self, request: &PlayRequest) -> bool {
-        let Some(plex) = self.plex.lock().unwrap_or_else(|p| p.into_inner()).clone() else {
+        let Some(plex) = self.plex.lock().clone() else {
             return false;
         };
         let request = request.clone();
         self.runtime.spawn(async move {
             let _guard = plex.commands.lock().await;
             if let Err(error) = plex.insert(request, None).await {
-                let _ = plex.playback.command(Command::OperationFailed(error));
+                plex.playback.command(Command::OperationFailed(error));
             }
         });
         true

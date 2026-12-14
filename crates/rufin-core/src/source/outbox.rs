@@ -3,8 +3,9 @@
 //! servers. A queued delivery wakes it, and so does a refresh that may have made a source
 //! reachable. It retries deferred ones when they are due.
 
+use parking_lot::Mutex;
 use std::collections::HashSet;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use library::{Catalog, Change, Delivery, DeliveryKind, Scope, SourceKind, SourcePhase};
@@ -102,10 +103,7 @@ impl Feature for Outbox {
                         })
                         .abort_handle()
                 });
-                let previous = std::mem::replace(
-                    &mut *self.retry.lock().unwrap_or_else(|p| p.into_inner()),
-                    retry,
-                );
+                let previous = std::mem::replace(&mut *self.retry.lock(), retry);
                 if let Some(previous) = previous {
                     previous.abort();
                 }
@@ -115,7 +113,7 @@ impl Feature for Outbox {
     }
 
     fn stopped(&self) {
-        if let Some(retry) = self.retry.lock().unwrap_or_else(|p| p.into_inner()).take() {
+        if let Some(retry) = self.retry.lock().take() {
             retry.abort();
         }
     }

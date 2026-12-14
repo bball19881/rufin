@@ -183,15 +183,13 @@ enum Body {
 /// What a search found so far, each kind best first: the next pages of results its server
 /// found join it as rows past them are read, one page at a time.
 struct Search {
-    results: std::sync::Mutex<Searched>,
+    results: parking_lot::Mutex<Searched>,
     asking: tokio::sync::Mutex<()>,
 }
 
 impl Search {
-    fn results(&self) -> std::sync::MutexGuard<'_, Searched> {
-        self.results
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    fn results(&self) -> parking_lot::MutexGuard<'_, Searched> {
+        self.results.lock()
     }
 }
 
@@ -1085,7 +1083,7 @@ async fn read(
         }
         Plan::Search(results) => {
             view.body = Body::Search(Box::new(Search {
-                results: std::sync::Mutex::new(*results),
+                results: parking_lot::Mutex::new(*results),
                 asking: Default::default(),
             }));
             (None, 0, Vec::new(), None)
@@ -1774,6 +1772,7 @@ impl View {
         };
         Some(ArtistVideos {
             list: crate::saved::SavedList {
+                source_id: self.selected.as_ref()?.source_id.clone(),
                 route,
                 category: CollectionCategory::default(),
                 filters: crate::filters::ListFilters {

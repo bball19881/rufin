@@ -2,11 +2,12 @@
 //!
 //! Owns native paths, traversal and changes, and writes observations to Library.
 
+use parking_lot::Mutex;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
 
 use serde::Deserialize;
 
@@ -168,8 +169,8 @@ impl LinkState {
 }
 
 impl Links {
-    fn state(&self) -> std::sync::MutexGuard<'_, LinkState> {
-        self.state.lock().unwrap_or_else(|error| error.into_inner())
+    fn state(&self) -> parking_lot::MutexGuard<'_, LinkState> {
+        self.state.lock()
     }
 
     /// Whether a walk of `roots` follows this link. It does not follow a broken link, one that
@@ -1328,7 +1329,7 @@ impl walk::FileSource for LocalFiles<'_> {
     async fn read_media(
         &self,
         file: &mut library::LocalFileWrite,
-        worker: std::sync::Arc<std::sync::Mutex<crate::file::media::Worker>>,
+        worker: std::sync::Arc<parking_lot::Mutex<crate::file::media::Worker>>,
         _siblings: Option<&std::collections::BTreeSet<String>>,
     ) -> SourceResult<crate::file::media::MediaRead> {
         if file.path.starts_with("content:") {
@@ -1353,7 +1354,7 @@ impl walk::FileSource for LocalFiles<'_> {
         }
         let path = PathBuf::from(&file.path);
         tokio::task::spawn_blocking(move || {
-            let mut worker = worker.lock().unwrap_or_else(|error| error.into_inner());
+            let mut worker = worker.lock();
             media::read_media(&mut worker, path, None)
         })
         .await
@@ -1363,12 +1364,12 @@ impl walk::FileSource for LocalFiles<'_> {
     async fn read_cue(
         &self,
         file: &mut library::LocalFileWrite,
-        worker: std::sync::Arc<std::sync::Mutex<crate::file::media::Worker>>,
+        worker: std::sync::Arc<parking_lot::Mutex<crate::file::media::Worker>>,
         _siblings: Option<&std::collections::BTreeSet<String>>,
     ) -> SourceResult<walk::CueRead> {
         let path = PathBuf::from(&file.path);
         tokio::task::spawn_blocking(move || {
-            let mut worker = worker.lock().unwrap_or_else(|error| error.into_inner());
+            let mut worker = worker.lock();
             scan::read_local_cue(&mut worker, &path)
         })
         .await

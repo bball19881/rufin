@@ -486,9 +486,11 @@ impl<T: NamedCollectionRow> NamedCollectionGridCell<T> {
             controls.controls().play_next.clone(),
             controls.controls().play_last.clone(),
         ];
+        let body = CollectionGridCardCell::new(&shell, fields, &controls);
         install_grid_play(
             &shell,
             &current,
+            &body.card,
             play_buttons.clone(),
             move |shell, item, placement| {
                 if let Some(target) = item.playback() {
@@ -504,7 +506,6 @@ impl<T: NamedCollectionRow> NamedCollectionGridCell<T> {
         super::grid_cells::install_cover_open(&shell, &controls, &current, |item: &T| {
             Some(item.route())
         });
-        let body = CollectionGridCardCell::new(&shell, fields, &controls);
         let drag_current = Rc::clone(&current);
         install_compact_media_drag_source(&body.card, &cover.widget(), move || {
             let item = drag_current.borrow();
@@ -595,7 +596,9 @@ where
         },
         move |field| column_fit_width(field, named_column_width(key, field)),
         Some(Box::new(move |_, item: T| {
-            activate_shell.open_route(item.route())
+            crate::shell::shell::shortcuts::open_or_play(&activate_shell, item.playback(), || {
+                activate_shell.open_route(item.route())
+            })
         })),
         None,
         shell.table_initial_width(0),

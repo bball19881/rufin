@@ -8,7 +8,7 @@ use std::{
 };
 
 pub(super) struct LyricsPane {
-    content: gtk::Paned,
+    content: adw::BreakpointBin,
     artist: gtk::Entry,
     title: gtk::Entry,
     status: gtk::Label,
@@ -16,7 +16,8 @@ pub(super) struct LyricsPane {
     storage: gtk::Box,
     embed: gtk::ToggleButton,
     sidecar: gtk::ToggleButton,
-    reveal: gtk::Revealer,
+    /// Whether the editor holds lyrics to save: the track's own, a picked result's, or typed ones.
+    present: Cell<bool>,
     editor: crate::widgets::lyrics_editor::LyricsEditor,
     settings: RefCell<Option<rufin_core::metadata::MetadataLyricsSettings>>,
     candidates: RefCell<Vec<LyricsSearchResult>>,
@@ -39,10 +40,10 @@ impl LyricsPane {
         let resource = "preferences/dialogs/metadata_lyrics.ui";
         let builder = crate::ui_resource::builder(resource);
         crate::objects!(builder, resource, {
-            lyrics_content: gtk::Paned,
+            lyrics_content: adw::BreakpointBin,
             artist: gtk::Entry, title: gtk::Entry, status: gtk::Label,
             results: gtk::ListBox, storage: gtk::Box, embed: gtk::ToggleButton, sidecar: gtk::ToggleButton,
-            editor_revealer: gtk::Revealer, editor_host: gtk::Box,
+            editor_host: gtk::Box,
         });
         let editor = crate::widgets::lyrics_editor::LyricsEditor::new("", 0, Rc::new(|_| {}));
         editor_host.append(&editor.content);
@@ -56,7 +57,7 @@ impl LyricsPane {
             storage,
             embed,
             sidecar,
-            reveal: editor_revealer,
+            present: Cell::new(false),
             editor,
             settings: RefCell::new(None),
             candidates: RefCell::new(Vec::new()),
@@ -81,7 +82,7 @@ impl LyricsPane {
     pub(super) fn reset(&self) {
         self.active.set(false);
         self.updating.set(true);
-        self.reveal.set_reveal_child(false);
+        self.present.set(false);
         self.editor.set_content("", 0);
         self.results.remove_all();
         self.status.set_visible(false);
@@ -152,9 +153,9 @@ pub(super) fn connect(editor: &Rc<Editor>) {
         .connect_changed(move |buffer| {
             if let Some(editor) = weak.upgrade()
                 && !editor.lyrics.updating.get()
-                && editor.lyrics.reveal.reveals_child()
                 && buffer_is_writable(&editor)
             {
+                editor.lyrics.present.set(true);
                 let (start, end) = buffer.bounds();
                 editor.model().set_lyrics(
                     buffer.text(&start, &end, false).to_string(),
@@ -169,7 +170,7 @@ pub(super) fn connect(editor: &Rc<Editor>) {
             if button.is_active()
                 && let Some(editor) = weak.upgrade()
                 && !editor.lyrics.updating.get()
-                && editor.lyrics.reveal.reveals_child()
+                && editor.lyrics.present.get()
             {
                 editor
                     .model()
@@ -215,7 +216,7 @@ pub(super) fn connect(editor: &Rc<Editor>) {
                         .as_ref()
                         .is_some_and(|settings| !settings.storages.is_empty());
                     editor.lyrics.editor.set_editable(writable);
-                    editor.lyrics.reveal.set_reveal_child(true);
+                    editor.lyrics.present.set(true);
                     if writable {
                         model.set_lyrics(text, editor.lyrics.mode());
                         refresh_save_state(&editor);
@@ -267,7 +268,7 @@ pub(super) fn activate(editor: &Rc<Editor>) {
                     .set_editable(!settings.storages.is_empty());
                 if let Some(text) = &settings.text {
                     editor.lyrics.editor.set_content(text, 0);
-                    editor.lyrics.reveal.set_reveal_child(true);
+                    editor.lyrics.present.set(true);
                 }
                 let can_search = settings.can_search;
                 editor.lyrics.settings.replace(Some(settings));
@@ -345,7 +346,7 @@ fn search(editor: &Rc<Editor>, delayed: bool) {
 }
 
 pub(super) fn commit(editor: &Editor) {
-    if editor.lyrics.reveal.reveals_child() && buffer_is_writable(editor) {
+    if editor.lyrics.present.get() && buffer_is_writable(editor) {
         editor
             .model()
             .set_lyrics(editor.lyrics.editor.text(), editor.lyrics.mode());

@@ -1,7 +1,8 @@
 use crate::runtime::source::{EmbyConnectLoginMethod, PlexLoginMethod, SourceHandle};
 use async_channel::Receiver;
+use parking_lot::Mutex;
 use sources::{SourceSettingsChange, SourceSetup};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 #[derive(Debug, thiserror::Error)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Error))]
@@ -136,7 +137,7 @@ impl SourceAuthorization {
                     Authorization::Files { .. } => "webdav",
                     _ => unreachable!(),
                 };
-                *saved.lock().expect("Source authorization") = authorization;
+                *saved.lock() = authorization;
                 SourceAuthorizationEvent::Ready { kind: kind.into() }
             }
         });
@@ -171,10 +172,10 @@ impl SourceAuthorization {
     }
     pub fn cancel(&self) {
         self.events.close();
-        *self.state.lock().expect("Source authorization") = Authorization::Pending;
+        *self.state.lock() = Authorization::Pending;
     }
     pub fn choices(&self) -> Vec<SourceChoice> {
-        let state = self.state.lock().expect("Source authorization");
+        let state = self.state.lock();
         match &*state {
             Authorization::Emby(servers) => {
                 choices(servers.iter().map(|server| (server.name.as_str(), false)))
@@ -190,7 +191,7 @@ impl SourceAuthorization {
     }
 
     pub fn file_settings(&self) -> Option<sources::FileSourceSettings> {
-        match &*self.state.lock().expect("Source authorization") {
+        match &*self.state.lock() {
             Authorization::Files { settings, .. } => Some(settings.clone()),
             _ => None,
         }
@@ -199,7 +200,7 @@ impl SourceAuthorization {
         &self,
         saved_index: Option<u32>,
     ) -> Result<Vec<SourceChoice>, SourceAuthorizationError> {
-        let login = match &*self.state.lock().expect("Plex authorization") {
+        let login = match &*self.state.lock() {
             Authorization::Plex { login, .. } => login.clone(),
             Authorization::SavedPlex(logins) => logins
                 .get(saved_index.ok_or_else(|| error("Choose an account"))? as usize)
@@ -220,7 +221,7 @@ impl SourceAuthorization {
                 .iter()
                 .map(|profile| (profile.name.as_str(), profile.pin_required)),
         );
-        *self.state.lock().expect("Plex authorization") = Authorization::Plex {
+        *self.state.lock() = Authorization::Plex {
             login,
             profiles,
             profile: None,
@@ -234,7 +235,7 @@ impl SourceAuthorization {
         pin: Option<String>,
         lan: Vec<sources::DiscoveredServer>,
     ) -> Result<Vec<SourceChoice>, SourceAuthorizationError> {
-        let (login, profile) = match &*self.state.lock().expect("Plex authorization") {
+        let (login, profile) = match &*self.state.lock() {
             Authorization::Plex {
                 login, profiles, ..
             } => (
@@ -254,7 +255,7 @@ impl SourceAuthorization {
             .await
             .map_err(error)?
             .map_err(error)?;
-        let mut state = self.state.lock().expect("Plex authorization");
+        let mut state = self.state.lock();
         let profiles = match &*state {
             Authorization::Plex { profiles, .. } => profiles.clone(),
             _ => Vec::new(),
@@ -275,7 +276,7 @@ impl SourceAuthorization {
         integration: bool,
         input: SourceAuthorizationInput,
     ) -> Result<sources::SourceId, SourceAuthorizationError> {
-        let authorized = self.state.lock().expect("Source authorization").clone();
+        let authorized = self.state.lock().clone();
         let mut local_server_url = None;
         let (server_index, address_override, trust_invalid_cert) = match input {
             SourceAuthorizationInput::Jellyfin {

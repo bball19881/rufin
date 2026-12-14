@@ -1,4 +1,5 @@
-use std::sync::{Arc, Mutex, Weak};
+use parking_lot::Mutex;
+use std::sync::{Arc, Weak};
 
 use tokio::sync::watch;
 
@@ -27,15 +28,11 @@ pub struct PlaybackSubscription {
 
 impl PlaybackUpdates {
     pub fn current(&self) -> Option<Arc<PlaybackView>> {
-        self.0
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .current
-            .clone()
+        self.0.lock().current.clone()
     }
 
     pub fn subscribe(&self) -> PlaybackSubscription {
-        let mut updates = self.0.lock().unwrap_or_else(|p| p.into_inner());
+        let mut updates = self.0.lock();
         let pending = Arc::new(Mutex::new(Pending {
             publication: updates.current.as_ref().map(|view| PlaybackProjection {
                 view: (**view).clone(),
@@ -52,13 +49,13 @@ impl PlaybackUpdates {
     }
 
     pub fn publish(&self, publication: PlaybackProjection) {
-        let mut updates = self.0.lock().unwrap_or_else(|p| p.into_inner());
+        let mut updates = self.0.lock();
         updates.current = Some(Arc::new(publication.view.clone()));
         updates.subscribers.retain(|(pending, changed)| {
             let Some(pending) = pending.upgrade() else {
                 return false;
             };
-            let mut pending = pending.lock().unwrap_or_else(|p| p.into_inner());
+            let mut pending = pending.lock();
             pending.cleared = false;
             if let Some(previous) = pending.publication.as_mut() {
                 previous.view = publication.view.clone();
@@ -72,13 +69,13 @@ impl PlaybackUpdates {
     }
 
     pub fn clear(&self) {
-        let mut updates = self.0.lock().unwrap_or_else(|p| p.into_inner());
+        let mut updates = self.0.lock();
         updates.current = None;
         updates.subscribers.retain(|(pending, changed)| {
             let Some(pending) = pending.upgrade() else {
                 return false;
             };
-            let mut pending = pending.lock().unwrap_or_else(|p| p.into_inner());
+            let mut pending = pending.lock();
             // Deliver unread notices before the cleared state; ordinary ticks
             // have no information to retain once playback is gone.
             if pending
@@ -101,7 +98,7 @@ impl PlaybackSubscription {
         loop {
             self.changed.borrow_and_update();
             {
-                let mut pending = self.pending.lock().unwrap_or_else(|p| p.into_inner());
+                let mut pending = self.pending.lock();
                 if let Some(publication) = pending.publication.take() {
                     return Ok(Some(publication));
                 }

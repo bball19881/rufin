@@ -1,6 +1,12 @@
 package app.rufin.rufin.player
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontWeight
+import app.rufin.rufin.ui.focusRing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -41,7 +47,6 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import app.rufin.rufin.ui.ToolButton
-import app.rufin.rufin.ui.pageMotion
 import app.rufin.rufin.ui.clockText
 import androidx.compose.ui.zIndex
 import app.rufin.rufin.shared.rufin_core.PreparedQueuePage
@@ -70,16 +75,103 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-/** The queue: its tools, the rows, and the bar of its modes. Under the player on phones ([sheet]); a pane
+/** The queue panel's tabs: Up next, the room's Chat while in one, and the earlier Queues. */
+internal enum class QueueTab(val icon: String, val label: String) {
+    UP_NEXT("rufin-queue-symbolic", "Up next"),
+    CHAT("rufin-chat-bubble-symbolic", "Chat"),
+    QUEUES("rufin-history-symbolic", "Queues"),
+}
+
+/** What the queue panel shows: its tab and Select mode. Its host keeps it, so the foot a phone's sheet draws over
+ *  its end and the tabs a wide player's pane draws in its own row follow the panel. */
+@Stable
+internal class QueuePanelState {
+    var tab by mutableStateOf(QueueTab.UP_NEXT)
+    var selecting by mutableStateOf(false)
+    /** The picked rows' queue positions. */
+    var picked by mutableStateOf(setOf<ULong>())
+    /** The picked tracks Add to… puts in a playlist, while its sheet is open. */
+    var adding by mutableStateOf<List<String>?>(null)
+    /** The foot shows: Up next's modes, or the selection's bar. */
+    val footShown get() = tab == QueueTab.UP_NEXT
+    fun leaveSelect() { selecting = false; picked = emptySet() }
+    /** Another tab leaves Select mode. */
+    fun open(next: QueueTab) { if (next != tab) leaveSelect(); tab = next }
+}
+
+@Composable
+internal fun rememberQueuePanel() = remember { QueuePanelState() }
+
+/** A tab of a pane's row: the queue's own, or one its host shows before them (the player's Lyrics). */
+internal class PaneTab(val icon: String, val label: String, val on: Boolean, val badge: Int = 0, val onClick: () -> Unit)
+
+/** The queue's tabs after [lead], the host's own, in one row. Each is its icon and name; where the row is short of
+ *  room the tabs not open keep their icon alone. */
+@Composable
+internal fun QueueTabs(player: PlayerConnection, panel: QueuePanelState, modifier: Modifier = Modifier,
+    /** Whether the queue is what the pane shows; a host's own tab may be open instead. */
+    active: Boolean = true, lead: List<PaneTab> = emptyList(), onPick: (QueueTab) -> Unit = { panel.open(it) }) {
+    val rooms = player.model.room
+    val room = rooms.room
+    val tabs = lead + QueueTab.entries.filter { it != QueueTab.CHAT || room != null }.map { tab ->
+        PaneTab(tab.icon, tab.label, active && panel.tab == tab, if (tab == QueueTab.CHAT) rooms.unread else 0) { onPick(tab) }
+    }
+    val gap = 4.dp
+    SubcomposeLayout(modifier) { constraints ->
+        val loose = constraints.copy(minWidth = 0)
+        fun measure(compact: Boolean) = subcompose(compact) {
+            tabs.forEach { tab -> PaneTabButton(tab, compact && !tab.on) }
+        }.map { it.measure(loose) }
+        val spacing = gap.roundToPx()
+        val named = measure(false)
+        val shown = if (named.sumOf { it.width } + spacing * (named.size - 1) <= constraints.maxWidth) named else measure(true)
+        val height = shown.maxOfOrNull { it.height } ?: 0
+        layout(constraints.maxWidth, height) {
+            var x = 0
+            shown.forEach { it.place(x, (height - it.height) / 2); x += it.width + spacing }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PaneTabButton(tab: PaneTab, compact: Boolean) {
+    val label = translate(tab.label)
+    if (compact) TooltipBox(TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        { PlainTooltip { Text(label) } }, rememberTooltipState()) { PaneTabSurface(tab, label, true) }
+    else PaneTabSurface(tab, label, false)
+}
+
+@Composable
+private fun PaneTabSurface(tab: PaneTab, label: String, compact: Boolean) {
+    Surface(tab.onClick, Modifier.height(36.dp).focusRing(RoundedCornerShape(18.dp)).semantics { selected = tab.on },
+        shape = RoundedCornerShape(18.dp),
+        color = if (tab.on) MaterialTheme.colorScheme.onSurface.copy(alpha = .14f) else androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = if (tab.on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant) {
+        Row(Modifier.padding(horizontal = if (compact) 9.dp else 12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BadgedBox({ if (tab.badge > 0 && !tab.on) Badge { Text(tab.badge.toString()) } }) {
+                RufinIcon(tab.icon, label.takeIf { compact }, Modifier.size(18.dp), glyph = true)
+            }
+            if (!compact) Text(label, maxLines = 1, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** The queue panel, the same wherever it shows: its tabs; Up next's count and tools over its rows, the room's Chat, or
+ *  the earlier Queues; and Up next's foot with its modes, or Select mode's bar. Under the player on phones ([sheet]),
  *  beside the library and in the player on wide screens. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier, sheet: Boolean = false,
-    /** The bar of Auto DJ and Sleep timer under the rows. The phone's player draws its own over the sheet. */
-    modes: Boolean = true,
-    /** Room under the last row for what stands over the list's end. */
-    bottomSpace: Dp = 0.dp,
+internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier, panel: QueuePanelState = rememberQueuePanel(),
+    sheet: Boolean = false,
+    /** The panel draws its tabs; a pane with its own row draws them there. */
+    tabs: Boolean = true,
+    /** The panel draws its foot; the phone's sheet draws it over the sheet's end. */
+    foot: Boolean = true,
+    /** Room under Up next's last row for the foot drawn over the list's end. */
+    footSpace: Dp = 0.dp,
     /** Takes the list's drags before and after it scrolls: the phone's sheet rises and falls with them. */
     listScroll: NestedScrollConnection? = null,
     /** The room's chat was picked: the phone's sheet rises for it. */
@@ -101,14 +193,14 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
     val rooms = player.model.room
     val room = rooms.room
     var searchVisible by remember { mutableStateOf(false) }
-    // A room's chat, in the queue's place.
-    var chat by remember { mutableStateOf(false) }
-    // The queue's history, in the queue's place. A sheet that closed opens on the queue again.
-    var history by remember { mutableStateOf(false) }
-    LaunchedEffect(shown) { if (!shown) history = false }
-    // Select: rows a tap picks, which then move up or down together or leave; dragging still works.
-    var selecting by remember { mutableStateOf(false) }
-    var picked by remember { mutableStateOf(setOf<ULong>()) }
+    // The earlier queues are read as their tab opens: a sheet that closed opens on Up next again.
+    LaunchedEffect(shown) { if (!shown && panel.tab == QueueTab.QUEUES) panel.open(QueueTab.UP_NEXT) }
+    // Chat leaves with the room.
+    LaunchedEffect(room == null) { if (room == null && panel.tab == QueueTab.CHAT) panel.open(QueueTab.UP_NEXT) }
+    // Select: rows a tap picks, which then move up or down together, go into a playlist or leave; dragging still works.
+    val selecting = panel.selecting
+    val picked = panel.picked
+    BackHandler(shown && selecting) { panel.leaveSelect() }
     var search by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("") }
     var pages by remember { mutableStateOf<Map<Int, PreparedQueuePage>>(emptyMap()) }
@@ -244,95 +336,107 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
             if (releasedIndex == index) releasedIndex = null
         }
     }
+    // The playing row, brought into view; a search finds it among the rows it matched.
+    fun scrollToCurrent() {
+        val current = currentIndex ?: return
+        val base = pages[0] ?: return
+        val index = if (filter.isEmpty()) (current - minOf(current, base.windowOffset)).coerceAtMost(Int.MAX_VALUE.toULong()).toInt()
+            else (0 until count).firstOrNull { rowAt(it)?.position() == current } ?: return
+        scope.launch {
+            val target = index.coerceIn(0, (count - 1).coerceAtLeast(0))
+            if (reduceMotion) list.scrollToItem(target) else list.animateScrollToItem(target)
+        }
+    }
     // Chat asked for from the Rooms sheet or Actions.
     LaunchedEffect(rooms.chatAsked, room != null) {
-        if (rooms.chatAsked && room != null) { selecting = false; history = false; chat = true; onChat(); rooms.chatAsked = false }
+        if (rooms.chatAsked && room != null) { panel.open(QueueTab.CHAT); onChat(); rooms.chatAsked = false }
+    }
+    // Select all picks every row of the queue, the rows not loaded yet included.
+    fun selectAll() = scope.launch {
+        val all = mutableSetOf<ULong>()
+        var offset = 0UL
+        try {
+            while (true) {
+                val page = player.queuePage(offset) ?: break
+                if (page.rows.isEmpty()) break
+                page.rows.forEach { all += it.position() }
+                offset += page.rows.size.toULong()
+                if (offset >= page.total) break
+            }
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: Exception) { player.reportError(error); return@launch }
+        panel.picked = all
     }
     Column(modifier) {
-    AnimatedContent(history, Modifier.fillMaxWidth().weight(1f), transitionSpec = { pageMotion(targetState, reduceMotion) },
-        label = "queueHistory") { open ->
-    if (open) QueueHistoryPage(player, sheet, bottomSpace, listScroll) { history = false }
-    else Column(Modifier.fillMaxSize()) {
-        val total = player.playback?.queue?.total ?: 0UL
-        if (selecting) Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            PlayerIconButton("rufin-window-close-symbolic", "Done", { selecting = false; picked = emptySet() })
-            Text(translate("{count} selected").replace("{count}", picked.size.toString()), Modifier.weight(1f).padding(start = 4.dp),
-                style = MaterialTheme.typography.titleMedium)
-            val first = picked.minOrNull()
-            val last = picked.maxOrNull()
-            PlayerIconButton("rufin-go-up-symbolic", "Move up", {
-                val from = first ?: return@PlayerIconButton
-                val chosen = picked.sorted()
-                scope.launch { player.moveQueue(chosen, from - 1UL) }
-                picked = (0 until chosen.size).map { from - 1UL + it.toULong() }.toSet()
-            }, enabled = first != null && first > 0UL)
-            PlayerIconButton("rufin-go-down-symbolic", "Move down", {
-                val to = last ?: return@PlayerIconButton
-                val chosen = picked.sorted()
-                scope.launch { player.moveQueue(chosen, to + 1UL, after = true) }
-                val start = to + 2UL - chosen.size.toULong()
-                picked = (0 until chosen.size).map { start + it.toULong() }.toSet()
-            }, enabled = last != null && last + 1UL < total)
-            PlayerIconButton("rufin-user-trash-symbolic", "Remove from Queue", {
-                player.removeQueue(picked.toList()); picked = emptySet()
-            }, enabled = picked.isNotEmpty())
-        } else Row(Modifier.fillMaxWidth().padding(start = if (sheet) 4.dp else 8.dp, end = if (sheet) 10.dp else 8.dp, top = 4.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            val filled = (player.playback?.queue?.total ?: 0UL) > 0UL
-            // Only the host clears a room's queue.
-            val clearable = filled && room?.hosting != false
-            val toggleSearch = { searchVisible = !searchVisible; if (!searchVisible) search = ""; chat = false }
-            // The sheet names the queue and counts it, then its tools as the player's. The pane beside a page is
-            // the desktop's: one row of tools, no title, in the desktop's order; Select, which the desktop needs
-            // no button for, ends it.
-            if (sheet) {
-                Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                    Text(room?.name ?: translate("Queue"), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
-                    Text(if (room != null) translate("You have {have} of {songs} songs").replace("{have}", room.have.toString())
-                            .replace("{songs}", room.songs.toString())
-                        else remember(player.playback?.queue?.total, translation) { player.playback?.queue?.total?.let(::trackCountText).orEmpty() },
+    if (tabs) QueueTabs(player, panel, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (sheet) 4.dp else 8.dp),
+        onPick = { tab -> panel.open(tab); if (tab == QueueTab.CHAT) onChat() })
+    val time = if (reduceMotion) 0 else 180
+    AnimatedContent(panel.tab, Modifier.fillMaxWidth().weight(1f), transitionSpec = {
+        androidx.compose.animation.fadeIn(tween(time)) togetherWith androidx.compose.animation.fadeOut(tween(time))
+    }, label = "queueTab") { tab ->
+    when (tab) {
+    QueueTab.QUEUES -> QueuesTab(player, sheet, listScroll) { panel.open(QueueTab.UP_NEXT) }
+    QueueTab.CHAT -> room?.let { joined ->
+        val last = joined.feed.lastOrNull()?.serial ?: 0UL
+        LaunchedEffect(last) { if (last > rooms.chatSeen) rooms.chatSeen = last }
+        RoomChat(rooms, joined, Modifier.fillMaxSize(), listScroll)
+    }
+    QueueTab.UP_NEXT -> Column(Modifier.fillMaxSize()) {
+        val filled = (player.playback?.queue?.total ?: 0UL) > 0UL
+        // Only the host clears a room's queue.
+        val clearable = filled && room?.hosting != false
+        AnimatedContent(selecting, Modifier.fillMaxWidth().height(60.dp), transitionSpec = {
+            androidx.compose.animation.fadeIn(tween(time)) togetherWith androidx.compose.animation.fadeOut(tween(time))
+        }, label = "queueSelect") { choosing ->
+        Row(Modifier.fillMaxSize().padding(start = if (choosing) 8.dp else 16.dp, end = 12.dp, top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (choosing) {
+                ToolButton("rufin-window-close-symbolic", "Done") { panel.leaveSelect() }
+                Text(translate("{count} selected").replace("{count}", picked.size.toString()), Modifier.weight(1f).padding(start = 6.dp),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                FilledTonalButton({ selectAll() }, Modifier.height(36.dp), enabled = filled,
+                    contentPadding = PaddingValues(horizontal = 14.dp), shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface)) { Text(translate("Select all")) }
+            } else if (searchVisible) {
+                // Searching, the field takes the row; Search, still on, leaves it.
+                OutlinedTextField(search, { search = it }, Modifier.weight(1f), singleLine = true,
+                    placeholder = { Text(translate("Search")) }, shape = RoundedCornerShape(12.dp))
+                ToolButton("rufin-search-symbolic", "Search", selected = true) { searchVisible = false; search = "" }
+            } else {
+                // The count, or the room's name over what you hold of its songs.
+                Column(Modifier.weight(1f)) {
+                    Text(if (room != null) room.name else remember(player.playback?.queue?.total, translation) {
+                        player.playback?.queue?.total?.let(::trackCountText).orEmpty() },
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (room != null) Text(translate("You have {have} of {songs} songs").replace("{have}", room.have.toString())
+                        .replace("{songs}", room.songs.toString()), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // What the listener just played in the room can be taken back while the room still can.
                 if (room?.undo == true) ToolButton("rufin-edit-undo-symbolic", "Undo") { rooms.action(RoomAction.Undo) }
-                ToolButton("rufin-search-symbolic", "Search", selected = searchVisible, action = toggleSearch)
-                ToolButton("rufin-history-symbolic", "Queue history") { history = true }
-                ToolButton("rufin-playlists-symbolic", "Create a playlist from queue", enabled = filled) { create = true }
-                ToolButton("rufin-selection-mode-symbolic", "Select", enabled = filled) { selecting = true }
                 ToolButton("rufin-user-trash-symbolic", "Clear queue", enabled = clearable) { clear = true }
-            } else {
-                val tool = Modifier.size(40.dp)
-                PlayerIconButton("rufin-playlists-symbolic", "Create a playlist from queue", { create = true }, tool, enabled = filled)
-                PlayerIconButton("rufin-user-trash-symbolic", "Clear queue", { clear = true }, tool, enabled = clearable)
-                PlayerIconButton("rufin-history-symbolic", "Queue history", { history = true }, tool)
-                PlayerIconButton("rufin-search-symbolic", "Search", toggleSearch, tool, selected = searchVisible)
-                if (room?.undo == true) PlayerIconButton("rufin-edit-undo-symbolic", "Undo", { rooms.action(RoomAction.Undo) }, tool)
-                Spacer(Modifier.weight(1f))
-                PlayerIconButton("rufin-selection-mode-symbolic", "Select", { selecting = true }, tool, enabled = filled)
-            }
-        }
-        val chatting = chat && room != null && !selecting
-        if (room != null && !selecting) {
-            val unread = rooms.unread
-            val last = room.feed.lastOrNull()?.serial ?: 0UL
-            LaunchedEffect(chatting, last) { if (chatting && last > rooms.chatSeen) rooms.chatSeen = last }
-            PrimaryTabRow(if (chatting) 1 else 0, containerColor = androidx.compose.ui.graphics.Color.Transparent) {
-                Tab(!chatting, { chat = false }, text = { Text(translate("Queue"), maxLines = 1) },
-                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
-                Tab(chatting, { chat = true; onChat() }, text = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(translate("Chat"), maxLines = 1)
-                        if (unread > 0) Badge { Text(unread.toString()) }
+                // More holds Select, Create a playlist from queue and Scroll to current item.
+                Box {
+                    var more by remember { mutableStateOf(false) }
+                    ToolButton("rufin-view-more-symbolic", "More") { more = true }
+                    DropdownMenu(more, { more = false }) {
+                        DropdownMenuItem({ Text(translate("Select")) }, { more = false; panel.selecting = true }, enabled = filled,
+                            leadingIcon = { RufinIcon("rufin-selection-mode-symbolic", null, Modifier.size(20.dp)) })
+                        DropdownMenuItem({ Text(translate("Create a playlist from queue")) }, { more = false; create = true }, enabled = filled,
+                            leadingIcon = { RufinIcon("rufin-playlists-symbolic", null, Modifier.size(20.dp)) })
+                        DropdownMenuItem({ Text(translate("Scroll to current item")) }, { more = false; scrollToCurrent() },
+                            enabled = currentIndex != null,
+                            leadingIcon = { RufinIcon("rufin-find-location-symbolic", null, Modifier.size(20.dp)) })
                     }
-                }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                // Search is last, where it stays, on, while its field takes the row.
+                ToolButton("rufin-search-symbolic", "Search") { searchVisible = true }
             }
         }
-        if (searchVisible && !chatting) OutlinedTextField(search, { search = it }, singleLine = true,
-            label = { Text(translate("Search")) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp))
-        if (chatting) RoomChat(rooms, room, Modifier.fillMaxWidth().weight(1f), bottomSpace, listScroll)
-        else LazyColumn(Modifier.fillMaxWidth().weight(1f).then(listScroll?.let { Modifier.nestedScroll(it) } ?: Modifier), state = list,
-            contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp + bottomSpace),
+        }
+        LazyColumn(Modifier.fillMaxWidth().weight(1f).then(listScroll?.let { Modifier.nestedScroll(it) } ?: Modifier), state = list,
+            contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp + footSpace),
             verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (first == null) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
             else if (count == 0) item { Text(translate("Your queue is empty."), Modifier.padding(24.dp)) }
@@ -392,7 +496,7 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
                                             } else finishDrag()
                                         }, onDragCancel = { cancelDrag() })
                                     }.clickable {
-                                        if (selecting) picked = if (position in picked) picked - position else picked + position
+                                        if (selecting) panel.picked = if (position in picked) picked - position else picked + position
                                         else player.activateQueue(position)
                                     }.padding(start = 8.dp, end = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -432,10 +536,11 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
                 }
             }
         }
+        // Up next's foot belongs to its page, so a tab switch fades it with the rest.
+        if (foot) QueueFoot(player, panel, Modifier.fillMaxWidth(), onAutoDjSettings = onAutoDjSettings)
     }
     }
-        if (modes) QueueModes(player, Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 6.dp, bottom = 10.dp),
-            onAutoDjSettings = onAutoDjSettings)
+    }
     }
     if (clear) {
         var includeCurrent by remember { mutableStateOf(false) }
@@ -470,12 +575,12 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
 /** A room's chat: what its members say and what happens in it, the newest last, over a line to say something. */
 @Composable
 private fun RoomChat(rooms: app.rufin.rufin.room.RoomConnection, room: app.rufin.rufin.shared.rufin_core.RoomView, modifier: Modifier,
-    bottomSpace: Dp, listScroll: NestedScrollConnection?) {
+    listScroll: NestedScrollConnection?) {
     var text by rememberSaveable { mutableStateOf("") }
     val send = { text.trim().takeIf(String::isNotEmpty)?.let { rooms.action(RoomAction.Say(it)); text = "" } }
     val caption = MaterialTheme.colorScheme.onSurfaceVariant
-    // Over what stands at the list's end, or the keyboard.
-    Column(modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets(bottom = bottomSpace)))) {
+    // Its field is the panel's last line, over the keyboard while it is open.
+    Column(modifier.windowInsetsPadding(WindowInsets.ime)) {
         LazyColumn(Modifier.fillMaxWidth().weight(1f).then(listScroll?.let { Modifier.nestedScroll(it) } ?: Modifier),
             reverseLayout = true, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {

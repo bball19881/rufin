@@ -29,7 +29,9 @@
     "minimumReleaseAgeBehaviour": "timestamp-optional"
   },
   "lockFileMaintenance": {
-    "enabled": true
+    "description": "Refresh Cargo.lock and flake.lock weekly. The default 'before 4am on monday' never matches: GitHub starts the scheduled run hours late.",
+    "enabled": true,
+    "schedule": ["* * * * 1"]
   },
   "prHourlyLimit": 0,
   "packageRules": [

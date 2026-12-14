@@ -1,5 +1,7 @@
 package app.rufin.rufin.app
 
+import app.rufin.rufin.browse.LocalMiddleClick
+import app.rufin.rufin.browse.middleClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
@@ -62,13 +64,14 @@ internal class SidebarActions(
     val search: (() -> Unit)? = null,
 )
 
-/** The full sidebar: the picked source as the title, which opens the sources and its server libraries; the
- *  general search where no bottom bar offers it, Home and the routes, and the Saved entries; a docked player
- *  from edge to edge; and at its foot Actions, where no bar has it, the Listening overview and Settings. */
+/** The full sidebar: the picked source as the title, which opens the sources and its server libraries and scrolls
+ *  with the list; the general search where no bottom bar offers it, Home and the routes, and the Saved entries; a
+ *  docked player from edge to edge; and at its foot Actions, where no bar has it, Logs, the Listening overview and
+ *  Settings. */
 @Composable
 internal fun Sidebar(model: RufinConnection, browse: BrowseConnection, player: PlayerConnection,
     saved: BrowsePage, actions: SidebarActions,
-    /** The app's page that is open, which the foot's rows mark. */
+    /** The foot's page that is open, which its row marks. */
     open: MoreDestination?, modifier: Modifier = Modifier,
     /** The player that a short, wide screen docks under the list. */
     dock: (@Composable () -> Unit)? = null,
@@ -90,23 +93,25 @@ internal fun Sidebar(model: RufinConnection, browse: BrowseConnection, player: P
     val choices = folders?.choices.orEmpty().takeIf { list -> list.any { it.id != null } }.orEmpty()
     var switching by remember { mutableStateOf(false) }
     Column(modifier.fillMaxHeight().widthIn(max = 326.dp)) {
-        SourceTitle(sources?.sources?.firstOrNull { it.id == selectedId },
-            choices.firstOrNull { it.id == folders?.selectedId }?.title, switching, { switching = !switching }, collapse)
         val marked = panel?.open != true
         val foot: @Composable () -> Unit = {
             panel?.let { state ->
                 NavigationDrawerItem(label = { Text(translate("Actions")) }, selected = state.open, onClick = { state.open = !state.open },
                     icon = { ActionsIcon(state, Modifier.size(22.dp)) }, modifier = Modifier.height(48.dp).focusRequester(state.button))
             }
-            listOf(MoreDestination.Overview to checkNotNull(MoreDestination.Overview.icon),
+            listOf(MoreDestination.Logs to checkNotNull(MoreDestination.Logs.icon),
+                MoreDestination.Overview to checkNotNull(MoreDestination.Overview.icon),
                 MoreDestination.Root to "rufin-preferences-system-symbolic").forEach { (page, icon) ->
                 NavigationDrawerItem(label = { Text(translate(page.title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    selected = marked && open?.section == page, onClick = { actions.more(page) },
+                    selected = marked && open == page, onClick = { actions.more(page) },
                     icon = { RufinIcon(icon, null, Modifier.size(22.dp)) }, modifier = Modifier.height(48.dp))
             }
         }
         // A short screen's list is all the height its player leaves: the foot's rows end it instead of taking from it.
-        SidebarList(browse, player, saved, actions, marked, Modifier.weight(1f), foot.takeIf { dock != null }) {
+        SidebarList(browse, player, saved, actions, marked, Modifier.weight(1f), foot.takeIf { dock != null }, {
+            SourceTitle(sources?.sources?.firstOrNull { it.id == selectedId },
+                choices.firstOrNull { it.id == folders?.selectedId }?.title, switching, { switching = !switching }, collapse)
+        }) {
             SourceSwitcher(switching, sources?.sources.orEmpty(), selectedId, choices.map { it.title },
                 choices.indexOfFirst { it.id == folders?.selectedId },
                 pickSource = { switching = false; model.selectSource(it) },
@@ -133,9 +138,10 @@ private const val AppIcon = "rufin-cover-fallback-symbolic"
 private fun SourceTitle(source: SourceSummary?, library: String?, open: Boolean, toggle: () -> Unit, collapse: (() -> Unit)?) {
     val scheme = MaterialTheme.colorScheme
     val turn by animateFloatAsState(if (open) 180f else 0f, tween(if (LocalReduceMotion.current) 0 else 180), label = "sourceTitle")
-    Row(Modifier.fillMaxWidth().height(60.dp).padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The list's own edge is its side margin.
+    Row(Modifier.fillMaxWidth().height(64.dp).padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = toggle)
-            .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (source != null) SourceIcon(source.kind, Modifier.size(32.dp))
             else RufinIcon(AppIcon, null, Modifier.size(32.dp), scheme.primary)
             Column(Modifier.weight(1f, fill = false).padding(start = 12.dp)) {
@@ -211,10 +217,13 @@ private fun SidebarList(browse: BrowseConnection, player: PlayerConnection, save
     marked: Boolean, modifier: Modifier,
     /** The sidebar's foot, where it ends the list. */
     foot: (@Composable () -> Unit)?,
+    /** The picked source, which heads the list and scrolls with it. */
+    title: @Composable () -> Unit,
     /** What the title opened, over the list. */
     switcher: @Composable () -> Unit) {
     val rows = saved.pages.collectAsLazyPagingItems()
-    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 16.dp)) {
+    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp)) {
+        item { title() }
         item { switcher() }
         actions.search?.let { search -> item {
             Surface(search, Modifier.fillMaxWidth().padding(bottom = 6.dp).height(44.dp), shape = RoundedCornerShape(22.dp),
@@ -251,7 +260,8 @@ internal fun sidebarRoutes(browse: BrowseConnection) = browse.configuredRoutes.f
 
 @Composable
 private fun SavedRow(item: BrowseItem, player: PlayerConnection, open: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = open).padding(horizontal = 12.dp),
+    Row(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = open)
+        .middleClick(item, LocalMiddleClick.current).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         app.rufin.rufin.browse.PinCover(item, player, 36.dp)
         Column(Modifier.weight(1f)) {
@@ -269,7 +279,7 @@ private fun SavedRow(item: BrowseItem, player: PlayerConnection, open: () -> Uni
 @Composable
 internal fun SidebarRail(browse: BrowseConnection, player: PlayerConnection, saved: BrowsePage, expand: () -> Unit,
     route: (String) -> Unit, search: () -> Unit, onSaved: () -> Unit, openSaved: (BrowseItem) -> Unit,
-    /** The app's page that is open, and how one opens. */
+    /** The foot's page that is open, and how one opens. */
     open: MoreDestination?, more: (MoreDestination) -> Unit,
     /** The Actions panel, which opens beside the rail; while it is open nothing else is marked. */
     panel: ActionsState) {
@@ -296,6 +306,7 @@ internal fun SidebarRail(browse: BrowseConnection, player: PlayerConnection, sav
                 items(rows.itemCount) { index ->
                     rows[index]?.let { item ->
                         Box(Modifier.clip(CoverShape).clickable(onClickLabel = item.row.title) { openSaved(item) }
+                            .middleClick(item, LocalMiddleClick.current)
                             .semantics { contentDescription = item.row.title }) {
                             app.rufin.rufin.browse.PinCover(item, player, 48.dp)
                         }
@@ -308,7 +319,7 @@ internal fun SidebarRail(browse: BrowseConnection, player: PlayerConnection, sav
                 }
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
                     PlayerIconButton("rufin-preferences-system-symbolic", "Settings", { more(MoreDestination.Root) },
-                        selected = marked && open?.section == MoreDestination.Root)
+                        selected = marked && open == MoreDestination.Root)
                 }
             }
         }

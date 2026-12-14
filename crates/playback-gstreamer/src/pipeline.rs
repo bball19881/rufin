@@ -175,11 +175,13 @@ pub(super) struct PlayerPipeline {
     draining: Arc<AtomicBool>,
     /// Where the stream's sound ends before the one that follows, in the stream's own time.
     out_end: Cell<Option<u64>>,
-    // Whether the end of what plays has left the decoder. A stream queued after that would
-    // have uridecodebin3 switch to it while the player is taken down for the end: the two
-    // then wait for each other. Each end passes this lock and each queueing holds it, so an
-    // end comes wholly before or after a queued stream.
-    output_ended: Arc<Mutex<bool>>,
+    // Whether a stream can still be queued behind what plays. uridecodebin3 starts a queued
+    // stream under its state lock, in the thread that queues it, and taking the player down
+    // holds that lock while it waits for that thread: the two then wait for each other
+    // (GStreamer 1.28 and main). Each queueing holds this lock. The end of what plays leaving
+    // the decoder, after which the player is taken down for the end, and taking the player
+    // down close it, so either comes wholly before or after a queued stream.
+    following: Arc<Mutex<Following>>,
     mode: OutputMode,
     bitstream_output: Option<gst::Element>,
     direct_output: Option<DirectOutput>,
@@ -198,6 +200,17 @@ type HeldWatch = Arc<Mutex<Option<(Vec<OutputTuple>, std::sync::Weak<dyn DirectD
 pub(super) enum AboutToFinishAction {
     Preload(Box<PreparedNext>),
     Ignore,
+}
+
+/// Whether a player takes a stream to follow the one it plays.
+#[derive(Clone, Copy, Default, Eq, PartialEq)]
+enum Following {
+    #[default]
+    Open,
+    /// The end of what plays has left the decoder, and goes on to the output.
+    Ended,
+    /// The player is taken down.
+    Closed,
 }
 
 #[derive(Default)]
@@ -263,7 +276,7 @@ impl PlayerPipeline {
             held: Cell::new(false),
             draining: Arc::new(AtomicBool::new(false)),
             out_end: Cell::new(None),
-            output_ended: Arc::new(Mutex::new(false)),
+            following: Arc::default(),
             mode: OutputMode::Graph,
             bitstream_output: None,
             direct_output: None,
@@ -845,7 +858,7 @@ impl PlayerPipeline {
         });
         let certificate_policy = Arc::clone(&self.trust_invalid_certificate);
         configure_sources(&pipeline, move || certificate_policy.load(Ordering::SeqCst));
-        let (draining, output_ended) = (Arc::clone(&self.draining), Arc::clone(&self.output_ended));
+        let (draining, following) = (Arc::clone(&self.draining), Arc::clone(&self.following));
         uri_decoder(&pipeline)?.connect_pad_added(move |_, output| {
             // While draining, pass on the end that uridecodebin3 drops at decodebin3's output.
             let Some(ends) = output
@@ -856,24 +869,26 @@ impl PlayerPipeline {
             else {
                 return;
             };
-            let (output, draining, output_ended) = (
+            let (output, draining, following) = (
                 output.downgrade(),
                 Arc::clone(&draining),
-                Arc::clone(&output_ended),
+                Arc::clone(&following),
             );
             let events = gst::PadProbeType::EVENT_DOWNSTREAM | gst::PadProbeType::EVENT_FLUSH;
             ends.add_probe(events, move |_, info| {
                 let Some(event) = info.event().map(|event| event.type_()) else {
                     return gst::PadProbeReturn::Ok;
                 };
-                match event {
-                    gst::EventType::Eos => *output_ended.lock() = true,
+                let mut following = following.lock();
+                match (event, *following) {
+                    (gst::EventType::Eos, Following::Open) => *following = Following::Ended,
                     // A queued stream that starts, or a seek, plays on past the end.
-                    gst::EventType::StreamStart | gst::EventType::FlushStop => {
-                        *output_ended.lock() = false;
+                    (gst::EventType::StreamStart | gst::EventType::FlushStop, Following::Ended) => {
+                        *following = Following::Open;
                     }
                     _ => {}
                 }
+                drop(following);
                 if event == gst::EventType::Eos
                     && draining.load(Ordering::Acquire)
                     && let Some(peer) = output.upgrade().and_then(|output| output.peer())
@@ -1169,14 +1184,14 @@ impl PlayerPipeline {
         let gapless = Arc::clone(&self.gapless);
         let certificate_policy = Arc::clone(&self.trust_invalid_certificate);
         let played = Arc::clone(&self.played);
-        let output_ended = Arc::clone(&self.output_ended);
+        let following = Arc::clone(&self.following);
         let inputs = self.inputs.clone();
         self.about_to_finish_id = Some(element.connect("about-to-finish", false, move |_| {
             let pipeline = pipeline.upgrade()?;
-            if let Some(next) = handle_about_to_finish(&pipeline, &shared, &gapless, slot, id) {
+            if let Some(next) = handle_about_to_finish(&shared, &gapless, slot, id) {
                 let queued = queue_following_stream(
                     &pipeline,
-                    &output_ended,
+                    &following,
                     &queued_loudness,
                     &certificate_policy,
                     &played,
@@ -1634,14 +1649,15 @@ impl PlayerPipeline {
     }
 
     /// Hands the player the stream that follows the one it plays. False when that one has
-    /// ended at the decoder: nothing is queued, and the end reaches the bus.
+    /// ended at the decoder, or the player is taken down: nothing is queued, and the end
+    /// reaches the bus.
     pub(super) fn queue_following_stream(
         &mut self,
         stream: &PreparedStream,
     ) -> Result<bool, BackendFailure> {
         Ok(queue_following_stream(
             &self.native()?.0,
-            &self.output_ended,
+            &self.following,
             &self.queued_loudness,
             &self.trust_invalid_certificate,
             &self.played,
@@ -2159,6 +2175,7 @@ impl PlayerPipeline {
 
     pub(super) fn stop(&mut self) {
         let retired = self.has_session();
+        *self.following.lock() = Following::Closed;
         if let Some(handler_id) = self.about_to_finish_id.take() {
             self.native
                 .as_ref()
@@ -2203,7 +2220,7 @@ impl PlayerPipeline {
         self.held.set(false);
         self.draining.store(false, Ordering::Release);
         self.out_end.set(None);
-        *self.output_ended.lock() = false;
+        *self.following.lock() = Following::Open;
         *self.bitstream_request.lock() = None;
         self.direct_output = None;
         if let Some(graph) = self.audio_graph.as_mut() {
@@ -2482,18 +2499,19 @@ fn queue_stream(
 }
 
 /// Hands playbin the stream that follows the one it plays, unless that one's end has left
-/// the decoder. The end waits at the decoder's output meanwhile, so uridecodebin3 sees the
-/// queued stream before it decides whether the end goes on to the output.
+/// the decoder or the player is taken down. The end waits at the decoder's output meanwhile,
+/// so uridecodebin3 sees the queued stream before it decides whether the end goes on to the
+/// output.
 fn queue_following_stream(
     pipeline: &gst::Element,
-    output_ended: &Mutex<bool>,
+    following: &Mutex<Following>,
     loudness: &SharedQueuedLoudness,
     trust_invalid_certificate: &AtomicBool,
     played: &Mutex<Played>,
     stream: &PreparedStream,
 ) -> bool {
-    let ended = output_ended.lock();
-    if *ended {
+    let following = following.lock();
+    if *following != Following::Open {
         return false;
     }
     queue_stream(

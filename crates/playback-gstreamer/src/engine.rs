@@ -3494,17 +3494,14 @@ impl GstEngine {
         {
             self.continue_segment();
         }
-        if self.active_pipeline().gapless().is_some_and(|gapless| {
-            let gapless = gapless.lock();
-            gapless.about_to_finish_pending && gapless.pending.is_none()
-        }) && self.desired_playing
-            && self.active_pipeline().is_playing()
-            && !self.active_pipeline().is_buffering()
-            && !self.seek_busy()
-            && self
-                .active_pipeline()
-                .position()
-                .is_some_and(|position| position > gst::ClockTime::ZERO)
+        // The stream that follows goes as soon as it is known, paused or not. Not during a
+        // seek: the end of the stream that plays counts as gone from the decoder until the
+        // seek's flush has passed it, and the join would be given up.
+        if !self.seek_busy()
+            && self.active_pipeline().gapless().is_some_and(|gapless| {
+                let gapless = gapless.lock();
+                gapless.about_to_finish_pending && gapless.pending.is_none()
+            })
         {
             let deferred_preload = {
                 let mut shared = self.shared.lock();
@@ -4329,31 +4326,17 @@ fn run_gstreamer_thread(
     }
     engine.shutdown();
 }
-/// The stream to queue behind the one that ends, when it follows in the same player.
+/// The stream to queue behind the one that ends, when it follows in the same player. It goes
+/// at once, playing or not: playbin takes it only until the stream that ends has left the
+/// decoder, which a short file does while its player still prepares.
 pub(super) fn handle_about_to_finish(
-    pipeline: &gst::Element,
     shared: &Arc<Mutex<SharedBackendState>>,
     gapless: &Arc<Mutex<GaplessPlayback>>,
     slot: Slot,
     id: PipelineId,
 ) -> Option<PreparedStream> {
-    if !about_to_finish_may_query(&shared.lock(), slot, id) {
-        return None;
-    }
-    let has_position = pipeline
-        .query_position::<gst::ClockTime>()
-        .is_some_and(|position| position > gst::ClockTime::ZERO);
-    let can_preload = has_position || {
-        let (_, current, pending) = pipeline.state(gst::ClockTime::ZERO);
-        current == gst::State::Playing || pending == gst::State::Playing
-    };
-    let action = about_to_finish_action_for_pipeline(
-        &mut shared.lock(),
-        &mut gapless.lock(),
-        slot,
-        id,
-        can_preload,
-    );
+    let action =
+        about_to_finish_action_for_pipeline(&mut shared.lock(), &mut gapless.lock(), slot, id);
 
     match action {
         AboutToFinishAction::Preload(next) => {
@@ -4368,22 +4351,13 @@ pub(super) fn handle_about_to_finish(
     }
 }
 
-fn about_to_finish_may_query(shared: &SharedBackendState, slot: Slot, id: PipelineId) -> bool {
-    shared.pipeline_is_current(slot, id) && shared.current.is_some()
-}
-
 fn about_to_finish_action_for_pipeline(
     shared: &mut SharedBackendState,
     gapless: &mut GaplessPlayback,
     slot: Slot,
     id: PipelineId,
-    can_preload: bool,
 ) -> AboutToFinishAction {
-    if !shared.pipeline_is_current(slot, id) {
-        return AboutToFinishAction::Ignore;
-    }
-    if !can_preload {
-        gapless.about_to_finish_pending = true;
+    if !shared.pipeline_is_current(slot, id) || shared.current.is_none() {
         return AboutToFinishAction::Ignore;
     }
     about_to_finish_action(shared, gapless)
@@ -4710,13 +4684,7 @@ mod tests {
             false,
         ));
         assert_eq!(
-            about_to_finish_action_for_pipeline(
-                &mut shared,
-                &mut gapless,
-                Slot::Primary,
-                pipeline,
-                true
-            ),
+            about_to_finish_action_for_pipeline(&mut shared, &mut gapless, Slot::Primary, pipeline),
             AboutToFinishAction::Preload(Box::new(next.clone()))
         );
         assert_eq!(shared.next, Some(next.clone()));
@@ -7398,7 +7366,6 @@ mod tests {
                 &mut GaplessPlayback::default(),
                 Slot::Primary,
                 old,
-                true
             ),
             AboutToFinishAction::Ignore
         );
@@ -7416,45 +7383,6 @@ mod tests {
             Slot::Primary,
             current,
             current_run,
-        ));
-    }
-
-    #[test]
-    fn about_to_finish_before_playback_does_not_consume_the_next_track() {
-        let mut gapless = GaplessPlayback::default();
-        let pipeline = PipelineId(5);
-        let current_run = RunId::new(10);
-        let next = PreparedNext::new(
-            RunId::new(11),
-            ResolvedStream::new("file:///music/next.flac"),
-            NextTransition::GAPLESS,
-        );
-        let mut shared = SharedBackendState::new();
-        shared.active = Slot::Primary;
-        shared.current = Some(PreparedRun {
-            run: current_run,
-            stream: ResolvedStream::new("file:///music/current.mod").into(),
-        });
-        shared.next = Some(next.clone());
-        shared.set_pipeline_id(Slot::Primary, Some(pipeline));
-
-        assert!(about_to_finish_may_query(&shared, Slot::Primary, pipeline));
-        assert_eq!(
-            about_to_finish_action_for_pipeline(
-                &mut shared,
-                &mut gapless,
-                Slot::Primary,
-                pipeline,
-                false
-            ),
-            AboutToFinishAction::Ignore
-        );
-        assert_eq!(shared.next, Some(next.clone()));
-        assert!(gapless.pending.is_none());
-
-        assert!(matches!(
-            about_to_finish_action_for_pipeline(&mut shared, &mut gapless, Slot::Primary, pipeline, true),
-            AboutToFinishAction::Preload(preloaded) if *preloaded == next
         ));
     }
 
@@ -8802,6 +8730,68 @@ mod tests {
             .zip(level(&expected))
             .position(|(actual, expected)| (actual - expected).abs() > 0.00001);
         assert_eq!(wrong, None, "the join changed or moved a sample");
+    }
+
+    /// A track added while the one that plays is paused near its end, once its file was read
+    /// to the end, follows it without a gap once it plays on: every frame of both, in order.
+    #[test]
+    fn a_track_added_while_paused_near_the_end_joins_without_a_gap() {
+        let directory = tempfile::tempdir().unwrap();
+        // Another value at each frame, so a frame lost, doubled or moved shows.
+        let ramp = |from: i32, frames: i32| {
+            (from..from + frames)
+                .map(|frame| (frame * 7) as i16)
+                .collect::<Vec<_>>()
+        };
+        let (first, second) = (ramp(0, 40_000), ramp(40_000, 8_000));
+        let mut rendering = Rendering::new();
+        rendering.start(1, wave_of(directory.path(), "first.wav", &first), None);
+        // The file was read to its end and nothing follows yet. Its end is still before the
+        // decoder's output, which takes the stream that follows until it has passed.
+        rendering.run("the first track", |rendering| {
+            (rendering.seen.iter())
+                .any(|event| matches!(event, BackendEvent::NextNeeded { run } if run.get() == 1))
+        });
+        let heard = rendering.samples.len();
+        rendering
+            .engine
+            .handle_command(BackendCommand::Pause { run: RunId::new(1) });
+        rendering.run("the pause", |rendering| {
+            !rendering.engine.primary.is_playing()
+        });
+        rendering
+            .engine
+            .handle_command(BackendCommand::PrepareNext {
+                current_run: RunId::new(1),
+                next: Some(PreparedNext::new(
+                    RunId::new(2),
+                    wave_of(directory.path(), "second.wav", &second),
+                    NextTransition::GAPLESS,
+                )),
+            });
+        let paused = Instant::now();
+        rendering.run("the paused track", |_| {
+            paused.elapsed() >= Duration::from_millis(300)
+        });
+        rendering
+            .engine
+            .handle_command(BackendCommand::Play { run: RunId::new(1) });
+        rendering.run("the join", |rendering| {
+            rendering.ended(2) || rendering.ended(1)
+        });
+        assert!(
+            rendering.transitioned(2) && !rendering.ended(1),
+            "the first track ended by itself, paused {heard} frames in: {:?}",
+            rendering.seen
+        );
+        let played = (rendering.samples.iter())
+            .map(|sample| (sample * 32_768.0).round() as i16)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            difference(&played, &[first, second].concat()),
+            None,
+            "the join lost, doubled or moved a frame"
+        );
     }
 
     /// A join that overlaps, as a plan for two tracks with silence around their sound says:

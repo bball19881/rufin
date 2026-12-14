@@ -1032,8 +1032,9 @@ pub(super) fn library(
             let set = token.options.filters.offered(&token.route, category);
             json!({
                 "support": rufin_core::filters::filter_support(&token.route, category),
-                "savable": rufin_core::saved::SavedList::of(&token.route, &token.options).is_some(),
+                "savable": rufin_core::saved::SavedList::of(token.source.as_ref(), &token.route, &token.options).is_some(),
                 "chips": set.chips(),
+                "name": set.name(),
                 "comparisons": rufin_core::filters::rating_operator_titles(),
                 "set": set,
             })

@@ -916,7 +916,7 @@ function init() {
       opened.options = { ...opened.options, filters };
       order();
     },
-    (info) => openSaved({ page: opened, title: $("title").textContent, chips: info.chips }),
+    (info) => openSaved({ page: opened, name: info.name, title: $("title").textContent, chips: info.chips }),
   );
   initSaved();
   // A column header sorts the list by its column, or the other way round when it already does.

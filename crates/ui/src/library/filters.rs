@@ -129,7 +129,11 @@ impl ToolbarFilters {
     /// The list the page is saved as, where it is one a pin can keep.
     fn saved(&self) -> Option<rufin_core::saved::SavedList> {
         let view = self.page()?.rows().view()?;
-        rufin_core::saved::SavedList::of(view.route(), view.options())
+        rufin_core::saved::SavedList::of(
+            view.selected().map(|selected| &selected.source_id),
+            view.route(),
+            view.options(),
+        )
     }
 
     fn apply(&self, filters: ListFilters) {
@@ -553,7 +557,8 @@ impl ToolbarFilters {
                 return;
             };
             if let (Some(shell), Some(list)) = (filters.shell.upgrade(), filters.saved()) {
-                Rc::clone(&**shell).present_saved_filter(None, "", list);
+                let name = list.filters.name();
+                Rc::clone(&**shell).present_saved_filter(None, &name, list);
             }
         });
         popover.popup();

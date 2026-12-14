@@ -1022,6 +1022,9 @@ msgstr "{count} uppspelning"
 msgid "Ascending"
 msgstr "Stigande"
 
+msgid "Ask"
+msgstr ""
+
 msgid "Asked in this order."
 msgstr "Frågades i den här ordningen."
 
@@ -1098,6 +1101,11 @@ msgstr "Automatisk"
 #| msgid "Write ratings to files"
 msgid "Automatically write tags to files"
 msgstr "Skriv betyg till filer"
+
+#, fuzzy
+#| msgid "Automatic"
+msgid "Automatically"
+msgstr "Automatisk"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1717,6 +1725,11 @@ msgstr "Innehåll"
 msgid "Continue from {device}"
 msgstr "Fortsätt från {device}"
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "Fortsätt"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr "Fortsätt där en annan enhet slutade eller styr vad den spelar upp"
 
@@ -2067,6 +2080,11 @@ msgid "Device name"
 msgstr "Enhetsnamn"
 
 msgid "Device"
+msgstr "Enhet"
+
+#, fuzzy
+#| msgid "Device"
+msgid "Devices"
 msgstr "Enhet"
 
 msgid "Diagnostic log saved"
@@ -3880,6 +3898,11 @@ msgstr "Ny inbjudningslänk"
 msgid "New playlist"
 msgstr "Ny spellista"
 
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Newest from any device"
+msgstr "Nästa ljudenhet"
+
 msgid "Newly added"
 msgstr "Nyligen tillagda"
 
@@ -4122,6 +4145,9 @@ msgstr "Av: de kan lägga till upp till 50 låtar och rösta om att hoppa över"
 
 msgid "Offline"
 msgstr "Offline"
+
+msgid "On each track change and on quit, for other players to resume"
+msgstr ""
 
 msgid "On other devices"
 msgstr "På andra enheter"
@@ -4654,6 +4680,11 @@ msgstr "Kvalitet"
 msgid "Queue and selection"
 msgstr "Rensa markeringen"
 
+#, fuzzy
+#| msgid "Queue history"
+msgid "Queue source"
+msgstr "Köhistorik"
+
 msgid "Queue tracks to show"
 msgstr "Antal köspår som visas"
 
@@ -5048,11 +5079,19 @@ msgstr "Återställ standardvärden utan att ta bort sparade förinställningar"
 msgid "Restore queue from server"
 msgstr "Återställ kön från servern"
 
+#, fuzzy
+#| msgid "Restore"
+msgid "Restore queue"
+msgstr "Återställ"
+
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr "Återställ uttal, karaoke, teckensnitt och layout; lagringen behålls"
 
 msgid "Restore"
 msgstr "Återställ"
+
+msgid "Restoring by itself always loads it paused"
+msgstr ""
 
 msgid "Results from radio-browser.info."
 msgstr "Resultat från radio-browser.info."
@@ -5196,6 +5235,11 @@ msgid "Save preset"
 msgstr "Spara förinställning"
 
 msgid "Save queue to server"
+msgstr "Spara kön på servern"
+
+#, fuzzy
+#| msgid "Save queue to server"
+msgid "Save the queue to {server}"
 msgstr "Spara kön på servern"
 
 msgid "Save"
@@ -5475,6 +5519,11 @@ msgid "Server recommendations"
 msgstr "Åsidosätt serverns rekommendationer"
 
 msgid "Server"
+msgstr "Server"
+
+#, fuzzy
+#| msgid "Server"
+msgid "Servers"
 msgstr "Server"
 
 msgid "Service icons on album and artist pages"
@@ -6170,6 +6219,11 @@ msgstr "Den här enheten togs bort från profilen"
 msgid "This device"
 msgstr "Den här enheten"
 
+#, fuzzy
+#| msgid "This device"
+msgid "This device's queue"
+msgstr "Den här enheten"
+
 msgid "This invite is no longer valid"
 msgstr "Den här inbjudan är inte längre giltig"
 
@@ -6653,6 +6707,11 @@ msgstr "Vad Automatisk DJ och radio väljer"
 msgid "What plays and what comes next"
 msgstr "Vad som spelas och vad som kommer härnäst"
 
+#, fuzzy
+#| msgid "Open room when Rufin starts"
+msgid "When Rufin starts"
+msgstr "Öppna rummet när Rufin startar"
+
 msgid "Where are your devices?"
 msgstr "Var finns dina enheter?"
 
@@ -6945,6 +7004,14 @@ msgid_plural "{count} days ago"
 msgstr[0] "för {count} dag sedan"
 msgstr[1] "för {count} dagar sedan"
 
+#, fuzzy
+#| msgid "{count} video"
+#| msgid_plural "{count} videos"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "{count} video"
+msgstr[1] "{count} videor"
+
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
 msgstr[0] "{count} post matchar inget spår i biblioteket."
@@ -7043,6 +7110,9 @@ msgid_plural "{count} years ago"
 msgstr[0] "för {count} år sedan"
 msgstr[1] "för {count} år sedan"
 
+msgid "{device} · {state}"
+msgstr ""
+
 msgid "{dsd} as DoP"
 msgstr ""
 
@@ -7112,6 +7182,11 @@ msgstr "{position} av {total}"
 msgid "{room} can't be reached right now"
 msgstr "Det går inte att nå {room} just nu"
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "{song} · at {time}"
+msgstr "Slutar ungefär {time}"
+
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({completed} av {total}, {cached} cachade)"
 
@@ -7123,6 +7198,11 @@ msgstr "{stage}: {completed} / {total}"
 
 msgid "{stage}: {completed}"
 msgstr "{stage}: {completed}"
+
+#, fuzzy
+#| msgid "Go to {artist}"
+msgid "{title} · {artist}"
+msgstr "Gå till {artist}"
 
 msgid "{title} and {count} more song"
 msgid_plural "{title} and {count} more songs"
@@ -7236,9 +7316,6 @@ msgstr "Välkommen till Rufin-installationen"
 #~ msgid "No related tracks found"
 #~ msgstr "Inga relaterade spår hittades"
 
-#~ msgid "Queue history"
-#~ msgstr "Köhistorik"
-
 #~ msgid "Related"
 #~ msgstr "Relaterade"
 
@@ -7262,9 +7339,6 @@ msgstr "Välkommen till Rufin-installationen"
 
 #~ msgid "Mix (play next)"
 #~ msgstr "Blanda (spela upp härnäst)"
-
-#~ msgid "Next audio device"
-#~ msgstr "Nästa ljudenhet"
 
 #~ msgid "Next source"
 #~ msgstr "Nästa källa"

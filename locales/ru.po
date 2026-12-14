@@ -1032,6 +1032,9 @@ msgstr "{count} воспроизведение"
 msgid "Ascending"
 msgstr "По возрастанию"
 
+msgid "Ask"
+msgstr ""
+
 msgid "Asked in this order."
 msgstr "Заданы в таком порядке."
 
@@ -1108,6 +1111,11 @@ msgstr "Автоматически"
 #| msgid "Write ratings to files"
 msgid "Automatically write tags to files"
 msgstr "Записывать оценки в файлы"
+
+#, fuzzy
+#| msgid "Automatic"
+msgid "Automatically"
+msgstr "Автоматически"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1758,6 +1766,11 @@ msgstr "Содержание"
 msgid "Continue from {device}"
 msgstr "Продолжить с {device}"
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "Продолжить"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr ""
 "Продолжить воспроизведение с того места, где остановилось другое устройство, "
@@ -2138,6 +2151,11 @@ msgid "Device name"
 msgstr "Имя устройства"
 
 msgid "Device"
+msgstr "Устройство"
+
+#, fuzzy
+#| msgid "Device"
+msgid "Devices"
 msgstr "Устройство"
 
 msgid "Diagnostic log saved"
@@ -4015,6 +4033,11 @@ msgstr "Ссылка для приглашения"
 msgid "New playlist"
 msgstr "Новый плейлист"
 
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Newest from any device"
+msgstr "Следующее аудиоустройство"
+
 msgid "Newly added"
 msgstr "Недавно добавленные"
 
@@ -4270,6 +4293,9 @@ msgstr ""
 
 msgid "Offline"
 msgstr "Оффлайн"
+
+msgid "On each track change and on quit, for other players to resume"
+msgstr ""
 
 #, fuzzy
 #| msgid "Connected devices"
@@ -4829,6 +4855,11 @@ msgstr ""
 msgid "Queue and selection"
 msgstr "Очередь и переходы"
 
+#, fuzzy
+#| msgid "History"
+msgid "Queue source"
+msgstr "История"
+
 msgid "Queue tracks to show"
 msgstr "Отобразить треки в очереди"
 
@@ -5239,11 +5270,19 @@ msgstr "Восстановить настройки по умолчанию, н�
 msgid "Restore queue from server"
 msgstr ""
 
+#, fuzzy
+#| msgid "Restore"
+msgid "Restore queue"
+msgstr "Восстановить"
+
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
 msgstr "Восстановить"
+
+msgid "Restoring by itself always loads it paused"
+msgstr ""
 
 msgid "Results from radio-browser.info."
 msgstr "Результаты с radio-browser.info."
@@ -5394,6 +5433,9 @@ msgid "Save preset"
 msgstr "Сохранить пресет"
 
 msgid "Save queue to server"
+msgstr ""
+
+msgid "Save the queue to {server}"
 msgstr ""
 
 msgid "Save"
@@ -5681,6 +5723,11 @@ msgid "Server recommendations"
 msgstr "Отменить рекомендации сервера"
 
 msgid "Server"
+msgstr "Сервер"
+
+#, fuzzy
+#| msgid "Server"
+msgid "Servers"
 msgstr "Сервер"
 
 msgid "Service icons on album and artist pages"
@@ -6404,6 +6451,11 @@ msgstr "Это устройство было удалено из профиля"
 msgid "This device"
 msgstr "Это устройство"
 
+#, fuzzy
+#| msgid "This device"
+msgid "This device's queue"
+msgstr "Это устройство"
+
 msgid "This invite is no longer valid"
 msgstr "Это приглашение больше недействительно"
 
@@ -6928,6 +6980,9 @@ msgstr "Что выбирают Авто-DJ и радио"
 msgid "What plays and what comes next"
 msgstr ""
 
+msgid "When Rufin starts"
+msgstr ""
+
 msgid "Where are your devices?"
 msgstr "Где ваши устройства?"
 
@@ -7231,6 +7286,15 @@ msgstr[0] "{count} день назад"
 msgstr[1] "{count} дня назад"
 msgstr[2] "{count} дней назад"
 
+#, fuzzy
+#| msgid "{count} folder"
+#| msgid_plural "{count} folders"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "{count} папка"
+msgstr[1] "{count} папки"
+msgstr[2] "{count} папок"
+
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
 msgstr[0] "{count} запись не соответствует ни одной дорожке в библиотеке."
@@ -7365,6 +7429,9 @@ msgstr[0] "{count} год назад"
 msgstr[1] "{count} года назад"
 msgstr[2] "{count} лет назад"
 
+msgid "{device} · {state}"
+msgstr ""
+
 msgid "{dsd} as DoP"
 msgstr ""
 
@@ -7450,6 +7517,11 @@ msgstr "{stage} ({count} из {total} треков)"
 msgid "{room} can't be reached right now"
 msgstr ""
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "{song} · at {time}"
+msgstr "Заканчивается около {time}"
+
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({completed} из {total}, {cached} кэшировано)"
 
@@ -7461,6 +7533,11 @@ msgstr "{stage}: {completed} / {total}"
 
 msgid "{stage}: {completed}"
 msgstr "{stage}: {completed}"
+
+#, fuzzy
+#| msgid "Go to {artist}"
+msgid "{title} · {artist}"
+msgstr "Перейти к {artist}"
 
 #, fuzzy
 #| msgid "{name} added {count} songs"
@@ -7582,11 +7659,6 @@ msgstr "Добро пожаловать в программу установки
 #~ msgid "No related tracks found"
 #~ msgstr "Не найдено похожих треков"
 
-#, fuzzy
-#~| msgid "History"
-#~ msgid "Queue history"
-#~ msgstr "История"
-
 #~ msgid "Related"
 #~ msgstr "Похожие"
 
@@ -7610,9 +7682,6 @@ msgstr "Добро пожаловать в программу установки
 
 #~ msgid "Mix (play next)"
 #~ msgstr "Перемешать (воспроизвести следующим)"
-
-#~ msgid "Next audio device"
-#~ msgstr "Следующее аудиоустройство"
 
 #~ msgid "Next source"
 #~ msgstr "Следующий источник"

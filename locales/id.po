@@ -1044,6 +1044,9 @@ msgstr ""
 msgid "Ascending"
 msgstr "Menurun"
 
+msgid "Ask"
+msgstr ""
+
 msgid "Asked in this order."
 msgstr "Ditanyakan sesuai urutan ini."
 
@@ -1121,6 +1124,11 @@ msgstr "Otomatis"
 
 msgid "Automatically write tags to files"
 msgstr ""
+
+#, fuzzy
+#| msgid "Automatic"
+msgid "Automatically"
+msgstr "Otomatis"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1780,6 +1788,11 @@ msgstr "Isi"
 msgid "Continue from {device}"
 msgstr "Lanjutkan dari {device}"
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "Lanjutkan"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr ""
 
@@ -2176,6 +2189,11 @@ msgid "Device name"
 msgstr "Nama perangkat"
 
 msgid "Device"
+msgstr "Perangkat"
+
+#, fuzzy
+#| msgid "Device"
+msgid "Devices"
 msgstr "Perangkat"
 
 msgid "Diagnostic log saved"
@@ -4150,6 +4168,11 @@ msgstr "Undang"
 msgid "New playlist"
 msgstr "Playlist baru"
 
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Newest from any device"
+msgstr "Perangkat audio berikutnya"
+
 msgid "Newly added"
 msgstr "Baru ditambahkan"
 
@@ -4409,6 +4432,9 @@ msgstr ""
 #, fuzzy
 msgid "Offline"
 msgstr "Offline"
+
+msgid "On each track change and on quit, for other players to resume"
+msgstr ""
 
 #, fuzzy
 #| msgid "Connected devices"
@@ -4983,6 +5009,11 @@ msgstr ""
 msgid "Queue and selection"
 msgstr "Pilihan rentang"
 
+#, fuzzy
+#| msgid "History"
+msgid "Queue source"
+msgstr "Riwayat"
+
 msgid "Queue tracks to show"
 msgstr "Antrean lagu yang ditampilkan"
 
@@ -5415,11 +5446,19 @@ msgstr "Pulihkan default tanpa menghapus preset tersimpan"
 msgid "Restore queue from server"
 msgstr ""
 
+#, fuzzy
+#| msgid "Restore"
+msgid "Restore queue"
+msgstr "Pulihkan"
+
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
 msgstr "Pulihkan"
+
+msgid "Restoring by itself always loads it paused"
+msgstr ""
 
 msgid "Results from radio-browser.info."
 msgstr "Hasil dari radio-browser.info."
@@ -5581,6 +5620,9 @@ msgid "Save preset"
 msgstr "Simpan preset"
 
 msgid "Save queue to server"
+msgstr ""
+
+msgid "Save the queue to {server}"
 msgstr ""
 
 msgid "Save"
@@ -5877,6 +5919,10 @@ msgstr "Timpa rekomendasi server"
 
 #, fuzzy
 msgid "Server"
+msgstr "Server"
+
+#, fuzzy
+msgid "Servers"
 msgstr "Server"
 
 msgid "Service icons on album and artist pages"
@@ -6623,6 +6669,9 @@ msgstr ""
 msgid "This device"
 msgstr ""
 
+msgid "This device's queue"
+msgstr ""
+
 #, fuzzy
 #| msgid "Item is no longer available"
 msgid "This invite is no longer valid"
@@ -7129,6 +7178,9 @@ msgstr ""
 msgid "What plays and what comes next"
 msgstr ""
 
+msgid "When Rufin starts"
+msgstr ""
+
 #, fuzzy
 #| msgid "Nearby devices"
 msgid "Where are your devices?"
@@ -7441,6 +7493,12 @@ msgid_plural "{count} days ago"
 msgstr[0] ""
 msgstr[1] ""
 
+#, fuzzy
+#| msgid "Excluded folders"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "Folder yang dikecualikan"
+
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
 msgstr[0] ""
@@ -7549,6 +7607,9 @@ msgid_plural "{count} years ago"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{device} · {state}"
+msgstr ""
+
 msgid "{dsd} as DoP"
 msgstr ""
 
@@ -7625,6 +7686,11 @@ msgstr "Tidak ada folder dipilih"
 msgid "{room} can't be reached right now"
 msgstr ""
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "{song} · at {time}"
+msgstr "Selesai sekitar {time}"
+
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr ""
 
@@ -7636,6 +7702,11 @@ msgstr ""
 
 msgid "{stage}: {completed}"
 msgstr ""
+
+#, fuzzy
+#| msgid "Go to {artist}"
+msgid "{title} · {artist}"
+msgstr "Buka {artis}"
 
 #, fuzzy
 #| msgid "Excluded folders"
@@ -7749,11 +7820,6 @@ msgstr ""
 #~ msgid "No related tracks found"
 #~ msgstr "Tidak ada lagu terkait"
 
-#, fuzzy
-#~| msgid "History"
-#~ msgid "Queue history"
-#~ msgstr "Riwayat"
-
 #~ msgid "Related"
 #~ msgstr "Terkait"
 
@@ -7768,9 +7834,6 @@ msgstr ""
 
 #~ msgid "Mix (play next)"
 #~ msgstr "Campurkan (putar selanjutnya)"
-
-#~ msgid "Next audio device"
-#~ msgstr "Perangkat audio berikutnya"
 
 #~ msgid "Next source"
 #~ msgstr "Sumber berikutnya"

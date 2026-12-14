@@ -974,6 +974,9 @@ msgstr "{count} päivä sitten"
 msgid "Ascending"
 msgstr "Nousevasti"
 
+msgid "Ask"
+msgstr ""
+
 #, fuzzy
 #| msgid "Nothing in this folder"
 msgid "Asked in this order."
@@ -1058,6 +1061,11 @@ msgstr "Automaattinen"
 #| msgid "Write ratings to files"
 msgid "Automatically write tags to files"
 msgstr "Kirjoita arviot tiedostoihin"
+
+#, fuzzy
+#| msgid "Automatic"
+msgid "Automatically"
+msgstr "Automaattinen"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1734,6 +1742,11 @@ msgstr ""
 msgid "Continue from {device}"
 msgstr "Jatka laitteelta {device}"
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "Jatka"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr ""
 
@@ -2109,6 +2122,11 @@ msgid "Device name"
 msgstr "Laitteen nimi"
 
 msgid "Device"
+msgstr "Laite"
+
+#, fuzzy
+#| msgid "Device"
+msgid "Devices"
 msgstr "Laite"
 
 msgid "Diagnostic log saved"
@@ -4056,6 +4074,11 @@ msgstr "Uusi kutsulinkki"
 msgid "New playlist"
 msgstr "Uusi soittolista"
 
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Newest from any device"
+msgstr "Seuraava äänilaite"
+
 msgid "Newly added"
 msgstr "Äskettäin lisätty"
 
@@ -4330,6 +4353,9 @@ msgid "Off: they add up to 50 songs and vote to skip"
 msgstr ""
 
 msgid "Offline"
+msgstr ""
+
+msgid "On each track change and on quit, for other players to resume"
 msgstr ""
 
 #, fuzzy
@@ -4920,6 +4946,11 @@ msgid "Queue and selection"
 msgstr "Jono ja siirtymät"
 
 #, fuzzy
+#| msgid "History"
+msgid "Queue source"
+msgstr "Historia"
+
+#, fuzzy
 #| msgid "Queue a track to begin"
 msgid "Queue tracks to show"
 msgstr "Aseta kappale jonoon aloittaaksesi"
@@ -5381,10 +5412,18 @@ msgstr ""
 msgid "Restore queue from server"
 msgstr "Palauta jono palvelimelta"
 
+#, fuzzy
+#| msgid "Restore queue from server"
+msgid "Restore queue"
+msgstr "Palauta jono palvelimelta"
+
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
+msgstr ""
+
+msgid "Restoring by itself always loads it paused"
 msgstr ""
 
 msgid "Results from radio-browser.info."
@@ -5549,6 +5588,11 @@ msgid "Save preset"
 msgstr "Tallennettu esiasetus"
 
 msgid "Save queue to server"
+msgstr "Tallenna jono palvelimelle"
+
+#, fuzzy
+#| msgid "Save queue to server"
+msgid "Save the queue to {server}"
 msgstr "Tallenna jono palvelimelle"
 
 msgid "Save"
@@ -5878,6 +5922,11 @@ msgid "Server recommendations"
 msgstr "Palvelimen toiminnot"
 
 msgid "Server"
+msgstr "Palvelin"
+
+#, fuzzy
+#| msgid "Server"
+msgid "Servers"
 msgstr "Palvelin"
 
 #, fuzzy
@@ -6679,6 +6728,11 @@ msgid "This device"
 msgstr "Tämä laite"
 
 #, fuzzy
+#| msgid "This device"
+msgid "This device's queue"
+msgstr "Tämä laite"
+
+#, fuzzy
 #| msgid "Metadata editing is no longer available"
 msgid "This invite is no longer valid"
 msgstr "Metatietojen muokkaaminen ei ole enää saatavilla"
@@ -7251,6 +7305,11 @@ msgid "What plays and what comes next"
 msgstr ""
 
 #, fuzzy
+#| msgid "Open room when Rufin starts"
+msgid "When Rufin starts"
+msgstr "Avaa huone kun Rufin käynnistyy"
+
+#, fuzzy
 #| msgid "Nearby devices"
 msgid "Where are your devices?"
 msgstr "Lähellä olevat laitteet"
@@ -7563,6 +7622,14 @@ msgid_plural "{count} days ago"
 msgstr[0] "{count} päivä sitten"
 msgstr[1] "{count} päivää sitten"
 
+#, fuzzy
+#| msgid "{count} folder selected"
+#| msgid_plural "{count} folders selected"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "{count} kansio valittu"
+msgstr[1] "{count} kansiota valittu"
+
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
 msgstr[0] ""
@@ -7693,6 +7760,9 @@ msgid_plural "{count} years ago"
 msgstr[0] "{count} vuosi sitten"
 msgstr[1] "{count} vuotta sitten"
 
+msgid "{device} · {state}"
+msgstr ""
+
 msgid "{dsd} as DoP"
 msgstr ""
 
@@ -7773,6 +7843,11 @@ msgstr "{count} kansio valittu"
 msgid "{room} can't be reached right now"
 msgstr ""
 
+#, fuzzy
+#| msgid "Enable background image"
+msgid "{song} · at {time}"
+msgstr "Käytä taustakuvaa"
+
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({completed}/{total}, {cached} välimuistissa)"
 
@@ -7784,6 +7859,11 @@ msgstr "{stage}: {completed} / {total}"
 
 msgid "{stage}: {completed}"
 msgstr "{stage}: {completed}"
+
+#, fuzzy
+#| msgid "Go to {artist}"
+msgid "{title} · {artist}"
+msgstr "Siirry esittäjään {artist}"
 
 #, fuzzy
 #| msgid "{name} added {count} songs"
@@ -7909,11 +7989,6 @@ msgstr "Tervetuloa Rufinin asennukseen"
 #~ msgstr "Tässä kansiossa ei ole mitään"
 
 #, fuzzy
-#~| msgid "History"
-#~ msgid "Queue history"
-#~ msgstr "Historia"
-
-#, fuzzy
 #~| msgid "Template"
 #~ msgid "Related"
 #~ msgstr "Mallipohja"
@@ -7939,9 +8014,6 @@ msgstr "Tervetuloa Rufinin asennukseen"
 #~| msgid "Play random (play next)"
 #~ msgid "Mix (play next)"
 #~ msgstr "Toista satunnainen (toista seuraavaksi)"
-
-#~ msgid "Next audio device"
-#~ msgstr "Seuraava äänilaite"
 
 #~ msgid "Next source"
 #~ msgstr "Seuraava lähde"

@@ -916,6 +916,9 @@ msgstr "播放時"
 msgid "Ascending"
 msgstr "生序"
 
+msgid "Ask"
+msgstr ""
+
 msgid "Asked in this order."
 msgstr "按此順序查詢。"
 
@@ -990,6 +993,11 @@ msgstr "自動"
 
 msgid "Automatically write tags to files"
 msgstr "自動將評分寫入檔案"
+
+#, fuzzy
+#| msgid "Automatic"
+msgid "Automatically"
+msgstr "自動"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr "自動化應用程式能夠播放、暫停和啟動您為它們選定的內容"
@@ -1587,6 +1595,11 @@ msgstr "內容"
 msgid "Continue from {device}"
 msgstr "從 {device} 繼續"
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "繼續"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr "從另一台裝置繼續播放，或遠程控制其播放"
 
@@ -1927,6 +1940,11 @@ msgid "Device name"
 msgstr "裝置名稱"
 
 msgid "Device"
+msgstr "裝置"
+
+#, fuzzy
+#| msgid "Device"
+msgid "Devices"
 msgstr "裝置"
 
 msgid "Diagnostic log saved"
@@ -3693,6 +3711,11 @@ msgstr "新邀請連結"
 msgid "New playlist"
 msgstr "新增播放清單"
 
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Newest from any device"
+msgstr "下一個音訊裝置"
+
 msgid "Newly added"
 msgstr "最新加入"
 
@@ -3932,6 +3955,9 @@ msgstr ""
 
 msgid "Offline"
 msgstr "離線"
+
+msgid "On each track change and on quit, for other players to resume"
+msgstr ""
 
 msgid "On other devices"
 msgstr "在其他裝置上"
@@ -4454,6 +4480,11 @@ msgstr "品質"
 msgid "Queue and selection"
 msgstr "佇列和選擇"
 
+#, fuzzy
+#| msgid "Queue history"
+msgid "Queue source"
+msgstr "佇列歷史紀錄"
+
 msgid "Queue tracks to show"
 msgstr "顯示的佇列曲數"
 
@@ -4846,11 +4877,19 @@ msgstr "恢復預設，並保留已儲存的預設集"
 msgid "Restore queue from server"
 msgstr "從伺服器恢復佇列"
 
+#, fuzzy
+#| msgid "Restore"
+msgid "Restore queue"
+msgstr "復原"
+
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr "恢復讀音、卡拉 OK、字體和佈局；儲存保持不變"
 
 msgid "Restore"
 msgstr "復原"
+
+msgid "Restoring by itself always loads it paused"
+msgstr ""
 
 msgid "Results from radio-browser.info."
 msgstr "搜尋結果來自 radio-browser.info。"
@@ -4992,6 +5031,11 @@ msgid "Save preset"
 msgstr "儲存預設集"
 
 msgid "Save queue to server"
+msgstr "將佇列存到伺服器"
+
+#, fuzzy
+#| msgid "Save queue to server"
+msgid "Save the queue to {server}"
 msgstr "將佇列存到伺服器"
 
 msgid "Save"
@@ -5268,6 +5312,11 @@ msgid "Server recommendations"
 msgstr "伺服器推薦"
 
 msgid "Server"
+msgstr "伺服器"
+
+#, fuzzy
+#| msgid "Server"
+msgid "Servers"
 msgstr "伺服器"
 
 msgid "Service icons on album and artist pages"
@@ -5949,6 +5998,11 @@ msgstr ""
 msgid "This device"
 msgstr "此裝置"
 
+#, fuzzy
+#| msgid "This device"
+msgid "This device's queue"
+msgstr "此裝置"
+
 msgid "This invite is no longer valid"
 msgstr "邀請已失效"
 
@@ -6424,6 +6478,9 @@ msgstr "自動 DJ 與電台選取"
 msgid "What plays and what comes next"
 msgstr "正在播放與後續曲目"
 
+msgid "When Rufin starts"
+msgstr ""
+
 msgid "Where are your devices?"
 msgstr "裝置位於何處？"
 
@@ -6704,6 +6761,13 @@ msgid "{count} day ago"
 msgid_plural "{count} days ago"
 msgstr[0] "{count} 天前"
 
+#, fuzzy
+#| msgid "{count} video"
+#| msgid_plural "{count} videos"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "{count} 部影片"
+
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
 msgstr[0] "{count} 個條目在媒體庫中沒有符合的項目。"
@@ -6786,6 +6850,9 @@ msgid "{count} year ago"
 msgid_plural "{count} years ago"
 msgstr[0] "{count} 年之前"
 
+msgid "{device} · {state}"
+msgstr ""
+
 msgid "{dsd} as DoP"
 msgstr ""
 
@@ -6851,6 +6918,11 @@ msgstr "{position}/{total}"
 msgid "{room} can't be reached right now"
 msgstr "目前無法連線 {room}"
 
+#, fuzzy
+#| msgid "Ends at {time}"
+msgid "{song} · at {time}"
+msgstr "在 {time} 結束"
+
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({completed}/{total}，已快取 {cached} 項)"
 
@@ -6862,6 +6934,11 @@ msgstr "{stage}: {completed}/{total}"
 
 msgid "{stage}: {completed}"
 msgstr "{stage}: {completed}"
+
+#, fuzzy
+#| msgid "Go to {artist}"
+msgid "{title} · {artist}"
+msgstr "前往 {artist}"
 
 msgid "{title} and {count} more song"
 msgid_plural "{title} and {count} more songs"
@@ -6972,9 +7049,6 @@ msgstr "歡迎使用 Rufin 安裝程式"
 #~ msgid "No related tracks found"
 #~ msgstr "未找到相關曲目"
 
-#~ msgid "Queue history"
-#~ msgstr "佇列歷史紀錄"
-
 #~ msgid "Related"
 #~ msgstr "相關"
 
@@ -6998,9 +7072,6 @@ msgstr "歡迎使用 Rufin 安裝程式"
 
 #~ msgid "Mix (play next)"
 #~ msgstr "混合播放 (下一曲播放)"
-
-#~ msgid "Next audio device"
-#~ msgstr "下一個音訊裝置"
 
 #~ msgid "Next source"
 #~ msgstr "下一個來源"

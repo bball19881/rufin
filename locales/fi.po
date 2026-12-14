@@ -282,6 +282,11 @@ msgstr ""
 "ehdotuksia, avaa ongelma Githubiin."
 
 msgid ""
+"The cover's color in the fullscreen player, the app accent elsewhere, with "
+"lighter and darker tones"
+msgstr ""
+
+msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
 "artwork?"
 msgstr ""
@@ -577,6 +582,11 @@ msgstr "Lisää kirjastoon"
 #| msgid "Add to Favorites"
 msgid "Add to {saved_on}"
 msgstr "Lisää suosikkeihin"
+
+#, fuzzy
+#| msgid "Move down"
+msgid "Add to..."
+msgstr "Siirrä alas"
 
 msgid "Add tracks when fewer than this many remain"
 msgstr ""
@@ -1397,6 +1407,11 @@ msgstr[1] ""
 msgid "Click above or below a track to move the {count} picked tracks there."
 msgstr ""
 
+#, fuzzy
+#| msgid "Play/Pause"
+msgid "Click to play or pause"
+msgstr "Toista/keskeytä"
+
 msgid "Click where they go"
 msgstr ""
 
@@ -1645,11 +1660,6 @@ msgstr "Kuuntelun yhteenvetoa ei voitu ladata"
 
 msgid "Could not load page"
 msgstr "Sivua ei voitu ladata"
-
-#, fuzzy
-#| msgid "Couldn't load this folder"
-msgid "Could not load related tracks"
-msgstr "Tätä kansiota ei voitu ladata"
 
 msgid "Could not load this page"
 msgstr "Tätä sivua ei voitu ladata"
@@ -2348,9 +2358,6 @@ msgstr "Sivuutetut kansiot"
 msgid "Exclusive"
 msgstr ""
 
-msgid "Expand lyrics and visualizer"
-msgstr "Laajenna sanoitukset ja visualisointi"
-
 msgid "Expand sidebar"
 msgstr "Laajenna sivupalkki"
 
@@ -2567,9 +2574,6 @@ msgstr "Kansio"
 msgid "Folders"
 msgstr "Kansiot"
 
-msgid "Follow the app accent with lighter and darker tones"
-msgstr ""
-
 msgid "Font family"
 msgstr "Fonttiperhe"
 
@@ -2775,6 +2779,11 @@ msgstr "Piilota sivupalkki"
 msgid "Hide controls when idle"
 msgstr ""
 
+#, fuzzy
+#| msgid "Playback controls"
+msgid "Hide lyrics controls"
+msgstr "Toistosäätimet"
+
 msgid "Hide sidebar"
 msgstr "Piilota sivupalkki"
 
@@ -2834,6 +2843,9 @@ msgstr "Tunti"
 
 msgid "Hours"
 msgstr "Tunnit"
+
+msgid "Hovering the lyrics shows only the scrollbar"
+msgstr ""
 
 msgid "How bit-perfect playback works"
 msgstr ""
@@ -3244,11 +3256,6 @@ msgstr ""
 msgid "Loading cached lookups..."
 msgstr "Vain toistetut kappaleet"
 
-#, fuzzy
-#| msgid "Only played tracks"
-msgid "Loading related tracks..."
-msgstr "Vain toistetut kappaleet"
-
 msgid "Loading..."
 msgstr "Ladataan…"
 
@@ -3367,12 +3374,6 @@ msgstr ""
 
 msgid "Lyrics and visualizer under the cover"
 msgstr "Sanoitukset ja visualisointi kannen alapuolella"
-
-msgid "Lyrics and visualizer"
-msgstr "Sanoitukset ja visualisointi"
-
-msgid "Lyrics background opacity"
-msgstr ""
 
 msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
 msgstr ""
@@ -3888,11 +3889,6 @@ msgstr "Palvelimia ei löytynyt"
 msgid "No playlists yet"
 msgstr "Ei soittolistoja vielä"
 
-#, fuzzy
-#| msgid "Nothing in this folder"
-msgid "No related tracks found"
-msgstr "Tässä kansiossa ei ole mitään"
-
 msgid "No results for \"{query}\""
 msgstr "Ei tuloksia haulla \"{query}\""
 
@@ -4104,6 +4100,9 @@ msgstr ""
 
 msgid "Opacity (%)"
 msgstr "Peittävyys (%)"
+
+msgid "Opacity behind content"
+msgstr ""
 
 msgid "Open Controller"
 msgstr "Avaa ohjain"
@@ -4400,6 +4399,11 @@ msgstr "Toistosäätimet"
 msgid "Playback position"
 msgstr "Toistonopeus"
 
+#, fuzzy
+#| msgid "Playback speed"
+msgid "Playback settings"
+msgstr "Toistonopeus"
+
 msgid "Playback speed"
 msgstr "Toistonopeus"
 
@@ -4616,11 +4620,6 @@ msgid "Queue and selection"
 msgstr "Jono ja siirtymät"
 
 #, fuzzy
-#| msgid "History"
-msgid "Queue history"
-msgstr "Historia"
-
-#, fuzzy
 #| msgid "Queue a track to begin"
 msgid "Queue tracks to show"
 msgstr "Aseta kappale jonoon aloittaaksesi"
@@ -4630,6 +4629,11 @@ msgstr "Jono"
 
 msgid "Queued"
 msgstr "Asetettu jonoon"
+
+#, fuzzy
+#| msgid "Queue"
+msgid "Queues"
+msgstr "Jono"
 
 #, fuzzy
 #| msgid "Connect"
@@ -4750,11 +4754,6 @@ msgstr "Luodaanko pääsypoletti uudelleen?"
 #| msgid "Regenerate access token"
 msgid "Regenerate"
 msgstr "Luo uusi pääsypoletti"
-
-#, fuzzy
-#| msgid "Template"
-msgid "Related"
-msgstr "Mallipohja"
 
 #, fuzzy
 #| msgid "Template"
@@ -5036,9 +5035,6 @@ msgstr ""
 msgid "Restore defaults without deleting saved presets"
 msgstr ""
 
-msgid "Restore player layout"
-msgstr "Palauta soittimen asettelu"
-
 msgid "Restore queue from server"
 msgstr "Palauta jono palvelimelta"
 
@@ -5287,6 +5283,9 @@ msgstr ""
 msgid "Scrobbling"
 msgstr "Kuuntelutiedon lähetys Last.fm:ään"
 
+msgid "Scroll to current item"
+msgstr ""
+
 msgid "Search Again"
 msgstr "Hae uudelleen"
 
@@ -5446,6 +5445,11 @@ msgstr "Valitse tietue näyttääksesi tai piilottaaksesi sen."
 
 msgid "Select {title}"
 msgstr "Valitse {title}"
+
+#, fuzzy
+#| msgid "Selection"
+msgid "Select"
+msgstr "Valinta"
 
 #, fuzzy
 #| msgid "Search is unavailable"
@@ -5729,8 +5733,10 @@ msgstr "Sivupalkin tietueet"
 msgid "Sidebar items"
 msgstr "Sivupalkin tietueet"
 
-msgid "Sidebar"
-msgstr "Sivupalkki"
+#, fuzzy
+#| msgid "Search lyrics"
+msgid "Sidebar lyrics"
+msgstr "Hae sanoituksia"
 
 msgid "Sign In in Browser"
 msgstr "Kirjaudu sisään selaimessa"
@@ -6082,9 +6088,6 @@ msgstr "Vaihda Hae/Suosikit-välilehtiä"
 
 msgid "Switch between layouts"
 msgstr "Vaihda asettelujen välillä"
-
-msgid "Switch pane"
-msgstr ""
 
 msgid "Switching library..."
 msgstr "Vaihdetaan kirjastoa..."
@@ -6615,11 +6618,6 @@ msgid "Use a number above zero"
 msgstr ""
 
 #, fuzzy
-#| msgid "Accent color"
-msgid "Use accent color"
-msgstr "Korostusväri"
-
-#, fuzzy
 #| msgid "Copy access token"
 msgid "Use access token instead"
 msgstr "Kopioi pääsypoletti"
@@ -6673,6 +6671,11 @@ msgstr "Sanoitusten asetukset"
 #| msgid "Lyrics settings"
 msgid "Use source setting"
 msgstr "Sanoitusten asetukset"
+
+#, fuzzy
+#| msgid "Accent color"
+msgid "Use the player's colors"
+msgstr "Korostusväri"
 
 #, fuzzy
 #| msgid "User token"
@@ -7429,6 +7432,43 @@ msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Tervetuloa Rufinin asennukseen"
 
+#, fuzzy
+#~| msgid "Couldn't load this folder"
+#~ msgid "Could not load related tracks"
+#~ msgstr "Tätä kansiota ei voitu ladata"
+
+#~ msgid "Expand lyrics and visualizer"
+#~ msgstr "Laajenna sanoitukset ja visualisointi"
+
+#, fuzzy
+#~| msgid "Only played tracks"
+#~ msgid "Loading related tracks..."
+#~ msgstr "Vain toistetut kappaleet"
+
+#~ msgid "Lyrics and visualizer"
+#~ msgstr "Sanoitukset ja visualisointi"
+
+#, fuzzy
+#~| msgid "Nothing in this folder"
+#~ msgid "No related tracks found"
+#~ msgstr "Tässä kansiossa ei ole mitään"
+
+#, fuzzy
+#~| msgid "History"
+#~ msgid "Queue history"
+#~ msgstr "Historia"
+
+#, fuzzy
+#~| msgid "Template"
+#~ msgid "Related"
+#~ msgstr "Mallipohja"
+
+#~ msgid "Restore player layout"
+#~ msgstr "Palauta soittimen asettelu"
+
+#~ msgid "Sidebar"
+#~ msgstr "Sivupalkki"
+
 #~ msgid "Unknown artist"
 #~ msgstr "Tuntematon esittäjä"
 
@@ -7638,11 +7678,6 @@ msgstr "Tervetuloa Rufinin asennukseen"
 
 #~ msgid "Pins"
 #~ msgstr "Kiinnitykset"
-
-#, fuzzy
-#~| msgid "Selection"
-#~ msgid "Select"
-#~ msgstr "Valinta"
 
 #~ msgid "Apply Template"
 #~ msgstr "Toteuta mallipohja"

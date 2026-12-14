@@ -312,6 +312,14 @@ msgstr ""
 "Paldies, ka izmēģināt Rufin! Ja jums ir problēmas vai ierosinājumi, lūdzu, "
 "atveriet problēmu vietnē Github."
 
+#, fuzzy
+#| msgid "Follow the app accent with lighter and darker tones"
+msgid ""
+"The cover's color in the fullscreen player, the app accent elsewhere, with "
+"lighter and darker tones"
+msgstr ""
+"Izmantot gaišākus un tumšākus toņus, lai atbilstu lietotnes vizuālajam stilam"
+
 msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
 "artwork?"
@@ -648,6 +656,11 @@ msgstr "Pievienot mūzikas bibliotēku"
 #| msgid "Add to Favorites"
 msgid "Add to {saved_on}"
 msgstr "Pievienot izlasei"
+
+#, fuzzy
+#| msgid "Added to"
+msgid "Add to..."
+msgstr "Pievienots"
 
 msgid "Add tracks when fewer than this many remain"
 msgstr "Pievienot dziesmas, kad paliek mazāk par šo skaitu"
@@ -1528,6 +1541,11 @@ msgstr[2] ""
 msgid "Click above or below a track to move the {count} picked tracks there."
 msgstr ""
 
+#, fuzzy
+#| msgid "Play/Pause"
+msgid "Click to play or pause"
+msgstr "Atskaņot/Pauzēt"
+
 msgid "Click where they go"
 msgstr ""
 
@@ -1808,9 +1826,6 @@ msgstr "Šo lapu nevarēja ielādēt"
 #| msgid "Could not load this page"
 msgid "Could not load page"
 msgstr "Šo lapu nevarēja ielādēt"
-
-msgid "Could not load related tracks"
-msgstr "Nevarēja ielādēt saistītās dziesmas"
 
 msgid "Could not load this page"
 msgstr "Šo lapu nevarēja ielādēt"
@@ -2597,9 +2612,6 @@ msgstr "Pievienot mapi"
 msgid "Exclusive"
 msgstr ""
 
-msgid "Expand lyrics and visualizer"
-msgstr "Atvērt tekstus un vizualizāciju"
-
 msgid "Expand sidebar"
 msgstr "Izvērst sānu paneli"
 
@@ -2852,10 +2864,6 @@ msgstr "Mapes"
 msgid "Folders"
 msgstr "Mapes"
 
-msgid "Follow the app accent with lighter and darker tones"
-msgstr ""
-"Izmantot gaišākus un tumšākus toņus, lai atbilstu lietotnes vizuālajam stilam"
-
 msgid "Font family"
 msgstr "Fonta ģimene"
 
@@ -3077,6 +3085,11 @@ msgstr "pēc"
 msgid "Hide controls when idle"
 msgstr ""
 
+#, fuzzy
+#| msgid "Playback controls"
+msgid "Hide lyrics controls"
+msgstr "Atskaņošanas vadības elementi"
+
 msgid "Hide sidebar"
 msgstr "Paslēpt sānu paneli"
 
@@ -3138,6 +3151,9 @@ msgstr "Stunda"
 #| msgid "Hour"
 msgid "Hours"
 msgstr "Stunda"
+
+msgid "Hovering the lyrics shows only the scrollbar"
+msgstr ""
 
 msgid "How bit-perfect playback works"
 msgstr ""
@@ -3579,9 +3595,6 @@ msgstr "Ielādēt faila saturu"
 msgid "Loading cached lookups..."
 msgstr "Ielādē saistītās dziesmas..."
 
-msgid "Loading related tracks..."
-msgstr "Ielādē saistītās dziesmas..."
-
 msgid "Loading..."
 msgstr "Ielādē..."
 
@@ -3716,14 +3729,6 @@ msgstr ""
 #| msgid "Expand lyrics and visualizer"
 msgid "Lyrics and visualizer under the cover"
 msgstr "Atvērt tekstus un vizualizāciju"
-
-#, fuzzy
-#| msgid "Expand lyrics and visualizer"
-msgid "Lyrics and visualizer"
-msgstr "Atvērt tekstus un vizualizāciju"
-
-msgid "Lyrics background opacity"
-msgstr "Tekstu fona caurspīdīgums"
 
 msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
 msgstr ""
@@ -4275,9 +4280,6 @@ msgstr "Nav atrasts neviens saistīts serveris"
 msgid "No playlists yet"
 msgstr "Vēl nav izveidoti viedie atskaņošanas saraksti"
 
-msgid "No related tracks found"
-msgstr "Nav atrasts neviens saistīts celiņš"
-
 msgid "No results for \"{query}\""
 msgstr ""
 
@@ -4493,6 +4495,11 @@ msgstr ""
 
 msgid "Opacity (%)"
 msgstr "Caurspīdīgums (%)"
+
+#, fuzzy
+#| msgid "Replace file contents"
+msgid "Opacity behind content"
+msgstr "Aizstāt faila saturu"
 
 msgid "Open Controller"
 msgstr "Atvērt vadības paneli"
@@ -4795,6 +4802,11 @@ msgstr "Atskaņošanas vadības elementi"
 msgid "Playback position"
 msgstr "Atskaņošanas pozīcija"
 
+#, fuzzy
+#| msgid "Playback position"
+msgid "Playback settings"
+msgstr "Atskaņošanas pozīcija"
+
 msgid "Playback speed"
 msgstr "Atskaņošanas ātrums"
 
@@ -5020,11 +5032,6 @@ msgstr ""
 msgid "Queue and selection"
 msgstr "Rinda un pārejas"
 
-#, fuzzy
-#| msgid "History"
-msgid "Queue history"
-msgstr "Vēsture"
-
 msgid "Queue tracks to show"
 msgstr "Pievienojiet dziesmas rindai, lai tās tiktu rādītas"
 
@@ -5033,6 +5040,11 @@ msgstr "Rinda"
 
 msgid "Queued"
 msgstr "Pievienots rindai"
+
+#, fuzzy
+#| msgid "Queue"
+msgid "Queues"
+msgstr "Rinda"
 
 #, fuzzy
 #| msgid "Quick Connect"
@@ -5155,9 +5167,6 @@ msgstr "Ģenerēt piekļuves tokenu vēlreiz?"
 #| msgid "Regenerate access token"
 msgid "Regenerate"
 msgstr "Ģenerēt piekļuves tokenu vēlreiz"
-
-msgid "Related"
-msgstr "Saistīts"
 
 msgid "Relative"
 msgstr "Relatīvs"
@@ -5447,9 +5456,6 @@ msgstr ""
 "Atjaunot noklusējuma iestatījumus, neizdzēšot saglabātos iepriekš "
 "iestatījumus"
 
-msgid "Restore player layout"
-msgstr "Atjaunot atskaņotāja izkārtojumu"
-
 msgid "Restore queue from server"
 msgstr ""
 
@@ -5701,6 +5707,9 @@ msgstr ""
 msgid "Scrobbling"
 msgstr "Skroblēšana"
 
+msgid "Scroll to current item"
+msgstr ""
+
 msgid "Search Again"
 msgstr "Meklēt vēlreiz"
 
@@ -5860,6 +5869,11 @@ msgstr ""
 
 msgid "Select {title}"
 msgstr "Atlasiet {title}"
+
+#, fuzzy
+#| msgid "Selection"
+msgid "Select"
+msgstr "Atlasīšana"
 
 #, fuzzy
 #| msgid "Search is unavailable"
@@ -6150,8 +6164,10 @@ msgstr "Sānu paneļa vienumi"
 msgid "Sidebar items"
 msgstr "Sānu paneļa vienumi"
 
-msgid "Sidebar"
-msgstr "Sānjosla"
+#, fuzzy
+#| msgid "Search lyrics"
+msgid "Sidebar lyrics"
+msgstr "Meklēt tekstus"
 
 msgid "Sign In in Browser"
 msgstr "Pieslēdzieties, izmantojot pārlūkprogrammu"
@@ -6525,9 +6541,6 @@ msgstr "Pārslēgt starp meklēšanas un izlases cilnēm"
 
 msgid "Switch between layouts"
 msgstr "Pārslēgt starp izkārtojumiem"
-
-msgid "Switch pane"
-msgstr "Pārslēgt panelī"
 
 msgid "Switching library..."
 msgstr "Pārslēdz bibliotēku…"
@@ -7074,9 +7087,6 @@ msgstr "Izmantot šo avotu"
 msgid "Use a number above zero"
 msgstr "Izmantojiet skaitli, kas ir lielāka par nulli"
 
-msgid "Use accent color"
-msgstr "Izmantot akcenta krāsu"
-
 #, fuzzy
 #| msgid "Copy access token"
 msgid "Use access token instead"
@@ -7131,6 +7141,11 @@ msgstr "Izmantot avota iestatījumu"
 
 msgid "Use source setting"
 msgstr "Izmantot avota iestatījumu"
+
+#, fuzzy
+#| msgid "Use accent color"
+msgid "Use the player's colors"
+msgstr "Izmantot akcenta krāsu"
 
 #, fuzzy
 #| msgid "User token"
@@ -7926,6 +7941,43 @@ msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Laipni lūdzam Rufin instalācijas programmā"
 
+#~ msgid "Could not load related tracks"
+#~ msgstr "Nevarēja ielādēt saistītās dziesmas"
+
+#~ msgid "Expand lyrics and visualizer"
+#~ msgstr "Atvērt tekstus un vizualizāciju"
+
+#~ msgid "Loading related tracks..."
+#~ msgstr "Ielādē saistītās dziesmas..."
+
+#, fuzzy
+#~| msgid "Expand lyrics and visualizer"
+#~ msgid "Lyrics and visualizer"
+#~ msgstr "Atvērt tekstus un vizualizāciju"
+
+#~ msgid "Lyrics background opacity"
+#~ msgstr "Tekstu fona caurspīdīgums"
+
+#~ msgid "No related tracks found"
+#~ msgstr "Nav atrasts neviens saistīts celiņš"
+
+#, fuzzy
+#~| msgid "History"
+#~ msgid "Queue history"
+#~ msgstr "Vēsture"
+
+#~ msgid "Related"
+#~ msgstr "Saistīts"
+
+#~ msgid "Restore player layout"
+#~ msgstr "Atjaunot atskaņotāja izkārtojumu"
+
+#~ msgid "Sidebar"
+#~ msgstr "Sānjosla"
+
+#~ msgid "Switch pane"
+#~ msgstr "Pārslēgt panelī"
+
 #~ msgid "Unknown artist"
 #~ msgstr "Nepazīstams izpildītājs"
 
@@ -8222,11 +8274,6 @@ msgstr "Laipni lūdzam Rufin instalācijas programmā"
 
 #~ msgid "Source to use for cover images and song/artist links"
 #~ msgstr "Avots, ko izmantot vāku attēliem un dziesmu/izpildītāju saitēm"
-
-#, fuzzy
-#~| msgid "Selection"
-#~ msgid "Select"
-#~ msgstr "Atlasīšana"
 
 #~ msgid "Apply Template"
 #~ msgstr "Lietot veidni"

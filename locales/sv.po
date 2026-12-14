@@ -357,6 +357,13 @@ msgstr ""
 "Tack för att du provar Rufin! Om du stöter på problem eller har förslag kan "
 "du skapa ett ärende på GitHub."
 
+#, fuzzy
+#| msgid "Follow the app accent with lighter and darker tones"
+msgid ""
+"The cover's color in the fullscreen player, the app accent elsewhere, with "
+"lighter and darker tones"
+msgstr "Följ appens accentfärg med ljusare och mörkare nyanser"
+
 msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
 "artwork?"
@@ -659,6 +666,11 @@ msgstr "Lägg till i biblioteket"
 
 msgid "Add to {saved_on}"
 msgstr "Lägg till bland sparade {saved_on}"
+
+#, fuzzy
+#| msgid "Added to"
+msgid "Add to..."
+msgstr "Tillagd i"
 
 msgid "Add tracks when fewer than this many remain"
 msgstr "Lägg till spår när färre än så här många återstår"
@@ -1391,6 +1403,11 @@ msgstr ""
 "Klicka ovanför eller nedanför ett spår för att flytta de {count} markerade "
 "spåren dit."
 
+#, fuzzy
+#| msgid "Play or pause"
+msgid "Click to play or pause"
+msgstr "Spela upp eller pausa"
+
 msgid "Click where they go"
 msgstr "Klicka där de ska hamna"
 
@@ -1618,9 +1635,6 @@ msgstr "Det gick inte att läsa in lyssningsöversikten"
 
 msgid "Could not load page"
 msgstr "Det gick inte att läsa in sidan"
-
-msgid "Could not load related tracks"
-msgstr "Det gick inte att läsa in relaterade spår"
 
 msgid "Could not load this page"
 msgstr "Det gick inte att läsa in den här sidan"
@@ -2269,9 +2283,6 @@ msgstr "Undantagna mappar"
 msgid "Exclusive"
 msgstr "Exklusiv"
 
-msgid "Expand lyrics and visualizer"
-msgstr "Visa mer av låttexten och visualiseringen"
-
 msgid "Expand sidebar"
 msgstr "Visa sidopanelen"
 
@@ -2481,9 +2492,6 @@ msgstr "Mapp"
 msgid "Folders"
 msgstr "Mappar"
 
-msgid "Follow the app accent with lighter and darker tones"
-msgstr "Följ appens accentfärg med ljusare och mörkare nyanser"
-
 msgid "Font family"
 msgstr "Typsnittsfamilj"
 
@@ -2679,6 +2687,11 @@ msgstr "Dölj efter"
 msgid "Hide controls when idle"
 msgstr "Dölj reglage när de är inaktiva"
 
+#, fuzzy
+#| msgid "Playback controls"
+msgid "Hide lyrics controls"
+msgstr "Uppspelningsreglage"
+
 msgid "Hide sidebar"
 msgstr "Dölj sidopanelen"
 
@@ -2732,6 +2745,9 @@ msgstr "Timme"
 
 msgid "Hours"
 msgstr "Timmar"
+
+msgid "Hovering the lyrics shows only the scrollbar"
+msgstr ""
 
 msgid "How bit-perfect playback works"
 msgstr "Så fungerar bitperfekt uppspelning"
@@ -3089,9 +3105,6 @@ msgstr "Läs in filinnehåll"
 msgid "Loading cached lookups..."
 msgstr "Läser in cachade sökresultat …"
 
-msgid "Loading related tracks..."
-msgstr "Läser in relaterade spår …"
-
 msgid "Loading..."
 msgstr "Läser in …"
 
@@ -3213,12 +3226,6 @@ msgstr ""
 
 msgid "Lyrics and visualizer under the cover"
 msgstr "Låttext och visualisering under omslaget"
-
-msgid "Lyrics and visualizer"
-msgstr "Låttext och visualisering"
-
-msgid "Lyrics background opacity"
-msgstr "Bakgrundens opacitet för låttext"
 
 msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
 msgstr ""
@@ -3684,9 +3691,6 @@ msgstr "Inga spelbara poster hittades"
 msgid "No playlists yet"
 msgstr "Inga spellistor ännu"
 
-msgid "No related tracks found"
-msgstr "Inga relaterade spår hittades"
-
 msgid "No results for \"{query}\""
 msgstr "Inga resultat för ”{query}”"
 
@@ -3875,6 +3879,11 @@ msgstr ""
 
 msgid "Opacity (%)"
 msgstr "Opacitet (%)"
+
+#, fuzzy
+#| msgid "Replace file contents"
+msgid "Opacity behind content"
+msgstr "Ersätt filinnehåll"
 
 msgid "Open Controller"
 msgstr "Öppna styrenheten"
@@ -4143,6 +4152,11 @@ msgstr "Uppspelningsreglage"
 msgid "Playback position"
 msgstr "Uppspelningsposition"
 
+#, fuzzy
+#| msgid "Playback position"
+msgid "Playback settings"
+msgstr "Uppspelningsposition"
+
 msgid "Playback speed"
 msgstr "Uppspelningshastighet"
 
@@ -4336,9 +4350,6 @@ msgstr "Kvalitet"
 msgid "Queue and selection"
 msgstr "Rensa markeringen"
 
-msgid "Queue history"
-msgstr "Köhistorik"
-
 msgid "Queue tracks to show"
 msgstr "Antal köspår som visas"
 
@@ -4347,6 +4358,11 @@ msgstr "Kö"
 
 msgid "Queued"
 msgstr "Köad"
+
+#, fuzzy
+#| msgid "Queue"
+msgid "Queues"
+msgstr "Kö"
 
 msgid "Quick Connect code"
 msgstr "Snabbanslutningskod"
@@ -4449,9 +4465,6 @@ msgstr "Skapa en ny åtkomsttoken?"
 
 msgid "Regenerate"
 msgstr "Skapa på nytt"
-
-msgid "Related"
-msgstr "Relaterade"
 
 msgid "Relative"
 msgstr "Relativ"
@@ -4683,9 +4696,6 @@ msgstr "Återställ användartillstånd"
 msgid "Restore defaults without deleting saved presets"
 msgstr "Återställ standardvärden utan att ta bort sparade förinställningar"
 
-msgid "Restore player layout"
-msgstr "Återställ spelarens layout"
-
 msgid "Restore queue from server"
 msgstr "Återställ kön från servern"
 
@@ -4904,6 +4914,9 @@ msgstr "Skrobble-spelningar"
 msgid "Scrobbling"
 msgstr "Skrobblar"
 
+msgid "Scroll to current item"
+msgstr ""
+
 msgid "Search Again"
 msgstr "Sök igen"
 
@@ -5035,6 +5048,11 @@ msgstr "Välj en post för att visa eller dölja den."
 
 msgid "Select {title}"
 msgstr "Välj {title}"
+
+#, fuzzy
+#| msgid "Selected"
+msgid "Select"
+msgstr "Markerad"
 
 msgid "Selected audio output is unavailable"
 msgstr "Den valda ljudutgången är inte tillgänglig"
@@ -5273,8 +5291,10 @@ msgstr "Objekt i sidopanelen"
 msgid "Sidebar items"
 msgstr "Objekt i sidopanelen"
 
-msgid "Sidebar"
-msgstr "Sidopanel"
+#, fuzzy
+#| msgid "Search lyrics"
+msgid "Sidebar lyrics"
+msgstr "Sök efter låttexter"
 
 msgid "Sign In in Browser"
 msgstr "Logga in i webbläsaren"
@@ -5568,9 +5588,6 @@ msgstr "Växla mellan flikarna Sök och Favoriter"
 
 msgid "Switch between layouts"
 msgstr "Växla mellan layouter"
-
-msgid "Switch pane"
-msgstr "Växla panel"
 
 msgid "Switching library..."
 msgstr "Byter bibliotek …"
@@ -6032,9 +6049,6 @@ msgstr "Använd den här källan"
 msgid "Use a number above zero"
 msgstr "Använd ett tal över noll"
 
-msgid "Use accent color"
-msgstr "Använd accentfärg"
-
 msgid "Use access token instead"
 msgstr "Använd åtkomsttoken i stället"
 
@@ -6077,6 +6091,11 @@ msgstr "Använd sorteringstaggar"
 
 msgid "Use source setting"
 msgstr "Använd källans inställning"
+
+#, fuzzy
+#| msgid "Use accent color"
+msgid "Use the player's colors"
+msgstr "Använd accentfärg"
 
 msgid "User flatpak:"
 msgstr "Användarens Flatpak:"
@@ -6737,6 +6756,39 @@ msgstr "Det automatiska uppdateringsalternativet för {app_name} är ogiltigt."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Välkommen till Rufin-installationen"
+
+#~ msgid "Could not load related tracks"
+#~ msgstr "Det gick inte att läsa in relaterade spår"
+
+#~ msgid "Expand lyrics and visualizer"
+#~ msgstr "Visa mer av låttexten och visualiseringen"
+
+#~ msgid "Loading related tracks..."
+#~ msgstr "Läser in relaterade spår …"
+
+#~ msgid "Lyrics and visualizer"
+#~ msgstr "Låttext och visualisering"
+
+#~ msgid "Lyrics background opacity"
+#~ msgstr "Bakgrundens opacitet för låttext"
+
+#~ msgid "No related tracks found"
+#~ msgstr "Inga relaterade spår hittades"
+
+#~ msgid "Queue history"
+#~ msgstr "Köhistorik"
+
+#~ msgid "Related"
+#~ msgstr "Relaterade"
+
+#~ msgid "Restore player layout"
+#~ msgstr "Återställ spelarens layout"
+
+#~ msgid "Sidebar"
+#~ msgstr "Sidopanel"
+
+#~ msgid "Switch pane"
+#~ msgstr "Växla panel"
 
 #~ msgid "Unknown artist"
 #~ msgstr "Okänd artist"

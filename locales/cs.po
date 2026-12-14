@@ -278,6 +278,11 @@ msgstr ""
 "otevřete prosím issue na Githubu."
 
 msgid ""
+"The cover's color in the fullscreen player, the app accent elsewhere, with "
+"lighter and darker tones"
+msgstr ""
+
+msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
 "artwork?"
 msgstr ""
@@ -612,6 +617,11 @@ msgstr "Přidat do playlistu"
 #| msgid "Add to Favorites"
 msgid "Add to {saved_on}"
 msgstr "Přidat do oblíbených"
+
+#, fuzzy
+#| msgid "Added to"
+msgid "Add to..."
+msgstr "Přidáno do"
 
 msgid "Add tracks when fewer than this many remain"
 msgstr "Přidat skladby, pokud jich zbývá méně než tento počet"
@@ -1518,6 +1528,11 @@ msgstr[2] ""
 msgid "Click above or below a track to move the {count} picked tracks there."
 msgstr ""
 
+#, fuzzy
+#| msgid "Play/Pause"
+msgid "Click to play or pause"
+msgstr "Přehrát/Pozastavit"
+
 msgid "Click where they go"
 msgstr ""
 
@@ -1811,11 +1826,6 @@ msgstr "Nelze načíst tuto složku"
 #, fuzzy
 #| msgid "Couldn't load this folder"
 msgid "Could not load page"
-msgstr "Nelze načíst tuto složku"
-
-#, fuzzy
-#| msgid "Couldn't load this folder"
-msgid "Could not load related tracks"
 msgstr "Nelze načíst tuto složku"
 
 #, fuzzy
@@ -2619,9 +2629,6 @@ msgstr "Přidat složku"
 msgid "Exclusive"
 msgstr ""
 
-msgid "Expand lyrics and visualizer"
-msgstr ""
-
 msgid "Expand sidebar"
 msgstr "Rozbalit postranní panel"
 
@@ -2886,9 +2893,6 @@ msgstr "Složky"
 msgid "Folders"
 msgstr "Složky"
 
-msgid "Follow the app accent with lighter and darker tones"
-msgstr ""
-
 msgid "Font family"
 msgstr ""
 
@@ -3112,6 +3116,11 @@ msgstr "po"
 msgid "Hide controls when idle"
 msgstr ""
 
+#, fuzzy
+#| msgid "Play count"
+msgid "Hide lyrics controls"
+msgstr "Počet přehrání"
+
 msgid "Hide sidebar"
 msgstr "Skrýt postranní panel"
 
@@ -3170,6 +3179,9 @@ msgid "Hour"
 msgstr ""
 
 msgid "Hours"
+msgstr ""
+
+msgid "Hovering the lyrics shows only the scrollbar"
 msgstr ""
 
 msgid "How bit-perfect playback works"
@@ -3614,11 +3626,6 @@ msgid "Loading cached lookups..."
 msgstr "Načítání složek..."
 
 #, fuzzy
-#| msgid "Loading folders..."
-msgid "Loading related tracks..."
-msgstr "Načítání složek..."
-
-#, fuzzy
 #| msgid "Saving..."
 msgid "Loading..."
 msgstr "Ukládání..."
@@ -3753,14 +3760,6 @@ msgstr ""
 #| msgid "This isn't available"
 msgid "Lyrics and visualizer under the cover"
 msgstr "Toto není dostupné"
-
-#, fuzzy
-#| msgid "This isn't available"
-msgid "Lyrics and visualizer"
-msgstr "Toto není dostupné"
-
-msgid "Lyrics background opacity"
-msgstr ""
 
 msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
 msgstr ""
@@ -4328,11 +4327,6 @@ msgstr "Nebyly nalezeny žádné servery"
 msgid "No playlists yet"
 msgstr "Zatím žádné chytré playlisty"
 
-#, fuzzy
-#| msgid "No matching tracks"
-msgid "No related tracks found"
-msgstr "Žádné odpovídající skladby"
-
 msgid "No results for \"{query}\""
 msgstr ""
 
@@ -4555,6 +4549,9 @@ msgid "Only timed lyrics can be saved as a video's subtitles"
 msgstr ""
 
 msgid "Opacity (%)"
+msgstr ""
+
+msgid "Opacity behind content"
 msgstr ""
 
 #, fuzzy
@@ -4878,6 +4875,11 @@ msgstr "Počet přehrání"
 msgid "Playback position"
 msgstr "Rychlost přehrávání"
 
+#, fuzzy
+#| msgid "Playback speed"
+msgid "Playback settings"
+msgstr "Rychlost přehrávání"
+
 msgid "Playback speed"
 msgstr "Rychlost přehrávání"
 
@@ -5114,11 +5116,6 @@ msgid "Queue and selection"
 msgstr "Fronta a přechody"
 
 #, fuzzy
-#| msgid "History"
-msgid "Queue history"
-msgstr "Historie"
-
-#, fuzzy
 #| msgid "Queue a track to begin"
 msgid "Queue tracks to show"
 msgstr "Zařadit skladbu na začátek fronty"
@@ -5128,6 +5125,11 @@ msgstr "Fronta"
 
 msgid "Queued"
 msgstr "Ve frontě"
+
+#, fuzzy
+#| msgid "Queue"
+msgid "Queues"
+msgstr "Fronta"
 
 #, fuzzy
 #| msgid "Connect"
@@ -5254,11 +5256,6 @@ msgstr ""
 
 msgid "Regenerate"
 msgstr ""
-
-#, fuzzy
-#| msgid "Slate"
-msgid "Related"
-msgstr "Šedá"
 
 #, fuzzy
 #| msgid "Slate"
@@ -5558,9 +5555,6 @@ msgstr ""
 msgid "Restore defaults without deleting saved presets"
 msgstr ""
 
-msgid "Restore player layout"
-msgstr ""
-
 msgid "Restore queue from server"
 msgstr ""
 
@@ -5820,6 +5814,9 @@ msgstr ""
 msgid "Scrobbling"
 msgstr "Scrobblování"
 
+msgid "Scroll to current item"
+msgstr ""
+
 msgid "Search Again"
 msgstr "Hledat znovu"
 
@@ -5997,6 +5994,11 @@ msgstr ""
 #| msgid "Select All"
 msgid "Select {title}"
 msgstr "Vybrat vše"
+
+#, fuzzy
+#| msgid "Selection"
+msgid "Select"
+msgstr "Výběr"
 
 #, fuzzy
 #| msgid "This isn't available"
@@ -6298,9 +6300,9 @@ msgid "Sidebar items"
 msgstr "Položky postranního panelu"
 
 #, fuzzy
-#| msgid "Show sidebar"
-msgid "Sidebar"
-msgstr "Zobrazit postranní panel"
+#| msgid "Search lyrics"
+msgid "Sidebar lyrics"
+msgstr "Hledat texty"
 
 msgid "Sign In in Browser"
 msgstr ""
@@ -6665,9 +6667,6 @@ msgid "Switch Search/Favorites tabs"
 msgstr ""
 
 msgid "Switch between layouts"
-msgstr ""
-
-msgid "Switch pane"
 msgstr ""
 
 msgid "Switching library..."
@@ -7213,11 +7212,6 @@ msgid "Use a number above zero"
 msgstr "Zadejte číslo větší než nula"
 
 #, fuzzy
-#| msgid "Accent color"
-msgid "Use accent color"
-msgstr "Barva zvýraznění"
-
-#, fuzzy
 #| msgid "Get token"
 msgid "Use access token instead"
 msgstr "Získat token"
@@ -7273,6 +7267,11 @@ msgstr "Nastavení textu skladeb"
 #| msgid "Lyrics settings"
 msgid "Use source setting"
 msgstr "Nastavení textu skladeb"
+
+#, fuzzy
+#| msgid "Accent color"
+msgid "Use the player's colors"
+msgstr "Barva zvýraznění"
 
 #, fuzzy
 #| msgid "User token"
@@ -8038,6 +8037,41 @@ msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
 
+#, fuzzy
+#~| msgid "Couldn't load this folder"
+#~ msgid "Could not load related tracks"
+#~ msgstr "Nelze načíst tuto složku"
+
+#, fuzzy
+#~| msgid "Loading folders..."
+#~ msgid "Loading related tracks..."
+#~ msgstr "Načítání složek..."
+
+#, fuzzy
+#~| msgid "This isn't available"
+#~ msgid "Lyrics and visualizer"
+#~ msgstr "Toto není dostupné"
+
+#, fuzzy
+#~| msgid "No matching tracks"
+#~ msgid "No related tracks found"
+#~ msgstr "Žádné odpovídající skladby"
+
+#, fuzzy
+#~| msgid "History"
+#~ msgid "Queue history"
+#~ msgstr "Historie"
+
+#, fuzzy
+#~| msgid "Slate"
+#~ msgid "Related"
+#~ msgstr "Šedá"
+
+#, fuzzy
+#~| msgid "Show sidebar"
+#~ msgid "Sidebar"
+#~ msgstr "Zobrazit postranní panel"
+
 #~ msgid "Close app window"
 #~ msgstr "Zavřít okno aplikace"
 
@@ -8295,11 +8329,6 @@ msgstr ""
 
 #~ msgid "Source to use for cover images and song/artist links"
 #~ msgstr "Zdroj pro získání obálky a odkazů na skladbu/interpreta"
-
-#, fuzzy
-#~| msgid "Selection"
-#~ msgid "Select"
-#~ msgstr "Výběr"
 
 #, fuzzy
 #~| msgid "Slate"

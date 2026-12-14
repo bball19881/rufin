@@ -348,6 +348,13 @@ msgstr ""
 "Спасибо, что попробовали Rufin! Если у вас возникли проблемы или есть "
 "предложения, пожалуйста, создайте запрос в Github."
 
+#, fuzzy
+#| msgid "Follow the app accent with lighter and darker tones"
+msgid ""
+"The cover's color in the fullscreen player, the app accent elsewhere, with "
+"lighter and darker tones"
+msgstr "Используйте более светлые и темные оттенки основного цвета приложения"
+
 msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
 "artwork?"
@@ -653,6 +660,11 @@ msgstr "Добавить в библиотеку"
 
 msgid "Add to {saved_on}"
 msgstr "Добавить в {saved_on}"
+
+#, fuzzy
+#| msgid "Added to"
+msgid "Add to..."
+msgstr "Добавлено в"
 
 msgid "Add tracks when fewer than this many remain"
 msgstr ""
@@ -1429,6 +1441,11 @@ msgstr[2] ""
 msgid "Click above or below a track to move the {count} picked tracks there."
 msgstr ""
 
+#, fuzzy
+#| msgid "Play/Pause"
+msgid "Click to play or pause"
+msgstr "Воспроизвести/Приостановить"
+
 msgid "Click where they go"
 msgstr ""
 
@@ -1667,9 +1684,6 @@ msgstr "Не удалось загрузить обзор прослушиван
 
 msgid "Could not load page"
 msgstr "Не удалось загрузить страницу"
-
-msgid "Could not load related tracks"
-msgstr "Не удалось загрузить похожие треки"
 
 msgid "Could not load this page"
 msgstr "Не удалось загрузить эту страницу"
@@ -2348,9 +2362,6 @@ msgstr "Исключенные папки"
 msgid "Exclusive"
 msgstr ""
 
-msgid "Expand lyrics and visualizer"
-msgstr "Развернуть текст песни и визуализатор"
-
 msgid "Expand sidebar"
 msgstr "Развернуть боковую панель"
 
@@ -2565,9 +2576,6 @@ msgstr "Папка"
 msgid "Folders"
 msgstr "Папки"
 
-msgid "Follow the app accent with lighter and darker tones"
-msgstr "Используйте более светлые и темные оттенки основного цвета приложения"
-
 msgid "Font family"
 msgstr "Семейство шрифтов"
 
@@ -2775,6 +2783,11 @@ msgstr "после"
 msgid "Hide controls when idle"
 msgstr ""
 
+#, fuzzy
+#| msgid "Playback controls"
+msgid "Hide lyrics controls"
+msgstr "Элементы управления плеером"
+
 msgid "Hide sidebar"
 msgstr "Скрыть боковую панель"
 
@@ -2830,6 +2843,9 @@ msgstr "Час"
 
 msgid "Hours"
 msgstr "Часы"
+
+msgid "Hovering the lyrics shows only the scrollbar"
+msgstr ""
 
 msgid "How bit-perfect playback works"
 msgstr ""
@@ -3209,9 +3225,6 @@ msgstr "Загрузить содержимое файла"
 msgid "Loading cached lookups..."
 msgstr "Загрузка кэшированных запросов..."
 
-msgid "Loading related tracks..."
-msgstr "Загрузка похожих треков..."
-
 msgid "Loading..."
 msgstr "Загрузка..."
 
@@ -3339,12 +3352,6 @@ msgstr ""
 
 msgid "Lyrics and visualizer under the cover"
 msgstr "Текст песни и визуализация под обложкой"
-
-msgid "Lyrics and visualizer"
-msgstr "Текст песни и визуализатор"
-
-msgid "Lyrics background opacity"
-msgstr "Прозрачность фона текста песни"
 
 msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
 msgstr ""
@@ -3825,9 +3832,6 @@ msgstr "Воспроизводимые записи не найдены"
 msgid "No playlists yet"
 msgstr "Нет плейлистов"
 
-msgid "No related tracks found"
-msgstr "Не найдено похожих треков"
-
 msgid "No results for \"{query}\""
 msgstr "Нет результатов для запроса \"{query}\""
 
@@ -4031,6 +4035,11 @@ msgstr ""
 
 msgid "Opacity (%)"
 msgstr "Прозрачность (%)"
+
+#, fuzzy
+#| msgid "Replace file contents"
+msgid "Opacity behind content"
+msgstr "Заменить содержимое файла"
 
 msgid "Open Controller"
 msgstr "Открыть контроллер"
@@ -4316,6 +4325,11 @@ msgstr "Элементы управления плеером"
 msgid "Playback position"
 msgstr "Позиция в плеере"
 
+#, fuzzy
+#| msgid "Playback position"
+msgid "Playback settings"
+msgstr "Позиция в плеере"
+
 msgid "Playback speed"
 msgstr "Скорость воспроизведения"
 
@@ -4513,11 +4527,6 @@ msgstr ""
 msgid "Queue and selection"
 msgstr "Очередь и переходы"
 
-#, fuzzy
-#| msgid "History"
-msgid "Queue history"
-msgstr "История"
-
 msgid "Queue tracks to show"
 msgstr "Отобразить треки в очереди"
 
@@ -4526,6 +4535,11 @@ msgstr "Очередь"
 
 msgid "Queued"
 msgstr "В очереди"
+
+#, fuzzy
+#| msgid "Queue"
+msgid "Queues"
+msgstr "Очередь"
 
 #, fuzzy
 #| msgid "Quick Connect"
@@ -4632,9 +4646,6 @@ msgstr "Сгенерировать новый токен доступа?"
 
 msgid "Regenerate"
 msgstr "Сгенерировать"
-
-msgid "Related"
-msgstr "Похожие"
 
 msgid "Relative"
 msgstr "Относительный"
@@ -4878,9 +4889,6 @@ msgstr "Восстановить состояние пользователя"
 msgid "Restore defaults without deleting saved presets"
 msgstr "Восстановить настройки по умолчанию, не удаляя сохраненные пресеты"
 
-msgid "Restore player layout"
-msgstr "Восстановить макет плеера"
-
 msgid "Restore queue from server"
 msgstr ""
 
@@ -5114,6 +5122,9 @@ msgstr "Отправлять данные о прослушиваниях"
 msgid "Scrobbling"
 msgstr "Скробблинг"
 
+msgid "Scroll to current item"
+msgstr ""
+
 msgid "Search Again"
 msgstr "Повторить поиск"
 
@@ -5247,6 +5258,9 @@ msgstr "Выберите запись, чтобы показать или скр
 
 msgid "Select {title}"
 msgstr "Выбрать {title}"
+
+msgid "Select"
+msgstr "Выбрать"
 
 msgid "Selected audio output is unavailable"
 msgstr "Выбранный аудиовыход недоступен"
@@ -5496,8 +5510,10 @@ msgstr "Элементы боковой панели"
 msgid "Sidebar items"
 msgstr "Элементы боковой панели"
 
-msgid "Sidebar"
-msgstr "Боковая панель"
+#, fuzzy
+#| msgid "Search lyrics"
+msgid "Sidebar lyrics"
+msgstr "Поиск текста песни"
 
 msgid "Sign In in Browser"
 msgstr "Войти в браузере"
@@ -5797,9 +5813,6 @@ msgstr "Переключить вкладки «Поиск» и «Избранн
 
 msgid "Switch between layouts"
 msgstr "Переключить между макетами"
-
-msgid "Switch pane"
-msgstr "Переключить панель"
 
 msgid "Switching library..."
 msgstr "Переключение библиотеки…"
@@ -6297,9 +6310,6 @@ msgstr "Использовать Этот Источник"
 msgid "Use a number above zero"
 msgstr "Используйте число больше нуля"
 
-msgid "Use accent color"
-msgstr "Использовать акцентный цвет"
-
 #, fuzzy
 #| msgid "Copy access token"
 msgid "Use access token instead"
@@ -6346,6 +6356,11 @@ msgstr "Использовать теги сортировки"
 
 msgid "Use source setting"
 msgstr "Использовать настройки источника"
+
+#, fuzzy
+#| msgid "Use accent color"
+msgid "Use the player's colors"
+msgstr "Использовать акцентный цвет"
 
 msgid "User flatpak:"
 msgstr "Пользователь flatpak:"
@@ -7088,6 +7103,41 @@ msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Добро пожаловать в программу установки Rufin"
 
+#~ msgid "Could not load related tracks"
+#~ msgstr "Не удалось загрузить похожие треки"
+
+#~ msgid "Expand lyrics and visualizer"
+#~ msgstr "Развернуть текст песни и визуализатор"
+
+#~ msgid "Loading related tracks..."
+#~ msgstr "Загрузка похожих треков..."
+
+#~ msgid "Lyrics and visualizer"
+#~ msgstr "Текст песни и визуализатор"
+
+#~ msgid "Lyrics background opacity"
+#~ msgstr "Прозрачность фона текста песни"
+
+#~ msgid "No related tracks found"
+#~ msgstr "Не найдено похожих треков"
+
+#, fuzzy
+#~| msgid "History"
+#~ msgid "Queue history"
+#~ msgstr "История"
+
+#~ msgid "Related"
+#~ msgstr "Похожие"
+
+#~ msgid "Restore player layout"
+#~ msgstr "Восстановить макет плеера"
+
+#~ msgid "Sidebar"
+#~ msgstr "Боковая панель"
+
+#~ msgid "Switch pane"
+#~ msgstr "Переключить панель"
+
 #~ msgid "Unknown artist"
 #~ msgstr "Неизвестный исполнитель"
 
@@ -7438,9 +7488,6 @@ msgstr "Добро пожаловать в программу установки
 
 #~ msgid "Source to use for cover images and song/artist links"
 #~ msgstr "Источник для обложек и ссылок на песни/исполнителей"
-
-#~ msgid "Select"
-#~ msgstr "Выбрать"
 
 #~ msgid "Apply Template"
 #~ msgstr "Применить шаблон"

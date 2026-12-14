@@ -136,6 +136,9 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
         "library.prefer_distinct_track_covers",
         "/prefer_distinct_track_covers",
     ),
+    ("playback.start_queue", "/start_queue"),
+    ("playback.start_restore", "/start_restore"),
+    ("playback.server_queue_saves", "/server_queue_saves"),
     ("playback.transition_mode", "/playback/transition_mode"),
     ("playback.crossfade_seconds", "/playback/crossfade_seconds"),
     (

@@ -21,20 +21,6 @@
       </object>
     </child>
     <child type="suffix">
-      <object class="GtkButton" id="play">
-        <property name="icon-name">rufin-media-playback-start-symbolic</property>
-        <property name="tooltip-text" translatable="yes">Play</property>
-        <property name="valign">center</property>
-      </object>
-    </child>
-    <child type="suffix">
-      <object class="GtkButton" id="pause">
-        <property name="icon-name">rufin-media-playback-pause-symbolic</property>
-        <property name="tooltip-text" translatable="yes">Pause</property>
-        <property name="valign">center</property>
-      </object>
-    </child>
-    <child type="suffix">
       <object class="GtkButton" id="remove">
         <property name="icon-name">rufin-user-trash-symbolic</property>
         <property name="tooltip-text" translatable="yes">Remove device</property>

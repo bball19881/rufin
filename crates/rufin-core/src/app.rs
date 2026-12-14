@@ -295,31 +295,36 @@ where
     source.start()?;
     let source_handle: crate::runtime::SourceHandle = source.clone();
 
+    let products = ProductHandles {
+        diagnostics,
+        settings: Arc::clone(&settings_handle),
+        appearance: tokio::sync::watch::channel(crate::themes::controller_colors(
+            &stored.ui,
+            &paths.config_dir().join("themes"),
+        ))
+        .0,
+        backup,
+        connect,
+        room,
+        library,
+        runtime,
+        downloads: source.downloads().clone(),
+        source: source_handle,
+        playback,
+        artwork,
+        lyrics: lyrics.handle(),
+        waveform: waveform_watch,
+        release_updates,
+        scrobbling,
+    };
+    products
+        .runtime
+        .spawn(crate::queue_history::start(products.clone()));
+    crate::queue_history::follow_server_saves(&products);
     Ok(RuntimeInputs {
         temporary_store,
         secret_storage_fallbacks,
-        products: ProductHandles {
-            diagnostics,
-            settings: Arc::clone(&settings_handle),
-            appearance: tokio::sync::watch::channel(crate::themes::controller_colors(
-                &stored.ui,
-                &paths.config_dir().join("themes"),
-            ))
-            .0,
-            backup,
-            connect,
-            room,
-            library,
-            runtime,
-            downloads: source.downloads().clone(),
-            source: source_handle,
-            playback,
-            artwork,
-            lyrics: lyrics.handle(),
-            waveform: waveform_watch,
-            release_updates,
-            scrobbling,
-        },
+        products,
         receivers: ProductReceivers {
             source: source_receiver,
             changes,

@@ -455,6 +455,9 @@ dialog > #toast { position: fixed; }
 .toast-cover + .toast-text .toast-title { font-weight: 600; }
 .toast-subtitle { opacity: 0.8; }
 #toast .text-button { flex-shrink: 0; color: inherit; font-weight: 600; }
+/* An offer: a filled action and a close button at the card's end. */
+#toast .pill { flex-shrink: 0; border-radius: 999px; padding: 0 14px; min-height: 30px; }
+#toast .icon-button.circular { flex-shrink: 0; color: inherit; border-radius: 999px; }
 .toast-progress { flex-basis: 100%; height: 4px; accent-color: var(--accent); }
 
 @media (max-width: 580px) {
@@ -573,7 +576,6 @@ a { color: inherit; text-decoration: none; }
 .connect-device-status.reachable { color: var(--green, #57b87b); }
 #connect-dialog [data-connect-section="start"] > [data-connect-section="invite"] { margin-top: 0; padding-top: 0; }
 
-#connect-continue { max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* GTK's text slide: overflowing text scrolls instead of ending in an ellipsis, its cut edges
    faded (ui.js slideText). */

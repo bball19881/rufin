@@ -147,7 +147,7 @@ fn day_text(at: &glib::DateTime, now: &glib::DateTime) -> String {
 }
 
 /// How long ago a queue stopped, in a word or two.
-fn when_text(at_millis: i64) -> String {
+pub(crate) fn when_text(at_millis: i64) -> String {
     let (Some(at), Some(now)) = (
         crate::local_time::at(at_millis / 1000),
         crate::local_time::now(),
@@ -194,7 +194,13 @@ fn source_id(source: &str) -> Result<library::SourceId, String> {
 
 /// The servers that keep a queue, by their source ids.
 fn servers(products: &ProductHandles) -> Vec<(library::SourceId, String, String)> {
-    (products.settings.file().load().sources.configured.iter())
+    servers_of(&products.settings.file().load())
+}
+
+fn servers_of(
+    stored: &crate::settings::StoredSettings,
+) -> Vec<(library::SourceId, String, String)> {
+    (stored.sources.configured.iter())
         .map(|configured| &configured.configuration)
         .filter(|source| {
             library::SourceKind::parse(&source.kind).is_some_and(library::SourceKind::keeps_queue)
@@ -341,6 +347,11 @@ pub async fn server_rows(products: &ProductHandles, mut rows: Vec<ServerRow>) ->
 /// Brings a queue back: the player takes it up at the song and position it stopped at, and
 /// the queue it replaces becomes the newest past one. In a room it is played into the room.
 pub async fn restore(products: &ProductHandles, id: HistoryId) -> Result<(), String> {
+    bring_back(products, id, true).await
+}
+
+/// Brings a queue back, playing or paused.
+async fn bring_back(products: &ProductHandles, id: HistoryId, playing: bool) -> Result<(), String> {
     match id {
         HistoryId::Queue { key } => {
             let mut queue =
@@ -366,10 +377,13 @@ pub async fn restore(products: &ProductHandles, id: HistoryId) -> Result<(), Str
             if let Some(projection) = products.playback.current_projection() {
                 queue.repeat_mode = projection.view.controls.repeat_mode;
             }
-            products.playback.continue_queue(queue, true, None).await?;
+            products
+                .playback
+                .continue_queue(queue, playing, None)
+                .await?;
             (products.library.forget_queue(key).await).map_err(|error| error.to_string())
         }
-        HistoryId::Device { peer } => match products.connect.continue_from(&peer, true).await? {
+        HistoryId::Device { peer } => match products.connect.continue_from(&peer, playing).await? {
             true => Ok(()),
             false => Err(tr("There is no playback to continue")),
         },
@@ -396,7 +410,7 @@ pub async fn restore(products: &ProductHandles, id: HistoryId) -> Result<(), Str
             if let Some(projection) = products.playback.current_projection() {
                 queue.repeat_mode = projection.view.controls.repeat_mode;
             }
-            products.playback.continue_queue(queue, true, None).await
+            products.playback.continue_queue(queue, playing, None).await
         }
     }
 }
@@ -424,4 +438,380 @@ pub async fn save_to_server(products: &ProductHandles, source: String) -> Result
         .save_server_queue(&tracks, here.current.unwrap_or(0), here.position_ms)
         .await
         .map_err(|error| source_refresh_error_text(&error))
+}
+
+/// The name of the server `source` names, when it is configured and keeps a queue.
+pub(crate) fn server_name(
+    stored: &crate::settings::StoredSettings,
+    source: &str,
+) -> Option<String> {
+    (servers_of(stored).into_iter())
+        .find(|(id, ..)| id.as_str() == source)
+        .map(|(_, name, _)| name)
+}
+
+/// Where the queue restored at start stood before anything touched it.
+#[derive(PartialEq)]
+struct Untouched {
+    revision: u64,
+    position_millis: u64,
+}
+
+impl Untouched {
+    fn of(products: &ProductHandles) -> Option<Self> {
+        let projection = products.playback.current_projection()?;
+        let view = &projection.view;
+        (!view.queue_loading
+            && !view.transport.desired_playing
+            && products.playback.holds_own_queue())
+        .then(|| Self {
+            revision: view.queue.revision,
+            position_millis: view.transport.position_millis,
+        })
+    }
+}
+
+/// Once at start: offers or restores the queue the start settings name. Another device's queue
+/// is offered as Connect's review decides; restored by itself, it is continued paused from its
+/// records. A server's queue is offered, or restored paused, when it stopped elsewhere than this
+/// device's queue. Nothing replaces a queue touched since start.
+pub(crate) async fn start(products: ProductHandles) {
+    use crate::settings::{StartQueue, StartRestore};
+    let mut updates = products.playback.updates.subscribe();
+    let settled = tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            if let Some(start) = Untouched::of(&products) {
+                return Some(start);
+            }
+            if (products.playback.current_projection())
+                .is_some_and(|projection| !projection.view.queue_loading)
+            {
+                return None;
+            }
+            if updates.recv().await.is_err() {
+                return None;
+            }
+        }
+    })
+    .await;
+    let Ok(Some(untouched)) = settled else {
+        return;
+    };
+    let stored = products.settings.file().load();
+    let application = &stored.ui.application;
+    if application.start_restore == StartRestore::Off {
+        return;
+    }
+    match &application.start_queue {
+        StartQueue::Own => {}
+        StartQueue::Server { source } if server_name(&stored, source).is_some() => {
+            start_from_server(&products, source, application.start_restore, untouched).await;
+        }
+        _ if application.start_restore == StartRestore::Automatic => {
+            let _ = tokio::time::timeout(Duration::from_secs(20), products.connect.started()).await;
+            let newest =
+                (products.connect.continuable().into_iter()).max_by_key(|(_, clock)| *clock);
+            if let Some((peer, clock)) = newest
+                && Untouched::of(&products).as_ref() == Some(&untouched)
+            {
+                match products.connect.continue_recorded(&peer).await {
+                    Ok(true) => products.connect.mark_offered(&peer, clock),
+                    Ok(false) => {}
+                    Err(error) => {
+                        tracing::warn!(%error, "could not continue another device at start")
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Offers or restores the queue `source` keeps, when it stopped elsewhere than this device's.
+async fn start_from_server(
+    products: &ProductHandles,
+    source: &str,
+    restore: crate::settings::StartRestore,
+    untouched: Untouched,
+) {
+    let Ok(client) = products.source.client(&library::SourceId::new(source)) else {
+        return;
+    };
+    let Ok(Ok(Some(saved))) = tokio::time::timeout(SERVER_TIMEOUT, client.server_queue()).await
+    else {
+        return;
+    };
+    let Some(track) = saved.tracks.get(saved.current) else {
+        return;
+    };
+    let uri = library::source_entity_uri(&library::SourceId::new(source), "track", track);
+    let here = (products.playback.current_projection()).and_then(|projection| {
+        let transport = &projection.view.transport;
+        let current = transport.current.as_ref()?;
+        Some((
+            current.row.track.media_uri.clone(),
+            transport.position_millis,
+        ))
+    });
+    if let Some((current, position)) = &here
+        && *current == uri
+        && position.abs_diff(saved.position_millis) <= 5_000
+    {
+        return;
+    }
+    let id = HistoryId::Server {
+        source: source.to_owned(),
+    };
+    if restore == crate::settings::StartRestore::Automatic {
+        if Untouched::of(products).as_ref() == Some(&untouched)
+            && let Err(error) = bring_back(products, id, false).await
+        {
+            tracing::warn!(%error, "could not restore the server's queue at start");
+        }
+        return;
+    }
+    let name = server_name(&products.settings.file().load(), source).unwrap_or_default();
+    let track = (products.library)
+        .tracks_by_uris(&[uri], &ReadCancellation::new())
+        .await
+        .ok()
+        .and_then(|mut tracks| tracks.pop());
+    let position = saved.position_millis.min(i64::MAX as u64) as i64;
+    let subtitle = match &track {
+        Some(track) => {
+            crate::connect::stopped_at(&track.metadata.title, &track.metadata.artist, position)
+        }
+        None => saved_text(Some(&saved)),
+    };
+    products.connect.offer_server(crate::connect::Continuation {
+        key: format!("server:{source}"),
+        id,
+        device: None,
+        title: tr_with("Continue from {device}", &[("device", &name)]),
+        subtitle,
+        track,
+    });
+    // The offer goes once this device plays.
+    let mut updates = products.playback.updates.subscribe();
+    let connect = Arc::clone(&products.connect);
+    let playback = Arc::clone(&products.playback);
+    products.runtime.spawn(async move {
+        loop {
+            match updates.recv().await {
+                Err(_) => return,
+                _ if (playback.current_projection())
+                    .is_some_and(|projection| projection.view.transport.desired_playing) =>
+                {
+                    connect.withdraw_server_offer();
+                    return;
+                }
+                _ => {}
+            }
+        }
+    });
+}
+
+/// Saves this device's queue to the servers the settings name as it changes song or pauses,
+/// when every queued song is that server's. One save runs per server at a time.
+pub(crate) fn follow_server_saves(products: &ProductHandles) {
+    let mut updates = products.playback.updates.subscribe();
+    let products = products.clone();
+    let saving = Arc::new(parking_lot::Mutex::new(
+        std::collections::HashSet::<String>::new(),
+    ));
+    products.runtime.clone().spawn(async move {
+        let mut last: Option<(Option<library::TrackKey>, bool)> = None;
+        loop {
+            if updates.recv().await.is_err() {
+                return;
+            }
+            let Some(projection) = products.playback.current_projection() else {
+                continue;
+            };
+            let transport = &projection.view.transport;
+            let now = (
+                transport
+                    .current
+                    .as_ref()
+                    .map(|current| current.row.track.track_key),
+                transport.desired_playing,
+            );
+            let before = last.replace(now);
+            let moved = before.is_some_and(|(track, playing)| {
+                (track != now.0 && now.0.is_some()) || (playing && !now.1)
+            });
+            if !moved || !products.playback.holds_own_queue() {
+                continue;
+            }
+            for source in products
+                .settings
+                .file()
+                .load()
+                .ui
+                .application
+                .server_queue_saves
+                .clone()
+            {
+                if !saving.lock().insert(source.clone()) {
+                    continue;
+                }
+                let products = products.clone();
+                let saving = Arc::clone(&saving);
+                products.runtime.clone().spawn(async move {
+                    if let Err(error) = save_to_server(&products, source.clone()).await {
+                        tracing::debug!(%error, %source, "the queue was not saved to the server");
+                    }
+                    saving.lock().remove(&source);
+                });
+            }
+        }
+    });
+}
+
+/// Saves the queue to the servers the settings name as Rufin quits, for a few seconds at most.
+pub(crate) async fn save_on_quit(products: &ProductHandles) {
+    if !products.playback.holds_own_queue() {
+        return;
+    }
+    let sources = products
+        .settings
+        .file()
+        .load()
+        .ui
+        .application
+        .server_queue_saves
+        .clone();
+    let saves = sources
+        .into_iter()
+        .map(|source| save_to_server(products, source));
+    let _ = tokio::time::timeout(
+        Duration::from_secs(3),
+        futures_util::future::join_all(saves),
+    )
+    .await;
+}
+
+/// One choice of whose queue Rufin offers or restores at start.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct StartChoice {
+    pub value: crate::settings::StartQueue,
+    pub label: String,
+    /// The source kind whose icon it shows, as in the source picker: local for this device,
+    /// peer for the devices, the server's own kind for a server.
+    pub kind: String,
+    /// The heading this choice begins: "Devices" before the first device, "Servers" before the
+    /// first server.
+    pub heading: Option<String>,
+}
+
+/// A server this device's queue can be saved to as it plays.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct ServerSave {
+    pub source: String,
+    pub title: String,
+    pub enabled: bool,
+}
+
+/// One way of restoring the queue at start.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct RestoreChoice {
+    pub value: crate::settings::StartRestore,
+    pub label: String,
+}
+
+/// What the "When Rufin starts" group shows, its text included: Restore queue first, then the
+/// queue source, then the servers this device's queue is saved to.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct StartSettings {
+    pub title: String,
+    pub restore_title: String,
+    pub restore_subtitle: String,
+    /// Off, Ask, Automatically.
+    pub restore_choices: Vec<RestoreChoice>,
+    pub restore: crate::settings::StartRestore,
+    pub queue_title: String,
+    pub choices: Vec<StartChoice>,
+    pub selected: u32,
+    /// The queue source means nothing while restoring is off.
+    pub queue_enabled: bool,
+    pub save_subtitle: String,
+    pub saves: Vec<ServerSave>,
+}
+
+/// The start settings' choices: this device's queue, the newest device's, each paired device,
+/// each server that keeps a queue. A device or server that is gone shows as the newest device.
+pub fn start_settings(products: &ProductHandles) -> StartSettings {
+    use crate::settings::{StartQueue, StartRestore};
+    let stored = products.settings.file().load();
+    let application = &stored.ui.application;
+    let mut choices = vec![
+        StartChoice {
+            value: StartQueue::Own,
+            label: tr("This device's queue"),
+            kind: "local".to_owned(),
+            heading: None,
+        },
+        StartChoice {
+            value: StartQueue::Newest,
+            label: tr("Newest from any device"),
+            kind: "peer".to_owned(),
+            heading: None,
+        },
+    ];
+    let devices = products.connect.status().devices;
+    for (index, device) in devices.iter().filter(|device| device.enrolled).enumerate() {
+        choices.push(StartChoice {
+            value: StartQueue::Device {
+                device: device.id.clone(),
+            },
+            label: device.name.clone(),
+            kind: "peer".to_owned(),
+            heading: (index == 0).then(|| tr("Devices")),
+        });
+    }
+    let servers = servers_of(&stored);
+    for (index, (source, name, kind)) in servers.iter().enumerate() {
+        choices.push(StartChoice {
+            value: StartQueue::Server {
+                source: source.to_string(),
+            },
+            label: name.clone(),
+            kind: kind.clone(),
+            heading: (index == 0).then(|| tr("Servers")),
+        });
+    }
+    let selected = (choices.iter())
+        .position(|choice| choice.value == application.start_queue)
+        .unwrap_or(1) as u32;
+    StartSettings {
+        title: tr("When Rufin starts"),
+        restore_title: tr("Restore queue"),
+        restore_subtitle: tr("Restoring by itself always loads it paused"),
+        restore_choices: [
+            (StartRestore::Off, tr("Off")),
+            (StartRestore::Ask, tr("Ask")),
+            (StartRestore::Automatic, tr("Automatically")),
+        ]
+        .into_iter()
+        .map(|(value, label)| RestoreChoice { value, label })
+        .collect(),
+        restore: application.start_restore,
+        queue_title: tr("Queue source"),
+        choices,
+        selected,
+        queue_enabled: application.start_restore != StartRestore::Off,
+        save_subtitle: tr("On each track change and on quit, for other players to resume"),
+        saves: servers
+            .into_iter()
+            .map(|(source, name, _)| ServerSave {
+                enabled: application.server_queue_saves.contains(&source.to_string()),
+                source: source.to_string(),
+                title: tr_with("Save the queue to {server}", &[("server", &name)]),
+            })
+            .collect(),
+    }
 }

@@ -22,7 +22,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.rufin.rufin.shared.playback.BitPerfectOutputView
-import app.rufin.rufin.shared.rufin_core.Action as ConnectAction
 import app.rufin.rufin.shared.playback.PlaybackOutput
 import app.rufin.rufin.shared.playback.RemoteOutput
 import app.rufin.rufin.shared.playback.RemoteOutputProtocol
@@ -165,10 +164,10 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
             }
             val continuation = connect?.continuation
             if (continuation != null) item(key = "connect-continue") {
-                TextButton({ player.model.connect.action(ConnectAction.Continue(continuation.device)); onDismiss() }, Modifier.fillMaxWidth()) {
+                TextButton({ player.model.connect.restore(continuation.id); onDismiss() }, Modifier.fillMaxWidth()) {
                     RufinIcon("rufin-media-playback-start-symbolic", null)
                     Spacer(Modifier.width(8.dp))
-                    Text(translate("Continue from {device}").replace("{device}", continuation.name), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(continuation.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             items(connectOutputs, key = { "connect:${it.id}" }) { output ->

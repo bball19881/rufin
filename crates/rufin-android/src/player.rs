@@ -746,6 +746,11 @@ impl AndroidPlayer {
             .map_err(error)
     }
 
+    /// The choices and text of the Queue preferences' "When Rufin starts" group.
+    pub fn start_settings(&self) -> rufin_core::queue_history::StartSettings {
+        rufin_core::queue_history::start_settings(&self.products)
+    }
+
     /// Saves this player's queue as the one the server `source` keeps.
     pub async fn save_queue_to_server(&self, source: String) -> Result<(), AndroidError> {
         let products = self.products.clone();

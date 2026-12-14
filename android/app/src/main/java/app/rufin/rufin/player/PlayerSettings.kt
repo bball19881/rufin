@@ -4,6 +4,8 @@ package app.rufin.rufin.player
 import app.rufin.rufin.ui.PagerTabs
 import app.rufin.rufin.shared.rufin_core.AnalysisForm
 import app.rufin.rufin.shared.rufin_core.SettingsOwner
+import app.rufin.rufin.shared.rufin_core.ApplicationPreferences
+import app.rufin.rufin.shared.rufin_core.StartSettings
 import app.rufin.rufin.shared.rufin_core.analysisTexts
 import app.rufin.rufin.shared.rufin_core.transitionTexts
 import app.rufin.rufin.shared.rufin_core.SettingsSection
@@ -15,6 +17,7 @@ import app.rufin.rufin.shared.rufin_core.SourceSummary
 import app.rufin.rufin.shared.rufin_core.showsServerRecommendations
 import app.rufin.rufin.shared.library.SameArtist
 import app.rufin.rufin.ui.RufinIcon
+import app.rufin.rufin.ui.SourceIcon
 import app.rufin.rufin.ui.showPage
 import androidx.activity.compose.BackHandler
 import app.rufin.rufin.settings.PreferenceChoice
@@ -266,6 +269,7 @@ internal fun PlaybackPreferences(player: PlayerConnection, preferences: Preferen
                         PreferenceSwitch("Skip unplayable tracks", playback.skipUnplayableTracks) { change { setSkipUnplayableTracks(it) } }
                         PreferenceSwitch("Clearing queue also clears the current song", state.display.clearQueueIncludesCurrent) { change { setClearQueueIncludesCurrent(it) } }
                     }
+                    StartGroup(player, preferences.applicationSettings)
                     SettingsGroup(translate("Stream quality")) {
                         AudioQualityControls(playback.streamQuality) { quality -> quality?.let { change { setStreamQuality(it) } } }
                     }
@@ -661,6 +665,30 @@ private fun ColorSetting(label: String, color: Color, edit: () -> Unit) {
     SettingsRow(translate(label),
         leading = { Surface(Modifier.size(28.dp), RoundedCornerShape(8.dp), color = color) {} },
         modifier = Modifier.clickable(onClick = edit))
+}
+
+/** "When Rufin starts": whether the queue is restored by asking, by itself or not at all, whose queue, and the
+ *  servers this device's queue is saved to. Core decides the choices and their text; they are read again as the settings change. */
+@Composable
+private fun StartGroup(player: PlayerConnection, settings: ApplicationPreferences?) {
+    val bridge = player.bridge ?: return
+    val start by produceState<StartSettings?>(null, bridge, settings) { value = bridge.startSettings() }
+    val shown = start ?: return
+    fun change(edit: SettingsOwner.() -> Unit) { player.editPreferences(edit) }
+    SettingsGroup(shown.title) {
+        PreferenceChoice(shown.restoreTitle, shown.restore, shown.restoreChoices.map { it.value to it.label },
+            summary = shown.restoreSubtitle, select = { restore -> change { setStartRestore(restore) } })
+        PreferenceChoice(shown.queueTitle, shown.selected.toInt(), shown.choices.mapIndexed { index, choice -> index to choice.label },
+            preview = { index -> shown.choices.getOrNull(index)?.let { SourceIcon(it.kind, Modifier.size(24.dp)) } },
+            enabled = { shown.queueEnabled }, heading = { shown.choices.getOrNull(it)?.heading },
+            select = { index -> shown.choices.getOrNull(index)?.let { choice -> change { setStartQueue(choice.value) } } })
+        shown.saves.forEach { save ->
+            SettingsSwitch(save.title, save.enabled, summary = shown.saveSubtitle) { enabled ->
+                val others = shown.saves.filter { it.enabled && it.source != save.source }.map { it.source }
+                change { setServerQueueSaves(if (enabled) others + save.source else others) }
+            }
+        }
+    }
 }
 
 @Composable

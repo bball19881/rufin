@@ -233,6 +233,7 @@ fn routes() -> Router<ProductHandles> {
         .route("/api/queue/history/servers", get(queue_history_servers))
         .route("/api/queue/history/restore", post(queue_history_restore))
         .route("/api/queue/history/save", post(queue_history_save))
+        .route("/api/queue/history/start", get(queue_history_start))
         .route("/api/playback/{action}", post(playback_command))
         .merge(source::routes())
         .merge(playlists::routes())
@@ -624,6 +625,12 @@ fn history_servers(rows: Vec<rufin_core::queue_history::ServerRow>) -> Value {
 }
 
 /// The history's servers once each said what it keeps.
+async fn queue_history_start(
+    State(products): State<ProductHandles>,
+) -> axum::Json<rufin_core::queue_history::StartSettings> {
+    axum::Json(rufin_core::queue_history::start_settings(&products))
+}
+
 async fn queue_history_servers(
     State(products): State<ProductHandles>,
 ) -> Result<Response<Body>, Error> {

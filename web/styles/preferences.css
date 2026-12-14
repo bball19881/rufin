@@ -285,7 +285,7 @@ label.pref-label {
 .theme-errors {
   margin: 0;
   padding: 0 12px 12px;
-  color: var(--destructive, #e01b24);
+  color: var(--destructive-color);
   font-size: 12px;
   white-space: pre-wrap;
   user-select: text;
@@ -373,7 +373,7 @@ label.pref-label {
   display: none;
 }
 .pref-group-header button.destructive {
-  color: var(--destructive, #e01b24);
+  color: var(--destructive-color);
 }
 .pref-group-header p.pref-note {
   margin: 0;
@@ -410,7 +410,7 @@ button.pref-row:hover {
   font-weight: 600;
 }
 .pref-action.destructive {
-  color: var(--destructive, #e01b24);
+  color: var(--destructive-color);
 }
 .pref-quality {
   display: block;
@@ -534,10 +534,10 @@ button.pref-row:hover {
 }
 .quick-mix-chip.added .icon-button {
   background: var(--blue);
-  color: #fff;
+  color: var(--accent-foreground);
 }
 .quick-mix-chip.added .icon-button:hover {
-  background: color-mix(in srgb, var(--blue) 85%, #fff);
+  background: color-mix(in srgb, var(--blue) 90%, var(--accent-foreground));
 }
 .quick-mix-chip:has(> .quick-mix-handle) {
   cursor: grab;
@@ -732,7 +732,7 @@ a.pref-row:hover {
   height: 7px;
   flex: none;
   border-radius: 50%;
-  background: #2ec27e;
+  background: var(--success-color);
 }
 .integration-hero {
   display: flex;

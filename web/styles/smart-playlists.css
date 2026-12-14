@@ -251,7 +251,7 @@
   width: 110px;
 }
 :is(#smart-limit, #server-smart-limit)[aria-invalid="true"] {
-  border-color: var(--destructive, #e01b24);
+  border-color: var(--destructive-color);
 }
 .smart-suggestions {
   position: fixed;

@@ -73,7 +73,7 @@ button[aria-pressed="true"] {
 }
 
 .primary:hover {
-  background: #4993ec;
+  background: color-mix(in srgb, var(--blue) 90%, var(--accent-foreground));
 }
 
 .icon-button {
@@ -299,8 +299,8 @@ dialog::backdrop {
 .connect-device-more summary { font-weight: normal; }
 .connect-emoji { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 8px 0 26px; }
 .connect-emoji span { display: grid; place-items: center; font-size: 34px; width: 60px; height: 70px; background: var(--surface); border-radius: 12px; }
-#connect-dialog .connect-destructive { color: #ff9999; }
-#connect-error { padding: 12px 16px; background: #e5555520; border-radius: 8px; color: var(--text); }
+#connect-dialog .connect-destructive { color: var(--destructive-color); }
+#connect-error { padding: 12px 16px; background: color-mix(in srgb, var(--error-color) 12%, transparent); border-radius: 8px; color: var(--text); }
 @media (max-width: 480px) {
   .connect-body { padding: 18px; }
   .connect-header { padding-inline: 14px; }
@@ -415,7 +415,7 @@ dialog.playlist-edit {
 }
 
 .error {
-  color: #ff9b9b !important;
+  color: var(--error-color) !important;
   margin-top: 12px;
 }
 
@@ -437,7 +437,7 @@ dialog.playlist-edit {
   box-sizing: border-box;
   padding: 12px 20px;
   border-radius: 10px;
-  background: #454545;
+  background: #505053;
   color: white;
   box-shadow: 0 5px 25px #0006;
   font-size: 13px;
@@ -500,10 +500,6 @@ dialog > #toast { position: fixed; }
   .icon {
     forced-color-adjust: none;
   }
-}
-
-:root[data-theme="light"] #toast {
-  background: #45454c;
 }
 
 .primary {
@@ -572,8 +568,8 @@ a { color: inherit; text-decoration: none; }
   html:not(.enhanced) #right-panel:target { display: flex; }
 }
 
-.connect-device-status { color: var(--red, #e05b5b); }
-.connect-device-status.reachable { color: var(--green, #57b87b); }
+.connect-device-status { color: var(--error-color); }
+.connect-device-status.reachable { color: var(--success-color); }
 #connect-dialog [data-connect-section="start"] > [data-connect-section="invite"] { margin-top: 0; padding-top: 0; }
 
 

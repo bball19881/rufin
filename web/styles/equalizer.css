@@ -88,7 +88,7 @@
 #eq-effects .eq-field input { width: 64px; }
 #eq-effects .icon-button { width: 28px; height: 28px; padding: 5px; }
 #eq-cast { margin-bottom: 12px; }
-#eq-clip { color: #ed333b; font-size: 12px; font-weight: 600; }
+#eq-clip { color: var(--error-color); font-size: 12px; font-weight: 600; }
 #eq-error { margin: 0 0 12px; }
 
 #eq-name-dialog { width: min(440px, calc(100vw - 32px)); padding: 18px; }

@@ -26,7 +26,7 @@
 }
 
 .menu-item.destructive {
-  color: var(--destructive, #e01b24);
+  color: var(--destructive-color);
 }
 
 .menu-item {
@@ -174,8 +174,8 @@ html:not(.enhanced) #track-menu {
 .menu-tip > a:hover {
   text-decoration: underline;
 }
-.bit-perfect-status.unchanged { color: var(--green, #57b87b); }
-.bit-perfect-status.altered { color: var(--yellow, #e5a50a); }
+.bit-perfect-status.unchanged { color: var(--success-color); }
+.bit-perfect-status.altered { color: var(--warning-color); }
 input[role="switch"] {
   appearance: none;
   flex: 0 0 38px;

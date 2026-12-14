@@ -423,9 +423,8 @@
 .station-dialog p.pref-note {
   margin: 0;
 }
-/* The danger color, drawn toward the text so that it reads on either theme. */
 .station-dialog .failed {
-  color: color-mix(in srgb, var(--destructive, #e01b24) 72%, var(--text));
+  color: var(--destructive-color);
 }
 .station-dialog .pref-row .cover {
   flex: none;

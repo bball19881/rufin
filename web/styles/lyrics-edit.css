@@ -244,7 +244,7 @@ button.lyrics-edit-chip.untimed {
   width: 96px;
 }
 #lyrics-edit-dialog input.lyrics-edit-chip[aria-invalid="true"] {
-  outline: 2px solid #e55;
+  outline: 2px solid var(--error-color);
 }
 .lyrics-edit-body {
   flex: 1;

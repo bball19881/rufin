@@ -101,7 +101,7 @@ function showPresets() {
 function render(next) {
   if (!shown()) return;
   const busy = document.activeElement?.closest("#eq-body") && (pending.size || sending);
-  if (busy && view && view.output === next.output) { deferredView = next; view.peak_db = next.peak_db; view.spectrum_db = next.spectrum_db; showPeak(); draw(); return; }
+  if (busy && view && view.output === next.output) { deferredView = next; view.peak_db = next.peak_db; view.clipped_db = next.clipped_db; view.spectrum_db = next.spectrum_db; showPeak(); draw(); return; }
   const previous = view;
   view = next;
   if (previous && previous.cast !== view.cast) void showOutputs().catch(report);
@@ -153,6 +153,9 @@ function showPeak() {
   const title = $("peak-title");
   title.dataset.local ??= title.textContent;
   title.textContent = view.cast ? title.dataset.cast : title.dataset.local;
+  const clipped = view.clipped_db;
+  $("clipped").hidden = $("lower-preamp").hidden = clipped == null;
+  $("clipped").textContent = clipped == null ? "" : tr("Clipped by {amount} dB", { amount: clipped.toFixed(1) });
   $("peak").textContent = view.peak_db.map(db => `${db.toFixed(1)} dBFS`).join(" / ");
   if (view.peak_db.some(db => db >= 0)) {
     $("clip").hidden = false; clearTimeout(clipTimer);
@@ -405,6 +408,7 @@ export function init() {
     for (const field of fields.filter(field => !field.endsWith("scale"))) bindNumber($(field), type, value => ({ value }), reflect);
     if (id !== "preamp") $(`${id}-reset`).addEventListener("click", action(async () => { reflect(0); queue(type, { value: 0 }); await commit(); }));
   }
+  $("lower-preamp").addEventListener("click", action(async () => { queue("LowerPreamp", null); await commit(); }));
   $("reset").addEventListener("click", action(async () => {
     if (!confirm(`${tr("Reset to defaults?")}\n${tr("The settings in this section go back to their defaults.")}`)) return;
     queue("Flatten", null);

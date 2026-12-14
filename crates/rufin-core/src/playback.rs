@@ -181,9 +181,7 @@ async fn follow_source(
                 let now = mappings(&owner);
                 if now != mapped {
                     mapped = now;
-                    if let Err(error) = owner.stream_inputs_changed() {
-                        debug!(%error, "could not resolve streams again");
-                    }
+                    owner.stream_inputs_changed();
                 }
             }
             changed = operation.changed() => {
@@ -326,7 +324,7 @@ impl PlaybackOwner {
             }
             Server::Message { text } => {
                 if let Some(active) = self.active() {
-                    let _ = active.command(Command::ServerMessage(text));
+                    active.command(Command::ServerMessage(text));
                 }
                 return;
             }
@@ -426,7 +424,7 @@ impl PlaybackOwner {
                 if let (crate::downloads::CacheNews::Kept(media_uri), Some(active)) =
                     (news, owner.active())
                 {
-                    (active.downgrade()).post(move |player, _| player.copy_kept(&media_uri));
+                    active.post(move |player, _| player.copy_kept(&media_uri));
                 }
             }
         });
@@ -435,7 +433,7 @@ impl PlaybackOwner {
             while let (Ok(track), Some(owner)) = (measured.recv().await, heard.upgrade()) {
                 owner.waveform.read_again(track);
                 if let Some(active) = owner.active() {
-                    (active.downgrade()).post(move |player, _| player.track_measured(track));
+                    active.post(move |player, _| player.track_measured(track));
                 }
             }
         });
@@ -443,8 +441,7 @@ impl PlaybackOwner {
         owner.runtime.spawn(async move {
             while let (Ok(tracks), Some(owner)) = (deleted.recv().await, heard.upgrade()) {
                 if let Some(active) = owner.active() {
-                    (active.downgrade())
-                        .post(move |player, sample| player.tracks_deleted(&tracks, sample));
+                    active.post(move |player, sample| player.tracks_deleted(&tracks, sample));
                 }
             }
         });
@@ -588,9 +585,7 @@ impl PlaybackOwner {
                 warn!(%error, "could not start playback");
                 return;
             }
-            playback
-                .downgrade()
-                .post(|player, _| player.start_backend());
+            playback.post(|player, _| player.start_backend());
         });
     }
 
@@ -690,9 +685,7 @@ impl PlaybackOwner {
                     && !moves.is_empty()
                     && let Some(active) = self.active()
                 {
-                    active
-                        .downgrade()
-                        .post(move |player, sample| player.saved_membership(&moves, sample));
+                    active.post(move |player, sample| player.saved_membership(&moves, sample));
                 }
             }
         }
@@ -1083,7 +1076,7 @@ impl PlaybackOwner {
                 != current.playback.stream_cache_skips_local
         {
             // The stream cache follows other tracks on mobile data, or other sources.
-            let _ = self.stream_inputs_changed();
+            self.stream_inputs_changed();
         }
         if previous.application.cast_proxy_enabled != current.application.cast_proxy_enabled {
             self.cast
@@ -1113,7 +1106,7 @@ impl PlaybackOwner {
         let Some(active) = self.active() else {
             return;
         };
-        let _ = active.command(Command::StreamInputsChanged);
+        active.command(Command::StreamInputsChanged);
         let Some(media) = self.current_media() else {
             return;
         };
@@ -1123,7 +1116,7 @@ impl PlaybackOwner {
             if let Ok(Some(playable)) = catalog.playable(track.track_key).await
                 && playable.stream_encoding(before) != playable.stream_encoding(after)
             {
-                let _ = active.command(Command::ResolveCurrentAgain(track.media_uri.clone()));
+                active.command(Command::ResolveCurrentAgain(track.media_uri.clone()));
             }
         });
     }
@@ -1154,18 +1147,15 @@ impl PlaybackOwner {
             .spawn(downloads.keep_streamed(media_uri, file, size));
     }
 
-    pub(crate) fn stream_inputs_changed(&self) -> Result<(), String> {
-        let active = self
-            .active()
-            .ok_or_else(|| "Playback is unavailable".to_string())?;
-        active
-            .command(Command::StreamInputsChanged)
-            .map_err(string_error)
+    pub(crate) fn stream_inputs_changed(&self) {
+        if let Some(active) = self.active() {
+            active.command(Command::StreamInputsChanged);
+        }
     }
     /// Committed Changes the queue hears, or None after a lag.
     pub(crate) fn library_changed(&self, changes: Option<Vec<Arc<Change>>>) {
         if let Some(active) = self.active() {
-            active.downgrade().post(move |player, _| {
+            active.post(move |player, _| {
                 player.library_changed(changes.as_deref());
             });
         }
@@ -1353,11 +1343,7 @@ impl PlaybackOwner {
             command
         };
         if let Some(active) = self.active() {
-            active.downgrade().post(move |player, sample| {
-                if let Err(error) = player.handle_command(command, sample) {
-                    player.report_error(error.to_string());
-                }
-            });
+            active.command(command);
         }
     }
 
@@ -1460,7 +1446,7 @@ impl PlaybackOwner {
         let Some(active) = self.active() else {
             return;
         };
-        active.downgrade().post(move |player, sample| {
+        active.post(move |player, sample| {
             if let Err(error) = player.play(request, sample) {
                 player.report_error(error.to_string());
             }
@@ -1495,7 +1481,7 @@ impl PlaybackOwner {
             );
         } else if settings.ui.stream_cache_ahead(was) != settings.ui.stream_cache_ahead(metered) {
             // The stream cache fetches another number of tracks ahead on this network.
-            let _ = self.stream_inputs_changed();
+            self.stream_inputs_changed();
         }
         if was != metered {
             // Analysis streams only where the network is not metered.
@@ -1712,7 +1698,7 @@ impl PlaybackOwner {
     }
     pub fn set_visualizer_enabled(&self, enabled: bool) {
         if let Some(active) = self.active() {
-            active.downgrade().post(move |player, sample| {
+            active.post(move |player, sample| {
                 let _ = player.handle_command(Command::SetVisualizerEnabled(enabled), sample);
             });
         }
@@ -1724,7 +1710,7 @@ impl PlaybackOwner {
     /// Plays another audio track of the playing file, by its id.
     pub fn set_audio_track(&self, track: String) {
         if let Some(active) = self.active() {
-            active.downgrade().post(move |player, sample| {
+            active.post(move |player, sample| {
                 let _ = player.handle_command(Command::SetAudioTrack(track), sample);
             });
         }
@@ -1732,7 +1718,7 @@ impl PlaybackOwner {
     /// Plays a subtitle track of the playing file, by its id, or none.
     pub fn set_subtitle_track(&self, track: Option<String>) {
         if let Some(active) = self.active() {
-            active.downgrade().post(move |player, sample| {
+            active.post(move |player, sample| {
                 let _ = player.handle_command(Command::SetSubtitleTrack(track), sample);
             });
         }
@@ -1740,7 +1726,7 @@ impl PlaybackOwner {
     /// Whether a picture shows somewhere on this device.
     pub fn set_picture_enabled(&self, enabled: bool) {
         if let Some(active) = self.active() {
-            active.downgrade().post(move |player, sample| {
+            active.post(move |player, sample| {
                 let _ = player.handle_command(Command::SetPictureEnabled(enabled), sample);
             });
         }

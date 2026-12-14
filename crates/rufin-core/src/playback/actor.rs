@@ -67,13 +67,7 @@ impl WeakPlayback {
     }
     pub(crate) fn post(&self, apply: impl FnOnce(&mut Player, &ClockSample) + Send + 'static) {
         if let Some(playback) = self.upgrade() {
-            let _ = playback.0.sender.send(Message {
-                apply: Box::new(move |player, sample| {
-                    apply(player, sample);
-                    player.publish(sample);
-                }),
-                shutdown: false,
-            });
+            playback.post(apply);
         }
     }
 }
@@ -81,6 +75,27 @@ impl WeakPlayback {
 impl Playback {
     pub(super) fn downgrade(&self) -> WeakPlayback {
         WeakPlayback(Arc::downgrade(&self.0))
+    }
+
+    /// Hands `apply` to the worker without waiting for it; what it changes is published.
+    pub(super) fn post(&self, apply: impl FnOnce(&mut Player, &ClockSample) + Send + 'static) {
+        let _ = self.0.sender.send(Message {
+            apply: Box::new(move |player, sample| {
+                apply(player, sample);
+                player.publish(sample);
+            }),
+            shutdown: false,
+        });
+    }
+
+    /// Hands `command` to the worker without waiting for it. A command the player refuses
+    /// says why.
+    pub(crate) fn command(&self, command: Command) {
+        self.post(move |player, sample| {
+            if let Err(error) = player.handle_command(command, sample) {
+                player.report_error(error.to_string());
+            }
+        });
     }
 
     /// Starts the worker for this handle. What was posted to it before waits for the worker.
@@ -180,9 +195,6 @@ impl Playback {
         result.recv().map_err(|_| PlaybackError::WorkerStopped)?
     }
 
-    pub(crate) fn command(&self, command: Command) -> PlaybackResult<()> {
-        self.request(move |player, sample| Ok(player.handle_command(command, sample)?))
-    }
     pub(crate) fn page_entries(
         &self,
         offset: usize,
@@ -208,9 +220,14 @@ impl Playback {
         output: PlaybackOutput,
         observation: ExternalPlayback,
     ) -> PlaybackResult<()> {
-        self.command(Command::ObserveExternal {
-            output,
-            observation,
+        self.request(move |player, sample| {
+            Ok(player.handle_command(
+                Command::ObserveExternal {
+                    output,
+                    observation,
+                },
+                sample,
+            )?)
         })
     }
     pub(crate) fn adopt_local(

@@ -992,7 +992,7 @@ impl PlaybackOwner {
             }
             .await;
             if let Err(error) = result {
-                let _ = plex.playback.command(Command::OperationFailed(error));
+                plex.playback.command(Command::OperationFailed(error));
             }
         });
         true
@@ -1208,7 +1208,7 @@ impl PlaybackOwner {
                             break;
                         }
                         if let Err(error) = observed.observe(timeline, false).await {
-                            let _ = observed.playback.command(Command::OperationFailed(error));
+                            observed.playback.command(Command::OperationFailed(error));
                         }
                     }
                     Ok(None) => {
@@ -1228,9 +1228,7 @@ impl PlaybackOwner {
                                         && let Err(error) =
                                             owner.leave_plex(Arc::new(AtomicBool::new(false)))
                                     {
-                                        let _ = observed
-                                            .playback
-                                            .command(Command::OperationFailed(error));
+                                        observed.playback.command(Command::OperationFailed(error));
                                     }
                                 });
                             }
@@ -1444,7 +1442,7 @@ impl PlaybackOwner {
         }
         self.runtime.spawn(async move {
             if let Err(error) = plex.command(command).await {
-                let _ = plex.playback.command(Command::OperationFailed(error));
+                plex.playback.command(Command::OperationFailed(error));
             }
         });
         None
@@ -1458,7 +1456,7 @@ impl PlaybackOwner {
         self.runtime.spawn(async move {
             let _guard = plex.commands.lock().await;
             if let Err(error) = plex.insert(request, None).await {
-                let _ = plex.playback.command(Command::OperationFailed(error));
+                plex.playback.command(Command::OperationFailed(error));
             }
         });
         true

@@ -189,22 +189,6 @@ fn hw_location(name: &str) -> Option<(u32, u32)> {
     Some((card.parse().ok()?, device.parse().ok()?))
 }
 
-/// Every card's playback devices.
-pub fn playback_devices() -> Vec<AlsaDevice> {
-    alsa::card::Iter::new()
-        .filter_map(Result::ok)
-        .filter_map(|card| {
-            let index = u32::try_from(card.get_index()).ok()?;
-            let ctl = Ctl::from_card(&card, false).ok()?;
-            let devices = alsa::ctl::DeviceIter::new(&ctl)
-                .filter_map(|device| AlsaDevice::read(&ctl, index, device.try_into().ok()?).ok())
-                .collect::<Vec<_>>();
-            Some(devices)
-        })
-        .flatten()
-        .collect()
-}
-
 /// The exact tuples `device` takes. Formats, channel counts and rates are asked together: a USB
 /// DAC's alt settings offer other rates per format. Opens the `hw:` device, so only while the
 /// card is held.

@@ -1700,6 +1700,11 @@ msgstr "复制邀请"
 msgid "Copy link"
 msgstr "复制链接"
 
+#, fuzzy
+#| msgid "Select Download Folder"
+msgid "Copy lyrics to download folders"
+msgstr "选择下载文件夹"
+
 msgid "Copy"
 msgstr "复制"
 
@@ -3452,6 +3457,9 @@ msgstr "{year} 年 3 月"
 msgid "Match"
 msgstr "匹配"
 
+msgid "Match: {have}/{songs}"
+msgstr ""
+
 msgid "Matched"
 msgstr "已匹配"
 
@@ -4982,6 +4990,11 @@ msgstr "重命名文件夹"
 msgid "Rename preset"
 msgstr "重命名预设"
 
+#, fuzzy
+#| msgid "Leave room"
+msgid "Rename room"
+msgstr "离开房间"
+
 msgid "Rename"
 msgstr "重命名"
 
@@ -5128,6 +5141,11 @@ msgstr "摇滚"
 msgid "Romanization"
 msgstr "自定义"
 
+#, fuzzy
+#| msgid "Sort name"
+msgid "Room name"
+msgstr "名称 (排序)"
+
 msgid "Room"
 msgstr "房间"
 
@@ -5180,6 +5198,9 @@ msgstr ""
 
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin 需要本地路径 {path} 的访问权限"
+
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
+msgstr ""
 
 msgid "Rufin's volume sets this device's own level."
 msgstr ""

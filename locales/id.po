@@ -1835,6 +1835,11 @@ msgstr "Salin undangan"
 msgid "Copy link"
 msgstr "Salin tautan"
 
+#, fuzzy
+#| msgid "Select Download Folder"
+msgid "Copy lyrics to download folders"
+msgstr "Pilih Folder Unduhan"
+
 msgid "Copy"
 msgstr "Salin"
 
@@ -3731,6 +3736,9 @@ msgstr "Maret {year}"
 msgid "Match"
 msgstr "Cocok"
 
+msgid "Match: {have}/{songs}"
+msgstr ""
+
 msgid "Matched"
 msgstr "Cocok"
 
@@ -5343,6 +5351,11 @@ msgstr "Ganti nama folder"
 msgid "Rename preset"
 msgstr "Ganti nama preset"
 
+#, fuzzy
+#| msgid "Rename"
+msgid "Rename room"
+msgstr "Ganti nama"
+
 msgid "Rename"
 msgstr "Ganti nama"
 
@@ -5500,6 +5513,11 @@ msgstr "Rock"
 msgid "Romanization"
 msgstr "Kustomisasi"
 
+#, fuzzy
+#| msgid "Folder name"
+msgid "Room name"
+msgstr "Nama folder"
+
 msgid "Room"
 msgstr ""
 
@@ -5554,6 +5572,9 @@ msgstr ""
 
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin butuh akses lokal ke {path}"
+
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
+msgstr ""
 
 msgid "Rufin's volume sets this device's own level."
 msgstr ""

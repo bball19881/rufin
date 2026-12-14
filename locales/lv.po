@@ -1949,6 +1949,11 @@ msgstr "Kopēt saiti"
 msgid "Copy link"
 msgstr "Kopēt saiti"
 
+#, fuzzy
+#| msgid "Select Download Folder"
+msgid "Copy lyrics to download folders"
+msgstr "Izvēlieties lejupielādes mapi"
+
 msgid "Copy"
 msgstr "Kopēt"
 
@@ -3993,6 +3998,9 @@ msgstr ""
 msgid "Match"
 msgstr "Atbilstība"
 
+msgid "Match: {have}/{songs}"
+msgstr ""
+
 #, fuzzy
 #| msgid "Match"
 msgid "Matched"
@@ -5728,6 +5736,11 @@ msgstr "Ielīmēt iepriekš iestatīto"
 
 #, fuzzy
 #| msgid "Filename"
+msgid "Rename room"
+msgstr "Faila nosaukums"
+
+#, fuzzy
+#| msgid "Filename"
 msgid "Rename"
 msgstr "Faila nosaukums"
 
@@ -5888,6 +5901,11 @@ msgstr "Roks"
 msgid "Romanization"
 msgstr "Kolekcija"
 
+#, fuzzy
+#| msgid "Artist name"
+msgid "Room name"
+msgstr "Izpildītāja nosaukums"
+
 msgid "Room"
 msgstr ""
 
@@ -5943,6 +5961,9 @@ msgid "Rufin lets go of it after 10 seconds paused."
 msgstr ""
 
 msgid "Rufin needs local access to {path}"
+msgstr ""
+
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
 msgstr ""
 
 msgid "Rufin's volume sets this device's own level."

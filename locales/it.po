@@ -1878,6 +1878,9 @@ msgstr "Copia link"
 msgid "Copy link"
 msgstr "Copia link"
 
+msgid "Copy lyrics to download folders"
+msgstr ""
+
 msgid "Copy"
 msgstr "Copia"
 
@@ -3740,6 +3743,9 @@ msgstr ""
 msgid "Match"
 msgstr "In cache"
 
+msgid "Match: {have}/{songs}"
+msgstr ""
+
 #, fuzzy
 #| msgid "Cached"
 msgid "Matched"
@@ -5271,6 +5277,11 @@ msgstr "Aggiungi cartella"
 msgid "Rename preset"
 msgstr "Cancella Playlist"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Rename room"
+msgstr "Aggiungi cartella"
+
 msgid "Rename"
 msgstr ""
 
@@ -5415,6 +5426,11 @@ msgstr ""
 msgid "Romanization"
 msgstr "Collezione"
 
+#, fuzzy
+#| msgid "Artist name"
+msgid "Room name"
+msgstr "Nome dell'artista"
+
 msgid "Room"
 msgstr ""
 
@@ -5466,6 +5482,9 @@ msgid "Rufin lets go of it after 10 seconds paused."
 msgstr ""
 
 msgid "Rufin needs local access to {path}"
+msgstr ""
+
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
 msgstr ""
 
 msgid "Rufin's volume sets this device's own level."

@@ -490,6 +490,7 @@ impl AndroidPlayer {
             width,
             appearance.bar_count.clamp(8, 256) as usize,
             appearance.spacing,
+            rufin_core::settings::visualizer::VISUALIZER_SIDE_MARGIN,
         );
         let (main_height, shadow_height) = visualizer_shadow_geometry(height, &appearance);
         let (inward_shadow_scale, inward_shadow_limit) = if matches!(

@@ -51,6 +51,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.layout.Layout
+import app.rufin.rufin.browse.SelectAction
 
 /** The running timer and its texts, counting a running time down every second. */
 @Composable
@@ -83,34 +87,109 @@ internal fun PlayerMenuActions(player: PlayerConnection, onMix: () -> Unit, onSl
     }
 }
 
-/** The queue's bar: Auto DJ and Sleep timer by name, as the More sheet's tiles. Shuffle and Repeat stand
- *  either side of them by [transport], 0 while a transport beside the queue holds them and 1 once it does not. */
-@OptIn(ExperimentalFoundationApi::class)
+/** The queue panel's foot: Up next's modes, or Select mode's bar in their place at their height, crossfading as
+ *  Select mode comes and goes, so the list above never changes height. */
+@Composable
+internal fun QueueFoot(player: PlayerConnection, panel: QueuePanelState, modifier: Modifier = Modifier, transport: () -> Float = { 0f },
+    onAutoDjSettings: () -> Unit) {
+    val time = if (LocalReduceMotion.current) 0 else 180
+    androidx.compose.animation.AnimatedContent(panel.selecting, modifier.height(64.dp), transitionSpec = {
+        (androidx.compose.animation.fadeIn(tween(time)) togetherWith androidx.compose.animation.fadeOut(tween(time)))
+            .using(androidx.compose.animation.SizeTransform(clip = false))
+    }, label = "queueFoot") { selecting ->
+        if (selecting) QueueSelectBar(player, panel)
+        else QueueModes(player, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), transport, onAutoDjSettings)
+    }
+    panel.adding?.let { uris ->
+        app.rufin.rufin.browse.PlaylistPickerSheet(player.model, player.model.browse, null, player,
+            selectionOf = { app.rufin.rufin.shared.library.MemberSelection.fromUris(uris) }) { panel.adding = null }
+    }
+}
+
+/** Select mode's bar, the playlist selection's: the picked rows move up or down together, go into a playlist or leave. */
+@Composable
+private fun QueueSelectBar(player: PlayerConnection, panel: QueuePanelState) {
+    val scope = rememberCoroutineScope()
+    val total = player.playback?.queue?.total ?: 0UL
+    val picked = panel.picked
+    val first = picked.minOrNull()
+    val last = picked.maxOrNull()
+    app.rufin.rufin.browse.SelectBar(Modifier.fillMaxHeight(), vertical = 0.dp) {
+        SelectAction("rufin-go-up-symbolic", "Move up", first != null && first > 0UL) {
+            val from = first ?: return@SelectAction
+            val chosen = picked.sorted()
+            scope.launch { player.moveQueue(chosen, from - 1UL) }
+            panel.picked = (0 until chosen.size).map { from - 1UL + it.toULong() }.toSet()
+        }
+        SelectAction("rufin-go-down-symbolic", "Move down", last != null && last + 1UL < total) {
+            val to = last ?: return@SelectAction
+            val chosen = picked.sorted()
+            scope.launch { player.moveQueue(chosen, to + 1UL, after = true) }
+            val start = to + 2UL - chosen.size.toULong()
+            panel.picked = (0 until chosen.size).map { start + it.toULong() }.toSet()
+        }
+        SelectAction("rufin-list-add-symbolic", "Add to…", picked.isNotEmpty()) {
+            val chosen = picked.sorted()
+            scope.launch { panel.adding = queueUris(player, chosen) }
+        }
+        SelectAction("rufin-list-remove-symbolic", "Remove", picked.isNotEmpty()) {
+            player.removeQueue(picked.toList()); panel.picked = emptySet()
+        }
+    }
+}
+
+/** The tracks at the queue's [positions], in their order, read a page at a time. */
+private suspend fun queueUris(player: PlayerConnection, positions: List<ULong>): List<String> {
+    val wanted = positions.toSet()
+    val found = mutableMapOf<ULong, String>()
+    for (chunk in positions.map { it / 80UL * 80UL }.distinct()) {
+        player.queuePage(chunk)?.rows?.forEach { row -> if (row.position() in wanted) found[row.position()] = row.track().mediaUri }
+    }
+    return positions.mapNotNull(found::get)
+}
+
+/** Up next's modes: Auto DJ, Mix, Sleep timer and Room, sharing the row evenly, each named where its share fits the
+ *  name. Shuffle and Repeat stand either side of them by [transport], 0 while a transport beside the queue holds them
+ *  and 1 once it does not; then only the modes that are on keep their names. */
 @Composable
 internal fun QueueModes(player: PlayerConnection, modifier: Modifier = Modifier, transport: () -> Float = { 0f }, onAutoDjSettings: () -> Unit) {
     val controls by remember(player) { derivedStateOf { player.playback?.controls } }
     val (timer, text) = rememberSleepTimer(player)
     var sleepTimer by remember { mutableStateOf(false) }
+    var mix by remember { mutableStateOf(false) }
     val repeat = controls?.repeatMode ?: QueueRepeatMode.OFF
     val rooms = player.model.room
     // A station plays alone: it has no order to set.
     val ordered = !player.live
+    val autoDj = controls?.autoDjEnabled == true
+    val sleeping = timer != null
+    val inRoom = rooms.room != null
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         QueueModeSide(transport, start = true) {
             QueueMode("rufin-shuffle-symbolic", translate("Shuffle"), null, Modifier.size(44.dp), active = controls?.shuffleEnabled == true,
                 enabled = ordered, onClick = player::shuffle)
         }
-        QueueMode("rufin-auto-dj-symbolic", translate("Auto DJ"), translate("Auto DJ"), Modifier.weight(1f).height(44.dp),
-            // A room's Auto DJ is its host's to turn on and off.
-            active = controls?.autoDjEnabled == true, enabled = ordered && rooms.room?.hosting != false, onClick = player::autoDj,
-            onLongClick = onAutoDjSettings, longClickLabel = translate("Settings"))
-        Spacer(Modifier.width(6.dp))
-        QueueMode("rufin-sleep-timer-symbolic", translate("Sleep timer"), text?.short?.ifEmpty { null } ?: translate("Sleep timer"),
-            Modifier.weight(1f).height(44.dp), active = timer != null, onClick = { sleepTimer = true })
-        Spacer(Modifier.width(6.dp))
-        // Room by name while the bar has the width; its icon alone once Shuffle and Repeat join the bar.
-        QueueMode("rufin-people-symbolic", translate("Room"), translate("Room"), Modifier.height(44.dp), active = rooms.room != null,
-            fold = transport, onClick = { rooms.sheet = true })
+        Layout(content = {
+            QueueMode("rufin-auto-dj-symbolic", translate("Auto DJ"), translate("Auto DJ"), Modifier, fold = { if (autoDj) 0f else transport() },
+                // A room's Auto DJ is its host's to turn on and off.
+                active = autoDj, enabled = ordered && rooms.room?.hosting != false, onClick = player::autoDj,
+                onLongClick = onAutoDjSettings, longClickLabel = translate("Settings"))
+            QueueMode("rufin-mix-symbolic", translate("Mix"), translate("Mix"), Modifier, fold = transport, active = false, onClick = { mix = true })
+            QueueMode("rufin-sleep-timer-symbolic", translate("Sleep timer"), text?.short?.ifEmpty { null } ?: translate("Sleep timer"),
+                Modifier, fold = { if (sleeping) 0f else transport() }, active = sleeping, onClick = { sleepTimer = true })
+            QueueMode("rufin-people-symbolic", translate("Room"), translate("Room"), Modifier, fold = { if (inRoom) 0f else transport() },
+                active = inRoom, onClick = { rooms.sheet = true })
+        }, modifier = Modifier.weight(1f)) { measurables, constraints ->
+            // Equal shares, whatever is on.
+            val gap = 6.dp.roundToPx()
+            val height = 44.dp.roundToPx()
+            val width = ((constraints.maxWidth - gap * (measurables.size - 1)) / measurables.size).coerceAtLeast(height)
+            val placeables = measurables.map { it.measure(androidx.compose.ui.unit.Constraints.fixed(width, height)) }
+            layout(constraints.maxWidth, height) {
+                var x = 0
+                placeables.forEach { it.place(x, 0); x += width + gap }
+            }
+        }
         QueueModeSide(transport, start = false) {
             QueueMode(if (repeat == QueueRepeatMode.ONE) "rufin-repeat-one-symbolic" else "rufin-repeat-symbolic",
                 translate(when (repeat) { QueueRepeatMode.ONE -> "Repeat one"; QueueRepeatMode.ALL -> "Repeat all"; else -> "Repeat off" }),
@@ -118,6 +197,7 @@ internal fun QueueModes(player: PlayerConnection, modifier: Modifier = Modifier,
         }
     }
     if (sleepTimer) SleepTimerSheet(player) { sleepTimer = false }
+    if (mix) app.rufin.rufin.browse.MixSheet(player.model, player.model.browse) { mix = false }
 }
 
 /** Shuffle or Repeat beside the bar's named buttons: as wide as [shown] of its button and the gap to them. */
@@ -130,9 +210,9 @@ private fun QueueModeSide(shown: () -> Float, start: Boolean, content: @Composab
     }.padding(start = if (start) 0.dp else 6.dp, end = if (start) 6.dp else 0.dp)) { content() }
 }
 
-/** A button of the queue's bar: filled like the player's tools, in the accent while its mode is on. [text],
- *  where it has one, names it beside its icon. With [fold] the button is as wide as its name at 0 and a
- *  square of its icon at 1. */
+/** A button of the queue's bar: filled like the player's tools, in the accent while its mode is on. [text], where it
+ *  has one, names it beside its icon when the button's width fits it, else the icon stands alone; with [fold] the
+ *  name fades out. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun QueueMode(icon: String, label: String, text: String?, modifier: Modifier, active: Boolean, enabled: Boolean = true,
@@ -140,25 +220,30 @@ private fun QueueMode(icon: String, label: String, text: String?, modifier: Modi
     val time = tween<Color>(if (LocalReduceMotion.current) 0 else 180)
     val container by animateColorAsState(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh, time, label = "queueMode")
     val content by animateColorAsState(if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, time, label = "queueModeContent")
-    val width = if (fold == null) Modifier else Modifier.layout { measurable, constraints ->
-        val named = measurable.maxIntrinsicWidth(constraints.maxHeight)
-        val square = 44.dp.roundToPx()
-        val wide = (named + (square - named) * fold()).roundToInt().coerceIn(square, maxOf(square, constraints.maxWidth))
-        val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
-        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-    }
-    Surface(modifier.then(width).alpha(if (enabled) 1f else .38f).focusRing(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
+    Surface(modifier.alpha(if (enabled) 1f else .38f).focusRing(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
         .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick, onLongClickLabel = longClickLabel)
-        // A folded button shows no name: it keeps one for a screen reader.
+        // A folding button may show no name: it keeps one for a screen reader.
         .semantics { selected = active; if (fold != null) contentDescription = label }, color = container, contentColor = content) {
-        // A folding button keeps its icon where the square holds it: 13 dp in.
-        Row(Modifier.padding(horizontal = if (fold == null) 6.dp else 13.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (fold == null) Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally) else Arrangement.spacedBy(8.dp)) {
+        // The icon and its name stand together in the middle; a name that does not fit leaves the icon alone there.
+        Layout(content = {
             RufinIcon(icon, label.takeIf { text == null }, Modifier.size(18.dp), tint = content, glyph = true)
             if (text != null) Text(text, Modifier.graphicsLayer { alpha = 1f - (fold?.invoke() ?: 0f) }
                 .then(if (fold == null) Modifier else Modifier.clearAndSetSemantics { }), maxLines = 1, softWrap = false,
-                overflow = if (fold == null) TextOverflow.Ellipsis else TextOverflow.Clip, style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold)
+                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        }) { measurables, constraints ->
+            val side = 12.dp.roundToPx()
+            val space = 8.dp.roundToPx()
+            val iconPlaced = measurables[0].measure(androidx.compose.ui.unit.Constraints())
+            val name = measurables.getOrNull(1)?.measure(androidx.compose.ui.unit.Constraints())
+                ?.takeIf { side * 2 + iconPlaced.width + space + it.width <= constraints.maxWidth }
+            // A fading name gives up its room as it goes, so the icon ends in the middle.
+            val shown = 1f - (fold?.invoke() ?: 0f).coerceIn(0f, 1f)
+            val used = iconPlaced.width + (name?.let { ((space + it.width) * shown).roundToInt() } ?: 0)
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                val x = (constraints.maxWidth - used) / 2
+                iconPlaced.place(x, (constraints.maxHeight - iconPlaced.height) / 2)
+                if (shown > 0f) name?.place(x + iconPlaced.width + space, (constraints.maxHeight - name.height) / 2)
+            }
         }
     }
 }

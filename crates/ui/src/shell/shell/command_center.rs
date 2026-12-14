@@ -1394,7 +1394,10 @@ impl CommandCenter {
                 shell.source.configured.borrow().sources.clone(),
             );
         self.lyrics_cache_prompt.set_visible(show);
-        self.place();
+        // A closed panel is placed when it opens.
+        if self.popover.is_visible() {
+            self.place();
+        }
     }
 
     fn catalog(&self) -> Option<Rc<crate::library::CatalogUi>> {

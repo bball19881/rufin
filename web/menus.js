@@ -3,7 +3,7 @@ import { api, state } from "./connection.js";
 
 import { bindRatingChip, loadView, navigate, showRating, starValue } from "./library.js";
 
-import { $, button, cover, el, icon, run, notice, setIcon } from "./ui.js";
+import { $, button, cover, el, icon, run, notice, openPopup, setIcon } from "./ui.js";
 import { sourceIcon } from "./sources.js";
 import { openMetadata } from "./metadata.js";
 import { playlistMedia } from "./drag.js";
@@ -203,6 +203,21 @@ async function openSubmenu(children, anchor, focus) {
   menu.showPopover();
   positionSubmenu(menu, anchor);
   if (focus) menu.querySelector("input,button")?.focus();
+}
+
+// Add to…'s playlists for `target`, opened from a button of its own, as a menu's submenu lists them.
+function showPlaylistPicker(target, anchor) {
+  closeMenus();
+  submenuAnchor = anchor;
+  submenuRequest = new AbortController();
+  const signal = submenuRequest.signal;
+  const menu = $("context-submenu");
+  renderPlaylistSubmenu(menu, target, signal);
+  openPopup(menu, anchor, "start");
+  menu.querySelector("input")?.focus();
+  document.addEventListener("pointerdown", (event) => {
+    if (!event.target.closest("#context-submenu")) closeMenus();
+  }, { capture: true, signal });
 }
 
 function positionSubmenu(menu, anchor) {
@@ -700,5 +715,6 @@ export {
   playlistMenu,
   radioMenu,
   showMenu,
+  showPlaylistPicker,
   init,
 };

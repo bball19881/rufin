@@ -153,7 +153,7 @@ private fun SettingsStage(player: PlayerConnection, page: PlayerSettingsPage) {
 /** As GTK's player settings popover: audio processing stays with the receiver while casting, and speed and pitch
  *  are off while a bit-perfect output takes every sample unchanged. */
 @Composable
-private fun PlayerPlaybackSettings(player: PlayerConnection) {
+internal fun PlayerPlaybackSettings(player: PlayerConnection) {
     val local = player.playback?.controls?.playbackOutput !is PlaybackOutput.Remote
     val off = if (local) player.playbackRows?.processingOff else translate("Audio processing is unavailable while casting")
     SettingsGroup(description = off) {
@@ -580,7 +580,8 @@ private fun VisualizerSettings(player: PlayerConnection) {
         PreferenceSwitch("Fit to height", appearance.shadowFit) { change { setVisualizerShadowFit(it) } }
     }
     val accent = MaterialTheme.colorScheme.primary
-    PreferenceSwitch("Use accent color", (appearance.colors == null)) { enabled ->
+    SettingsSwitch(translate("Use the player's colors"), appearance.colors == null,
+        translate("The cover's color in the fullscreen player, the app accent elsewhere, with lighter and darker tones")) { enabled ->
         if (enabled) change { setVisualizerColors(null) }
         else {
             player.bridge?.defaultVisualizerColors(app.rufin.rufin.core.AndroidRgb(accent.red, accent.green, accent.blue))?.let { colors ->
@@ -608,7 +609,8 @@ private fun VisualizerSettings(player: PlayerConnection) {
     PreferenceSlider("Peak hold (seconds)", appearance.peakHold, 0.0..5.0, .1, defaults.peakHold, listOf(0.0, 2.5, 5.0)) { change { setVisualizerPeakHold(it) } }
     PreferenceSlider("Peak fall speed (% per second)", appearance.peakFall * 100, 1.0..200.0, 1.0, defaults.peakFall * 100, listOf(1.0, 100.0, 200.0)) { change { setVisualizerPeakFall(it / 100.0) } }
     }
-    SettingsGroup { PreferenceSlider("Lyrics background opacity", appearance.fullscreenLyricsOpacity * 100, 0.0..100.0, 1.0, defaults.fullscreenLyricsOpacity * 100, listOf(0.0, 50.0, 100.0)) { change { setVisualizerFullscreenLyricsOpacity(it / 100.0) } } }
+    // The visualizer always lies under the player's content: how strongly it shows there.
+    SettingsGroup(translate("Opacity behind content")) { PreferenceSlider("Fullscreen player", appearance.fullscreenLyricsOpacity * 100, 0.0..100.0, 1.0, defaults.fullscreenLyricsOpacity * 100, listOf(0.0, 50.0, 100.0)) { change { setVisualizerFullscreenLyricsOpacity(it / 100.0) } } }
     SectionResetRow("Reset appearance", SettingsSection.VISUALIZER_APPEARANCE)
     nameAction?.let { action ->
         PresetNameDialog(action, presetName, { presetName = it }, { nameAction = null }) {
@@ -691,7 +693,7 @@ private fun PlayerColorDialog(label: String, initial: Color, onDismiss: () -> Un
     }, confirmButton = { TextButton({ save(Color(red, green, blue)) }) { Text(translate("Save")) } },
         dismissButton = {
             Row {
-                followAccent?.let { TextButton(it) { Text(translate("Use accent color")) } }
+                followAccent?.let { TextButton(it) { Text(translate("Use the player's colors")) } }
                 TextButton(onDismiss) { Text(translate("Cancel")) }
             }
         })

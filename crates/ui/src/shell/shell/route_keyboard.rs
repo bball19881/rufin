@@ -257,8 +257,8 @@ impl Shell {
 
     fn queue_selection_focused(&self, focus: Option<&gtk::Widget>) -> bool {
         focus.is_some_and(|focus| {
-            focus.is_ancestor(&self.player_ui.right_panel.queue_panel)
-                || focus.is_ancestor(&self.player_ui.views.fullscreen_player.queue_panel)
+            focus.is_ancestor(&self.player_ui.right_panel.queue.root)
+                || focus.is_ancestor(&self.player_ui.views.fullscreen_player.queue.root)
         })
     }
 }

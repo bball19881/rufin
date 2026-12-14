@@ -2,15 +2,11 @@
 use std::cell::Cell;
 
 use adw::prelude::*;
-use localization::{tr, tr_with};
 use rufin_core::room::{RoomAction, RoomLine, RoomView};
 
 pub(crate) struct RoomChat {
-    views: adw::ToggleGroup,
-    chat_toggle: adw::Toggle,
-    /// What the queue view shows, which the chat takes the place of.
-    queue: gtk::Overlay,
-    chat: gtk::Box,
+    /// The chat, which the Chat tab of the panel showing it holds.
+    pub(crate) chat: gtk::Box,
     scroller: gtk::ScrolledWindow,
     lines: gtk::ListBox,
     entry: gtk::Entry,
@@ -18,14 +14,12 @@ pub(crate) struct RoomChat {
     /// The last line shown, and the last one the listener saw with the chat open.
     shown: Cell<u64>,
     seen: Cell<u64>,
+    /// The lines from others the listener has not seen.
+    unread: Cell<usize>,
 }
 
 impl RoomChat {
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
-        views: adw::ToggleGroup,
-        chat_toggle: adw::Toggle,
-        queue: gtk::Overlay,
         chat: gtk::Box,
         scroller: gtk::ScrolledWindow,
         lines: gtk::ListBox,
@@ -33,9 +27,6 @@ impl RoomChat {
         send: gtk::Button,
     ) -> Self {
         Self {
-            views,
-            chat_toggle,
-            queue,
             chat,
             scroller,
             lines,
@@ -43,25 +34,28 @@ impl RoomChat {
             send,
             shown: Cell::new(0),
             seen: Cell::new(0),
+            unread: Cell::new(0),
         }
     }
 
+    /// The chat is on screen: a panel's Chat tab is open where it shows.
     fn chatting(&self) -> bool {
-        self.views.active_name().as_deref() == Some("chat")
+        self.chat.is_mapped()
+    }
+
+    pub(crate) fn unread(&self) -> usize {
+        self.unread.get()
     }
 
     /// Shows the room's chat, or none outside a room.
     pub(crate) fn show(&self, room: Option<&RoomView>) {
-        self.views.set_visible(room.is_some());
         let Some(room) = room else {
-            // Out of the room the queue is all there is.
-            self.views.set_active_name(Some("queue"));
             while let Some(row) = self.lines.row_at_index(0) {
                 self.lines.remove(&row);
             }
             self.shown.set(0);
             self.seen.set(0);
-            self.toggled();
+            self.unread.set(0);
             return;
         };
         let added = (room.feed.iter())
@@ -89,25 +83,18 @@ impl RoomChat {
         if self.chatting() {
             self.seen.set(self.shown.get());
         }
-        let unread = (room.feed.iter())
-            .filter(|line| !line.you && !line.activity && line.serial > self.seen.get())
-            .count();
-        self.chat_toggle.set_label(Some(&match unread {
-            0 => tr("Chat"),
-            unread => tr_with("Chat ({count})", &[("count", &unread.to_string())]),
-        }));
+        self.unread.set(
+            (room.feed.iter())
+                .filter(|line| !line.you && !line.activity && line.serial > self.seen.get())
+                .count(),
+        );
     }
 
-    /// Shows the queue or the chat, as the switch says.
-    fn toggled(&self) {
-        let chatting = self.chatting();
-        self.queue.set_visible(!chatting);
-        self.chat.set_visible(chatting);
-        if chatting {
-            self.seen.set(self.shown.get());
-            self.chat_toggle.set_label(Some(&tr("Chat")));
-            self.entry.grab_focus();
-        }
+    /// The chat came on screen: what it shows is seen, and the field takes the keys.
+    pub(crate) fn opened(&self) {
+        self.seen.set(self.shown.get());
+        self.unread.set(0);
+        self.entry.grab_focus();
     }
 }
 
@@ -175,18 +162,12 @@ fn row(line: &RoomLine) -> gtk::ListBoxRow {
         .build()
 }
 
-/// Binds the switch and the composer: what the listener types goes to the room.
+/// Binds the composer: what the listener types goes to the room.
 pub(crate) fn connect(
     player: &std::rc::Rc<crate::player::PlayerUi>,
     window: &crate::shell::shell::Shell,
 ) {
     let chat = &player.right_panel.room_chat;
-    let weak = std::rc::Rc::downgrade(player);
-    chat.views.connect_active_name_notify(move |_| {
-        if let Some(player) = weak.upgrade() {
-            player.right_panel.room_chat.toggled();
-        }
-    });
     let (room, runtime) = (
         window.products.room.clone(),
         window.products.runtime.clone(),

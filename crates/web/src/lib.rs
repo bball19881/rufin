@@ -225,6 +225,7 @@ fn routes() -> Router<ProductHandles> {
         .route("/api/queue/mood", post(queue_play))
         .route("/api/queue/smart-playlist", post(queue_play))
         .route("/api/queue/source", post(queue_play))
+        .route("/api/queue/search", get(queue_search))
         .route("/api/queue/activate", post(queue_activate))
         .route("/api/queue/item", delete(queue_remove).post(queue_remove))
         .route("/api/queue/clear", post(queue_clear))
@@ -313,6 +314,40 @@ async fn queue_state(
     ))
 }
 
+/// The queue's rows that hold `q`, the whole queue searched as GTK's Search does, a page at a time
+/// from `offset`.
+async fn queue_search(
+    State(products): State<ProductHandles>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response<Body>, Error> {
+    let offset = number(&parameters, "offset", 0)? as u64;
+    let filter = parameters.get("q").cloned().unwrap_or_default();
+    let page = products
+        .playback
+        .clone()
+        .queue_page(offset, library::QUEUE_CONTEXT_LIMIT as u32, filter)
+        .await
+        .map_err(internal)?;
+    let scope = page::PageToken::selected(&products);
+    Ok(json_response(
+        StatusCode::OK,
+        json!({
+            "total": page.total,
+            "rows": page.rows.iter().map(|row| queue_row_json(&products, &scope, row)).collect::<Vec<_>>(),
+        }),
+    ))
+}
+
+/// A queue row as the queue panel draws it.
+fn queue_row_json(
+    products: &ProductHandles,
+    scope: &page::PageToken,
+    row: &Arc<playback::QueueRow>,
+) -> Value {
+    json!({"position": row.position, "track": track_json(products, scope, &row.track, false),
+        "playlist_entry": rufin_core::playlists::queued_playlist_entry(&products.source, Arc::clone(row))})
+}
+
 fn queue_json(
     products: &ProductHandles,
     state: Option<&playback::PlaybackView>,
@@ -325,9 +360,9 @@ fn queue_json(
         let rows = state.queue_window.iter().skip(start).take(limit);
         let offset = rows.clone().next().map_or(0, |row| row.position);
         json!({
-            "total": state.queue.total, "current_index": state.queue.current_index, "loading": state.queue_loading,
-            "offset": offset, "window": rows.map(|row| json!({"position": row.position, "track": track_json(products, &scope, &row.track, false),
-                "playlist_entry": rufin_core::playlists::queued_playlist_entry(&products.source, Arc::clone(row))})).collect::<Vec<_>>()
+            "total": state.queue.total, "total_text": localization::track_count_text(state.queue.total as u64),
+            "current_index": state.queue.current_index, "loading": state.queue_loading,
+            "offset": offset, "window": rows.map(|row| queue_row_json(products, &scope, row)).collect::<Vec<_>>()
         })
     }).unwrap_or(json!({"total": 0, "current_index": null, "loading": false, "offset": 0, "window": []}))
 }
@@ -642,11 +677,23 @@ async fn queue_remove(
     State(products): State<ProductHandles>,
     request: Request<Body>,
 ) -> Result<Response<Body>, Error> {
-    let position = body::<QueuePosition>(request).await?.position;
+    /// One entry, as a row's menu removes it, or the queue's selection.
+    #[derive(Deserialize)]
+    struct Input {
+        position: Option<usize>,
+        #[serde(default)]
+        positions: Vec<usize>,
+    }
+    let input = body::<Input>(request).await?;
     let queue = products.playback.clone();
-    tokio::task::spawn_blocking(move || queue.remove(position))
-        .await
-        .map_err(internal)?;
+    tokio::task::spawn_blocking(move || match input.position {
+        Some(position) => queue.remove(position),
+        None => queue.remove_many(rufin_core::playback::QueueSelection::Positions(
+            input.positions,
+        )),
+    })
+    .await
+    .map_err(internal)?;
     Ok(accepted())
 }
 

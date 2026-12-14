@@ -39,24 +39,13 @@ pub struct RightPanelWidgets {
     pub(crate) right_split: gtk::Paned,
     pub(crate) right_panel_slot: gtk::ScrolledWindow,
     pub(crate) right_resize_handle: gtk::Box,
-    pub queue_loading: adw::Spinner,
     pub root: gtk::Box,
-    pub queue_panel: gtk::Box,
-    pub(crate) queue_header: crate::widgets::table_header::ColumnViewHeader,
-    pub queue_search: gtk::SearchEntry,
-    pub queue_clear_button: gtk::Button,
-    pub queue_playlist_button: gtk::Button,
-    pub queue_customize_button: gtk::Button,
-    /// The room this queue is, above its tools.
-    pub(crate) queue_room: gtk::Box,
-    pub(crate) queue_room_name: gtk::Label,
-    pub(crate) queue_room_songs: gtk::Label,
-    pub(crate) queue_room_undo: gtk::Button,
-    /// In a room, its chat beside the queue.
+    /// The sidebar's queue panel.
+    pub(crate) queue: Rc<crate::player::queue_panel::QueuePanel>,
+    /// In a room, its chat, which either queue panel's Chat tab shows.
     pub(crate) room_chat: crate::player::room_chat::RoomChat,
-    /// The queue's history, in the queue's place.
+    /// The queues kept before, which either queue panel's Queues tab shows.
     pub(crate) history: crate::player::queue_history::QueueHistoryPage,
-    pub(crate) queue_width_fit: RefCell<Option<crate::widgets::table_sizing::ColumnViewWidthFit>>,
     pub lyrics_host: gtk::Box,
     pub visualizer_settings: gtk::Button,
     pub visualizer_visible: Cell<bool>,
@@ -67,6 +56,7 @@ pub struct RightPanelWidgets {
     /// The picture's fullscreen button, over whatever else lies on the picture's panel.
     pub(super) video_osd: gtk::Box,
     pub(super) video_fullscreen: gtk::Button,
+    pub(super) video_switch: gtk::ToggleButton,
     visualizer_controls: gtk::Box,
     modules: [gtk::Overlay; 3],
     controls: [(SidebarPanel, PanelControls); 2],
@@ -86,20 +76,8 @@ pub(crate) fn build_right_panel(
     crate::widgets::layout::AllocationOwner::static_type();
     let builder = crate::ui_resource::builder(resource);
     crate::objects!(builder, resource, {
-        queue_loading: adw::Spinner,
         root: gtk::Box,
         queue_region: gtk::Overlay,
-        queue_panel: gtk::Box,
-        queue_search: gtk::SearchEntry,
-        queue_clear_button: gtk::Button,
-        queue_playlist_button: gtk::Button,
-        queue_customize_button: gtk::Button,
-        queue_room: gtk::Box,
-        queue_room_name: gtk::Label,
-        queue_room_songs: gtk::Label,
-        queue_room_undo: gtk::Button,
-        queue_views: adw::ToggleGroup,
-        queue_chat_toggle: adw::Toggle,
         queue_chat: gtk::Box,
         chat_scroller: gtk::ScrolledWindow,
         chat_lines: gtk::ListBox,
@@ -125,31 +103,17 @@ pub(crate) fn build_right_panel(
     media_overlay.add_overlay(visualizer_area);
     media_overlay.add_overlay(&video);
     media_overlay.add_overlay(&lyrics_host);
-    let (video_osd, video_fullscreen) = crate::player::video_fullscreen::build_osd();
+    let (video_osd, video_fullscreen, video_switch) = crate::player::video_fullscreen::build_osd();
     media_overlay.add_overlay(&video_osd);
     visualizer_module.add_overlay(&visualizer_controls);
     let controls =
         [SidebarPanel::Lyrics, SidebarPanel::Visualizer].map(|panel| (panel, PanelControls::new()));
     visualizer_controls.prepend(&controls[1].1.root);
-    crate::widgets::controls::configure_search_entry(&queue_search);
-    queue_search.connect_text_notify(|entry| {
-        if entry.text().is_empty() {
-            entry.remove_css_class("has-query");
-        } else {
-            entry.add_css_class("has-query");
-        }
-    });
-    queue_search.connect_stop_search(move |entry| {
-        entry.set_text("");
-        if let Some(root) = entry.root() {
-            root.set_focus(gtk::Widget::NONE);
-        }
-    });
+    let queue = Rc::new(crate::player::queue_panel::QueuePanel::new(true));
+    queue.connect();
+    queue_region.set_child(Some(&queue.root));
     let history = crate::player::queue_history::QueueHistoryPage::new(&builder, resource);
     let room_chat = crate::player::room_chat::RoomChat::new(
-        queue_views,
-        queue_chat_toggle,
-        history.pages.clone(),
         queue_chat,
         chat_scroller,
         chat_lines,
@@ -161,21 +125,10 @@ pub(crate) fn build_right_panel(
         right_split,
         right_panel_slot,
         right_resize_handle,
-        queue_loading,
         root,
-        queue_panel,
-        queue_header: crate::widgets::table_header::ColumnViewHeader::new(),
-        queue_search,
-        queue_clear_button,
-        queue_playlist_button,
-        queue_customize_button,
-        queue_room,
-        queue_room_name,
-        queue_room_songs,
-        queue_room_undo,
+        queue,
         room_chat,
         history,
-        queue_width_fit: RefCell::new(None),
         lyrics_host,
         visualizer_settings,
         visualizer_visible: Cell::new(settings.visualizer_panel_visible),
@@ -183,6 +136,7 @@ pub(crate) fn build_right_panel(
         picture,
         video_osd,
         video_fullscreen,
+        video_switch,
         visualizer_controls,
         modules: [queue_region, media_overlay, visualizer_module],
         controls,
@@ -298,6 +252,20 @@ impl RightPanelWidgets {
             let end_fills = queue_last || remainder.contains(&SidebarPanel::Queue);
             split.set_resize_start_child(!end_fills);
             split.set_resize_end_child(end_fills);
+            // The queue's tabs and count row keep their height: its list gives way, and the
+            // divider stops there.
+            let start_has_queue = if queue_last {
+                remainder.contains(&SidebarPanel::Queue)
+            } else {
+                *panel == SidebarPanel::Queue
+            };
+            let end_has_queue = if queue_last {
+                *panel == SidebarPanel::Queue
+            } else {
+                remainder.contains(&SidebarPanel::Queue)
+            };
+            split.set_shrink_start_child(!start_has_queue);
+            split.set_shrink_end_child(!end_has_queue);
             let start_height = heights[panel.index()];
             let end_height: i32 = remainder.iter().map(|panel| heights[panel.index()]).sum();
             let inner_dividers = remainder.len().saturating_sub(1) as i32;
@@ -387,25 +355,41 @@ impl crate::player::PlayerUi {
             });
     }
 
+    /// Show sidebar in the window; in the fullscreen player's desktop row, Queue, on while the
+    /// player's queue is open.
     pub fn update_right_panel_button(&self) {
-        let visible = self.right_sidebar_visible();
-        let label = if visible {
-            tr("Hide sidebar")
+        let controls = &self.views.player_controls;
+        let button = &controls.queue_button;
+        let queue =
+            (controls.view_seat_shown()).then(|| self.views.fullscreen_player.queue_shown());
+        let label = if let Some(open) = queue {
+            controls
+                .queue_icon
+                .set_icon_name(Some("rufin-queue-symbolic"));
+            if open {
+                button.set_state_flags(gtk::StateFlags::CHECKED, false);
+            } else {
+                button.unset_state_flags(gtk::StateFlags::CHECKED);
+            }
+            button.update_state(&[gtk::accessible::State::Pressed(if open {
+                gtk::AccessibleTristate::True
+            } else {
+                gtk::AccessibleTristate::False
+            })]);
+            tr("Queue")
         } else {
-            tr("Show sidebar")
+            let visible = self.right_sidebar_visible();
+            crate::player::icons::set_queue_sidebar_icon(&controls.queue_icon, visible);
+            button.unset_state_flags(gtk::StateFlags::CHECKED);
+            button.reset_state(gtk::AccessibleState::Pressed);
+            if visible {
+                tr("Hide sidebar")
+            } else {
+                tr("Show sidebar")
+            }
         };
-        crate::player::icons::set_queue_sidebar_icon(
-            &self.views.player_controls.queue_icon,
-            visible,
-        );
-        self.views
-            .player_controls
-            .queue_button
-            .set_tooltip_text(Some(&label));
-        self.views
-            .player_controls
-            .queue_button
-            .update_property(&[gtk::accessible::Property::Label(&label)]);
+        button.set_tooltip_text(Some(&label));
+        button.update_property(&[gtk::accessible::Property::Label(&label)]);
     }
 
     pub fn set_right_panel_combined(self: &Rc<Self>, combined: bool) {

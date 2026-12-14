@@ -1753,6 +1753,11 @@ impl Page {
     pub fn current_selection(&self) -> String {
         json!({"kind":"track", "uri":self.controls["current"]["track"]["uri"], "favorite":!self.current_favorite}).to_string()
     }
+    /// The queue's count, as its Up next row names it.
+    pub fn queue_count_text(&self) -> String {
+        localization::track_count_text(self.queue_total as u64)
+    }
+
     pub fn position_time(&self) -> String {
         rufin_core::settings::presentation::format_duration((self.position / 1000) as u32)
     }

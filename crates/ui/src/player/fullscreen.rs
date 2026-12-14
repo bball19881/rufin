@@ -1,168 +1,172 @@
-use super::equalizer::EqualizerSurface;
+use crate::player::bottom::remove_from_parent;
+use crate::player::queue_panel::{QueuePanel, host};
 use crate::widgets::artwork::ArtworkTile;
 use crate::widgets::swipe::{SWIPE_ACTION_DISTANCE, SwipeAxis, install_touch_swipe};
 use adw::prelude::*;
-use localization::tr;
 use playback::PlaybackView;
-use rufin_core::settings::app::{FullscreenPaneSettings, FullscreenView};
+use rufin_core::settings::app::FullscreenPaneSettings;
 use std::{
-    cell::{Cell, OnceCell, RefCell},
+    cell::{Cell, RefCell},
     rc::Rc,
 };
 pub const FULLSCREEN_PLAYER_OPEN_TRANSITION_MS: u32 = 420;
 pub const FULLSCREEN_PLAYER_CLOSE_TRANSITION_MS: u32 = 320;
+/// How long the idle-faded controls take to come back, as the stylesheet fades them in.
+const FADE_IN: std::time::Duration = std::time::Duration::from_millis(200);
 /// How long the player fades in and out while its cover travels to and from the bar.
 const FULLSCREEN_PLAYER_FADE_IN_MS: u32 = 240;
 /// As long as the cover's travel back to the bar: what ends the player (hiding it, giving the
 /// bars their own look back) then happens as the cover lands, not while it moves.
 const FULLSCREEN_PLAYER_FADE_OUT_MS: u32 = 380;
-/// How long a view takes to leave before the next one arrives.
-const FULLSCREEN_PLAYER_VIEW_LEAVE_MS: u64 = 140;
-/// How long the pointer rests before the header and the bar fade out.
 pub const FULLSCREEN_PLAYER_DEFAULT_COVER_SIZE: i32 = 96;
 /// How far the fullscreen player is dragged down before letting go closes it.
 const FULLSCREEN_PLAYER_DRAG_CLOSE_DISTANCE: f64 = 120.0;
-/// Below this height the lyrics and visualizer give way, and the cover sits beside the details.
-const FULLSCREEN_PLAYER_EXPERIENCE_MIN_HEIGHT: i32 = 320;
-/// Beside the cover, the album and then the facts row show once the pane has room for them.
-const FULLSCREEN_PLAYER_ALBUM_MIN_HEIGHT: i32 = 112;
-const FULLSCREEN_PLAYER_META_MIN_HEIGHT: i32 = 140;
+/// The queue's pane at the stage's end: this wide, less where the window leaves the rest under
+/// this much.
+const FULLSCREEN_PLAYER_QUEUE_WIDTH: i32 = 400;
+/// The queue's pane keeps this far from the window's edge and from the rest of the stage.
+const FULLSCREEN_PLAYER_QUEUE_MARGIN: i32 = 8;
+/// From this width of the rest the cover block stands beside the lyrics; under it the strip
+/// stands above them.
+const FULLSCREEN_PLAYER_BESIDE_WIDTH: i32 = 700;
+/// The padding at each side of the cover block and the lyrics, and the gap between them.
+const FULLSCREEN_PLAYER_PADDING: i32 = 48;
+const FULLSCREEN_PLAYER_GAP: i32 = 40;
+/// The lyrics block's widest.
+const FULLSCREEN_PLAYER_LYRICS_WIDTH: i32 = 720;
+/// The cover block's widest.
+const FULLSCREEN_PLAYER_BLOCK_WIDTH: i32 = 440;
+/// The room the cover block keeps above and below it.
+const FULLSCREEN_PLAYER_BLOCK_MARGIN: i32 = 24;
+/// How long the cover block takes to slide between its places, while a pane fades in.
+const FULLSCREEN_PLAYER_SLIDE_MS: u32 = 250;
+/// The strip's cover in the bar form and in the narrow form.
+const FULLSCREEN_PLAYER_STRIP_COVER_SIZE: i32 = 64;
+const FULLSCREEN_PLAYER_NARROW_STRIP_COVER_SIZE: i32 = 44;
 
-/// Under this width the cover and a view take turns instead of sitting side by side.
-const FULLSCREEN_PLAYER_COLLAPSED_WIDTH: i32 = 800;
-/// How wide a view grows beside the cover, and alone.
-const FULLSCREEN_PLAYER_VIEW_WIDTH: i32 = 680;
-const FULLSCREEN_PLAYER_LONE_VIEW_WIDTH: i32 = 760;
-/// The height the lyrics and visualizer keep under the cover.
-const FULLSCREEN_PLAYER_UNDER_COVER_HEIGHT: i32 = 132;
-/// The cover in the strip that names the track above a lone view.
-const FULLSCREEN_PLAYER_STRIP_COVER_SIZE: i32 = 44;
-const FULLSCREEN_PLAYER_WIDE_STRIP_COVER_SIZE: i32 = 64;
-
-/// What the cover and the view show of each other.
-#[derive(Clone, Copy, Eq, PartialEq)]
-enum PaneLayout {
-    Both,
-    Cover,
-    View,
+/// The lyrics or the queue, as the toggles open them.
+#[derive(Clone, Copy, Eq, PartialEq, Debug)]
+enum Pane {
+    Lyrics,
+    Queue,
 }
 
-impl PaneLayout {
-    fn icon_name(self) -> &'static str {
-        match self {
-            Self::Both => "rufin-view-dual-symbolic",
-            Self::Cover => "rufin-pane-left-focus-symbolic",
-            Self::View => "rufin-pane-right-focus-symbolic",
-        }
-    }
+/// The player's form, which the window's bar decides.
+#[derive(Clone, Copy, Eq, PartialEq, Debug)]
+enum Shape {
+    /// The window's bar in its desktop row: Close and Lyrics at its start, its Show sidebar
+    /// button the Queue toggle; the queue at the stage's end.
+    Bar,
+    /// The bar's narrow layout under a row with Close, Lyrics and Queue; one pane at a time.
+    Narrow,
+    /// The mini players, which keep the bar: the tall one shows the cover alone, the short one
+    /// the cover beside the names.
+    MiniTall,
+    MiniShort,
 }
 
 pub struct FullscreenPlayerParts {
     pub root: gtk::Overlay,
+    /// Holds the player's parts and lays them out for the size it is given.
+    body_owner: crate::widgets::layout::AllocationOwner,
+    /// The size the player was last laid out for, by its allocation or by a change.
+    laid_out: Cell<(i32, i32)>,
     pub visible: Cell<bool>,
     pub animation_tick: RefCell<Option<gtk::TickCallbackId>>,
     pub slide_offset: Rc<Cell<i32>>,
-    /// Closes the player from the bar's start, where its cover opened it.
+    /// Closes the player: at the bar's start, or at the start of a narrow window's toggles row.
     pub close_button: gtk::Button,
     search_button: gtk::Button,
-    /// Search, Switch pane and Customize display; the header holds them while the player is
-    /// open.
+    /// Search and Customize display; the header holds them while the player is open.
     pub topbar: gtk::Box,
     /// Holds the controller and output buttons while the window is too narrow for them.
     pub playback_targets_host: gtk::Box,
     /// The tall mini player shows only the cover, with what is playing in the window's title; the
     /// short one shows the cover beside the details.
     pub mini: Cell<super::MiniPlayer>,
-    /// Too short for the lyrics and visualizer under the cover: the cover sits beside the details.
-    single: Cell<bool>,
-    left_pane: gtk::Box,
-    right_pane: adw::Clamp,
-    /// Names the track above a view that has the pane to itself in a narrow window.
-    strip: gtk::Box,
+    shape: Cell<Shape>,
+    stage: gtk::Box,
+    rest: gtk::Box,
+    /// The small cover and the names above the lyrics or the queue, where the cover block has
+    /// no room beside them.
+    pub(crate) strip: gtk::Box,
     strip_cover: ArtworkTile,
     strip_title: gtk::Label,
     strip_subtitle: gtk::Label,
-    /// Holds the lyrics and visualizer when they are set to sit under the cover.
-    under_cover: adw::Bin,
-    /// Holds the view toggles when the bar has no seat for them.
-    pub tabs_host: gtk::Box,
-    /// Lyrics, Queue, Related and Equalizer; the bar or the tabs row holds them.
-    pub view_switcher: gtk::Box,
-    tabs: [gtk::ToggleButton; 4],
-    /// Shows a video's picture or its cover; only a track with a video has it.
-    pub(super) video_tab: gtk::ToggleButton,
-    /// The view beside the cover, and the one Switch pane brings back.
-    view: Cell<Option<FullscreenView>>,
-    last_view: Cell<FullscreenView>,
-    /// The view has the pane to itself in a window wide enough for both.
-    view_only: Cell<bool>,
-    /// The lyrics and visualizer sit under the cover instead of beside it, and are shown there.
+    main: gtk::Box,
+    /// The cover block: the cover, the names and the chips.
+    column: gtk::Box,
+    /// Shows the cover block moved by its slide, which asks no room of the stage.
+    column_owner: crate::widgets::layout::AllocationOwner,
+    top: gtk::Box,
+    pub(crate) cover_host: gtk::Box,
+    under_host: adw::Bin,
+    lyrics_pane: adw::Bin,
+    queue_pane: gtk::Box,
+    /// Holds the queue panel in its pane; a video's view borrows the panel.
+    pub(crate) queue_host: adw::Bin,
+    /// The queue panel, which the queue's pane shows, and a video's view in a wide window.
+    pub(crate) queue: Rc<QueuePanel>,
+    /// A narrow window's row: Close, then Lyrics and Queue.
+    toggles: gtk::Box,
+    views: gtk::Box,
+    lyrics_toggle: gtk::ToggleButton,
+    queue_toggle: gtk::ToggleButton,
+    /// Which panes are open, as the toggles left them.
+    lyrics_open: Cell<bool>,
+    queue_open: Cell<bool>,
+    /// The pane opened last, which a narrow window keeps when both were open.
+    last: Cell<Pane>,
+    /// The lyrics sit in the cover block under the names instead of beside it.
     lyrics_under: Cell<bool>,
-    lyrics_under_shown: Cell<bool>,
-    hero: gtk::Box,
-    hero_content: gtk::Box,
-    details: gtk::Box,
-    details_scroll: gtk::ScrolledWindow,
     pub lyrics_enabled: Rc<Cell<bool>>,
     pub visualizer_enabled: Rc<Cell<bool>>,
-    focus_button: gtk::ToggleButton,
-    focus_labels: [gtk::Label; 2],
+    details: gtk::Box,
     background: crate::player::fullscreen_background::FullscreenBackground,
-    /// Carries the cover between the bar, the stage and the strip.
+    /// The bar's accent, from the colour the background is toned from.
+    accent: gtk::CssProvider,
+    /// The accent is the cover's: the player shows over its toned background.
+    accent_on: Rc<Cell<bool>>,
+    /// The accent follows the background's colour fade, and fades in and out with the player.
+    accent_tick: Rc<Cell<bool>>,
+    /// How much of the cover's accent the bar shows, from 0 (the theme's) to 1.
+    accent_mix: Rc<Cell<f64>>,
+    /// Carries the cover between the bar and the stage.
     pub flight: super::cover_flight::CoverFlight,
-    /// Where the stage starts from when it steps aside for a view or back to the middle.
-    stage_shift: gtk::CssProvider,
     /// The views' box, as the settings shape it.
     pane_boxes: gtk::CssProvider,
-    /// A view is leaving for the next one.
-    drifting: Cell<bool>,
     idle: RefCell<Option<glib::SourceId>>,
+    /// Whether the header and the bar are faded.
+    faded: Cell<bool>,
+    /// Lets the controls take presses once they have faded back in.
+    targetable: RefCell<Option<glib::SourceId>>,
     pointer: Cell<(f64, f64)>,
-    experience: gtk::Overlay,
-    cover_host: gtk::Box,
-    collapsed: Cell<bool>,
-    pub pane_button: gtk::Button,
     customize_button: gtk::Button,
     visualizer_panel: gtk::Box,
+    pub(crate) lyrics_host: gtk::Box,
     pub cover: ArtworkTile,
     pub title: gtk::Label,
     pub artist: gtk::Label,
     pub album: gtk::Label,
     artist_row: gtk::Widget,
     album_row: gtk::Widget,
-    /// Whether the pane has room for the album row.
-    album_fits: Cell<bool>,
-    /// Whether the pane has room for the facts row.
-    meta_fits: Cell<bool>,
     pub artist_links: RefCell<Option<crate::widgets::detail_links::DetailLinkBinding>>,
     pub album_links: RefCell<Option<crate::widgets::detail_links::DetailLinkBinding>>,
     pub meta: gtk::Box,
-    pub stack: adw::ViewStack,
-    pub lyrics_host: gtk::Box,
-    pub queue_panel: gtk::Box,
-    pub(crate) queue_header: crate::widgets::table_header::ColumnViewHeader,
-    pub queue_loading: adw::Spinner,
-    pub equalizer: OnceCell<EqualizerSurface>,
-    equalizer_panel: gtk::ScrolledWindow,
-    related_list: gtk::Box,
-    related_status: gtk::Label,
-    related_retry: gtk::Button,
-    related_empty: gtk::Label,
-    related_error: gtk::Label,
-    related_loading: adw::Spinner,
-    related_seed: RefCell<Option<String>>,
-    related_display_changed: RefCell<Option<Rc<dyn Fn()>>>,
-    pub(super) queue_width_fit: RefCell<Option<crate::widgets::table_sizing::ColumnViewWidthFit>>,
-    related_task: RefCell<Option<(library::ReadCancellation, tokio::task::AbortHandle)>>,
-}
-
-impl Drop for FullscreenPlayerParts {
-    fn drop(&mut self) {
-        if let Some((cancellation, task)) = self.related_task.get_mut().take() {
-            cancellation.cancel();
-            task.abort();
-        }
-    }
+    /// The cover block's slide between its places.
+    slide: std::cell::OnceCell<adw::TimedAnimation>,
+    /// Where the slide starts and ends, as the cover block's start margin.
+    slide_span: Rc<Cell<(i32, i32)>>,
+    /// The panes that fade in as the cover block slides.
+    fading: Rc<RefCell<Vec<gtk::Widget>>>,
+    /// The open panes' last look and place, taken before a layout that may close them.
+    closing: RefCell<Vec<(gtk::Widget, gtk::gdk::Paintable, gtk::graphene::Rect)>>,
+    /// The closed panes' last look, fading out where they stood as the cover block slides.
+    ghosts: Rc<RefCell<Vec<gtk::Picture>>>,
+    /// Whether the lyrics' and the queue's panes showed at the last layout.
+    beside: Cell<(bool, bool)>,
+    /// A pane opened or closed: the next layout slides instead of jumping.
+    pub(crate) slide_next: Cell<bool>,
 }
 
 impl FullscreenPlayerParts {
@@ -174,176 +178,95 @@ impl FullscreenPlayerParts {
         }
     }
 
-    /// Whether the settings leave lyrics or a visualizer to show here.
-    pub fn has_experience(&self) -> bool {
-        self.mini.get() == super::MiniPlayer::Off
-            && (self.lyrics_enabled.get() || self.visualizer_enabled.get())
-            && !(self.lyrics_under.get() && self.single.get())
+    fn mini(&self) -> bool {
+        self.mini.get() != super::MiniPlayer::Off
     }
 
-    /// Whether the Lyrics toggle is on.
-    fn experience_shown(&self) -> bool {
-        self.has_experience()
-            && if self.lyrics_under.get() {
-                self.lyrics_under_shown.get()
-            } else {
-                self.view.get() == Some(FullscreenView::Lyrics)
+    /// Whether `pane` shows.
+    fn pane_shown(&self, pane: Pane) -> bool {
+        !self.mini()
+            && match pane {
+                Pane::Lyrics => self.lyrics_open.get() && self.lyrics_enabled.get(),
+                Pane::Queue => self.queue_open.get(),
             }
     }
 
-    /// The view the pane shows; the mini players show the cover alone.
-    fn shown_view(&self) -> Option<FullscreenView> {
-        if self.mini.get() == super::MiniPlayer::Off {
-            self.view.get()
-        } else {
-            None
-        }
+    /// Whether the lyrics are on screen.
+    pub fn lyrics_visible(&self) -> bool {
+        self.visible.get() && self.pane_shown(Pane::Lyrics)
     }
 
-    fn pane_layout(&self) -> PaneLayout {
-        match self.shown_view() {
-            None => PaneLayout::Cover,
-            Some(_) if self.view_only.get() || self.collapsed.get() => PaneLayout::View,
-            Some(_) => PaneLayout::Both,
-        }
+    /// Whether the queue's pane is open, which the bar's Queue toggle shows.
+    pub(crate) fn queue_shown(&self) -> bool {
+        self.pane_shown(Pane::Queue)
     }
 
-    /// Shows `view` beside the cover, or the cover alone.
-    fn set_view(&self, view: Option<FullscreenView>) {
-        if let Some(view) = view {
-            self.last_view.set(view);
-            self.stack.set_visible_child_name(view.key());
-        } else {
-            self.view_only.set(false);
-        }
-        self.view.set(view);
-        if view != Some(FullscreenView::Lyrics) && !self.lyrics_under.get() {
-            self.focus_button.set_active(false);
-        }
-        self.sync_tabs();
+    /// Whether the visualizer fills the player: it is on, and no mini player shows.
+    pub fn visualizer_shown(&self) -> bool {
+        self.visible.get() && !self.mini() && self.visualizer_enabled.get()
     }
 
-    /// A toggle shows its view, or hides the one it already shows.
-    fn toggle_view(&self, view: FullscreenView) {
-        if view == FullscreenView::Lyrics && self.lyrics_under.get() {
-            let shown = !self.lyrics_under_shown.get();
-            self.lyrics_under_shown.set(shown);
-            if !shown {
-                self.focus_button.set_active(false);
-            }
-            self.sync_tabs();
-        } else if self.view.get() == Some(view) {
-            self.set_view(None);
-        } else {
-            self.set_view(Some(view));
-        }
+    /// Whether the lyrics and the queue each take the stage beside the cover block, or one at a
+    /// time under the strip.
+    fn one_pane(&self) -> bool {
+        self.shape.get() == Shape::Narrow
     }
 
-    /// Switch pane: both, the cover alone, the view alone. A narrow window has no room for both.
-    fn switch_pane(&self) {
-        match self.pane_layout() {
-            PaneLayout::Both => self.set_view(None),
-            PaneLayout::Cover => {
-                self.set_view(Some(self.last_view.get()));
-                self.view_only.set(true);
-            }
-            PaneLayout::View if self.collapsed.get() => self.set_view(None),
-            PaneLayout::View => self.view_only.set(false),
-        }
-    }
-
-    fn sync_tabs(&self) {
-        let lyrics_toggle = self.has_experience();
-        for (tab, view) in self.tabs.iter().zip(FullscreenView::ALL) {
-            let active = if view == FullscreenView::Lyrics {
-                self.experience_shown()
-            } else {
-                self.view.get() == Some(view)
-            };
-            if tab.is_active() != active {
-                tab.set_active(active);
-            }
-            if view == FullscreenView::Lyrics {
-                tab.set_visible(lyrics_toggle);
+    /// A toggle opens its pane or closes it; a narrow window shows one at a time, so opening
+    /// one there closes the other.
+    fn toggle_pane(&self, pane: Pane) {
+        let open = !self.pane_shown(pane);
+        let (this, other) = match pane {
+            Pane::Lyrics => (&self.lyrics_open, &self.queue_open),
+            Pane::Queue => (&self.queue_open, &self.lyrics_open),
+        };
+        this.set(open);
+        if open {
+            self.last.set(pane);
+            if self.one_pane() {
+                other.set(false);
             }
         }
     }
 
-    /// Where the lyrics and visualizer sit: under the cover, or as the first of the views.
-    pub(crate) fn set_lyrics_under(&self, under: bool) {
-        let placed_under = self.under_cover.child().is_some();
-        let placed_beside = self.stack.child_by_name("lyrics").is_some();
-        if under && !placed_under {
-            if placed_beside {
-                self.stack.remove(&self.experience);
-            }
-            self.under_cover.set_child(Some(&self.experience));
-        } else if !under && !placed_beside {
-            self.under_cover.set_child(None::<&gtk::Widget>);
-            self.stack.add_named(&self.experience, Some("lyrics"));
+    /// A narrow window keeps one of the panes: the one opened last, else the queue. Whether
+    /// that closed one.
+    fn keep_one_pane(&self) -> bool {
+        if !self.one_pane() || !(self.pane_shown(Pane::Lyrics) && self.pane_shown(Pane::Queue)) {
+            return false;
         }
-        if self.lyrics_under.replace(under) == under {
-            return;
+        match self.last.get() {
+            Pane::Lyrics => self.queue_open.set(false),
+            Pane::Queue => self.lyrics_open.set(false),
         }
-        // The toggle keeps its state across the move.
-        if under {
-            let shown = self.view.get() == Some(FullscreenView::Lyrics);
-            self.lyrics_under_shown.set(shown);
-            if shown {
-                self.set_view(None);
-            }
-        } else if self.lyrics_under_shown.replace(false) {
-            self.set_view(Some(FullscreenView::Lyrics));
+        true
+    }
+
+    pub(crate) fn pane_settings(&self) -> FullscreenPaneSettings {
+        FullscreenPaneSettings {
+            lyrics: self.lyrics_open.get(),
+            queue: self.queue_open.get(),
         }
     }
 
-    /// Moves the view toggles to the bar's seat or to the tabs row.
-    pub(crate) fn host_view_switcher(&self, host: &gtk::Box, spread: bool) {
-        // Close comes first, where the bar's cover opened the player.
-        for (widget, first) in [
-            (self.close_button.upcast_ref::<gtk::Widget>(), true),
-            (self.view_switcher.upcast_ref::<gtk::Widget>(), false),
-        ] {
-            if widget.parent().as_ref() != Some(host.upcast_ref()) {
-                if let Some(parent) = widget.parent().and_downcast::<gtk::Box>() {
-                    parent.remove(widget);
-                }
-                if first {
-                    host.prepend(widget);
-                } else {
-                    host.append(widget);
-                }
-            }
-        }
-
-        self.view_switcher.set_homogeneous(spread);
-        self.view_switcher.set_hexpand(spread);
-        for tab in self.tabs.iter().chain([&self.video_tab]) {
-            tab.set_hexpand(spread);
-        }
-    }
-
-    /// The facts row shows when there are facts and the pane has room for them.
     /// A track on no album or by no one shows no row for them.
     fn sync_credit_rows_visible(&self) {
         self.artist_row.set_visible(!self.artist.text().is_empty());
-        self.album_row
-            .set_visible(self.album_fits.get() && !self.album.text().is_empty());
+        self.album_row.set_visible(!self.album.text().is_empty());
     }
 
     fn sync_meta_visible(&self) {
         self.meta
-            .set_visible(self.meta_fits.get() && self.meta.first_child().is_some());
+            .set_visible(self.shape.get() != Shape::MiniTall && self.meta.first_child().is_some());
     }
 
     pub fn attach_lyrics_pane(&self, pane: &crate::player::lyrics::LyricsPane) {
         self.lyrics_host.append(pane.widget());
-        pane.settings_controls.prepend(&self.focus_button);
     }
 
-    /// The cover on screen: the stage's, or the strip's above a lone view.
+    /// The cover on screen: the cover block's, or the strip's.
     fn shown_cover(&self) -> Option<gtk::Widget> {
-        if self.left_pane.is_visible() && self.hero.is_visible() {
+        if self.column_owner.is_visible() && self.cover_host.is_visible() {
             Some(self.cover.area.clone().upcast())
         } else if self.strip.is_visible() {
             Some(self.strip_cover.area.clone().upcast())
@@ -352,115 +275,384 @@ impl FullscreenPlayerParts {
         }
     }
 
-    /// Whether the lyrics and visualizer are on screen.
-    pub fn experience_visible(&self) -> bool {
-        self.experience_shown()
-            && (self.focus_button.is_active()
-                || !self.lyrics_under.get()
-                || self.pane_layout() != PaneLayout::View)
-    }
-
-    fn apply_mode(&self) {
-        let has_experience = self.has_experience();
-        self.experience.set_visible(has_experience);
-        self.lyrics_host.set_visible(has_experience);
-        self.visualizer_panel
-            .set_visible(self.visualizer_enabled.get());
-        if !has_experience && self.view.get() == Some(FullscreenView::Lyrics) {
-            self.set_view(None);
-        }
-        self.sync_tabs();
-        self.update_hero_layout();
-    }
-
-    /// The cover sits over the details; a pane too short for that puts it beside them.
-    pub fn update_hero_layout(&self) {
-        // The cover sits beside the details where there is one pane, and alone in its middle.
-        let beside = self.single.get() && self.details_scroll.is_visible();
-        let (orientation, cover, text, x) = if beside {
-            (
-                gtk::Orientation::Horizontal,
-                gtk::Align::Start,
-                gtk::Align::Start,
-                0.0,
-            )
-        } else {
-            (
-                gtk::Orientation::Vertical,
-                gtk::Align::Center,
-                gtk::Align::Center,
-                0.5,
-            )
+    /// Moves Close and Lyrics to the bar's seat, or back to the toggles row.
+    pub(crate) fn host_toggles(&self, seat: Option<&gtk::Box>) {
+        let (close_host, views_host) = match seat {
+            Some(seat) => (seat, seat),
+            None => (&self.toggles, &self.views),
         };
-        self.hero_content.set_orientation(orientation);
-        self.hero_content.set_halign(gtk::Align::Fill);
-        self.hero_content.set_valign(if beside {
-            gtk::Align::Fill
-        } else {
-            gtk::Align::Center
-        });
-        self.cover_host.set_halign(cover);
-        self.cover_host.set_valign(gtk::Align::Center);
-        self.details.set_halign(gtk::Align::Fill);
-        self.details.set_valign(gtk::Align::Center);
-        self.details_scroll.set_vexpand(beside);
-        self.details_scroll.set_valign(if beside {
-            gtk::Align::Fill
-        } else {
-            gtk::Align::Center
-        });
-        for label in [&self.title, &self.artist, &self.album] {
-            label.set_halign(text);
-            label.set_xalign(x);
-            label.set_justify(if beside {
-                gtk::Justification::Left
+        for (widget, host, first) in [
+            (
+                self.close_button.upcast_ref::<gtk::Widget>(),
+                close_host,
+                true,
+            ),
+            (self.lyrics_toggle.upcast_ref(), views_host, false),
+        ] {
+            if widget.parent().as_ref() == Some(host.upcast_ref()) {
+                continue;
+            }
+            if let Some(parent) = widget.parent().and_downcast::<gtk::Box>() {
+                parent.remove(widget);
+            }
+            if first {
+                host.prepend(widget);
+            } else if seat.is_some() {
+                host.append(widget);
             } else {
-                gtk::Justification::Center
-            });
+                host.prepend(widget);
+            }
         }
-        self.meta.set_halign(text);
+    }
+
+    /// Lays the stage out for `width` × `height` and what is open, and gives where the cover
+    /// block starts.
+    fn arrange(&self, width: i32, height: i32) -> i32 {
+        let shape = self.shape.get();
+        let mini = self.mini();
+        let narrow = shape == Shape::Narrow;
+        let lyrics = self.pane_shown(Pane::Lyrics);
+        let queue = self.pane_shown(Pane::Queue);
+        let under = lyrics && self.lyrics_under.get();
+        let lyrics_beside = lyrics && !under;
+        // The toggles row stands under the stage in a narrow window.
+        self.toggles.set_visible(narrow && self.visible.get());
+        self.queue_toggle.set_visible(narrow);
+        self.lyrics_toggle
+            .set_visible(self.lyrics_enabled.get() && !mini);
+        for (toggle, shown) in [(&self.lyrics_toggle, lyrics), (&self.queue_toggle, queue)] {
+            if toggle.is_active() != shown {
+                toggle.set_active(shown);
+            }
+        }
+        let toggles_height = if self.toggles.is_visible() {
+            self.toggles.measure(gtk::Orientation::Vertical, width).1
+        } else {
+            0
+        };
+        let stage_height = (height - toggles_height).max(1);
+        // The queue: at the stage's end in the bar form, under the strip in a narrow window.
+        let queue_host: &gtk::Box = if narrow { &self.rest } else { &self.stage };
+        if self.queue_pane.parent().as_ref() != Some(queue_host.upcast_ref()) {
+            remove_from_parent(&self.queue_pane);
+            queue_host.append(&self.queue_pane);
+        }
+        self.queue_pane.set_visible(queue);
+        let queue_beside = queue && !narrow;
+        let queue_width = (FULLSCREEN_PLAYER_QUEUE_WIDTH).min(width - 400).max(1);
+        let margin = FULLSCREEN_PLAYER_QUEUE_MARGIN;
+        self.queue_pane.set_hexpand(narrow);
+        self.queue_pane
+            .set_size_request(if queue_beside { queue_width } else { -1 }, -1);
+        self.queue_pane.set_margin_start(margin);
+        self.queue_pane.set_margin_end(margin);
+        self.queue_pane
+            .set_margin_top(if narrow { 12 } else { margin });
+        let rest = if queue_beside {
+            width - queue_width - 2 * margin
+        } else {
+            width
+        };
+        // The cover block alone, the cover block beside the lyrics, or the strip above the
+        // lyrics or the queue.
+        let pair = !narrow && lyrics_beside && rest >= FULLSCREEN_PLAYER_BESIDE_WIDTH;
+        let strip = !mini && !pair && (lyrics_beside || narrow && queue);
+        self.strip.set_visible(strip);
+        self.column_owner.set_visible(!strip);
+        self.main.set_visible(!(narrow && queue));
+        let strip_cover = if narrow {
+            FULLSCREEN_PLAYER_NARROW_STRIP_COVER_SIZE
+        } else {
+            FULLSCREEN_PLAYER_STRIP_COVER_SIZE
+        };
+        self.strip_cover.set_square_size(strip_cover);
+        let (strip_side, strip_top) = if narrow { (8, 12) } else { (32, 16) };
+        self.strip.set_margin_start(strip_side);
+        self.strip.set_margin_end(strip_side);
+        self.strip.set_margin_top(strip_top);
+        // The lyrics: beside the cover block or under the strip, in a block of their own; or
+        // in the cover block under the names.
+        if under {
+            host(&self.under_host, &self.lyrics_host);
+        } else if lyrics {
+            host(&self.lyrics_pane, &self.lyrics_host);
+        }
+        self.under_host.set_visible(under);
+        self.lyrics_pane.set_visible(lyrics_beside);
+        let lyrics_width = if pair {
+            let block = block_width(rest);
+            (FULLSCREEN_PLAYER_LYRICS_WIDTH)
+                .min(rest - 2 * FULLSCREEN_PLAYER_PADDING - FULLSCREEN_PLAYER_GAP - block)
+        } else if narrow {
+            width - 48
+        } else {
+            (FULLSCREEN_PLAYER_LYRICS_WIDTH).min(rest - 64)
+        }
+        .max(1);
+        self.lyrics_pane.set_size_request(lyrics_width, -1);
+        self.lyrics_pane.set_margin_top(if strip { 12 } else { 0 });
+        // The cover block: beside the lyrics, or alone in the rest's middle; the short mini
+        // player stands the names beside the cover.
+        let landscape = shape == Shape::MiniShort;
+        self.top.set_orientation(if landscape {
+            gtk::Orientation::Horizontal
+        } else {
+            gtk::Orientation::Vertical
+        });
+        self.top.set_spacing(if landscape { 48 } else { 18 });
+        self.details.set_visible(shape != Shape::MiniTall);
+        self.details.set_halign(if landscape {
+            gtk::Align::Start
+        } else {
+            gtk::Align::Fill
+        });
+        let x = if landscape { 0.0 } else { 0.5 };
+        for label in [&self.title, &self.artist, &self.album] {
+            label.set_xalign(x);
+        }
+        self.meta.set_halign(if landscape {
+            gtk::Align::Start
+        } else {
+            gtk::Align::Center
+        });
+        self.cover_host.set_hexpand(landscape);
+        // Beside the lyrics or alone, the block is as wide; the cover in it is then held to
+        // the height it has.
+        let block = if mini {
+            (width - 16).max(48)
+        } else {
+            block_width(rest)
+        };
+        self.column.set_size_request(block, -1);
+        let start = if mini {
+            8
+        } else if pair {
+            (rest - block - FULLSCREEN_PLAYER_GAP - lyrics_width) / 2
+        } else {
+            (rest - block) / 2
+        };
+        // The cover takes the height the rest of the block leaves, up to the block's width.
+        let names = if self.details.is_visible() && !landscape {
+            self.details.measure(gtk::Orientation::Vertical, block).1 + self.top.spacing()
+        } else {
+            0
+        };
+        let room = stage_height
+            - if mini {
+                16
+            } else {
+                2 * FULLSCREEN_PLAYER_BLOCK_MARGIN
+            }
+            - names;
+        let cover = if landscape {
+            room.min(width * 40 / 100)
+        } else if under {
+            // The lyrics under the names take half the room.
+            (room / 2).min(block)
+        } else {
+            room.min(block)
+        };
+        // A video keeps its shape: one wider than tall is as tall as its width allows.
+        let cover = match self.cover.video_ratio() {
+            Some(ratio) if ratio > 1.0 => cover.min((block as f32 / ratio) as i32),
+            _ => cover,
+        };
+        self.cover.set_square_size(cover.max(48));
+        self.under_host.set_size_request(
+            -1,
+            if under {
+                (room - cover - 16).max(1)
+            } else {
+                -1
+            },
+        );
+        self.under_host.set_margin_top(if under { 16 } else { 0 });
+        self.column_owner.set_valign(if mini {
+            gtk::Align::Fill
+        } else {
+            gtk::Align::Center
+        });
+        self.lyrics_pane.set_margin_start(if pair {
+            FULLSCREEN_PLAYER_GAP
+        } else if strip {
+            ((rest - lyrics_width) / 2).max(0)
+        } else {
+            0
+        });
+        self.sync_meta_visible();
+        start.max(0)
+    }
+
+    /// Moves the cover block to `to`, its start margin: sliding there while a pane opens or
+    /// closes, with the panes that open fading in, and at once otherwise.
+    fn slide_column(&self, to: i32, animate: bool) {
+        let animation = self.slide.get_or_init(|| {
+            let (owner, span, fading, ghosts) = (
+                self.column_owner.downgrade(),
+                Rc::clone(&self.slide_span),
+                Rc::clone(&self.fading),
+                Rc::clone(&self.ghosts),
+            );
+            let target = adw::CallbackAnimationTarget::new(move |progress| {
+                let (from, to) = span.get();
+                if let Some(owner) = owner.upgrade() {
+                    // The block stands at its place and is drawn back towards where it was.
+                    let sign = if owner.direction() == gtk::TextDirection::Rtl {
+                        -1.0
+                    } else {
+                        1.0
+                    };
+                    owner.set_offset_x(sign * (from - to) as f32 * (1.0 - progress as f32));
+                }
+                for pane in fading.borrow().iter() {
+                    pane.set_opacity(progress);
+                }
+                for ghost in ghosts.borrow().iter() {
+                    ghost.set_opacity(1.0 - progress);
+                }
+            });
+            let animation = adw::TimedAnimation::builder()
+                .widget(&self.column)
+                .value_from(0.0)
+                .value_to(1.0)
+                .duration(FULLSCREEN_PLAYER_SLIDE_MS)
+                .easing(adw::Easing::EaseOutCubic)
+                .target(&target)
+                .build();
+            let (root, ghosts) = (self.root.downgrade(), Rc::clone(&self.ghosts));
+            animation.connect_done(move |_| {
+                if let Some(root) = root.upgrade() {
+                    clear_ghosts(&root, &ghosts);
+                }
+            });
+            animation
+        });
+        let beside = (self.lyrics_pane.is_visible(), self.queue_pane.is_visible());
+        let closing = self.closing.take();
+        // A layout again while the cover block slides there leaves the slide running.
+        if !animate
+            && self.beside.get() == beside
+            && animation.state() == adw::AnimationState::Playing
+            && self.slide_span.get().1 == to
+        {
+            return;
+        }
+        let before = self.beside.replace(beside);
+        for pane in self.fading.borrow_mut().drain(..) {
+            pane.set_opacity(1.0);
+        }
+        clear_ghosts(&self.root, &self.ghosts);
+        // Where the block shows now, its slide included.
+        let (was, shown_to) = self.slide_span.get();
+        let progress = if animation.state() == adw::AnimationState::Playing {
+            animation.value()
+        } else {
+            1.0
+        };
+        let from = shown_to + ((was - shown_to) as f64 * (1.0 - progress)).round() as i32;
+        self.column.set_margin_start(to);
+        if !animate {
+            self.slide_span.set((to, to));
+            animation.reset();
+            self.column_owner.set_offset_x(0.0);
+            return;
+        }
+        let lyrics_pane = self.lyrics_pane.clone().upcast::<gtk::Widget>();
+        let queue_pane = self.queue_pane.clone().upcast::<gtk::Widget>();
+        let opened = [
+            (beside.0 && !before.0).then(|| lyrics_pane.clone()),
+            (beside.1 && !before.1).then(|| queue_pane.clone()),
+        ];
+        for pane in opened.into_iter().flatten() {
+            pane.set_opacity(0.0);
+            self.fading.borrow_mut().push(pane);
+        }
+        // A closed pane leaves its last look where it stood, fading out as the block slides.
+        for (pane, image, bounds) in closing {
+            let closed = (pane == lyrics_pane && before.0 && !beside.0)
+                || (pane == queue_pane && before.1 && !beside.1);
+            if !closed {
+                continue;
+            }
+            let ghost = gtk::Picture::for_paintable(&image);
+            ghost.set_can_target(false);
+            ghost.set_can_shrink(true);
+            ghost.set_content_fit(gtk::ContentFit::Fill);
+            ghost.set_halign(gtk::Align::Start);
+            ghost.set_valign(gtk::Align::Start);
+            ghost.set_margin_start(bounds.x().round() as i32);
+            ghost.set_margin_top(bounds.y().round() as i32);
+            ghost.set_size_request(
+                bounds.width().round() as i32,
+                bounds.height().round() as i32,
+            );
+            self.root.add_overlay(&ghost);
+            self.root.set_measure_overlay(&ghost, false);
+            // Under the stage, whose cover block slides across where the pane stood.
+            ghost.insert_before(&self.root, Some(&self.body_owner));
+            self.ghosts.borrow_mut().push(ghost);
+        }
+        self.slide_span.set((from, to));
+        animation.reset();
+        animation.play();
+    }
+
+    /// Keeps the open panes' look and place, for a layout that may close them.
+    fn capture_panes(&self) {
+        let panes = [
+            self.lyrics_pane.clone().upcast::<gtk::Widget>(),
+            self.queue_pane.clone().upcast(),
+        ];
+        *self.closing.borrow_mut() = panes
+            .into_iter()
+            .filter(|pane| pane.is_mapped())
+            .filter_map(|pane| {
+                let bounds = pane.compute_bounds(&self.root)?;
+                let image = gtk::WidgetPaintable::new(Some(&pane)).current_image();
+                Some((pane, image, bounds))
+            })
+            .collect();
+    }
+
+    /// The visualizer follows its setting and the mini players.
+    fn apply_mode(&self) {
+        self.visualizer_panel.set_visible(self.visualizer_shown());
+    }
+}
+
+/// The cover block's width in a rest `rest` wide, beside the lyrics or alone.
+fn block_width(rest: i32) -> i32 {
+    let room = rest - 2 * FULLSCREEN_PLAYER_PADDING - FULLSCREEN_PLAYER_GAP;
+    (room * 42 / 100).clamp(240, FULLSCREEN_PLAYER_BLOCK_WIDTH)
+}
+
+fn clear_ghosts(root: &gtk::Overlay, ghosts: &RefCell<Vec<gtk::Picture>>) {
+    for ghost in ghosts.borrow_mut().drain(..) {
+        root.remove_overlay(&ghost);
     }
 }
 
 pub fn build_fullscreen_player(
-    visualizer_area: &crate::player::visualizer::Visualizer,
+    visualizer: &crate::player::visualizer::VisualizerParts,
     settings: &rufin_core::settings::Settings,
 ) -> FullscreenPlayerParts {
-    let lyrics_under = settings.player_display.fullscreen_lyrics_under_cover;
-    let pane = &settings.fullscreen_pane;
-    // Under the cover, lyrics are not one of the views.
-    let view = pane
-        .view
-        .filter(|view| !(lyrics_under && *view == FullscreenView::Lyrics));
+    let visualizer_area = &visualizer.fullscreen_area;
     let resource = "player/fullscreen.ui";
     let builder = crate::ui_resource::builder(resource);
     crate::objects!(builder, resource, {
         root: gtk::Overlay,
-        close_button: gtk::Button,
-        search_button: gtk::Button,
-        topbar: gtk::Box,
-        playback_targets_host: gtk::Box,
-        left_pane: gtk::Box,
-        right_pane: adw::Clamp,
+        body: gtk::Box,
+        stage: gtk::Box,
+        rest: gtk::Box,
         strip: gtk::Box,
         strip_cover_host: gtk::Box,
         strip_title: gtk::Label,
         strip_subtitle: gtk::Label,
-        under_cover: adw::Bin,
-        tabs_host: gtk::Box,
-        view_switcher: gtk::Box,
-        focus_button: gtk::ToggleButton,
-        focus_expand_label: gtk::Label,
-        focus_restore_label: gtk::Label,
-        body: gtk::Box,
+        main: gtk::Box,
+        column: gtk::Box,
+        top: gtk::Box,
         cover_host: gtk::Box,
-        pane_button: gtk::Button,
-        customize_button: gtk::Button,
-        experience: gtk::Overlay,
-        hero: gtk::Box,
-        hero_content: gtk::Box,
         details: gtk::Box,
-        details_scroll: gtk::ScrolledWindow,
         title_slide: gtk::ScrolledWindow, title_viewport: gtk::Viewport,
         artist_slide: gtk::ScrolledWindow, artist_viewport: gtk::Viewport,
         album_slide: gtk::ScrolledWindow, album_viewport: gtk::Viewport,
@@ -470,59 +662,58 @@ pub fn build_fullscreen_player(
         artist_fade: gtk::Widget,
         album_fade: gtk::Widget,
         meta: gtk::Box,
-        stack: adw::ViewStack,
-        lyrics_tab: gtk::ToggleButton,
-        queue_tab: gtk::ToggleButton,
-        related_tab: gtk::ToggleButton,
-        equalizer_tab: gtk::ToggleButton,
-        video_tab: gtk::ToggleButton,
-        queue_panel: gtk::Box,
-        queue_loading: adw::Spinner,
+        under_host: adw::Bin,
+        lyrics_pane: adw::Bin,
+        queue_pane: gtk::Box,
+        queue_host: adw::Bin,
+        toggles: gtk::Box,
+        close_button: gtk::Button,
+        views: gtk::Box,
+        lyrics_toggle: gtk::ToggleButton,
+        queue_toggle: gtk::ToggleButton,
+        topbar: gtk::Box,
+        search_button: gtk::Button,
+        customize_button: gtk::Button,
+        playback_targets_host: gtk::Box,
         lyrics_host: gtk::Box,
         visualizer_panel: gtk::Box,
-        equalizer_panel: gtk::ScrolledWindow,
-        related_panel: gtk::Overlay,
-        related_list: gtk::Box,
-        related_status: gtk::Label,
-        related_retry: gtk::Button,
-        related_empty: gtk::Label,
-        related_error: gtk::Label,
-        related_loading: adw::Spinner,
     });
     let background = crate::player::fullscreen_background::FullscreenBackground::new();
-    root.set_child(None::<&gtk::Widget>);
     root.set_child(Some(&background));
-    root.add_overlay(&body);
-    root.set_measure_overlay(&body, true);
-    background.set_visible(false);
+    // The visualizer is the bottom layer, under everything the player shows. It runs from
+    // under the header to the window's bottom, the bar drawing its part behind its controls.
+    visualizer_panel.append(visualizer_area);
     let cover = ArtworkTile::new(FULLSCREEN_PLAYER_DEFAULT_COVER_SIZE);
+    for area in [visualizer_area, &visualizer.bar_area] {
+        area.set_frame(&visualizer_panel);
+        area.set_ring_target(&cover.area);
+    }
+    root.add_overlay(&visualizer_panel);
+    root.set_measure_overlay(&visualizer_panel, false);
+    // The player lays itself out as it is allocated, so its form follows the window's size in
+    // the same frame. Its parts' sizes come from that form and ask nothing of the window.
+    let body_owner = crate::widgets::layout::allocation_owner(&body, |_, _| {});
+    root.add_overlay(&body_owner);
+    root.set_measure_overlay(&body_owner, false);
+    background.set_visible(false);
     cover.area.add_css_class("fullscreen-player-cover");
-    cover.widget().set_valign(gtk::Align::Start);
     cover_host.append(&cover.widget());
+    main.remove(&column);
+    let column_owner = crate::widgets::layout::allocation_owner(&column, |_, _| {});
+    main.prepend(&column_owner);
     let strip_cover = ArtworkTile::new(FULLSCREEN_PLAYER_STRIP_COVER_SIZE);
     strip_cover_host.append(&strip_cover.widget());
-    let lyrics_enabled = Rc::new(Cell::new(true));
-    let visualizer_enabled = Rc::new(Cell::new(false));
-    hero.append(&hero_content);
-    stack.add_titled(&queue_panel, Some("queue"), &tr("Queue"));
-    stack.add_titled(&related_panel, Some("related"), &tr("Related"));
-    stack.add_titled(&equalizer_panel, Some("equalizer"), &tr("Equalizer"));
-    stack.set_visible_child_name("queue");
-    visualizer_panel.append(visualizer_area);
-    let experience_base = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    experience_base.set_hexpand(true);
-    experience_base.set_vexpand(true);
-    experience.set_child(Some(&experience_base));
-    experience.add_overlay(&visualizer_panel);
-    experience.set_measure_overlay(&visualizer_panel, false);
-    experience.add_overlay(&lyrics_host);
-    experience.set_measure_overlay(&lyrics_host, false);
-    stack.add_named(&experience, Some("lyrics"));
+    let queue = Rc::new(QueuePanel::new(false));
+    queue.connect();
+    queue_host.set_child(Some(&queue.root));
     crate::widgets::text_slide::install(&title_slide, &title_viewport, &title);
     crate::widgets::text_slide::install(&artist_slide, &artist_viewport, &artist);
     crate::widgets::text_slide::install(&album_slide, &album_viewport, &album);
+    let pane = &settings.fullscreen_pane;
     let parts = FullscreenPlayerParts {
         root,
+        body_owner,
+        laid_out: Cell::new((0, 0)),
         visible: Cell::new(false),
         animation_tick: RefCell::new(None),
         slide_offset: Rc::new(Cell::new(0)),
@@ -531,81 +722,72 @@ pub fn build_fullscreen_player(
         topbar,
         playback_targets_host,
         mini: Cell::new(super::MiniPlayer::Off),
-        single: Cell::new(false),
-        left_pane,
-        right_pane,
+        shape: Cell::new(Shape::Bar),
+        stage,
+        rest,
         strip,
         strip_cover,
         strip_title,
         strip_subtitle,
-        under_cover,
-        tabs_host,
-        view_switcher,
-        tabs: [lyrics_tab, queue_tab, related_tab, equalizer_tab],
-        video_tab,
-        view: Cell::new(view),
-        last_view: Cell::new(view.unwrap_or(FullscreenView::Queue)),
-        view_only: Cell::new(view.is_some() && pane.view_only),
-        lyrics_under: Cell::new(lyrics_under),
-        lyrics_under_shown: Cell::new(pane.lyrics_under_shown),
-        hero,
-        hero_content,
-        details,
-        details_scroll,
-        focus_button,
-        background,
-        flight: super::cover_flight::CoverFlight::new(),
-        stage_shift: gtk::CssProvider::new(),
-        pane_boxes: gtk::CssProvider::new(),
-        drifting: Cell::new(false),
-        idle: RefCell::new(None),
-        pointer: Cell::new((0.0, 0.0)),
-        focus_labels: [focus_expand_label, focus_restore_label],
-        lyrics_enabled,
-        visualizer_enabled,
-        experience,
+        main,
+        column,
+        column_owner,
+        top,
         cover_host,
-        collapsed: Cell::new(false),
-        pane_button,
+        under_host,
+        lyrics_pane,
+        queue_pane,
+        queue_host,
+        queue,
+        toggles,
+        views,
+        lyrics_toggle,
+        queue_toggle,
+        lyrics_open: Cell::new(pane.lyrics),
+        queue_open: Cell::new(pane.queue),
+        last: Cell::new(Pane::Queue),
+        lyrics_under: Cell::new(settings.player_display.fullscreen_lyrics_under_cover),
+        lyrics_enabled: Rc::new(Cell::new(settings.player_display.fullscreen_lyrics_visible)),
+        visualizer_enabled: Rc::new(Cell::new(
+            settings.player_display.fullscreen_visualizer_visible,
+        )),
+        details,
+        background,
+        accent: gtk::CssProvider::new(),
+        accent_on: Rc::new(Cell::new(false)),
+        accent_tick: Rc::new(Cell::new(false)),
+        accent_mix: Rc::new(Cell::new(0.0)),
+        flight: super::cover_flight::CoverFlight::new(),
+        pane_boxes: gtk::CssProvider::new(),
+        idle: RefCell::new(None),
+        faded: Cell::new(false),
+        targetable: RefCell::new(None),
+        pointer: Cell::new((0.0, 0.0)),
         customize_button,
         visualizer_panel,
+        lyrics_host,
         cover,
         title,
         artist,
         album,
         artist_row: artist_fade,
         album_row: album_fade,
-        album_fits: Cell::new(true),
-        meta_fits: Cell::new(true),
         artist_links: RefCell::new(None),
         album_links: RefCell::new(None),
         meta,
-        stack,
-        lyrics_host,
-        queue_panel,
-        queue_header: crate::widgets::table_header::ColumnViewHeader::new(),
-        queue_loading,
-        equalizer: OnceCell::new(),
-        equalizer_panel,
-        related_list,
-        related_status,
-        related_retry,
-        related_empty,
-        related_error,
-        related_loading,
-        related_seed: RefCell::new(None),
-        related_display_changed: RefCell::new(None),
-        queue_width_fit: RefCell::new(None),
-        related_task: RefCell::new(None),
+        slide: std::cell::OnceCell::new(),
+        slide_span: Rc::new(Cell::new((0, 0))),
+        fading: Rc::new(RefCell::new(Vec::new())),
+        closing: RefCell::new(Vec::new()),
+        ghosts: Rc::new(RefCell::new(Vec::new())),
+        beside: Cell::new((false, false)),
+        slide_next: Cell::new(false),
     };
     parts.apply_mode();
     parts
 }
 
-use crate::player::{
-    bottom::{BOTTOM_PLAYER_HEIGHT, BOTTOM_PLAYER_STRIP_HEIGHT},
-    state::NowPlayingPresentation,
-};
+use crate::player::state::NowPlayingPresentation;
 use gtk::glib;
 
 /// The fullscreen player's background and auto-hide rows, as Preferences and the player's own
@@ -741,7 +923,7 @@ pub(crate) fn bind_display_rows(
         .build();
 }
 
-fn present_fullscreen_settings(shell: &Rc<crate::player::PlayerUi>) {
+pub(super) fn present_fullscreen_settings(shell: &Rc<crate::player::PlayerUi>) {
     let Some(app) = shell.shell() else {
         return;
     };
@@ -758,6 +940,7 @@ fn present_fullscreen_settings(shell: &Rc<crate::player::PlayerUi>) {
         fields_group: adw::PreferencesGroup,
         lyrics_placement: adw::ToggleGroup,
         show_lyrics: adw::SwitchRow,
+        hide_lyrics_controls: adw::SwitchRow,
         show_visualizer: adw::SwitchRow,
         dynamic_background: adw::SwitchRow,
         background_image: adw::SwitchRow,
@@ -769,15 +952,22 @@ fn present_fullscreen_settings(shell: &Rc<crate::player::PlayerUi>) {
         auto_hide: adw::SwitchRow,
         auto_hide_delay_row: adw::ActionRow,
         auto_hide_delay: gtk::Scale,
+        click_to_play: adw::SwitchRow,
     });
     // The player's switches of Preferences, where the player is.
     type Field = fn(&mut rufin_core::settings::Settings) -> &mut bool;
-    let switches: [(adw::SwitchRow, Field); 2] = [
+    let switches: [(adw::SwitchRow, Field); 4] = [
         (show_lyrics, |settings| {
             &mut settings.player_display.fullscreen_lyrics_visible
         }),
+        (hide_lyrics_controls, |settings| {
+            &mut settings.player_display.fullscreen_hide_lyrics_controls
+        }),
         (show_visualizer, |settings| {
             &mut settings.player_display.fullscreen_visualizer_visible
+        }),
+        (click_to_play, |settings| {
+            &mut settings.player_display.video_click_toggles_playback
         }),
     ];
     for (row, field) in switches {
@@ -946,56 +1136,25 @@ pub fn connect_fullscreen_player_controls(shell: &Rc<crate::player::PlayerUi>) {
     let Some(app) = shell.shell() else {
         return;
     };
-    let weak = Rc::downgrade(shell);
-    shell
-        .views
-        .fullscreen_player
-        .related_retry
-        .connect_clicked(move |_| {
-            if let Some(shell) = weak.upgrade() {
-                shell
-                    .views
-                    .fullscreen_player
-                    .related_seed
-                    .borrow_mut()
-                    .take();
-                shell.refresh_related_tracks();
-            }
-        });
+    let parts = &shell.views.fullscreen_player;
     let close_shell = Rc::downgrade(shell);
-    shell
-        .views
-        .fullscreen_player
-        .close_button
-        .connect_clicked(move |_| {
-            if let Some(shell) = close_shell.upgrade() {
-                shell.close_fullscreen_player();
-            }
-        });
+    parts.close_button.connect_clicked(move |_| {
+        if let Some(shell) = close_shell.upgrade() {
+            shell.close_fullscreen_player();
+        }
+    });
     let search_shell = Rc::downgrade(shell);
-    shell
-        .views
-        .fullscreen_player
-        .search_button
-        .connect_clicked(move |_| {
-            if let Some(app) = search_shell.upgrade().and_then(|shell| shell.shell()) {
-                app.chrome.topbar.open_command_center(false);
-            }
-        });
+    parts.search_button.connect_clicked(move |_| {
+        if let Some(app) = search_shell.upgrade().and_then(|shell| shell.shell()) {
+            app.chrome.topbar.open_command_center(false);
+        }
+    });
 
-    // Dragging the top bar or the cover down follows the finger and closes the fullscreen player;
-    // swiping the cover sideways skips like the bar does.
+    // Dragging the header's buttons or the cover down follows the finger and closes the
+    // fullscreen player; swiping the cover sideways skips like the bar does.
     for (target, skips) in [
-        (
-            shell
-                .views
-                .fullscreen_player
-                .topbar
-                .clone()
-                .upcast::<gtk::Widget>(),
-            false,
-        ),
-        (shell.views.fullscreen_player.hero.clone().upcast(), true),
+        (parts.topbar.clone().upcast::<gtk::Widget>(), false),
+        (parts.cover_host.clone().upcast(), true),
     ] {
         let claims_shell = Rc::downgrade(shell);
         let moved_shell = Rc::downgrade(shell);
@@ -1053,40 +1212,13 @@ pub fn connect_fullscreen_player_controls(shell: &Rc<crate::player::PlayerUi>) {
     }
 
     let weak = Rc::downgrade(shell);
-    shell
-        .views
-        .fullscreen_player
-        .customize_button
-        .connect_clicked(move |_| {
-            if let Some(shell) = weak.upgrade() {
-                present_fullscreen_settings(&shell);
-            }
-        });
+    parts.customize_button.connect_clicked(move |_| {
+        if let Some(shell) = weak.upgrade() {
+            present_fullscreen_settings(&shell);
+        }
+    });
     let weak = Rc::downgrade(shell);
-    shell
-        .views
-        .fullscreen_player
-        .focus_button
-        .connect_toggled(move |button| {
-            button.set_icon_name(if button.is_active() {
-                "rufin-view-restore-corners-symbolic"
-            } else {
-                "rufin-view-fullscreen-corners-symbolic"
-            });
-            let Some(shell) = weak.upgrade() else {
-                return;
-            };
-            let label =
-                shell.views.fullscreen_player.focus_labels[usize::from(button.is_active())].text();
-            button.set_tooltip_text(Some(&label));
-            button.update_property(&[gtk::accessible::Property::Label(&label)]);
-            shell.apply_fullscreen_responsive_layout();
-            shell.sync_fullscreen_surfaces();
-        });
-    let weak = Rc::downgrade(shell);
-    shell
-        .views
-        .fullscreen_player
+    parts
         .cover
         .drag_paintable_source()
         .connect_paintable_notify(move |_| {
@@ -1095,58 +1227,58 @@ pub fn connect_fullscreen_player_controls(shell: &Rc<crate::player::PlayerUi>) {
             }
         });
     shell.apply_fullscreen_display_settings();
-    let weak = Rc::downgrade(shell);
-    shell
-        .views
-        .fullscreen_player
-        .pane_button
-        .connect_clicked(move |_| {
-            if let Some(shell) = weak.upgrade() {
-                shell.change_fullscreen_layout(|parts| parts.switch_pane());
-            }
-        });
-    let weak = Rc::downgrade(shell);
-    shell
-        .views
-        .fullscreen_player
-        .video_tab
-        .connect_clicked(move |toggle| {
-            if let Some(shell) = weak.upgrade() {
-                shell.set_video(toggle.is_active());
-            }
-        });
-    for (tab, view) in shell
-        .views
-        .fullscreen_player
-        .tabs
-        .iter()
-        .zip(FullscreenView::ALL)
-    {
+    for (toggle, pane) in [
+        (&parts.lyrics_toggle, Pane::Lyrics),
+        (&parts.queue_toggle, Pane::Queue),
+    ] {
         let weak = Rc::downgrade(shell);
-        tab.connect_clicked(move |_| {
+        toggle.connect_clicked(move |_| {
             if let Some(shell) = weak.upgrade() {
-                shell.choose_fullscreen_view(view);
+                shell.change_fullscreen_panes(|parts| parts.toggle_pane(pane));
             }
         });
     }
+    let weak = Rc::downgrade(shell);
+    parts.body_owner.set_size_callback(move |width, height| {
+        if let Some(shell) = weak.upgrade()
+            && shell.views.fullscreen_player.laid_out.get() != (width, height)
+        {
+            shell.apply_fullscreen_responsive_layout_for_size(width, height);
+        }
+    });
     {
         let window = app.chrome.window.clone();
-        for provider in [
-            &shell.views.fullscreen_player.stage_shift,
-            &shell.views.fullscreen_player.pane_boxes,
-        ] {
-            gtk::style_context_add_provider_for_display(
-                &gtk::prelude::WidgetExt::display(&window),
-                provider,
-                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-            );
-        }
+        gtk::style_context_add_provider_for_display(
+            &gtk::prelude::WidgetExt::display(&window),
+            &parts.pane_boxes,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
         let weak = Rc::downgrade(shell);
         adw::StyleManager::default().connect_dark_notify(move |_| {
             if let Some(shell) = weak.upgrade() {
                 shell.apply_pane_boxes();
+                shell.apply_bar_accent();
             }
         });
+        // The bar's controls fade with the header while the player idles; its slice of the
+        // background, under them, stays.
+        let controls = &shell.views.player_controls;
+        controls.bar.add_css_class("fullscreen-fades");
+        // The bar's accent: Play's fill, the modes that are on and the seek bar's played part.
+        for button in [
+            controls.play_button.upcast_ref::<gtk::Widget>(),
+            controls.play_ring.upcast_ref(),
+            controls.dj_button.upcast_ref(),
+            controls.shuffle_button.upcast_ref(),
+            controls.repeat_button.upcast_ref(),
+            controls.mix_button.upcast_ref(),
+            controls.progress.upcast_ref(),
+        ] {
+            #[allow(deprecated)]
+            button
+                .style_context()
+                .add_provider(&parts.accent, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+        }
         // Any pointer movement, press or scroll brings back the header and the bar an idle
         // player faded out, and keeps them while the user is using them.
         let press = gtk::GestureClick::builder()
@@ -1197,151 +1329,11 @@ pub fn connect_fullscreen_player_controls(shell: &Rc<crate::player::PlayerUi>) {
         }
     });
     app.chrome.window.add_controller(key);
-
-    let queue_tab_shell = Rc::downgrade(shell);
-    shell
-        .views
-        .fullscreen_player
-        .stack
-        .connect_visible_child_name_notify(move |_| {
-            let Some(queue_tab_shell) = queue_tab_shell.upgrade() else {
-                return;
-            };
-            if !queue_tab_shell.fullscreen_player_visible() {
-                return;
-            }
-            queue_tab_shell.refresh_related_tracks();
-        });
-
-    let equalizer_shell = Rc::downgrade(shell);
-    shell
-        .views
-        .fullscreen_player
-        .equalizer_panel
-        .connect_map(move |panel| {
-            let Some(shell) = equalizer_shell.upgrade() else {
-                return;
-            };
-            shell.views.fullscreen_player.equalizer.get_or_init(|| {
-                let equalizer = EqualizerSurface::new(&app);
-                panel.set_child(Some(&equalizer.root));
-                equalizer
-            });
-        });
 }
 
 impl crate::player::PlayerUi {
-    fn refresh_related_tracks(self: &Rc<Self>) {
-        let Some(shell) = self.shell() else {
-            return;
-        };
-        let parts = &self.views.fullscreen_player;
-        if !self.fullscreen_player_visible() {
-            return;
-        }
-        let seed = self.selected_playback().and_then(|player| {
-            player
-                .transport
-                .current
-                .as_ref()
-                .map(|track| track.row.track.media_uri.clone())
-        });
-        if *parts.related_seed.borrow() == seed {
-            return;
-        }
-        if let Some((cancellation, task)) = parts.related_task.borrow_mut().take() {
-            cancellation.cancel();
-            task.abort();
-        }
-        *parts.related_seed.borrow_mut() = seed.clone();
-        parts.related_display_changed.borrow_mut().take();
-        while let Some(child) = parts.related_list.first_child() {
-            parts.related_list.remove(&child);
-        }
-        parts.related_status.set_visible(seed.is_none());
-        parts.related_loading.set_visible(seed.is_some());
-        parts.related_retry.set_visible(false);
-        let Some(seed) = seed else {
-            parts.related_status.set_text(&parts.related_empty.text());
-            return;
-        };
-        let cancellation = library::ReadCancellation::new();
-        let candidates = shell.products.playback.candidates(
-            library::RadioSeed::Track(seed.clone()),
-            20,
-            cancellation.clone(),
-        );
-        let catalog = shell.products.library.clone();
-        let read_cancellation = cancellation.clone();
-        let task = shell.products.runtime.spawn(async move {
-            let items = candidates
-                .await?
-                .into_iter()
-                .map(|key| library::Item::Track { key, entry: None })
-                .collect::<Vec<_>>();
-            catalog
-                .rows_of(&items, true, &read_cancellation)
-                .await
-                .map(|rows| {
-                    rows.into_iter()
-                        .filter_map(|row| match row {
-                            library::Row::Track(track) => Some(track),
-                            _ => None,
-                        })
-                        .collect::<Vec<_>>()
-                })
-                .map_err(|error| error.to_string())
-        });
-        *parts.related_task.borrow_mut() = Some((cancellation, task.abort_handle()));
-        let task_id = task.id();
-        let weak = Rc::downgrade(self);
-        glib::spawn_future_local(async move {
-            let result = task.await;
-            let Some(shell) = weak.upgrade() else {
-                return;
-            };
-            let parts = &shell.views.fullscreen_player;
-            if parts
-                .related_task
-                .borrow()
-                .as_ref()
-                .map(|(_, task)| task.id())
-                != Some(task_id)
-            {
-                return;
-            }
-            parts.related_task.borrow_mut().take();
-            parts.related_loading.set_visible(false);
-            match result {
-                Ok(Ok(items)) => {
-                    parts.related_status.set_text(&parts.related_empty.text());
-                    parts.related_status.set_visible(items.is_empty());
-                    if !items.is_empty() {
-                        let (view, changed) = shell.related_tracks_view(items);
-                        parts.related_display_changed.replace(Some(changed));
-                        parts.related_list.append(&view);
-                    }
-                }
-                _ => {
-                    parts.related_status.set_text(&parts.related_error.text());
-                    parts.related_status.set_visible(true);
-                    parts.related_retry.set_visible(true);
-                }
-            }
-        });
-    }
-
     pub(crate) fn refresh_fullscreen_columns(self: &Rc<Self>) {
         self.apply_fullscreen_queue_display();
-        if let Some(changed) = self
-            .views
-            .fullscreen_player
-            .related_display_changed
-            .borrow()
-            .as_ref()
-        {
-            changed();
-        }
     }
 
     pub(crate) fn apply_fullscreen_display_settings(self: &Rc<Self>) {
@@ -1362,11 +1354,15 @@ impl crate::player::PlayerUi {
         parts
             .visualizer_enabled
             .set(settings.player_display.fullscreen_visualizer_visible);
-        let lyrics_under = settings.player_display.fullscreen_lyrics_under_cover;
+        parts
+            .lyrics_under
+            .set(settings.player_display.fullscreen_lyrics_under_cover);
+        let hide_lyrics_controls = settings.player_display.fullscreen_hide_lyrics_controls;
         drop(settings);
-        parts.set_lyrics_under(lyrics_under);
-        if let Some(view) = parts.view.get() {
-            parts.stack.set_visible_child_name(view.key());
+        if let Some(lyrics) = self.selected_lyrics() {
+            lyrics
+                .fullscreen_pane
+                .set_hover_controls_hidden(hide_lyrics_controls);
         }
         parts.apply_mode();
         self.apply_fullscreen_responsive_layout();
@@ -1446,13 +1442,78 @@ impl crate::player::PlayerUi {
                 slice.update(paintable.clone(), image, blur);
             }
         }
+        // Bars that follow take the cover's colour while it tones the player.
+        for area in [
+            &self.views.visualizer.fullscreen_area,
+            &self.views.visualizer.bar_area,
+        ] {
+            area.set_base_color(dynamic.then(|| parts.background.color()));
+        }
         self.set_fullscreen_bars(dynamic);
+        self.apply_bar_accent();
     }
 
-    /// Lets the fullscreen player's background show behind the header and the bar.
-    /// The header and the bar, which the player's background runs behind and which fade while
-    /// the pointer rests. Their classes are set on them alone: a class on the window would
-    /// restyle everything in it, which takes long enough to hold a frame.
+    /// The bar's accent while the player's background is toned from the cover: that colour,
+    /// mixed toward the window's text (toward black on the light style) until it stands out
+    /// from the background at 3:1, with Play's icon in black or white, whichever reads better.
+    /// It follows the background's colour fade, and fades from and back to the theme's accent
+    /// as the player fades in and out: closing starts it at once.
+    pub(crate) fn apply_bar_accent(&self) {
+        let parts = &self.views.fullscreen_player;
+        let bar = &self.views.player_controls.root;
+        let on =
+            parts.visible.get() && !parts.mini() && bar.has_css_class("fullscreen-artwork-bars");
+        parts.accent_on.set(on);
+        paint_bar_accent(
+            &parts.accent,
+            &parts.background,
+            bar.upcast_ref(),
+            parts.accent_mix.get(),
+        );
+        let target = if on { 1.0 } else { 0.0 };
+        let moving = parts.accent_mix.get() != target || (on && parts.background.fading());
+        if moving && !parts.accent_tick.replace(true) {
+            let (accent, background, ticking, shown, mix) = (
+                parts.accent.clone(),
+                parts.background.downgrade(),
+                Rc::clone(&parts.accent_tick),
+                Rc::clone(&parts.accent_on),
+                Rc::clone(&parts.accent_mix),
+            );
+            let last = Cell::new(None::<i64>);
+            bar.add_tick_callback(move |bar, clock| {
+                let Some(background) = background.upgrade() else {
+                    ticking.set(false);
+                    return glib::ControlFlow::Break;
+                };
+                let now = clock.frame_time();
+                let elapsed = last.replace(Some(now)).map_or(0, |last| now - last) as f64;
+                let (target, millis) = if shown.get() {
+                    (1.0, FULLSCREEN_PLAYER_FADE_IN_MS)
+                } else {
+                    (0.0, FULLSCREEN_PLAYER_FADE_OUT_MS)
+                };
+                let step = elapsed / (f64::from(millis) * 1_000.0);
+                let value = mix.get();
+                mix.set(if value < target {
+                    (value + step).min(target)
+                } else {
+                    (value - step).max(target)
+                });
+                paint_bar_accent(&accent, &background, bar.upcast_ref(), mix.get());
+                if mix.get() != target || (shown.get() && background.fading()) {
+                    glib::ControlFlow::Continue
+                } else {
+                    ticking.set(false);
+                    glib::ControlFlow::Break
+                }
+            });
+        }
+    }
+
+    /// The header and the bar, which the player's background runs behind. Their classes are
+    /// set on them alone: a class on the window would restyle everything in it, which takes
+    /// long enough to hold a frame.
     fn fullscreen_bars(&self) -> Vec<gtk::Widget> {
         let mut bars = vec![
             self.views
@@ -1460,7 +1521,6 @@ impl crate::player::PlayerUi {
                 .root
                 .clone()
                 .upcast::<gtk::Widget>(),
-            self.views.fullscreen_player.tabs_host.clone().upcast(),
         ];
         bars.extend(
             self.shell()
@@ -1481,6 +1541,7 @@ impl crate::player::PlayerUi {
 
     fn set_fullscreen_bars(&self, on: bool) {
         self.set_fullscreen_bars_class("fullscreen-artwork-bars", on);
+        self.apply_bar_accent();
         if !on {
             if let Some(shell) = self.shell() {
                 shell.chrome.topbar.backdrop.set_visible(false);
@@ -1489,11 +1550,18 @@ impl crate::player::PlayerUi {
         }
     }
 
+    /// Opens the player; a track whose video shows opens the video's view, which is the player
+    /// for it.
     pub fn open_fullscreen_player(self: &Rc<Self>) {
-        if self
+        if !self
             .selected_playback()
             .is_some_and(|player| player.transport.current.is_some())
         {
+            return;
+        }
+        if self.video_shows() && self.mini.get() == super::MiniPlayer::Off {
+            self.open_video_fullscreen();
+        } else {
             self.show_fullscreen_player(true);
         }
     }
@@ -1505,16 +1573,6 @@ impl crate::player::PlayerUi {
         let from_bar = (animated && self.mini.get() == super::MiniPlayer::Off)
             .then(|| parts.flight.place_of(&bar_cover.area))
             .flatten();
-        // A video travels as it plays, not as its cover, and from where it plays: the bar's
-        // cover or the sidebar.
-        let sidebar = &self.right_panel.picture;
-        let (from_bar, playing) = if sidebar.paintable().is_some() {
-            let from = from_bar.and_then(|_| parts.flight.place_of(sidebar));
-            (from, crate::video::picture())
-        } else {
-            let playing = crate::video::picture().filter(|_| bar_cover.video_ratio().is_some());
-            (from_bar, playing)
-        };
         self.views.fullscreen_player.visible.set(true);
         self.animate_fullscreen_player(true, None, animated);
         self.apply_fullscreen_display_settings();
@@ -1527,17 +1585,14 @@ impl crate::player::PlayerUi {
         self.apply_bottom_player_layout();
         if let (Some(from), Some(cover)) = (from_bar, parts.shown_cover()) {
             let stage_cover = parts.cover.downgrade();
-            let video = playing.is_some();
             parts.flight.fly(
-                playing.or_else(|| bar_cover.drag_paintable_source().paintable()),
+                bar_cover.drag_paintable_source().paintable(),
                 Some(from),
                 &cover,
                 None,
-                (!video).then(|| {
-                    Box::new(move || stage_cover.upgrade()?.loaded_paintable())
-                        as Box<dyn Fn() -> Option<gtk::gdk::Paintable>>
-                }),
-                video,
+                Some(Box::new(move || stage_cover.upgrade()?.loaded_paintable())
+                    as Box<dyn Fn() -> Option<gtk::gdk::Paintable>>),
+                false,
             );
         }
         if animated {
@@ -1559,11 +1614,6 @@ impl crate::player::PlayerUi {
             return;
         }
         let parts = &self.views.fullscreen_player;
-        if let Some((cancellation, task)) = parts.related_task.borrow_mut().take() {
-            cancellation.cancel();
-            task.abort();
-            parts.related_seed.borrow_mut().take();
-        }
         // The cover travels back to the bar unless a drag already slid the player away.
         let cover = (animated && from.is_none() && self.mini.get() == super::MiniPlayer::Off)
             .then(|| parts.shown_cover())
@@ -1571,36 +1621,29 @@ impl crate::player::PlayerUi {
         let from_player = cover
             .as_ref()
             .and_then(|cover| parts.flight.place_of(cover));
-        let playing = crate::video::picture().filter(|_| parts.cover.video_ratio().is_some());
         parts.topbar.set_visible(false);
         if let Some(shell) = self.shell() {
             shell.chrome.topbar.apply_player(false, false);
         }
+        // The bar's accent fades back to the theme's as the player leaves, not once it is gone.
+        self.apply_bar_accent();
         self.animate_fullscreen_player(false, from, animated);
         self.sync_visualizer_state();
         self.sync_visible_lyrics_surfaces();
         self.apply_bottom_player_layout();
         self.wake_fullscreen_player();
         if from_player.is_some() {
-            // A video travels back to where it plays next: the sidebar, or the bar's cover.
-            let sidebar = playing.is_some()
-                && self.right_sidebar_visible()
-                && self
-                    .shell()
-                    .is_some_and(|shell| shell.settings.current.borrow().playback.video_in_sidebar);
-            let to: &gtk::Widget = if sidebar {
-                self.right_panel.picture.upcast_ref()
-            } else {
-                self.views.player_controls.cover.area.upcast_ref()
-            };
-            let video = playing.is_some();
             parts.flight.fly(
-                playing.or_else(|| parts.cover.drag_paintable_source().paintable()),
+                parts.cover.drag_paintable_source().paintable(),
                 from_player,
-                to,
+                self.views
+                    .player_controls
+                    .cover
+                    .area
+                    .upcast_ref::<gtk::Widget>(),
                 cover.as_ref(),
                 None,
-                video,
+                false,
             );
         }
     }
@@ -1612,115 +1655,28 @@ impl crate::player::PlayerUi {
         }
     }
 
-    /// A toggle was pressed. A view that replaces another leaves towards the side its toggle is
-    /// on, and the next arrives from the other side.
-    fn choose_fullscreen_view(self: &Rc<Self>, view: FullscreenView) {
+    /// Applies `change` to the open panes, remembers them, and lays the player out again.
+    fn change_fullscreen_panes(self: &Rc<Self>, change: impl FnOnce(&FullscreenPlayerParts)) {
         let parts = &self.views.fullscreen_player;
-        let position =
-            |view: FullscreenView| FullscreenView::ALL.iter().position(|other| *other == view);
-        let replaced = parts
-            .shown_view()
-            .filter(|shown| *shown != view)
-            .filter(|_| !(view == FullscreenView::Lyrics && parts.lyrics_under.get()));
-        let Some(replaced) = replaced
-            .filter(|_| !parts.drifting.get() && parts.root.settings().is_gtk_enable_animations())
-        else {
-            self.change_fullscreen_layout(|parts| parts.toggle_view(view));
-            return;
-        };
-        let forward = position(view) > position(replaced);
-        let (leave, enter) = if forward {
-            ("leave-start", "enter-end")
-        } else {
-            ("leave-end", "enter-start")
-        };
-        for (tab, other) in parts.tabs.iter().zip(FullscreenView::ALL) {
-            if other != view && !(other == FullscreenView::Lyrics && parts.lyrics_under.get()) {
-                tab.set_active(false);
-            }
-        }
-        parts.drifting.set(true);
-        parts.stack.add_css_class(leave);
-        let weak = Rc::downgrade(self);
-        glib::timeout_add_local_once(
-            std::time::Duration::from_millis(FULLSCREEN_PLAYER_VIEW_LEAVE_MS),
-            move || {
-                let Some(shell) = weak.upgrade() else {
-                    return;
-                };
-                let parts = &shell.views.fullscreen_player;
-                parts.drifting.set(false);
-                parts.stack.remove_css_class(leave);
-                parts.toggle_view(view);
-                shell.save_fullscreen_pane();
-                shell.apply_fullscreen_responsive_layout();
-                shell.sync_fullscreen_surfaces();
-                arrive(&parts.stack, enter);
-            },
-        );
-    }
-
-    /// Applies `change` to what the player shows, and moves the cover to its new place: the
-    /// stage steps aside or back, and in a narrow window the cover travels to or from the strip.
-    fn change_fullscreen_layout(self: &Rc<Self>, change: impl FnOnce(&FullscreenPlayerParts)) {
-        let parts = &self.views.fullscreen_player;
-        let before = parts.pane_layout();
-        let cover_before = parts
-            .shown_cover()
-            .and_then(|cover| parts.flight.place_of(&cover));
         change(parts);
+        parts.slide_next.set(true);
         self.save_fullscreen_pane();
         self.apply_fullscreen_responsive_layout();
         self.sync_fullscreen_surfaces();
-        let after = parts.pane_layout();
-        if before == after || !parts.root.settings().is_gtk_enable_animations() {
-            return;
-        }
-        if after != PaneLayout::Cover {
-            arrive(&parts.stack, "enter-end");
-        }
-        if parts.collapsed.get() {
-            if let Some(cover) = parts.shown_cover() {
-                parts.flight.fly(
-                    parts.cover.drag_paintable_source().paintable(),
-                    cover_before,
-                    &cover,
-                    None,
-                    None,
-                    false,
-                );
-            }
-            return;
-        }
-        // The stage's middle with the pane to itself, and beside a view.
-        let width = parts.root.width();
-        let alone = width / 2;
-        let beside = 8 + (width - 36) / 4;
-        let shift = match (before, after) {
-            (PaneLayout::Cover, PaneLayout::Both) => alone - beside,
-            (PaneLayout::Both, PaneLayout::Cover) => beside - alone,
-            _ => {
-                arrive(&parts.left_pane, "arriving");
-                return;
-            }
-        };
-        parts.stage_shift.load_from_string(&format!(
-            ".fullscreen-player-stage.shifted {{ transform: translateX({shift}px); }}"
-        ));
-        arrive(&parts.left_pane, "shifted");
+        self.update_right_panel_button();
     }
 
-    /// Remembers how the pane was left.
+    /// The bar's Queue toggle opens or closes the player's queue.
+    pub(crate) fn toggle_fullscreen_queue(self: &Rc<Self>) {
+        self.change_fullscreen_panes(|parts| parts.toggle_pane(Pane::Queue));
+    }
+
+    /// Remembers which panes were open.
     fn save_fullscreen_pane(&self) {
         let Some(shell) = self.shell() else {
             return;
         };
-        let parts = &self.views.fullscreen_player;
-        let pane = FullscreenPaneSettings {
-            view: parts.view.get(),
-            view_only: parts.view_only.get(),
-            lyrics_under_shown: parts.lyrics_under_shown.get(),
-        };
+        let pane = self.views.fullscreen_player.pane_settings();
         shell
             .settings
             .update_app_settings("fullscreen pane", |settings| {
@@ -1732,7 +1688,61 @@ impl crate::player::PlayerUi {
             });
     }
 
-    /// Shows the header and the bar again, and lets them fade once the pointer has rested.
+    /// Fades the header and the bar (with a narrow window's toggles row), or brings them back.
+    /// A faded control takes no press, nor one still fading in: a tap that cannot see it only
+    /// wakes the player (touch has no hover to wake it first).
+    fn set_fullscreen_faded(self: &Rc<Self>, faded: bool) {
+        let parts = &self.views.fullscreen_player;
+        if parts.faded.replace(faded) == faded {
+            return;
+        }
+        let mut controls = vec![
+            self.views
+                .player_controls
+                .bar
+                .clone()
+                .upcast::<gtk::Widget>(),
+            parts.toggles.clone().upcast(),
+        ];
+        controls.extend(
+            self.shell()
+                .map(|shell| shell.chrome.topbar.header.clone().upcast::<gtk::Widget>()),
+        );
+        for control in &controls {
+            if faded {
+                control.add_css_class("fullscreen-idle");
+            } else {
+                control.remove_css_class("fullscreen-idle");
+            }
+        }
+        if let Some(source) = parts.targetable.borrow_mut().take() {
+            source.remove();
+        }
+        let shown = parts.visible.get() && self.mini.get() == super::MiniPlayer::Off;
+        if faded || !shown {
+            for control in &controls {
+                control.set_can_target(!faded);
+            }
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        let source = glib::timeout_add_local_once(FADE_IN, move || {
+            if let Some(player) = weak.upgrade() {
+                player
+                    .views
+                    .fullscreen_player
+                    .targetable
+                    .borrow_mut()
+                    .take();
+            }
+            for control in &controls {
+                control.set_can_target(true);
+            }
+        });
+        parts.targetable.replace(Some(source));
+    }
+
+    /// Shows the header again, and lets it fade once the pointer has rested.
     fn wake_fullscreen_player(self: &Rc<Self>) {
         let Some(shell) = self.shell() else {
             return;
@@ -1741,7 +1751,7 @@ impl crate::player::PlayerUi {
         if let Some(idle) = parts.idle.borrow_mut().take() {
             idle.remove();
         }
-        self.set_fullscreen_bars_class("fullscreen-idle", false);
+        self.set_fullscreen_faded(false);
         let (auto_hide, seconds) = {
             let settings = shell.settings.current.borrow();
             let display = &settings.player_display;
@@ -1762,7 +1772,7 @@ impl crate::player::PlayerUi {
                 };
                 player.views.fullscreen_player.idle.borrow_mut().take();
                 if player.views.fullscreen_player.visible.get() {
-                    player.set_fullscreen_bars_class("fullscreen-idle", true);
+                    player.set_fullscreen_faded(true);
                 }
             },
         );
@@ -1776,8 +1786,9 @@ impl crate::player::PlayerUi {
     }
 
     pub fn toggle_fullscreen_player(self: &Rc<Self>) {
-        if self.fullscreen_player_visible() {
+        if self.fullscreen_player_visible() || self.video_fullscreen_open() {
             self.close_fullscreen_player();
+            self.close_video_fullscreen();
         } else {
             self.open_fullscreen_player();
         }
@@ -1787,7 +1798,6 @@ impl crate::player::PlayerUi {
         if !self.fullscreen_player_visible() {
             return;
         }
-        self.refresh_related_tracks();
         self.apply_fullscreen_now_playing_text(presentation);
         self.apply_fullscreen_responsive_layout();
         self.apply_fullscreen_now_playing_cover(presentation);
@@ -1805,143 +1815,59 @@ impl crate::player::PlayerUi {
                 (shell.chrome.window.width(), shell.chrome.window.height())
             }
         };
+        // Before the window has a size there is nothing to fit; its first allocation lays the
+        // player out.
+        if width <= 0 || height <= 0 {
+            return;
+        }
         self.apply_fullscreen_responsive_layout_for_size(width, height);
     }
 
     pub fn apply_fullscreen_responsive_layout_for_size(self: &Rc<Self>, width: i32, height: i32) {
         let parts = &self.views.fullscreen_player;
-        let mini = parts.mini.get() != super::MiniPlayer::Off;
-        let tall = parts.mini.get() == super::MiniPlayer::Tall;
-        let collapsed = width < FULLSCREEN_PLAYER_COLLAPSED_WIDTH;
-        let single = parts.mini.get() == super::MiniPlayer::Short
-            || height - BOTTOM_PLAYER_HEIGHT < FULLSCREEN_PLAYER_EXPERIENCE_MIN_HEIGHT;
-        let changed = (parts.collapsed.replace(collapsed) != collapsed)
-            | (parts.single.replace(single) != single);
-        parts.sync_tabs();
-        let layout = parts.pane_layout();
-        let under = parts.lyrics_under.get();
-        // Expanding the lyrics and visualizer leaves them alone on screen.
-        let focused = parts.focus_button.is_active() && parts.experience_shown();
-        let (cover_pane, hero, view_pane) = match (focused, under) {
-            (true, true) => (true, false, false),
-            (true, false) => (false, false, true),
-            (false, _) => (
-                layout != PaneLayout::View,
-                true,
-                layout != PaneLayout::Cover,
-            ),
+        parts.laid_out.set((width, height));
+        let before = (parts.shape.get(), parts.pane_settings());
+        if parts.slide_next.get() && parts.visible.get() {
+            parts.capture_panes();
+        }
+        // The form, as the window's bar takes its layout at this width.
+        let mini = parts.mini.get();
+        let shape = match mini {
+            super::MiniPlayer::Tall => Shape::MiniTall,
+            super::MiniPlayer::Short => Shape::MiniShort,
+            super::MiniPlayer::Off => {
+                match super::bottom::bottom_player_layout(width, true, mini) {
+                    super::bottom::BottomPlayerLayout::Desktop => Shape::Bar,
+                    _ => Shape::Narrow,
+                }
+            }
         };
-        let under_shown = under && cover_pane && parts.experience_shown();
-        let lone_view = view_pane && !cover_pane;
-        parts.topbar.set_visible(!mini && parts.visible.get());
-        // The mini players name what plays in the window's title: the tall one shows the cover
-        // alone, and the short one a video's picture.
-        let video = parts.cover.video_ratio();
-        let alone = tall || (mini && video.is_some());
-        parts.details_scroll.set_visible(!alone);
-        parts.cover_host.set_can_target(!mini);
-        parts.pane_button.set_icon_name(layout.icon_name());
-        parts.left_pane.set_visible(cover_pane);
-        parts.right_pane.set_visible(view_pane);
-        // Lyrics take the whole pane and sit in it as their alignment says; the other views
-        // keep a width that reads well.
-        parts
-            .right_pane
-            .set_maximum_size(if parts.shown_view() == Some(FullscreenView::Lyrics) {
-                i32::MAX
-            } else if lone_view {
-                FULLSCREEN_PLAYER_LONE_VIEW_WIDTH
-            } else {
-                FULLSCREEN_PLAYER_VIEW_WIDTH
+        parts.shape.set(shape);
+        // A window narrowed with both panes open keeps one, and remembers that.
+        if parts.keep_one_pane() {
+            let weak = Rc::downgrade(self);
+            glib::idle_add_local_once(move || {
+                if let Some(player) = weak.upgrade() {
+                    player.save_fullscreen_pane();
+                }
             });
-        parts.hero.set_visible(hero);
-        parts.under_cover.set_visible(under_shown);
-        // A lone view keeps the track named: in a strip above it, or in the header when the
-        // window is wide enough to have shown the cover.
-        parts.strip.set_visible(lone_view && collapsed);
-        parts.strip_cover.set_square_size(
-            if width < crate::player::bottom::BOTTOM_PLAYER_NARROW_WIDTH {
-                FULLSCREEN_PLAYER_STRIP_COVER_SIZE
-            } else {
-                FULLSCREEN_PLAYER_WIDE_STRIP_COVER_SIZE
-            },
-        );
+        }
+        let shown = !parts.mini() && parts.visible.get();
+        parts.topbar.set_visible(shown);
         if let Some(shell) = self.shell() {
-            shell
-                .chrome
-                .topbar
-                .apply_player(!mini && parts.visible.get(), lone_view && !collapsed);
+            shell.chrome.topbar.apply_player(shown, false);
         }
-        parts.update_hero_layout();
-        let pane_width = if cover_pane && view_pane {
-            width.saturating_sub(36) / 2
-        } else {
-            width.saturating_sub(16)
-        };
-        // The height the pane has above the bar.
-        let pane_height = height.saturating_sub(if mini {
-            BOTTOM_PLAYER_STRIP_HEIGHT
-        } else {
-            BOTTOM_PLAYER_HEIGHT + 48
-        });
-        parts
-            .album_fits
-            .set(!single || pane_height >= FULLSCREEN_PLAYER_ALBUM_MIN_HEIGHT);
-        parts.sync_credit_rows_visible();
-        parts
-            .meta_fits
-            .set(!single || pane_height >= FULLSCREEN_PLAYER_META_MIN_HEIGHT);
-        parts.sync_meta_visible();
-        parts.hero.set_height_request(-1);
-        if single {
-            // The cover takes the pane's height, beside the details.
-            parts.hero.set_vexpand(true);
-            let max_w = pane_width.saturating_sub(48) * if alone { 100 } else { 40 } / 100;
-            let max_h = pane_height.saturating_sub(if alone { 20 } else { 32 });
-            // A video keeps its shape: one wider than tall is as tall as its width allows.
-            let max_w = match video {
-                Some(ratio) if ratio > 1.0 => (max_w as f32 / ratio) as i32,
-                _ => max_w,
-            };
-            parts.cover.set_square_size(max_w.min(max_h).max(48));
-        } else {
-            parts.hero.set_vexpand(!under_shown);
-            // Leave room for the details under the cover, which the mini player shows in the
-            // title, and for the lyrics and visualizer when they sit there.
-            let (details_height, height_share, smallest) =
-                if tall { (32, 100, 48) } else { (228, 50, 96) };
-            let under_height = if under_shown {
-                FULLSCREEN_PLAYER_UNDER_COVER_HEIGHT
-            } else {
-                0
-            };
-            let from_height =
-                height.saturating_sub(BOTTOM_PLAYER_HEIGHT + details_height + under_height);
-            let from_width = pane_width.saturating_sub(48);
-            // The cover keeps its share of the window, so it does not grow when the view leaves,
-            // and grows with the window as far as its height lets it.
-            let share = if mini {
-                i32::MAX
-            } else if collapsed {
-                width.saturating_sub(136).clamp(216, 300)
-            } else {
-                (width * 35 / 100).max(216)
-            };
-            let cover_size = match parts.cover.video_ratio() {
-                // A video has the pane's width, as tall as its shape makes it.
-                Some(ratio) => from_height
-                    .min((from_width as f32 / ratio.max(1.0)) as i32)
-                    .max(smallest),
-                None => from_height
-                    .min(from_width)
-                    .min((height * height_share) / 100)
-                    .min(share)
-                    .max(smallest),
-            };
-            parts.cover.set_square_size(cover_size);
-        }
-        if changed {
+        let shown_before = parts.column_owner.is_visible();
+        let start = parts.arrange(width, height);
+        let slide = parts.slide_next.replace(false)
+            && parts.visible.get()
+            && before.0 == shape
+            && shown_before
+            && parts.column_owner.is_visible();
+        parts.slide_column(start, slide);
+        if before != (parts.shape.get(), parts.pane_settings()) {
             self.sync_fullscreen_surfaces();
+            self.apply_bottom_player_layout();
         }
     }
 
@@ -1949,7 +1875,6 @@ impl crate::player::PlayerUi {
         self.sync_visible_lyrics_surfaces();
         self.refocus_fullscreen_lyrics_position();
         self.sync_visualizer_state();
-        self.refresh_related_tracks();
     }
 
     fn apply_fullscreen_now_playing_cover(self: &Rc<Self>, presentation: &NowPlayingPresentation) {
@@ -1970,7 +1895,7 @@ impl crate::player::PlayerUi {
             shell.artwork.bind_playback_artwork_tile(
                 &self.views.fullscreen_player.strip_cover,
                 presentation.artwork.clone(),
-                FULLSCREEN_PLAYER_WIDE_STRIP_COVER_SIZE,
+                FULLSCREEN_PLAYER_STRIP_COVER_SIZE,
             );
         } else {
             self.clear_fullscreen_player_cover();
@@ -1978,35 +1903,26 @@ impl crate::player::PlayerUi {
     }
 
     fn apply_fullscreen_now_playing_text(&self, presentation: &NowPlayingPresentation) {
-        let details = &self.views.fullscreen_player.details;
-        if self.views.fullscreen_player.title.text() != presentation.title
+        let fullscreen = &self.views.fullscreen_player;
+        let details = &fullscreen.details;
+        if fullscreen.title.text() != presentation.title
             && details.is_mapped()
             && details.settings().is_gtk_enable_animations()
         {
             arrive(details, "arriving");
         }
-        self.views
-            .fullscreen_player
-            .title
-            .set_text(&presentation.title);
-        self.views
-            .fullscreen_player
-            .artist
-            .set_text(&presentation.artist);
-        self.views
-            .fullscreen_player
-            .album
-            .set_text(&presentation.album);
-        let controls = &self.views.player_controls;
-        let fullscreen = &self.views.fullscreen_player;
+        fullscreen.title.set_text(&presentation.title);
+        fullscreen.artist.set_text(&presentation.artist);
+        fullscreen.album.set_text(&presentation.album);
         fullscreen.strip_title.set_text(&presentation.title);
-        fullscreen.strip_subtitle.set_text(
-            &[presentation.artist.as_str(), presentation.album.as_str()]
-                .into_iter()
-                .filter(|part| !part.is_empty())
-                .collect::<Vec<_>>()
-                .join(" \u{b7} "),
-        );
+        // The strip names the artist and the album in one line.
+        let subtitle = [presentation.artist.as_str(), presentation.album.as_str()]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ");
+        fullscreen.strip_subtitle.set_text(&subtitle);
+        let controls = &self.views.player_controls;
         for (source, target) in [
             (&controls.artist_links, &fullscreen.artist_links),
             (&controls.album_links, &fullscreen.album_links),
@@ -2017,21 +1933,16 @@ impl crate::player::PlayerUi {
                 target.bind(source.links());
             }
         }
-        self.views
-            .fullscreen_player
-            .title
-            .set_sensitive(presentation.current);
-        self.views
-            .fullscreen_player
+        fullscreen.title.set_sensitive(presentation.current);
+        fullscreen
             .artist
             .set_sensitive(presentation.current && !presentation.artist.is_empty());
-        self.views
-            .fullscreen_player
+        fullscreen
             .album
             .set_sensitive(presentation.current && !presentation.album.is_empty());
-        update_fullscreen_meta_row(&self.views.fullscreen_player.meta, &presentation.meta);
-        self.views.fullscreen_player.sync_credit_rows_visible();
-        self.views.fullscreen_player.sync_meta_visible();
+        update_fullscreen_meta_row(&fullscreen.meta, &presentation.meta);
+        fullscreen.sync_credit_rows_visible();
+        fullscreen.sync_meta_visible();
     }
 
     fn fullscreen_player_cover_size(&self) -> i32 {
@@ -2109,7 +2020,7 @@ impl crate::player::PlayerUi {
             .fullscreen_player
             .set_slide_offset(from_offset.round() as i32);
         if !slide && opening {
-            // The background fades in with the player, behind the header and the bar too.
+            // The background fades in with the player, behind the header too.
             self.apply_fullscreen_background();
             self.set_fullscreen_backdrop_opacity(0.0);
         }
@@ -2189,8 +2100,8 @@ impl crate::player::PlayerUi {
                     .map_or(0, |stack| stack.height()),
             )
             .max(
-                (self.shell().map_or(0, |shell| shell.chrome.window.height())
-                    - BOTTOM_PLAYER_HEIGHT)
+                self.shell()
+                    .map_or(0, |shell| shell.chrome.window.height())
                     .max(1),
             )
     }
@@ -2210,6 +2121,80 @@ pub(crate) fn arrive(widget: &impl IsA<gtk::Widget>, class: &'static str) {
         widget.remove_css_class(class);
         glib::ControlFlow::Break
     });
+}
+
+/// Loads the bar's accent from the background's colour as it shows now, `mix` of the way from
+/// the theme's (eased), or the theme's alone at 0.
+fn paint_bar_accent(
+    provider: &gtk::CssProvider,
+    background: &crate::player::fullscreen_background::FullscreenBackground,
+    bar: &gtk::Widget,
+    mix: f64,
+) {
+    if mix <= 0.0 {
+        provider.load_from_string("");
+        return;
+    }
+    let share = (mix * mix * (3.0 - 2.0 * mix) * 100.0).round();
+    let dark = adw::StyleManager::default().is_dark();
+    let text = bar.color();
+    let toward = if dark {
+        [text.red(), text.green(), text.blue()]
+    } else {
+        [0.0; 3]
+    };
+    let (accent, icon) = bar_accent(background.shown_color(), dark, toward);
+    let rgb = |c: [f32; 3]| {
+        let [r, g, b] = c.map(|c| (c * 255.0).round() as u8);
+        format!("rgb({r}, {g}, {b})")
+    };
+    // The theme's accent stays readable under names of its own (style.css), so mixing toward
+    // it does not refer to the colour being set.
+    let accent = format!(
+        "color-mix(in srgb, {} {share}%, var(--theme-accent-bg-color))",
+        rgb(accent)
+    );
+    let icon = format!(
+        "color-mix(in srgb, {} {share}%, var(--theme-accent-fg-color))",
+        rgb(icon)
+    );
+    provider.load_from_string(&format!(
+        "* {{ --accent-bg-color: {accent}; --accent-color: {accent}; --accent-fg-color: {icon}; }}"
+    ));
+}
+
+/// The bar's accent from the background's `color`, and Play's icon colour on it: the colour
+/// mixed toward `toward` until it has 3:1 against the background toned from it.
+fn bar_accent(color: [f32; 3], dark: bool, toward: [f32; 3]) -> ([f32; 3], [f32; 3]) {
+    let background = color.map(|c| crate::player::fullscreen_background::tone(c, dark));
+    let mix = |t: f32| std::array::from_fn(|i| color[i] + (toward[i] - color[i]) * t);
+    let accent = (0..=20)
+        .map(|step| mix(step as f32 / 20.0))
+        .find(|accent| contrast(*accent, background) >= 3.0)
+        .unwrap_or(toward);
+    let (black, white) = ([0.0; 3], [1.0; 3]);
+    let icon = if contrast(black, accent) > contrast(white, accent) {
+        black
+    } else {
+        white
+    };
+    (accent, icon)
+}
+
+/// WCAG's contrast between two sRGB colours.
+fn contrast(a: [f32; 3], b: [f32; 3]) -> f32 {
+    let luminance = |c: [f32; 3]| {
+        let [r, g, b] = c.map(|c| {
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        });
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    };
+    let (la, lb) = (luminance(a), luminance(b));
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
 }
 
 /// Each fact is a bubble of its own.

@@ -115,16 +115,6 @@
         <property name="spacing">6</property>
         <property name="hexpand">true</property>
         <property name="width-request">1</property>
-        <!-- The Video toggle stands before the album. -->
-        <child>
-          <object class="GtkToggleButton" id="video_button">
-            <property name="visible">false</property>
-            <property name="icon-name">rufin-video-x-generic-symbolic</property>
-            <property name="valign">center</property>
-            <property name="focus-on-click">false</property>
-            <style><class name="icon-button"/><class name="flat"/><class name="circular"/><class name="player-title-menu-button"/></style>
-          </object>
-        </child>
         <child>
           <!-- A station's name follows the radio icon; both open the Radio page. -->
           <object class="GtkImage" id="station_icon">
@@ -189,9 +179,12 @@
     <style><class name="player-now-playing-wall"/></style>
   </object>
 
+  <!-- Close and Lyrics, in the place of what is playing while the fullscreen player is open. -->
   <object class="GtkBox" id="view_seat">
     <property name="visible">false</property>
+    <property name="spacing">2</property>
     <property name="valign">center</property>
+    <style><class name="view-seat"/></style>
   </object>
 
   <object class="GtkBox" id="transport_slot">

@@ -789,8 +789,17 @@ impl VisualizerPeak {
     }
 }
 
-pub fn visualizer_column_geometry(width: f64, level_count: usize, gap: f64) -> (usize, f64) {
-    let available_width = (width * 0.984).max(1.0);
+/// The share of the width a visualizer leaves empty at each side, where it does not run edge to
+/// edge.
+pub const VISUALIZER_SIDE_MARGIN: f64 = 0.008;
+
+pub fn visualizer_column_geometry(
+    width: f64,
+    level_count: usize,
+    gap: f64,
+    side_margin: f64,
+) -> (usize, f64) {
+    let available_width = (width * (1.0 - 2.0 * side_margin)).max(1.0);
     let fitting_columns = ((available_width + gap) / (2.0 + gap)).floor() as usize;
     let columns = level_count.min(fitting_columns.max(1)).max(1);
     let cell =

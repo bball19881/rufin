@@ -96,9 +96,9 @@ internal class QueueLift(private val scope: CoroutineScope) {
     }
 }
 
-/** The queue's sheet under the player and, over the sheet's end, the bar of its modes. */
+/** The queue's sheet under the player and, over the sheet's end, the panel's foot: Up next's modes or Select mode's bar. */
 @Composable
-internal fun BoxScope.PlayerQueueLift(player: PlayerConnection, lift: QueueLift, onAutoDjSettings: () -> Unit,
+internal fun BoxScope.PlayerQueueLift(player: PlayerConnection, lift: QueueLift, panel: QueuePanelState, onAutoDjSettings: () -> Unit,
     onNavigate: (Route, String, String?) -> Unit) {
     val base = MaterialTheme.colorScheme
     val surface = base.surface
@@ -113,17 +113,22 @@ internal fun BoxScope.PlayerQueueLift(player: PlayerConnection, lift: QueueLift,
             Column {
                 Box(Modifier.padding(top = 10.dp, bottom = 2.dp).size(32.dp, 4.dp).align(Alignment.CenterHorizontally)
                     .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .5f), CircleShape))
-                PlayerQueue(player, Modifier.fillMaxSize().navigationBarsPadding(), sheet = true, modes = false, bottomSpace = 86.dp,
+                PlayerQueue(player, Modifier.fillMaxSize().navigationBarsPadding(), panel, sheet = true, foot = false, footSpace = 86.dp,
                     listScroll = lift.scroll, onChat = lift::expand, shown = lift.shown, onNavigate = onNavigate)
             }
         }
-        // The bar stands at the screen's end at either stop, on a fade of the sheet's colour, so it cuts no row.
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer { alpha = ((lift.stage.value - .4f) / .6f).coerceIn(0f, 1f) }
-            .drawBehind {
-                val solid = (26.dp.toPx() / size.height).coerceIn(0f, 1f)
-                drawRect(Brush.verticalGradient(0f to Color.Transparent, solid to surface, 1f to surface))
-            }.navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 30.dp, bottom = 12.dp)) {
-            QueueModes(player, Modifier.fillMaxWidth(), transport = lift::fold, onAutoDjSettings = onAutoDjSettings)
+        // The foot stands at the screen's end at either stop, on a fade of the sheet's colour, so it cuts no row. Chat
+        // and Queues have none: Chat's field is the sheet's last line.
+        androidx.compose.animation.AnimatedVisibility(panel.footShown, Modifier.align(Alignment.BottomCenter),
+            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(if (lift.reduceMotion) 0 else 180)),
+            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(if (lift.reduceMotion) 0 else 180))) {
+            Box(Modifier.fillMaxWidth().graphicsLayer { alpha = ((lift.stage.value - .4f) / .6f).coerceIn(0f, 1f) }
+                .drawBehind {
+                    val solid = (26.dp.toPx() / size.height).coerceIn(0f, 1f)
+                    drawRect(Brush.verticalGradient(0f to Color.Transparent, solid to surface, 1f to surface))
+                }.navigationBarsPadding().padding(top = 20.dp, bottom = 2.dp)) {
+                QueueFoot(player, panel, Modifier.fillMaxWidth(), transport = lift::fold, onAutoDjSettings = onAutoDjSettings)
+            }
         }
     }
 }

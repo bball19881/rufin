@@ -296,7 +296,6 @@ internal fun PlayerDisplaySettings(player: PlayerConnection) {
         SettingsSwitch(translate("Show lyrics"), display.fullscreenLyricsVisible) { change { setFullscreenLyricsVisible(it) } }
         SettingsSwitch(translate("Show current lyrics line"), display.fullscreenCurrentLyricsLineVisible) { change { setFullscreenCurrentLyricsLineVisible(it) } }
         SettingsSwitch(translate("Show visualizer"), display.fullscreenVisualizerVisible) { change { setFullscreenVisualizerVisible(it) } }
-        SettingsSwitch(translate("Combine lyrics and visualizer"), state.rightPanel.combined) { change { setRightPanelCombined(it) } }
         SettingsSwitch(translate("Dynamic background"), display.fullscreenDynamicBackground) { change { setFullscreenDynamicBackground(it) } }
         SettingsSwitch(translate("Enable background image"), display.fullscreenBackgroundImage, enabled = display.fullscreenDynamicBackground) {
             change { setFullscreenBackgroundImage(it) }

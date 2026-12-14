@@ -4,6 +4,7 @@ import { api, state } from "./connection.js";
 import { showModes } from "./player.js";
 import { openIntegrationPage } from "./integrations.js";
 import { showMenu } from "./menus.js";
+import { setQueueTab } from "./queue.js";
 import { $, button, el, notice, openPopup, run, tr } from "./ui.js";
 
 let status = { room: null, notice: null, your_name: "", your_avatar: "", reach: "", joining: false };
@@ -11,7 +12,7 @@ let told;
 // The request the host's prompt asks about, and the last one answered there.
 let asking = null;
 let answered = null;
-// Chat shows in place of the queue; lines after the last one seen there are unread.
+// Chat is a tab of the queue panel while in a room; lines after the last one seen there are unread.
 let chatting = false;
 let seen = 0;
 let fed = "";
@@ -191,13 +192,9 @@ function linked(text) {
   });
 }
 
-// Chat shows the room's feed in place of the queue, newest at the bottom.
+// Chat shows the room's feed, newest at the bottom.
 function showChat(room) {
-  chatting &&= !!room;
-  $("right-panel").toggleAttribute("data-chat", chatting);
-  $("room-chat").hidden = !chatting;
-  $("queue-room-queue").setAttribute("aria-pressed", String(!chatting));
-  $("queue-room-chat").setAttribute("aria-pressed", String(chatting));
+  if (chatting && !room) setQueueTab("upnext");
   const feed = room?.feed ?? [];
   const last = feed.at(-1)?.serial ?? 0;
   if (chatting) seen = Math.max(seen, last);
@@ -225,9 +222,15 @@ function show() {
   $("clear-queue").disabled = !!room && !room.hosting;
   state.room = room;
   showModes();
-  $("queue-room").hidden = !room;
-  $("queue-room-switch").hidden = !room;
-  if (!room) seen = 0;
+  // In a room the panel's row names it and Chat joins the tabs.
+  $("queue-panel").toggleAttribute("data-room", !!room);
+  $("queue-tabs").querySelector('[data-tab="chat"]').hidden = !room;
+  $("queue-count").hidden = !!room;
+  $("queue-room-name").hidden = $("queue-room-songs").hidden = !room;
+  if (!room) {
+    seen = 0;
+    $("queue-head").querySelector(".queue-lead").title = "";
+  }
   showChat(room);
   ask(room?.request);
   // What the listener just played here can be taken back while the room still can.
@@ -254,6 +257,8 @@ function show() {
   $("rooms-new-invite").hidden = !room.hosting;
   $("queue-room-name").textContent = room.name;
   $("queue-room-songs").textContent = tr("You have {have} of {songs} songs", { have: room.have, songs: room.songs });
+  // The line ends in an ellipsis where the panel is narrow; its tooltip has the whole of it.
+  $("queue-head").querySelector(".queue-lead").title = `${room.name}\n${$("queue-room-songs").textContent}`;
   $("rooms-leave").lastElementChild.textContent = room.hosting ? tr("End room") : tr("Leave room");
   $("rooms-members").replaceChildren(...room.members.map((each) => member(room, each)));
   $("rooms-control-row").hidden = !room.hosting;
@@ -360,16 +365,15 @@ function init() {
     const allow = $("room-request-dialog").returnValue === "allow";
     run(() => act({ action: "answer", request, allow }));
   });
-  for (const [id, chat] of [["queue-room-queue", false], ["queue-room-chat", true]])
-    $(id).addEventListener("click", () => {
-      chatting = chat;
-      showChat(status.room);
-      if (chat) {
-        const list = $("room-feed");
-        list.scrollTop = list.scrollHeight;
-        $("room-message").focus();
-      }
-    });
+  $("queue-panel").addEventListener("queuetab", (event) => {
+    chatting = event.detail === "chat";
+    showChat(status.room);
+    if (chatting) {
+      const list = $("room-feed");
+      list.scrollTop = list.scrollHeight;
+      $("room-message").focus();
+    }
+  });
   $("room-composer").addEventListener("submit", (event) => {
     event.preventDefault();
     const field = $("room-message");

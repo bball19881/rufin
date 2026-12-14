@@ -85,6 +85,11 @@ import app.rufin.rufin.NativeHost
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.settings.LocalReduceMotion
 import app.rufin.rufin.settings.SettingsSwitch
+import app.rufin.rufin.settings.SettingsGroup
+import app.rufin.rufin.settings.SettingsLeads
+import app.rufin.rufin.settings.SettingsPage
+import app.rufin.rufin.settings.SettingsRow
+import app.rufin.rufin.shared.playback.PlaybackOutput
 import app.rufin.rufin.shared.playback.MediaTrack
 import app.rufin.rufin.shared.playback.PictureSize
 import app.rufin.rufin.shared.library.QueueRepeatMode
@@ -371,7 +376,7 @@ internal tailrec fun Context.activity(): Activity? = this as? Activity ?: (this 
 private const val CONTROLS_REST = 3000L
 
 /** Which of the fullscreen video's sheets is open. */
-private enum class VideoSheet { TRACKS, SPEED, CHAPTERS, QUEUE }
+private enum class VideoSheet { TRACKS, SETTINGS, CHAPTERS, QUEUE }
 
 /**
  * A video's picture over the whole screen: the title, the position and the transport show on a
@@ -503,7 +508,7 @@ internal fun VideoFullscreen(player: PlayerConnection, onMore: () -> Unit) {
             CompositionLocalProvider(LocalContentColor provides Color.White) {
                 // One dim over the whole picture, under every control, as video players do.
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f))) {
-                    VideoHeading(player, leave) { touched++; onMore() }
+                    VideoHeading(player) { touched++; onMore() }
                     VideoTransport(player) { touched++ }
                     val narrow = LocalWindowInfo.current.containerDpSize.width < 600.dp
                     Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().onSizeChanged { bar = it.height }.navigationBarsPadding()
@@ -513,7 +518,7 @@ internal fun VideoFullscreen(player: PlayerConnection, onMore: () -> Unit) {
                         PlayerProgress(player, chapters = true) { touched++ }
                         val playback = player.playback
                         // Upright, the row spreads across the screen, and narrows its buttons to fit a chapters button.
-                        val button = if (!narrow) 44.dp else if (player.tracks?.chapters.orEmpty().isNotEmpty()) 36.dp else 40.dp
+                        val button = if (!narrow) 44.dp else if (player.tracks?.chapters.orEmpty().isNotEmpty()) 32.dp else 36.dp
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = if (narrow) Arrangement.SpaceBetween else Arrangement.Start) {
                             val repeat = playback?.controls?.repeatMode ?: QueueRepeatMode.OFF
@@ -527,6 +532,9 @@ internal fun VideoFullscreen(player: PlayerConnection, onMore: () -> Unit) {
                             VideoTools(player, activity, button, locked != null, fill, { sheet = it },
                                 { locked = if (locked == null) activity?.let(::screenOrientation) else null; touched++ },
                                 { touched++; fill = !fill })
+                            // Leave fullscreen ends the row, where video players keep it.
+                            PlayerIconButton("rufin-view-restore-symbolic", "Leave fullscreen", leave, Modifier.size(button),
+                                iconSize = 22.dp, glyph = true)
                         }
                     }
                 }
@@ -546,19 +554,51 @@ internal fun VideoFullscreen(player: PlayerConnection, onMore: () -> Unit) {
     }
     if (!alone) when (sheet) {
         VideoSheet.TRACKS -> VideoTracksSheet(player) { sheet = null }
-        VideoSheet.SPEED -> VideoSpeedSheet(player) { sheet = null }
+        VideoSheet.SETTINGS -> VideoSettingsSheet(player) { sheet = null }
         VideoSheet.CHAPTERS -> VideoChaptersSheet(player) { sheet = null }
         VideoSheet.QUEUE -> VideoQueueSheet(player) { sheet = null }
         null -> {}
     }
 }
 
-/** Speed and pitch, the rows the player's settings have. */
+/** Playback settings, as GTK's video has them: where it plays, the equalizer, then the player's own playback rows. */
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun VideoSpeedSheet(player: PlayerConnection, onDismiss: () -> Unit) {
+private fun VideoSettingsSheet(player: PlayerConnection, onDismiss: () -> Unit) {
+    var output by remember { mutableStateOf(false) }
+    var equalizer by remember { mutableStateOf(false) }
+    if (output) {
+        PlayerOutputSheet(player) { output = false }
+        return
+    }
     RufinSheet(onDismissRequest = onDismiss, sheetState = videoSheetState()) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) { Speed(player) }
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+            SettingsPage(embedded = true) {
+                if (equalizer) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton({ equalizer = false }) { RufinIcon("rufin-go-previous-symbolic", translate("Back")) }
+                        Text(translate("Equalizer"), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+                    }
+                    EqualizerSettings(player, true)
+                } else {
+                    val remote = (player.playback?.controls?.playbackOutput as? PlaybackOutput.Remote)?.v1
+                    val routes = player.service?.outputs?.routes?.collectAsState()?.value.orEmpty()
+                    val view = remember(player.playbackOwner) { player.playbackOwner?.equalizerView("") }
+                    SettingsGroup {
+                        SettingsRow(translate("Audio output"), Modifier.clickable { output = true },
+                            summary = remote?.name ?: routes.firstOrNull { it.selected }?.name ?: translate("This device"),
+                            trailing = { SettingsLeads() })
+                        SettingsRow(translate("Equalizer"), Modifier.clickable { equalizer = true },
+                            summary = when {
+                                view == null || !view.enabled -> translate("Off")
+                                view.presetBuiltin || view.presetId == null && view.saveTarget == null -> translate(view.name)
+                                else -> view.name
+                            }, trailing = { SettingsLeads() })
+                    }
+                    PlayerPlaybackSettings(player)
+                }
+            }
+        }
     }
 }
 
@@ -581,17 +621,12 @@ private fun screenOrientation(activity: Activity): Int {
     }
 }
 
-/** The playing speed as the speed setting writes it: "1.25 ×". */
-private fun speedText(rate: Double): String =
-    java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2; isGroupingUsed = false }.format(rate) + " ×"
-
-/** Back out of fullscreen, then the title with the track's menu on its line and the artist under it. */
+/** The title with the track's menu on its line and the artist under it. */
 @Composable
-private fun BoxScope.VideoHeading(player: PlayerConnection, leave: () -> Unit, onMore: () -> Unit) {
+private fun BoxScope.VideoHeading(player: PlayerConnection, onMore: () -> Unit) {
     Row(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding()
-        .padding(start = 4.dp, end = 16.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        PlayerIconButton("rufin-go-previous-symbolic", "Leave fullscreen", leave, Modifier.size(48.dp), iconSize = 24.dp, glyph = true)
-        Column(Modifier.weight(1f).padding(start = 4.dp)) {
+        .padding(start = 20.dp, end = 16.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
             // More reaches into the space above and below the title, so the artist stays close.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(player.currentItem?.metadata?.title.orEmpty(), Modifier.weight(1f, fill = false), maxLines = 1,
@@ -611,17 +646,16 @@ private fun BoxScope.VideoHeading(player: PlayerConnection, leave: () -> Unit, o
 @Composable
 private fun VideoTools(player: PlayerConnection, activity: Activity?, button: Dp, locked: Boolean, fill: Boolean,
     open: (VideoSheet) -> Unit, lock: () -> Unit, toggleFill: () -> Unit) {
-    player.settings?.playback?.playbackRate?.let { rate ->
-        Surface({ open(VideoSheet.SPEED) }, shape = RoundedCornerShape(50), color = Color.White.copy(alpha = .16f), contentColor = Color.White,
-            modifier = Modifier.padding(horizontal = 4.dp).semantics { contentDescription = translate("Playback speed") }) {
-            Text(speedText(rate), Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
-        }
-    }
-    if (player.tracks?.chapters.orEmpty().isNotEmpty())
-        PlayerIconButton("rufin-view-list-ordered-symbolic", "Chapters", { open(VideoSheet.CHAPTERS) }, Modifier.size(button), iconSize = 22.dp, glyph = true)
-    PlayerIconButton("rufin-queue-symbolic", "Up next", { open(VideoSheet.QUEUE) }, Modifier.size(button), iconSize = 22.dp, glyph = true)
+    // GTK's order: Subtitles and audio, Playback settings, Up next, Chapters, Fill the screen, then Android's own.
     PlayerIconButton("rufin-media-view-subtitles-symbolic", "Subtitles and audio", { open(VideoSheet.TRACKS) },
         Modifier.size(button), iconSize = 22.dp, glyph = true)
+    PlayerIconButton("rufin-mixer-sliders-symbolic", "Playback settings", { open(VideoSheet.SETTINGS) },
+        Modifier.size(button), iconSize = 22.dp, glyph = true)
+    PlayerIconButton("rufin-queue-symbolic", "Up next", { open(VideoSheet.QUEUE) }, Modifier.size(button), iconSize = 22.dp, glyph = true)
+    if (player.tracks?.chapters.orEmpty().isNotEmpty())
+        PlayerIconButton("rufin-view-list-ordered-symbolic", "Chapters", { open(VideoSheet.CHAPTERS) }, Modifier.size(button), iconSize = 22.dp, glyph = true)
+    PlayerIconButton("rufin-zoom-fit-best-symbolic", "Fill the screen", toggleFill,
+        Modifier.size(button).semantics { selected = fill }, selected = fill, iconSize = 22.dp, glyph = true)
     PlayerIconButton(if (locked) "rufin-rotation-locked-symbolic" else "rufin-rotation-allowed-symbolic",
         app.rufin.rufin.core.msgid("Lock rotation"), lock, Modifier.size(button).semantics { selected = locked }, selected = locked,
         iconSize = 22.dp, glyph = true)
@@ -631,8 +665,6 @@ private fun VideoTools(player: PlayerConnection, activity: Activity?, button: Dp
         PlayerIconButton("rufin-picture-in-picture-symbolic", "Picture-in-picture",
             { activity.enterPictureInPictureMode(PictureInPictureParams.Builder().build()) },
             Modifier.size(button), iconSize = 22.dp, glyph = true)
-    PlayerIconButton("rufin-zoom-fit-best-symbolic", "Fill the screen", toggleFill,
-        Modifier.size(button).semantics { selected = fill }, selected = fill, iconSize = 22.dp, glyph = true)
 }
 
 /** The transport in the middle of the picture: Previous, back 10 seconds, Play, forward 10 seconds and Next. */

@@ -94,7 +94,8 @@
           <div class="pref-group-header"><h4>{{ localization::tr("Fullscreen player") }}</h4>{% call m::reset_section("fullscreen_layout") %}{% endcall %}</div>
           <div class="pref-group">
             {% call m::switch("/fullscreen_lyrics_visible", localization::tr("Show lyrics"), "") %}{% endcall %}
-            {% call m::switch("/fullscreen_lyrics_under_cover", localization::tr("Lyrics and visualizer under the cover"), "") %}{% endcall %}
+            {% call m::switch("/fullscreen_hide_lyrics_controls", localization::tr("Hide lyrics controls"), localization::tr("Hovering the lyrics shows only the scrollbar")) %}{% endcall %}
+            <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Lyrics") }}</span></span><div class="segmented" role="radiogroup" aria-label="{{ localization::tr("Lyrics") }}"><label><input type="radio" name="/fullscreen_lyrics_under_cover" value="false" data-setting="/fullscreen_lyrics_under_cover" />{{ localization::tr("Beside the cover") }}</label><label><input type="radio" name="/fullscreen_lyrics_under_cover" value="true" data-setting="/fullscreen_lyrics_under_cover" />{{ localization::tr("Under the cover") }}</label></div></div>
             {% call m::switch("/fullscreen_visualizer_visible", localization::tr("Show visualizer"), "") %}{% endcall %}
             {% call m::switch("/fullscreen_dynamic_background", localization::tr("Dynamic background"), "") %}{% endcall %}
             {% call m::switch("/fullscreen_background_image", localization::tr("Enable background image"), "") %}{% endcall %}
@@ -103,6 +104,7 @@
             <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Box opacity") }}</span></span><span class="pref-range"><input type="range" min="0" max="100" step="1" data-factor="100" data-unit="%" data-setting="/fullscreen_pane_box_opacity" /><output></output></span></label>
             {% call m::switch("/fullscreen_auto_hide", localization::tr("Hide controls when idle"), "") %}{% endcall %}
             <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Hide after") }}</span></span><span class="pref-range"><input type="range" min="1" max="30" step="1" data-unit=" s" data-setting="/fullscreen_auto_hide_seconds" /><output></output></span></label>
+            {% call m::switch("/video_click_toggles_playback", localization::tr("Click to play or pause"), "") %}{% endcall %}
           </div>
         </div>
         <div data-tabs="customization-tab" data-tab="menus" hidden>

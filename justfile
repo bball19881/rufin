@@ -468,7 +468,12 @@ _test *args:
         export GETTEXT_DIR="$gettext_prefix"; \
         export PATH="$gettext_prefix/bin:$PATH"; \
     fi; \
-    cargo test --all-targets --no-fail-fast --features app-identity/development "$@"
+    packages=(); \
+    for arg in "$@"; do \
+        [[ "$arg" == -- ]] && break; \
+        if [[ "$arg" == -p* || "$arg" == --package* ]]; then packages=(-p app-identity); break; fi; \
+    done; \
+    cargo test --all-targets --no-fail-fast --features app-identity/development "${packages[@]}" "$@"
 
 container action="status":
     @scripts/container {{ action }}

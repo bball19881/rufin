@@ -33,12 +33,24 @@ pub(crate) fn run(args: Vec<String>) -> Result<()> {
     if packages.is_empty() {
         return Ok(());
     }
-    let mut clippy = vec!["clippy", "--all-targets", "--locked"];
+    // The features `just test` and the development build use, so lint shares their build.
+    let mut clippy = vec![
+        "clippy",
+        "--all-targets",
+        "--locked",
+        "--features",
+        "app-identity/development",
+    ];
     clippy.extend(packages.iter().map(String::as_str));
     run_command("cargo", clippy)?;
     // Tests count as users under --all-targets, so a dependency only they use shows as unused
     // only here.
-    let mut check = vec!["check", "--locked"];
+    let mut check = vec![
+        "check",
+        "--locked",
+        "--features",
+        "app-identity/development",
+    ];
     check.extend(packages.iter().map(String::as_str));
     run_command("cargo", check)
 }
@@ -84,6 +96,14 @@ fn clippy_packages(root: &Path, changed: Vec<&str>) -> Result<Vec<String>> {
         {
             packages.push(format!("--package={name}"));
         }
+    }
+    // Cargo accepts `--features app-identity/development` only when a selected package has it.
+    if !packages.is_empty()
+        && !packages
+            .iter()
+            .any(|package| package == "--package=app-identity")
+    {
+        packages.push("--package=app-identity".to_owned());
     }
     Ok(packages)
 }

@@ -121,6 +121,8 @@ android {
             "IconDuplicates",
             // Releases build x86_64; local checks build one ABI.
             "ChromeOsAbiSupport",
+            // Translators own their spelling, regional forms included ("Grösse" in de).
+            "Typos",
         )
     }
 }

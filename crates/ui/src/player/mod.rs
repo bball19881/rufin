@@ -220,13 +220,6 @@ impl PlayerUi {
         }
     }
 
-    fn related_tracks_view(&self, rows: Vec<library::TrackRow>) -> (gtk::Widget, Rc<dyn Fn()>) {
-        let Some(shell) = self.shell() else {
-            return (gtk::Box::default().upcast(), Rc::new(|| {}));
-        };
-        crate::library::CatalogUi::new(&shell).related_tracks_view(rows)
-    }
-
     pub fn clear_player(&self) {
         self.playback.borrow_mut().take();
     }
@@ -292,6 +285,7 @@ pub struct PlayerDesktopWidgets {
 }
 
 pub(crate) mod queue_history;
+pub(crate) mod queue_panel;
 pub mod right_panel;
 pub(crate) mod room_chat;
 impl PlayerUi {

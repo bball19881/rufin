@@ -4,11 +4,19 @@
   <object class="GtkBox" id="osd">
     <property name="visible">false</property>
     <property name="halign">end</property>
-    <property name="valign">end</property>
+    <property name="valign">start</property>
     <property name="spacing">6</property>
     <style>
       <class name="video-osd" />
     </style>
+    <child>
+      <object class="GtkToggleButton" id="video_switch">
+        <style>
+          <class name="osd" />
+          <class name="video-switch" />
+        </style>
+      </object>
+    </child>
     <child>
       <object class="GtkButton" id="fullscreen">
         <property name="icon-name">rufin-view-fullscreen-symbolic</property>

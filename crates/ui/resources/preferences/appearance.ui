@@ -333,6 +333,12 @@
                       </object>
                     </child>
                     <child>
+                      <object class="AdwSwitchRow" id="fullscreen_hide_lyrics_controls">
+                        <property name="title" translatable="yes">Hide lyrics controls</property>
+                        <property name="subtitle" translatable="yes">Hovering the lyrics shows only the scrollbar</property>
+                      </object>
+                    </child>
+                    <child>
                       <object class="AdwSwitchRow" id="fullscreen_visualizer">
                         <property name="title" translatable="yes">Show visualizer</property>
                       </object>

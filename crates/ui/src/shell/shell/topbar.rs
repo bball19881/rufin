@@ -220,6 +220,8 @@ impl Topbar {
             }
             targets_host.append(&self.playback_targets);
         }
+        // Empty, the player's host for them would add a gap after its buttons.
+        playback_targets_host.set_visible(narrow || mini);
         self.mini.set(mini);
         self.sync_mode();
     }
@@ -248,6 +250,8 @@ impl Topbar {
             crate::player::fullscreen::arrive(&self.header, "settling");
         }
         self.sidebar.set_visible(library);
+        // The player's buttons take the library's slots; an empty host would shift them.
+        self.player_host.set_visible(!library);
         self.back.set_visible(library);
         self.forward.set_visible(library && !self.narrow.get());
         self.source.set_visible(library);

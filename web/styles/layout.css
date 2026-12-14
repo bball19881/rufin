@@ -818,22 +818,6 @@ main {
 }
 .queue-room { flex: none; display: inline-flex; align-items: center; gap: 6px; }
 .queue-row.lacking .queue-track { opacity: 0.5; }
-/* The room this player follows, above its queue: a quiet band. */
-#queue-room:not([hidden]) {
-  display: flex; align-items: center; gap: 10px; margin: 8px 8px 0; padding: 8px 6px 8px 12px; border-radius: 10px;
-  background: color-mix(in srgb, currentColor 6%, transparent);
-}
-#queue-room > .icon { flex: none; color: var(--accent); }
-/* Undo comes and goes without changing the band's height: it reaches into its padding. */
-#queue-room > button { margin-block: -6px; }
-.queue-room-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.queue-room-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#queue-room-songs { font-size: 12px; opacity: 0.7; }
-/* Queue or the room's chat, under the room's band. */
-#queue-room-switch[hidden] { display: none; }
-#queue-room-switch { margin: 8px 8px 0; }
-#queue-room-switch > button { min-height: 0; }
-#queue-room-switch > button > span { display: inline-flex; align-items: center; gap: 6px; }
 #queue-room-unread, #next-votes {
   min-width: 18px; padding: 1px 5px; border-radius: 999px;
   background: var(--accent); color: var(--accent-foreground, white);
@@ -841,9 +825,6 @@ main {
   font-variant-numeric: tabular-nums;
 }
 #queue-room-unread[hidden], #next-votes[hidden] { display: none; }
-#right-panel[data-chat] #queue-pages { display: none; }
-#room-chat { flex: var(--queue-share, 1) 1 0; min-height: 0; display: flex; flex-direction: column; }
-#room-chat[hidden] { display: none; }
 #room-feed {
   flex: 1; min-height: 0; overflow: auto; list-style: none; margin: 0; padding: 10px 12px;
   display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin;

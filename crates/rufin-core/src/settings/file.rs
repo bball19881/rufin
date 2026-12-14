@@ -97,6 +97,10 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ),
     ("fullscreen.auto_hide", "/fullscreen_auto_hide"),
     (
+        "fullscreen.hide_lyrics_controls",
+        "/fullscreen_hide_lyrics_controls",
+    ),
+    (
         "fullscreen.auto_hide_seconds",
         "/fullscreen_auto_hide_seconds",
     ),
@@ -109,6 +113,10 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     (
         "fullscreen.lyrics_under_cover",
         "/fullscreen_lyrics_under_cover",
+    ),
+    (
+        "fullscreen.video_click_toggles_playback",
+        "/video_click_toggles_playback",
     ),
     ("library.use_sort_tags", "/use_sort_tags"),
     ("library.folder_albums", "/folder_albums"),

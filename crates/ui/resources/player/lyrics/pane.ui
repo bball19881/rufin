@@ -24,13 +24,21 @@
           <class name="sidebar-scroller" />
         </style>
         <property name="child">
-          <object class="GtkBox" id="body">
-            <property name="orientation">vertical</property>
-            <property name="spacing">6</property>
-            <property name="vexpand">true</property>
-            <property name="margin-start">8</property>
-            <property name="margin-end">8</property>
-            <style><class name="lyrics-lines"/></style>
+          <!-- One block of a readable width, in the middle of a wide pane; the lyrics' alignment
+               places the lines inside it. -->
+          <object class="AdwClamp">
+            <property name="maximum-size">720</property>
+            <property name="tightening-threshold">720</property>
+            <property name="child">
+              <object class="GtkBox" id="body">
+                <property name="orientation">vertical</property>
+                <property name="spacing">6</property>
+                <property name="vexpand">true</property>
+                <property name="margin-start">8</property>
+                <property name="margin-end">8</property>
+                <style><class name="lyrics-lines"/></style>
+              </object>
+            </property>
           </object>
         </property>
       </object>

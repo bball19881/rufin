@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
   <requires lib="gtk" version="4.0" />
+  <requires lib="libadwaita" version="1.0" />
+  <!-- The video and, in a wide window, Up next beside it. -->
+  <object class="GtkBox" id="view">
+    <property name="hexpand">true</property>
+    <property name="vexpand">true</property>
+    <style>
+      <class name="video-fullscreen-view" />
+    </style>
+    <child>
   <object class="GtkOverlay" id="root">
     <property name="hexpand">true</property>
     <property name="vexpand">true</property>
@@ -196,18 +205,10 @@
                 <property name="spacing">6</property>
                 <property name="valign">center</property>
                 <child>
-                  <object class="GtkMenuButton" id="speed">
-                    <property name="tooltip-text" translatable="yes">Playback speed</property>
+                  <object class="GtkMenuButton" id="tracks">
+                    <property name="icon-name">rufin-media-view-subtitles-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Subtitles and audio</property>
                     <property name="direction">up</property>
-                    <style>
-                      <class name="video-fullscreen-speed" />
-                    </style>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkToggleButton" id="fill">
-                    <property name="icon-name">rufin-zoom-fit-best-symbolic</property>
-                    <property name="tooltip-text" translatable="yes">Fill the screen</property>
                     <style>
                       <class name="flat" />
                       <class name="circular" />
@@ -215,7 +216,30 @@
                   </object>
                 </child>
                 <child>
+                  <object class="GtkMenuButton" id="settings">
+                    <property name="icon-name">rufin-mixer-sliders-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Playback settings</property>
+                    <property name="direction">up</property>
+                    <style>
+                      <class name="flat" />
+                      <class name="circular" />
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkToggleButton" id="queue">
+                    <property name="icon-name">rufin-queue-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Up next</property>
+                    <style>
+                      <class name="flat" />
+                      <class name="circular" />
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <!-- Shown once the video has chapters. -->
                   <object class="GtkMenuButton" id="chapters">
+                    <property name="visible">false</property>
                     <property name="icon-name">rufin-view-list-ordered-symbolic</property>
                     <property name="tooltip-text" translatable="yes">Chapters</property>
                     <property name="direction">up</property>
@@ -226,21 +250,9 @@
                   </object>
                 </child>
                 <child>
-                  <object class="GtkMenuButton" id="queue">
-                    <property name="icon-name">rufin-queue-symbolic</property>
-                    <property name="tooltip-text" translatable="yes">Up next</property>
-                    <property name="direction">up</property>
-                    <style>
-                      <class name="flat" />
-                      <class name="circular" />
-                    </style>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkMenuButton" id="tracks">
-                    <property name="icon-name">rufin-media-view-subtitles-symbolic</property>
-                    <property name="tooltip-text" translatable="yes">Subtitles and audio</property>
-                    <property name="direction">up</property>
+                  <object class="GtkToggleButton" id="fill">
+                    <property name="icon-name">rufin-zoom-fit-best-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Fill the screen</property>
                     <style>
                       <class name="flat" />
                       <class name="circular" />
@@ -268,6 +280,19 @@
             <property name="visible">false</property>
           </object>
         </child>
+      </object>
+    </child>
+  </object>
+    </child>
+    <child>
+      <!-- The sidebar's width whatever the picture is: the queue's own expansion stays inside it. -->
+      <object class="AdwBin" id="queue_pane">
+        <property name="visible">false</property>
+        <property name="hexpand">false</property>
+        <property name="width-request">410</property>
+        <style>
+          <class name="video-fullscreen-queue" />
+        </style>
       </object>
     </child>
   </object>

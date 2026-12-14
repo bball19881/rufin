@@ -1,0 +1,456 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <!-- The queue panel, the same in the right sidebar and the fullscreen player: the tabs, Up
+       next's row and tools, and the rows. -->
+  <object class="GtkBox" id="panel">
+    <property name="orientation">vertical</property>
+    <property name="hexpand">true</property>
+    <property name="vexpand">true</property>
+    <style>
+      <class name="queue-panel" />
+    </style>
+    <child>
+      <object class="AdwToggleGroup" id="tabs">
+        <property name="halign">start</property>
+        <property name="active-name">upnext</property>
+        <property name="can-shrink">true</property>
+        <style>
+          <class name="queue-tabs" />
+        </style>
+        <child>
+          <object class="AdwToggle" id="upnext_tab">
+            <property name="name">upnext</property>
+            <property name="icon-name">rufin-queue-symbolic</property>
+            <property name="label" translatable="yes">Up next</property>
+            <property name="tooltip" translatable="yes">Up next</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwToggle" id="chat_tab">
+            <property name="name">chat</property>
+            <property name="icon-name">rufin-chat-bubble-symbolic</property>
+            <property name="label" translatable="yes">Chat</property>
+            <property name="tooltip" translatable="yes">Chat</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwToggle" id="queues_tab">
+            <property name="name">queues</property>
+            <property name="icon-name">rufin-history-symbolic</property>
+            <property name="label" translatable="yes">Queues</property>
+            <property name="tooltip" translatable="yes">Queues</property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="GtkStack" id="body">
+        <property name="transition-type">crossfade</property>
+        <property name="transition-duration">180</property>
+        <property name="vexpand">true</property>
+        <property name="hhomogeneous">true</property>
+        <property name="vhomogeneous">true</property>
+        <child>
+          <object class="GtkStackPage">
+            <property name="name">upnext</property>
+            <property name="child">
+              <object class="GtkBox" id="upnext_page">
+                <property name="orientation">vertical</property>
+                <property name="vexpand">true</property>
+                <child>
+                  <object class="GtkStack" id="head">
+                    <property name="transition-type">crossfade</property>
+                    <property name="transition-duration">180</property>
+                    <property name="hhomogeneous">true</property>
+                    <property name="vhomogeneous">true</property>
+                    <style>
+                      <class name="queue-toolbar" />
+                      <class name="queue-head" />
+                    </style>
+                    <child>
+                      <object class="GtkStackPage">
+                        <property name="name">idle</property>
+                        <property name="child">
+                          <object class="GtkBox">
+                            <property name="spacing">2</property>
+                            <child>
+                              <object class="GtkStack" id="lead">
+                                <property name="hexpand">true</property>
+                                <property name="hhomogeneous">false</property>
+                                <child>
+                                  <object class="GtkStackPage">
+                                    <property name="name">count</property>
+                                    <property name="child">
+                                      <object class="GtkLabel" id="count">
+                                        <property name="xalign">0</property>
+                                        <property name="ellipsize">end</property>
+                                        <style>
+                                          <class name="queue-count" />
+                                        </style>
+                                      </object>
+                                    </property>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkStackPage">
+                                    <property name="name">room</property>
+                                    <property name="child">
+                                      <object class="GtkBox">
+                                        <property name="spacing">2</property>
+                                        <child>
+                                          <object class="GtkBox">
+                                            <property name="orientation">vertical</property>
+                                            <property name="valign">center</property>
+                                            <property name="hexpand">true</property>
+                                            <child>
+                                              <object class="GtkLabel" id="room_name">
+                                                <property name="xalign">0</property>
+                                                <property name="ellipsize">end</property>
+                                                <style>
+                                                  <class name="queue-count" />
+                                                </style>
+                                              </object>
+                                            </child>
+                                            <child>
+                                              <object class="GtkLabel" id="room_songs">
+                                                <property name="xalign">0</property>
+                                                <property name="ellipsize">end</property>
+                                                <style>
+                                                  <class name="caption" />
+                                                  <class name="dim-label" />
+                                                </style>
+                                              </object>
+                                            </child>
+                                          </object>
+                                        </child>
+                                        <child>
+                                          <object class="GtkButton" id="undo">
+                                            <property name="visible">false</property>
+                                            <property name="valign">center</property>
+                                            <property name="icon-name">rufin-edit-undo-symbolic</property>
+                                            <property name="tooltip-text" translatable="yes">Undo</property>
+                                            <accessibility>
+                                              <property name="label" translatable="yes">Undo</property>
+                                            </accessibility>
+                                            <style>
+                                              <class name="icon-button" />
+                                              <class name="flat" />
+                                              <class name="circular" />
+                                            </style>
+                                          </object>
+                                        </child>
+                                      </object>
+                                    </property>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkButton" id="clear_button">
+                                <property name="valign">center</property>
+                                <property name="icon-name">rufin-user-trash-symbolic</property>
+                                <property name="tooltip-text" translatable="yes">Clear queue</property>
+                                <accessibility>
+                                  <property name="label" translatable="yes">Clear queue</property>
+                                </accessibility>
+                                <style>
+                                  <class name="icon-button" />
+                                  <class name="flat" />
+                                  <class name="circular" />
+                                </style>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkButton" id="customize_button">
+                                <property name="visible">false</property>
+                                <property name="valign">center</property>
+                                <property name="icon-name">rufin-sliders-2-symbolic</property>
+                                <property name="tooltip-text" translatable="yes">Customize display</property>
+                                <accessibility>
+                                  <property name="label" translatable="yes">Customize display</property>
+                                </accessibility>
+                                <style>
+                                  <class name="icon-button" />
+                                  <class name="flat" />
+                                  <class name="circular" />
+                                </style>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkButton" id="more_button">
+                                <property name="valign">center</property>
+                                <property name="icon-name">rufin-view-more-symbolic</property>
+                                <property name="tooltip-text" translatable="yes">More</property>
+                                <accessibility>
+                                  <property name="label" translatable="yes">More</property>
+                                </accessibility>
+                                <style>
+                                  <class name="icon-button" />
+                                  <class name="flat" />
+                                  <class name="circular" />
+                                </style>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkToggleButton" id="search_button">
+                                <property name="valign">center</property>
+                                <property name="icon-name">rufin-search-symbolic</property>
+                                <property name="tooltip-text" translatable="yes">Search</property>
+                                <accessibility>
+                                  <property name="label" translatable="yes">Search</property>
+                                </accessibility>
+                                <style>
+                                  <class name="icon-button" />
+                                  <class name="flat" />
+                                  <class name="circular" />
+                                </style>
+                              </object>
+                            </child>
+                          </object>
+                        </property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkStackPage">
+                        <property name="name">search</property>
+                        <property name="child">
+                          <object class="GtkBox">
+                            <property name="spacing">2</property>
+                            <child>
+                              <object class="GtkSearchEntry" id="search">
+                                <property name="hexpand">true</property>
+                                <property name="valign">center</property>
+                                <property name="placeholder-text" translatable="yes">Search</property>
+                                <accessibility>
+                                  <property name="label" translatable="yes">Search</property>
+                                </accessibility>
+                                <style>
+                                  <class name="queue-search" />
+                                </style>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkToggleButton" id="search_leave">
+                                <property name="valign">center</property>
+                                <property name="active">true</property>
+                                <property name="icon-name">rufin-search-symbolic</property>
+                                <property name="tooltip-text" translatable="yes">Search</property>
+                                <accessibility>
+                                  <property name="label" translatable="yes">Search</property>
+                                </accessibility>
+                                <style>
+                                  <class name="icon-button" />
+                                  <class name="flat" />
+                                  <class name="circular" />
+                                </style>
+                              </object>
+                            </child>
+                          </object>
+                        </property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkStackPage">
+                        <property name="name">select</property>
+                        <property name="child">
+                          <object class="GtkBox">
+                            <property name="spacing">4</property>
+                            <child>
+                              <object class="GtkButton" id="leave_select">
+                                <property name="valign">center</property>
+                                <property name="icon-name">rufin-window-close-symbolic</property>
+                                <property name="tooltip-text" translatable="yes">Done</property>
+                                <accessibility>
+                                  <property name="label" translatable="yes">Done</property>
+                                </accessibility>
+                                <style>
+                                  <class name="icon-button" />
+                                  <class name="flat" />
+                                  <class name="circular" />
+                                </style>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkLabel" id="selected">
+                                <property name="hexpand">true</property>
+                                <property name="xalign">0</property>
+                                <property name="ellipsize">end</property>
+                                <style>
+                                  <class name="queue-count" />
+                                </style>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkButton" id="select_all">
+                                <property name="valign">center</property>
+                                <property name="label" translatable="yes">Select all</property>
+                                <style>
+                                  <class name="flat" />
+                                </style>
+                              </object>
+                            </child>
+                          </object>
+                        </property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkOverlay" id="body_overlay">
+                    <property name="vexpand">true</property>
+                    <property name="child">
+                      <object class="GtkBox" id="list">
+                        <property name="orientation">vertical</property>
+                        <property name="hexpand">true</property>
+                        <property name="vexpand">true</property>
+                        <child>
+                          <object class="GtkOverlay">
+                            <property name="hexpand">true</property>
+                            <property name="vexpand">true</property>
+                            <property name="child">
+                              <object class="GtkScrolledWindow" id="scroller">
+                                <property name="hscrollbar-policy">never</property>
+                                <property name="vscrollbar-policy">automatic</property>
+                                <property name="vexpand">true</property>
+                                <style>
+                                  <class name="queue-scroller" />
+                                  <class name="sidebar-scroller" />
+                                  <class name="right-panel-scroller" />
+                                </style>
+                              </object>
+                            </property>
+                            <child type="overlay">
+                              <object class="AdwSpinner" id="loading">
+                                <property name="can-target">false</property>
+                                <property name="visible">false</property>
+                                <property name="halign">center</property>
+                                <property name="valign">center</property>
+                                <property name="width-request">32</property>
+                                <property name="height-request">32</property>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                      </object>
+                    </property>
+                    <child type="overlay">
+                      <!-- The selection's bar rises over the list's end. -->
+                      <object class="GtkRevealer" id="rise">
+                        <property name="valign">end</property>
+                        <property name="transition-type">slide-up</property>
+                        <property name="transition-duration">180</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkStackPage">
+            <property name="name">chat</property>
+            <property name="child">
+              <object class="AdwBin" id="chat_host" />
+            </property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkStackPage">
+            <property name="name">queues</property>
+            <property name="child">
+              <object class="AdwBin" id="queues_host" />
+            </property>
+          </object>
+        </child>
+      </object>
+    </child>
+  </object>
+  <!-- The selection's bar: the playlist edit bar's parts, and Add to…. -->
+  <object class="GtkBox" id="select_bar">
+    <property name="spacing">6</property>
+    <style>
+      <class name="queue-select-bar" />
+    </style>
+    <child>
+      <object class="GtkBox">
+        <style>
+          <class name="linked" />
+        </style>
+        <child>
+          <object class="GtkButton" id="move_up">
+            <property name="icon-name">rufin-go-up-symbolic</property>
+            <property name="tooltip-text" translatable="yes">Move up</property>
+            <accessibility>
+              <property name="label" translatable="yes">Move up</property>
+            </accessibility>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton" id="move_down">
+            <property name="icon-name">rufin-go-down-symbolic</property>
+            <property name="tooltip-text" translatable="yes">Move down</property>
+            <accessibility>
+              <property name="label" translatable="yes">Move down</property>
+            </accessibility>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="GtkButton" id="add_to">
+        <property name="tooltip-text" translatable="yes">Add to Playlist</property>
+        <property name="child">
+          <object class="GtkBox">
+            <property name="spacing">6</property>
+            <property name="halign">center</property>
+            <child>
+              <object class="GtkImage">
+                <property name="icon-name">rufin-list-add-symbolic</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel">
+                <property name="label" translatable="yes">Add to...</property>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkBox">
+        <property name="hexpand">true</property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkButton" id="remove">
+        <property name="tooltip-text" translatable="yes">Remove from Queue</property>
+        <accessibility>
+          <property name="label" translatable="yes">Remove from Queue</property>
+        </accessibility>
+        <property name="child">
+          <object class="GtkBox">
+            <property name="spacing">6</property>
+            <property name="halign">center</property>
+            <child>
+              <object class="GtkImage">
+                <property name="icon-name">rufin-list-remove-symbolic</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel">
+                <property name="label" translatable="yes">Remove</property>
+              </object>
+            </child>
+          </object>
+        </property>
+        <style>
+          <class name="error" />
+        </style>
+      </object>
+    </child>
+  </object>
+</interface>

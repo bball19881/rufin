@@ -12,7 +12,7 @@
               <style><class name="destructive-action"/></style>
             </object></property>
             <child><object class="AdwActionRow">
-              <property name="title" translatable="yes">Lyrics and visualizer</property>
+              <property name="title" translatable="yes">Lyrics</property>
               <child type="suffix"><object class="AdwToggleGroup" id="lyrics_placement">
                 <property name="valign">center</property>
                 <property name="can-shrink">true</property>
@@ -22,6 +22,10 @@
             </object></child>
             <child><object class="AdwSwitchRow" id="show_lyrics">
               <property name="title" translatable="yes">Show lyrics</property>
+            </object></child>
+            <child><object class="AdwSwitchRow" id="hide_lyrics_controls">
+              <property name="title" translatable="yes">Hide lyrics controls</property>
+              <property name="subtitle" translatable="yes">Hovering the lyrics shows only the scrollbar</property>
             </object></child>
             <child><object class="AdwSwitchRow" id="show_visualizer">
               <property name="title" translatable="yes">Show visualizer</property>
@@ -61,6 +65,9 @@
                 <property name="valign">center</property>
                 <style><class name="playback-setting-scale" /></style>
               </object></child>
+            </object></child>
+            <child><object class="AdwSwitchRow" id="click_to_play">
+              <property name="title" translatable="yes">Click to play or pause</property>
             </object></child>
           </object></child>
           <child><object class="AdwPreferencesGroup" id="fields_group"><property name="title" translatable="yes">Columns</property></object></child>

@@ -16,6 +16,44 @@ pub(super) async fn media_selection(
     selection.ok_or_else(|| bad_request("Nothing to add here"))
 }
 
+/// Queue rows a playlist takes: the whole queue (`true`), as Create a playlist from queue makes it,
+/// or the rows Select mode marked, by position, loaded or not.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum QueueRows {
+    All(bool),
+    Positions(Vec<usize>),
+}
+
+async fn queue_selection(
+    products: &ProductHandles,
+    rows: QueueRows,
+) -> Result<library::MemberSelection, Error> {
+    let queue = products
+        .playback
+        .clone()
+        .selection()
+        .await
+        .map_err(bad_request)?;
+    let queue = Arc::unwrap_or_clone(queue);
+    let positions = match rows {
+        QueueRows::All(true) => return Ok(queue),
+        QueueRows::All(false) => return Err(bad_request("Nothing to add here")),
+        QueueRows::Positions(positions) => positions,
+    };
+    let library::MemberSelection::Keys { source, keys } = queue else {
+        return Err(internal("The queue is not a list of tracks"));
+    };
+    Ok(library::MemberSelection::Keys {
+        source,
+        keys: positions
+            .iter()
+            .filter_map(|position| keys.get(*position).copied())
+            .collect::<Vec<_>>()
+            .into(),
+    })
+}
+
 pub(super) fn routes() -> Router<ProductHandles> {
     Router::new()
         .route(
@@ -516,9 +554,13 @@ pub(super) async fn create(
         uris: Vec<String>,
         page: Option<page::PageToken>,
         ranges: Option<Vec<std::ops::Range<usize>>>,
+        queue: Option<QueueRows>,
     }
     let input: Input = body(request).await?;
-    let selection = media_selection(products, input.uris, input.page, input.ranges).await?;
+    let selection = match input.queue {
+        Some(rows) => queue_selection(products, rows).await?,
+        None => media_selection(products, input.uris, input.page, input.ranges).await?,
+    };
     let created = rufin_core::playlists::create_playlist(
         &products.source,
         input.source,
@@ -595,9 +637,13 @@ pub(super) async fn add_entries(
         ranges: Option<Vec<std::ops::Range<usize>>>,
         #[serde(default)]
         skip_duplicates: bool,
+        queue: Option<QueueRows>,
     }
     let input: Input = body(request).await?;
-    let selection = media_selection(products, input.uris, input.page, input.ranges).await?;
+    let selection = match input.queue {
+        Some(rows) => queue_selection(products, rows).await?,
+        None => media_selection(products, input.uris, input.page, input.ranges).await?,
+    };
     let preview = rufin_core::feedback::operation_preview(&products.library, &selection)
         .await
         .map_err(internal)?;

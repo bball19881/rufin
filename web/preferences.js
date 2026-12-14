@@ -6,7 +6,7 @@ import { openSource, ratings, sourceIcon, sources, updateSources } from "./sourc
 import { hideLyricsStage, previewLyricsDisplay, showLyricsStage } from "./player.js";
 import { showOutputs } from "./equalizer.js";
 import { loadShortcuts } from "./shortcuts.js";
-import { $, applyGrids, applyMotion, calm, clearSticky, el, icon, notice, openPopup, run, setSticky, tr, setLayoutSettings, wakeFullscreen } from "./ui.js";
+import { $, applyGrids, applyMotion, calm, clearSticky, el, icon, notice, openPopup, run, setSticky, tr, setLayoutSettings, toneBar, wakeFullscreen } from "./ui.js";
 
 let values = {};
 // Each setting's default, by its path.
@@ -162,7 +162,9 @@ function show(preferences) {
   player.toggleAttribute("data-pane-boxes", values["/fullscreen_pane_boxes"] === true);
   player.style.setProperty("--pane-box-opacity", values["/fullscreen_pane_box_opacity"]);
   player.dataset.autoHide = values["/fullscreen_auto_hide"] === false ? "" : values["/fullscreen_auto_hide_seconds"];
+  player.toggleAttribute("data-hide-lyrics-controls", values["/fullscreen_hide_lyrics_controls"] === true);
   wakeFullscreen();
+  toneBar();
   $("right-panel").classList.toggle("without-queue", values["/right_panel/queue_visible"] === false);
   $("right-panel").classList.toggle("without-lyrics", values["/lyrics_panel_visible"] === false);
   // A group's Reset or a mouse choice changes what the keys and clicks do here.

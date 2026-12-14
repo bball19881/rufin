@@ -1,6 +1,5 @@
 package app.rufin.rufin.player
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -26,7 +25,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.rufin.rufin.core.AndroidPlayer
 import app.rufin.rufin.core.translate
@@ -44,12 +42,11 @@ import app.rufin.rufin.ui.hugging
 import app.rufin.rufin.ui.rememberArtwork
 import kotlinx.coroutines.CancellationException
 
-/** The queue's history, in the queue's place: what the profile's other devices last played, the queues servers
- *  keep, and the queues this device replaced or cleared. One that is brought back plays, and the queue shows
- *  again. The rows are read each time the page opens. */
+/** The queue panel's Queues tab: what the profile's other devices last played, the queues servers keep, and the
+ *  queues this device replaced or cleared. One that is brought back plays, and Up next shows again. The rows are
+ *  read each time the tab opens. */
 @Composable
-internal fun QueueHistoryPage(player: PlayerConnection, sheet: Boolean, bottomSpace: Dp, listScroll: NestedScrollConnection?,
-    onBack: () -> Unit) {
+internal fun QueuesTab(player: PlayerConnection, sheet: Boolean, listScroll: NestedScrollConnection?, onRestored: () -> Unit) {
     val bridge = player.bridge
     var history by remember { mutableStateOf<QueueHistory?>(null) }
     // One queue is brought back or saved at a time.
@@ -70,18 +67,11 @@ internal fun QueueHistoryPage(player: PlayerConnection, sheet: Boolean, bottomSp
         busy = true
         player.model.runAction { try { work(current) } finally { busy = false } }
     }
-    fun restore(id: HistoryId) = act { it.restoreQueue(id); onBack() }
-    BackHandler(onBack = onBack)
+    fun restore(id: HistoryId) = act { it.restoreQueue(id); onRestored() }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = if (sheet) 4.dp else 8.dp, end = 8.dp, top = 4.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            PlayerIconButton("rufin-go-previous-symbolic", "Back", onBack, if (sheet) Modifier else Modifier.size(40.dp))
-            Text(translate("Queue history"), Modifier.weight(1f).padding(start = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = if (sheet) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
-        }
         val shown = history ?: return@Column
         Column(Modifier.fillMaxWidth().weight(1f).then(listScroll?.let { Modifier.nestedScroll(it) } ?: Modifier)
-            .verticalScroll(rememberScrollState()).padding(bottom = 8.dp + bottomSpace)) {
+            .verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 8.dp)) {
             if (shown.devices.isEmpty() && shown.servers.isEmpty() && shown.queues.isEmpty()) Column(
                 Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 56.dp, bottom = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -30,9 +30,27 @@ impl super::PlayerUi {
         self.sync_picture();
     }
 
-    /// Plays the picture in one place: over the whole window while that view is open, else
-    /// in Now Playing while that is open, else in the bar's cover. Tells playback whether a
-    /// picture shows at all.
+    /// Whether the track's video shows: it has one, and Video is on. The fullscreen player is
+    /// then the video's view.
+    pub(crate) fn video_shows(&self) -> bool {
+        let Some(shell) = self.shell() else {
+            return false;
+        };
+        let settings = shell.settings.current.borrow();
+        let player = self.selected_playback();
+        settings.playback.show_video
+            && settings.playback.video_mode
+            && rufin_core::playback::video_toggle(
+                &settings,
+                player
+                    .as_ref()
+                    .and_then(|player| player.transport.current.as_ref()),
+            ) == Some(true)
+    }
+
+    /// Plays the picture in one place: over the whole window while the video's view is open,
+    /// else in the mini players' cover, else in the sidebar or the bar's cover. Tells playback
+    /// whether a picture shows at all.
     pub fn sync_picture(self: &Rc<Self>) {
         let Some(shell) = self.shell() else {
             return;
@@ -63,21 +81,30 @@ impl super::PlayerUi {
                 playback::TransportStatus::Resolving | playback::TransportStatus::Buffering
             )
         });
-        let tip = localization::tr(localization::msgid("Video"));
-        for button in [
-            &self.views.fullscreen_player.video_tab,
-            &self.views.player_controls.video_button,
-        ] {
-            button.set_visible(toggle.is_some());
-            if button.is_active() != has_video {
-                button.set_active(has_video);
+        // The Video switches, on the pictures and the covers of a track with a video.
+        self.views.video.toggle.set(toggle);
+        for switch in self.video_switches() {
+            if switch.is_active() != has_video {
+                switch.set_active(has_video);
             }
-            button.set_tooltip_text(Some(&tip));
-            button.update_property(&[gtk::accessible::Property::Label(&tip)]);
         }
-        // The whole-window view stays through a change of track and leaves with the video.
+        if toggle.is_none() {
+            self.views.video.bar_switch.set_visible(false);
+        }
+        // The fullscreen player is the video's view while the video shows: the view stays
+        // through a change of track, and leaves with the video for the player.
         if self.video_fullscreen_open() && !(shown && has_video) {
             self.close_video_fullscreen();
+            self.show_fullscreen_player(false);
+            return;
+        }
+        if shown
+            && has_video
+            && self.fullscreen_player_visible()
+            && self.mini.get() == super::MiniPlayer::Off
+        {
+            self.hide_fullscreen_player(None, false);
+            self.open_video_fullscreen();
             return;
         }
         let picture = crate::video::picture().filter(|_| shown);
@@ -122,6 +149,8 @@ impl super::PlayerUi {
         for over in line.into_iter().chain([&self.views.video.osd]) {
             over.insert_before(stage, gtk::Widget::NONE);
         }
+        let bar = &self.views.player_controls.cover.area;
+        (self.views.video.bar_switch).insert_before(bar, gtk::Widget::NONE);
         // In the sidebar the picture has the visualizer's panel, which shows for it.
         let panel = &self.right_panel;
         let in_sidebar = picture.as_ref().filter(|_| sidebar);
@@ -155,10 +184,15 @@ impl super::PlayerUi {
             .visualizer
             .sidebar_area
             .set_visible(panel.visualizer_visible.get() && in_sidebar.is_none());
+        // The mini players' picture has the switch and Fullscreen; a video's cover the switch.
         self.views
             .video
             .osd
-            .set_visible(now_playing && picture.is_some());
+            .set_visible(now_playing && toggle.is_some());
+        self.views
+            .video
+            .osd_fullscreen
+            .set_visible(picture.is_some() && now_playing);
         if now_playing {
             self.apply_fullscreen_responsive_layout();
         }

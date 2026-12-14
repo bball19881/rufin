@@ -188,10 +188,6 @@ impl CollectionTableProjection {
         columns
     }
 
-    pub fn frame(&self, scroller: &gtk::ScrolledWindow) -> gtk::Widget {
-        TableFrame::new(scroller, Some(&self.header.widget())).widget()
-    }
-
     pub fn apply_display(&self, settings: &rufin_core::settings::layout::DisplaySettings) {
         crate::widgets::display::apply(&self.table, settings);
         self.header.set_visible(settings.show_header);
@@ -1008,57 +1004,6 @@ where
         glib::Propagation::Stop
     }) as MountedRouteItemNavigation;
     (table, width_fit, navigation)
-}
-
-impl CatalogUi {
-    pub fn related_tracks_view(
-        self: &Rc<Self>,
-        rows: Vec<TrackRow>,
-    ) -> (gtk::Widget, Rc<dyn Fn()>) {
-        let key = LibraryListKey::FullscreenTracks;
-        let model = Rows::seeded(rows.into_iter().map(Row::Track).collect());
-        self.shown_rows
-            .borrow_mut()
-            .push(model.list_model().downgrade());
-        let selection = TrackSelection::new(&model);
-        self.register_current_route_track_selection_owner(selection.clone());
-        let table = track_table(
-            self,
-            model.clone(),
-            key,
-            TrackTableOptions {
-                detail: false,
-                content_inset: 0,
-                fields: None,
-            },
-            selection,
-        );
-        let scroller = gtk::ScrolledWindow::builder()
-            .hscrollbar_policy(gtk::PolicyType::Never)
-            .vscrollbar_policy(gtk::PolicyType::Automatic)
-            .hexpand(true)
-            .vexpand(true)
-            .child(&table.widget())
-            .build();
-        scroller.add_css_class("sidebar-scroller");
-        scroller.add_css_class("right-panel-scroller");
-        crate::widgets::layout::configure_fill_width_clip(&scroller, gtk::PolicyType::Automatic);
-        let settings = Rc::clone(&self.settings);
-        let update_table = table.clone();
-        let changed: Rc<dyn Fn()> = Rc::new(move || {
-            let config = settings.current.borrow().library_list(key);
-            update_table.apply_display(&config.display);
-            update_table.apply_fields(&config.row_fields);
-        });
-        let weak = scroller.downgrade();
-        let root =
-            crate::widgets::layout::width_allocation_owner(&table.frame(&scroller), move |width| {
-                if let Some(scroller) = weak.upgrade() {
-                    table.fit_scroller_allocation(&scroller, width);
-                }
-            });
-        (root.upcast(), changed)
-    }
 }
 
 pub fn track_table(

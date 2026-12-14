@@ -306,12 +306,13 @@ label.pref-label {
 .pref-summary strong {
   font-size: 22px;
 }
-#right-panel.without-queue :is(#queue, #room-chat, #queue-lyrics-divider),
+#right-panel.without-queue :is(#queue, #room-chat, #queue-select-bar, #queue-lyrics-divider),
 #right-panel.without-lyrics :is(#lyrics-panel, #queue-lyrics-divider) {
   display: none;
 }
-/* Without the queue its header stays, and its history takes the queue's room while it shows. */
-#right-panel.without-queue #queue-pages:not([data-history]) {
+/* Without the queue its tabs and Up next's row stay, and Queues takes the queue's room while it
+   shows. */
+#right-panel.without-queue #queue-panel:not([data-tab="queues"]) {
   flex: none;
 }
 

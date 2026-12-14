@@ -266,6 +266,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"The cover's color in the fullscreen player, the app accent elsewhere, with "
+"lighter and darker tones"
+msgstr ""
+
+msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
 "artwork?"
 msgstr ""
@@ -544,6 +549,9 @@ msgstr ""
 
 #, rust-format
 msgid "Add to {saved_on}"
+msgstr ""
+
+msgid "Add to..."
 msgstr ""
 
 msgid "Add tracks when fewer than this many remain"
@@ -1259,6 +1267,9 @@ msgstr[1] ""
 msgid "Click above or below a track to move the {count} picked tracks there."
 msgstr ""
 
+msgid "Click to play or pause"
+msgstr ""
+
 msgid "Click where they go"
 msgstr ""
 
@@ -1487,9 +1498,6 @@ msgid "Could not load listening overview"
 msgstr ""
 
 msgid "Could not load page"
-msgstr ""
-
-msgid "Could not load related tracks"
 msgstr ""
 
 msgid "Could not load this page"
@@ -2137,9 +2145,6 @@ msgstr ""
 msgid "Exclusive"
 msgstr ""
 
-msgid "Expand lyrics and visualizer"
-msgstr ""
-
 msgid "Expand sidebar"
 msgstr ""
 
@@ -2347,9 +2352,6 @@ msgstr ""
 msgid "Folders"
 msgstr ""
 
-msgid "Follow the app accent with lighter and darker tones"
-msgstr ""
-
 msgid "Font family"
 msgstr ""
 
@@ -2542,6 +2544,9 @@ msgstr ""
 msgid "Hide controls when idle"
 msgstr ""
 
+msgid "Hide lyrics controls"
+msgstr ""
+
 msgid "Hide sidebar"
 msgstr ""
 
@@ -2594,6 +2599,9 @@ msgid "Hour"
 msgstr ""
 
 msgid "Hours"
+msgstr ""
+
+msgid "Hovering the lyrics shows only the scrollbar"
 msgstr ""
 
 msgid "How bit-perfect playback works"
@@ -2950,9 +2958,6 @@ msgstr ""
 msgid "Loading cached lookups..."
 msgstr ""
 
-msgid "Loading related tracks..."
-msgstr ""
-
 msgid "Loading..."
 msgstr ""
 
@@ -3065,12 +3070,6 @@ msgid "Lower preamp"
 msgstr ""
 
 msgid "Lyrics and visualizer under the cover"
-msgstr ""
-
-msgid "Lyrics and visualizer"
-msgstr ""
-
-msgid "Lyrics background opacity"
 msgstr ""
 
 msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
@@ -3532,9 +3531,6 @@ msgstr ""
 msgid "No playlists yet"
 msgstr ""
 
-msgid "No related tracks found"
-msgstr ""
-
 #, rust-format
 msgid "No results for \"{query}\""
 msgstr ""
@@ -3723,6 +3719,9 @@ msgid "Only timed lyrics can be saved as a video's subtitles"
 msgstr ""
 
 msgid "Opacity (%)"
+msgstr ""
+
+msgid "Opacity behind content"
 msgstr ""
 
 msgid "Open Controller"
@@ -3988,6 +3987,9 @@ msgstr ""
 msgid "Playback position"
 msgstr ""
 
+msgid "Playback settings"
+msgstr ""
+
 msgid "Playback speed"
 msgstr ""
 
@@ -4179,9 +4181,6 @@ msgstr ""
 msgid "Queue and selection"
 msgstr ""
 
-msgid "Queue history"
-msgstr ""
-
 msgid "Queue tracks to show"
 msgstr ""
 
@@ -4189,6 +4188,9 @@ msgid "Queue"
 msgstr ""
 
 msgid "Queued"
+msgstr ""
+
+msgid "Queues"
 msgstr ""
 
 msgid "Quick Connect code"
@@ -4291,9 +4293,6 @@ msgid "Regenerate access token?"
 msgstr ""
 
 msgid "Regenerate"
-msgstr ""
-
-msgid "Related"
 msgstr ""
 
 msgid "Relative"
@@ -4528,9 +4527,6 @@ msgstr ""
 msgid "Restore defaults without deleting saved presets"
 msgstr ""
 
-msgid "Restore player layout"
-msgstr ""
-
 msgid "Restore queue from server"
 msgstr ""
 
@@ -4751,6 +4747,9 @@ msgstr ""
 msgid "Scrobbling"
 msgstr ""
 
+msgid "Scroll to current item"
+msgstr ""
+
 msgid "Search Again"
 msgstr ""
 
@@ -4885,6 +4884,9 @@ msgstr ""
 
 #, rust-format
 msgid "Select {title}"
+msgstr ""
+
+msgid "Select"
 msgstr ""
 
 msgid "Selected audio output is unavailable"
@@ -5126,7 +5128,7 @@ msgstr ""
 msgid "Sidebar items"
 msgstr ""
 
-msgid "Sidebar"
+msgid "Sidebar lyrics"
 msgstr ""
 
 msgid "Sign In in Browser"
@@ -5416,9 +5418,6 @@ msgid "Switch Search/Favorites tabs"
 msgstr ""
 
 msgid "Switch between layouts"
-msgstr ""
-
-msgid "Switch pane"
 msgstr ""
 
 msgid "Switching library..."
@@ -5880,9 +5879,6 @@ msgstr ""
 msgid "Use a number above zero"
 msgstr ""
 
-msgid "Use accent color"
-msgstr ""
-
 msgid "Use access token instead"
 msgstr ""
 
@@ -5920,6 +5916,9 @@ msgid "Use sort tags"
 msgstr ""
 
 msgid "Use source setting"
+msgstr ""
+
+msgid "Use the player's colors"
 msgstr ""
 
 msgid "User flatpak:"

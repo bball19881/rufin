@@ -83,9 +83,7 @@ impl PlayerUi {
     }
 
     pub fn fullscreen_lyrics_surface_visible(&self) -> bool {
-        self.fullscreen_player_visible()
-            && self.views.fullscreen_player.experience_visible()
-            && self.views.fullscreen_player.lyrics_enabled.get()
+        self.fullscreen_player_visible() && self.views.fullscreen_player.lyrics_visible()
     }
 
     pub fn lyrics_surface_visible(&self) -> bool {

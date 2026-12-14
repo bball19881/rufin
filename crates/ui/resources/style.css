@@ -1,3 +1,10 @@
+/* The theme's accent under names of its own: the fullscreen player's bar mixes its cover accent
+   toward these as it fades. */
+:root {
+  --theme-accent-bg-color: var(--accent-bg-color);
+  --theme-accent-fg-color: var(--accent-fg-color);
+}
+
 
 :root {
   --radius: 8px;
@@ -1236,6 +1243,17 @@ playing-indicator {
 button.row-favorite-button { min-width: 30px; min-height: 30px; padding: 0; }
 
 .row-menu-button { opacity: 0; }
+
+/* The fullscreen queue's hover-only tools show over the row's end, in the duration's place. */
+.queue-row-end-tools { opacity: 0; }
+
+columnview > listview > row:hover .queue-row-end-tools,
+.queue-row-end-tools:focus-within { opacity: 1; }
+
+columnview > listview > row:hover .queue-row-end-duration { opacity: 0; }
+
+/* The duration ends under the count row's last tool. */
+.queue-panel:not(.sidebar) columnview > listview > row > cell:last-child { padding-right: 5px; }
 
 columnview > listview > row:hover .row-menu-button,
 row.search-result:hover .row-menu-button,
@@ -3231,6 +3249,105 @@ menubutton.detail-genre-chip > button:hover {
   min-height: 120px;
 }
 
+/* The queue panel's tabs: round pills, the open one filled; tight tabs show their icon. */
+toggle-group.queue-tabs {
+  background: none;
+  box-shadow: none;
+  padding: 0 8px;
+  margin: 6px 0 2px;
+  border-spacing: 2px;
+}
+
+toggle-group.queue-tabs > toggle {
+  min-height: 34px;
+  padding: 0 15px;
+  border-radius: 17px;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+toggle-group.queue-tabs > toggle:checked {
+  background: color-mix(in srgb, var(--window-fg-color) 13%, transparent);
+}
+
+/* The tabs stand 4px apart, as the browser controller's do: the separator takes no room. */
+toggle-group.queue-tabs > separator {
+  opacity: 0;
+  min-width: 0;
+  margin: 0;
+}
+
+.fullscreen-player.artwork-background toggle-group.queue-tabs > toggle:checked {
+  background: color-mix(in srgb, var(--headerbar-darker-shade-color) 40%, transparent);
+}
+
+/* The count row's tools: round and filled, the one that is on in the accent. */
+.queue-panel .queue-head {
+  min-height: 44px;
+  padding: 0 8px;
+}
+
+.queue-panel .queue-head button.icon-button {
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--window-fg-color) 9%, transparent);
+}
+
+.queue-panel .queue-head button.icon-button image {
+  opacity: 1;
+}
+
+.queue-panel .queue-head button.icon-button:checked {
+  background: color-mix(in oklab, var(--accent-bg-color) 62%, transparent);
+}
+
+.queue-panel .queue-head button.text-button {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--window-fg-color) 9%, transparent);
+}
+
+.queue-panel .queue-count {
+  font-weight: 700;
+}
+
+.queue-panel .queue-search,
+.queue-panel .queue-search:not(:focus-within):not(.has-query) {
+  background: color-mix(in srgb, var(--window-fg-color) 9%, transparent);
+}
+
+/* Select mode's bar, risen over the list's end. */
+.queue-select-bar {
+  padding: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--window-bg-color) 92%, var(--card-bg-color) 8%);
+  border: 1px solid color-mix(in srgb, var(--window-fg-color) 16%, transparent);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.34);
+}
+
+.queue-panel.sidebar .queue-select-bar {
+  margin: 0 8px 8px;
+}
+
+.queue-select-bar button {
+  min-height: 32px;
+  min-width: 34px;
+  border-radius: 8px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--window-fg-color) 10%, transparent);
+}
+
+.queue-select-bar button.error {
+  color: var(--error-color);
+}
+
+/* Select mode's marks: round. */
+.queue-panel checkbutton.selection-mode check {
+  border-radius: 999px;
+}
 .queue-scroller {
   min-height: 80px;
 }
@@ -3367,6 +3484,11 @@ listview.queue-list row {
   opacity: 1;
 }
 
+/* Hide lyrics controls: hovering the fullscreen player's lyrics shows only the scrollbar. */
+.lyrics-panel.lyrics-controls-hidden .lyrics-controls.lyrics-controls:not(:focus-within) {
+  opacity: 0;
+}
+
 .lyrics-controls .icon-button,
 .lyrics-sync-dock .icon-button,
 .fullscreen-focus-button {
@@ -3500,78 +3622,6 @@ headerbar.shared-topbar.fullscreen-artwork-bars,
   background: transparent;
 }
 
-.fullscreen-focus-button:checked:not(:hover):not(:active) {
-  background: transparent;
-  box-shadow: none;
-}
-
-.fullscreen-player-hero {
-  min-width: 0;
-}
-
-/* The view toggles: in the bar's seat, or spread in a row above the narrow bars. */
-.fullscreen-player-tabs {
-  padding: 4px 8px;
-}
-
-/* Close leads the open player's view toggles, one of them in size and shape. */
-button.player-close-seat,
-.fullscreen-player-view-switcher > button {
-  min-width: 38px;
-  min-height: 38px;
-  padding: 0;
-  border-radius: 10px;
-}
-
-.fullscreen-player-view-switcher > button:not(:checked) {
-  color: color-mix(in srgb, currentColor 72%, transparent);
-}
-
-.fullscreen-player-strip {
-  margin: 4px 12px;
-}
-
-/* The stage steps aside for a view and back; views leave towards their toggle's side and
-   arrive from the other. The start classes are set for one frame, without a transition. */
-.fullscreen-player-stage {
-  transition: transform 380ms cubic-bezier(0.3, 0, 0.15, 1), opacity 240ms ease-out;
-}
-
-.fullscreen-player-stage.shifted,
-.fullscreen-player-stage.arriving {
-  transition: none;
-}
-
-.fullscreen-player-stage.arriving {
-  opacity: 0;
-}
-
-.fullscreen-player-views {
-  transition: opacity 260ms cubic-bezier(0, 0, 0.2, 1), transform 260ms cubic-bezier(0, 0, 0.2, 1);
-}
-
-.fullscreen-player-views.leave-start,
-.fullscreen-player-views.leave-end {
-  opacity: 0;
-  transition: opacity 140ms cubic-bezier(0.4, 0, 1, 1), transform 140ms cubic-bezier(0.4, 0, 1, 1);
-}
-
-.fullscreen-player-views.enter-start,
-.fullscreen-player-views.enter-end {
-  opacity: 0;
-  transition: none;
-}
-
-.fullscreen-player-views.leave-start,
-.fullscreen-player-views.enter-start {
-  transform: translateX(-14px);
-}
-
-.fullscreen-player-views.leave-end,
-.fullscreen-player-views.enter-end {
-  transform: translateX(14px);
-}
-
 /* The track's text fades in when the track changes. */
 .fullscreen-player-details {
   transition: opacity 240ms ease-out;
@@ -3582,25 +3632,37 @@ button.player-close-seat,
   transition: none;
 }
 
-/* The equalizer's groups sit on the player's background, without cards of their own. */
-.fullscreen-player .equalizer-surface .boxed-list,
-.fullscreen-player .equalizer-surface .card {
-  background: transparent;
-  box-shadow: none;
-}
-
-/* A resting pointer fades the header and the bar and lets the cover grow a little. */
+/* A resting pointer fades the header and the bar with a narrow window's toggles row; FADE_IN
+   is the way back. */
 headerbar.shared-topbar,
-.bottom-player,
-.fullscreen-player-tabs {
+.fullscreen-fades,
+.fullscreen-player-toggles {
   transition: opacity 200ms ease;
 }
 
-headerbar.shared-topbar.fullscreen-idle,
-.fullscreen-idle .bottom-player,
-.fullscreen-player-tabs.fullscreen-idle {
+.fullscreen-idle {
   opacity: 0;
   transition: opacity 500ms ease;
+}
+
+/* Close and Lyrics in the bar's seat, and a narrow window's toggles row with Queue. */
+.fullscreen-player-toggles {
+  padding: 4px 8px;
+}
+
+/* Close leads the open player's toggles, one of them in size and shape. */
+button.player-close-seat,
+.fullscreen-player-view-switcher > button,
+.view-seat > button {
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 10px;
+}
+
+.fullscreen-player-view-switcher > button:not(:checked),
+.view-seat > button:not(:checked) {
+  color: color-mix(in srgb, currentColor 72%, transparent);
 }
 
 .fullscreen-player-strip-title {
@@ -3739,15 +3801,6 @@ headerbar.shared-topbar.fullscreen-idle,
   opacity: 0.8;
 }
 
-/* Speed shows its value on a filled pill. */
-.video-fullscreen-speed > button {
-  min-height: 34px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  font-feature-settings: "tnum";
-}
-
 /* Over the picture the seek bar and volume are white in either theme, the accent under the
    pointer as in the bottom player. */
 .video-fullscreen-controls scale.player-progress trough,
@@ -3828,6 +3881,35 @@ overlay:hover > .video-osd,
   opacity: 1;
 }
 
+/* The Video switch: a pill naming the video while it shows, the icon alone over a cover. */
+button.video-switch {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+button.video-switch:checked {
+  background: color-mix(in srgb, white 22%, rgba(0, 0, 0, 0.55));
+  color: white;
+}
+
+button.bar-video-switch {
+  min-height: 22px;
+  min-width: 22px;
+  padding: 0;
+  margin: 2px;
+}
+
+button.bar-video-switch image {
+  -gtk-icon-size: 12px;
+}
+
+.video-fullscreen-queue {
+  background: var(--window-bg-color);
+  color: var(--window-fg-color);
+}
+
 /* Their sizes follow the Size setting, from widgets/display.rs. */
 .fullscreen-player-title {
   color: var(--window-fg-color);
@@ -3850,11 +3932,6 @@ overlay:hover > .video-osd,
 }
 
 
-/* A view keeps the same distance from the header as from the bar. */
-.fullscreen-player-views {
-  margin-top: 8px;
-}
-
 .fullscreen-player-pane {
   margin: 12px 0 12px 12px;
 }
@@ -3871,11 +3948,6 @@ overlay:hover > .video-osd,
 .sidebar-visualizer-area {
   min-height: 0;
   margin: 0;
-}
-
-.fullscreen-player-equalizer-scroller {
-  margin: 0 12px 6px;
-  min-height: 0;
 }
 
 /* Opaque, so the equalizer page covers the settings page as it slides over it. */
@@ -3953,10 +4025,6 @@ scale.equalizer-surface-scale > trough > slider {
 /* The sidebar's split leaves its separator above the pane's buttons; here they keep that distance from the pane's edge. */
 .fullscreen-player .lyrics-top-controls {
   margin-top: 10px;
-}
-
-.fullscreen-player-queue-panel {
-  min-height: 0;
 }
 
 .fullscreen-player .queue-scroller {

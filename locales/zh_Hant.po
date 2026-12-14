@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-14 10:52+0000\n"
+"PO-Revision-Date: 2026-12-14 17:06+0000\n"
 "Last-Translator: ByronJY <byronjy@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hant/>\n"
@@ -63,7 +63,7 @@ msgstr "連接現有設定檔將刪除此裝置中的所有資料，是否繼續
 msgid ""
 "Copied and saved logs start with Rufin’s version, the system, playback "
 "settings and library size"
-msgstr ""
+msgstr "複製和儲存的日誌開頭會列出 Rufin 版本、系統、播放設定和媒體庫大小"
 
 msgid ""
 "Devices using Rufin Connect are no longer compatible. Please update Rufin."
@@ -114,7 +114,7 @@ msgstr "若 Discord 非以 Flatpak 安裝，需授予 Rufin socket 存取權限�
 msgid ""
 "Leave out the silence before and after each track's sound; albums keep their "
 "own pauses"
-msgstr ""
+msgstr "省略每首曲目前後的靜默；專輯會保留間歇"
 
 msgid ""
 "List shared folders on this server using the entered credentials or guest "
@@ -134,7 +134,7 @@ msgstr ""
 
 msgid ""
 "Loudness, tempo and the seekbar waveform are measured from each track's audio"
-msgstr ""
+msgstr "響度、節奏及波形進度條皆分析自每首曲目"
 
 msgid ""
 "Measures every track in the background. This can use significant CPU, "
@@ -180,7 +180,7 @@ msgstr "在另一台裝置開啟 Rufin Connect，點選「加入」或複製邀�
 msgid ""
 "Prefer tracks near the tempo of the one before; tracks without a tempo are "
 "unaffected"
-msgstr ""
+msgstr "優先選擇與前一首曲目節拍相近者；未標示節拍的曲目則不受此限"
 
 msgid ""
 "Press Time word as each word starts; a word ends where the next one starts"
@@ -195,6 +195,8 @@ msgid ""
 "Ratings you change and the loudness and tempo Rufin measures are written to "
 "their files. Only values a source supports are written"
 msgstr ""
+"您所變更的評分，及 Rufin 測量的音量與節奏，都會寫入對應的檔案中。僅會寫入來源"
+"所支援的數值"
 
 msgid ""
 "Relative paths start at the music folder or source URL. Local paths can also "
@@ -241,7 +243,7 @@ msgstr ""
 msgid ""
 "Required. Last.fm answers only keys whose owner has a Last.fm Pro "
 "subscription."
-msgstr ""
+msgstr "必填。 Last.fm 只回應擁有 Last.fm Pro 會員資格的金鑰。"
 
 msgid ""
 "Route server media through this device instead of sharing provider URLs with "
@@ -252,6 +254,8 @@ msgid ""
 "Rufin asks these services about the music you play. All of this can be "
 "changed later in Preferences."
 msgstr ""
+"Rufin 會向這些服務查詢您播放的音樂。所有這些設定都可以在稍後的「偏好設定」中"
+"變更。"
 
 msgid ""
 "Rufin asks these services about the music you play. All of this can be "
@@ -260,7 +264,7 @@ msgstr "Rufin 會從這些服務獲取你的音樂。稍後可在設定中修改
 
 msgid ""
 "Run by the Iroh project. They see who connects to whom, never what is sent."
-msgstr ""
+msgstr "由 Iroh 專案運作。他們僅看得到連接方，而非傳輸內容。"
 
 msgid ""
 "Some changes were saved. Close this editor and reopen it to review the "
@@ -289,7 +293,7 @@ msgstr "此播放清單由 Rufin 創建。可包含任何來源的項目，但�
 msgid ""
 "This uses what Rufin measures from each track's audio: loudness, tempo, the "
 "seekbar waveform and whether the file decodes whole."
-msgstr ""
+msgstr "Rufin 分析每首曲目的：響度、節奏、波形進度條，以及檔案是否能完整解碼。"
 
 msgid ""
 "This will log you out and clear your secrets including API ones. Your app "
@@ -307,6 +311,8 @@ msgid ""
 "into your files. A tempo a file already states is kept. Only values a source "
 "supports are written."
 msgstr ""
+"此操作將把評分、以及 Rufin 測得的音量與節奏寫入您的檔案中。若檔案中已指定節奏"
+"，則會保留該節奏。僅會寫入來源檔案所支援的數值。"
 
 msgid ""
 "Through public relays, which help devices find each other. They see who "
@@ -863,7 +869,7 @@ msgid "Automatically write tags to files"
 msgstr "自動將評分寫入檔案"
 
 msgid "Automation apps can play, pause and start what you pick for them"
-msgstr ""
+msgstr "自動化應用程式能夠播放、暫停和啟動您為它們選定的內容"
 
 msgid "Automation"
 msgstr "自動化"
@@ -998,10 +1004,10 @@ msgid "Browser keeps this"
 msgstr ""
 
 msgid "Built in"
-msgstr ""
+msgstr "內建"
 
 msgid "Buttons that work even when Rufin is not focused"
-msgstr ""
+msgstr "即使 Rufin 未聚焦，按鈕也能正常運作"
 
 msgid "By Lyrics"
 msgstr "按歌詞"
@@ -1262,7 +1268,7 @@ msgid "Click where they go"
 msgstr "點擊它們去的地方"
 
 msgid "Clicks"
-msgstr ""
+msgstr "點擊"
 
 msgid "Clipped by {amount} dB"
 msgstr ""
@@ -1733,7 +1739,7 @@ msgid_plural "Delete {count} playlists?"
 msgstr[0] "刪除 {count} 個播放清單？"
 
 msgid "Delete"
-msgstr "刪除"
+msgstr "Delete"
 
 msgid "Delivery"
 msgstr "傳輸方式"
@@ -1863,7 +1869,7 @@ msgid "Done"
 msgstr "完成"
 
 msgid "Double-click a track"
-msgstr ""
+msgstr "雙擊曲目"
 
 msgid "Download Automatically"
 msgstr "自動下載"
@@ -2040,7 +2046,7 @@ msgid "End the room?"
 msgstr "結束房間？"
 
 msgid "End"
-msgstr "結尾"
+msgstr "End"
 
 msgid "Ended without shutdown"
 msgstr ""
@@ -2555,7 +2561,7 @@ msgid "Home shows the first six that have tracks"
 msgstr "顯示前六項有曲目的"
 
 msgid "Home"
-msgstr "首頁"
+msgstr "Home"
 
 msgid "Home's mixes, one tap each"
 msgstr "首頁的動態合輯，一點即播"
@@ -2573,7 +2579,7 @@ msgid "Hours"
 msgstr "小時"
 
 msgid "How bit-perfect playback works"
-msgstr ""
+msgstr "Bit-perfect 播放的運作原理"
 
 msgid "Hz"
 msgstr "Hz"
@@ -2625,7 +2631,7 @@ msgid "Inactive at this sample rate"
 msgstr "此取樣率下未啟用"
 
 msgid "Include detailed Rufin diagnostics"
-msgstr ""
+msgstr "紀錄 Rufin 詳細診斷資訊"
 
 msgid "Include system information"
 msgstr "包含系統訊息"
@@ -2726,7 +2732,7 @@ msgid "Keep Rufin running after closing the window"
 msgstr "讓 Rufin 在視窗關閉後仍然保持運行"
 
 msgid "Keep a steady tempo"
-msgstr ""
+msgstr "保持穩定的節奏"
 
 msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr "使音樂在離線時仍然可用。資料夾的變更只會影響新的下載"
@@ -2817,7 +2823,7 @@ msgid "Leave fullscreen"
 msgstr "離開全螢幕"
 
 msgid "Leave out tracks rated two stars or lower"
-msgstr ""
+msgstr "排除兩星及以下的曲目"
 
 msgid "Leave room"
 msgstr "離開房間"
@@ -2829,7 +2835,7 @@ msgid "Leave this room first"
 msgstr "請先離開當前房間"
 
 msgid "Leaving the app during a video keeps its picture in a small window"
-msgstr ""
+msgstr "觀看影片時離開應用程式，畫面會保留在一個小視窗中"
 
 msgid "Left sidebar"
 msgstr "左側邊欄"
@@ -2850,7 +2856,7 @@ msgid "Legal"
 msgstr "法律資訊"
 
 msgid "Let other apps control Rufin"
-msgstr ""
+msgstr "允許其他應用程式控制 Rufin"
 
 msgid "Libraries 1–10"
 msgstr "媒體庫 1–10"
@@ -4064,7 +4070,7 @@ msgid "Press keys"
 msgstr "按鍵"
 
 msgid "Prevent automatic metadata refreshes from replacing these values"
-msgstr ""
+msgstr "防止自動重新整理元資料時覆蓋"
 
 msgid "Previous Track"
 msgstr "上一首"
@@ -4286,7 +4292,7 @@ msgid "Reload themes"
 msgstr "重新載入主題"
 
 msgid "Reload to apply changes"
-msgstr ""
+msgstr "重新加載以套用變更"
 
 msgid "Reload"
 msgstr "重新載入"
@@ -4642,7 +4648,7 @@ msgstr "已儲存的登入資訊"
 
 msgid "Saved mapping. {matched} of {total} server path matches"
 msgid_plural "Saved mapping. {matched} of {total} server paths match"
-msgstr[0] ""
+msgstr[0] "已儲存映射。已匹配 {matched}/{total} 個伺服器路徑"
 
 msgid "Saved preset"
 msgstr "已儲存的預設集"
@@ -5216,7 +5222,7 @@ msgid "Source"
 msgstr "來源"
 
 msgid "Sources that keep only whole stars get the rating rounded up"
-msgstr ""
+msgstr "僅儲存整數星級的來源將無條件進位"
 
 msgid "Sources"
 msgstr "來源"
@@ -5330,7 +5336,7 @@ msgid "Suggested stations"
 msgstr "推薦電台"
 
 msgid "Suggested"
-msgstr ""
+msgstr "建議"
 
 msgid "Sunday"
 msgstr "週日"
@@ -5402,7 +5408,7 @@ msgid "Tap where they go"
 msgstr ""
 
 msgid "Target loudness"
-msgstr ""
+msgstr "目標響度"
 
 msgid "Teal"
 msgstr "青色"
@@ -5435,7 +5441,7 @@ msgid "The connection no longer exists"
 msgstr ""
 
 msgid "The files are deleted where they are stored. This cannot be undone."
-msgstr ""
+msgstr "檔案將從其儲存位置被刪除。此操作無法撤銷。"
 
 msgid "The first entries Home shows"
 msgstr "首頁顯示的第一個項目"
@@ -5501,7 +5507,7 @@ msgid "This browser"
 msgstr ""
 
 msgid "This can be turned off after pairing if you want"
-msgstr ""
+msgstr "配對後，如果需要，可將其關閉"
 
 msgid "This code is not valid or has expired"
 msgstr "代碼無效或已過期"
@@ -5726,7 +5732,7 @@ msgid "Type to search"
 msgstr "輸入以搜尋"
 
 msgid "Typing"
-msgstr ""
+msgstr "打字"
 
 msgid "Typography"
 msgstr "字型排版"
@@ -5744,7 +5750,7 @@ msgid "Under the cover"
 msgstr "封面下方"
 
 msgid "Undo"
-msgstr ""
+msgstr "撤銷"
 
 msgid "Unknown browser"
 msgstr "未知瀏覽器"
@@ -5759,7 +5765,7 @@ msgid "Unmute"
 msgstr "取消靜音"
 
 msgid "Unmuted"
-msgstr ""
+msgstr "已取消靜音"
 
 msgid "Unplayed"
 msgstr "未播放"
@@ -5780,10 +5786,10 @@ msgid "Update"
 msgstr "更新"
 
 msgid "Updated Rufin to {version}"
-msgstr ""
+msgstr "Rufin 已更新至 {version}"
 
 msgid "Updating Rufin to {version}..."
-msgstr ""
+msgstr "正在更新 Rufin 至 {version}…"
 
 msgid "Upload artwork"
 msgstr "上傳封面"
@@ -5798,10 +5804,10 @@ msgid "Use Saved Login"
 msgstr "使用已儲存的登入資訊"
 
 msgid "Use This Source"
-msgstr ""
+msgstr "使用此來源"
 
 msgid "Use a number above zero"
-msgstr ""
+msgstr "請輸入大於零的數"
 
 msgid "Use accent color"
 msgstr "使用強調色"
@@ -5822,7 +5828,7 @@ msgid "Use different layout below a threshold width"
 msgstr "寬度低於閾值時切換布局"
 
 msgid "Use each track's own cover when available"
-msgstr ""
+msgstr "盡量使用個曲目專屬封面"
 
 msgid "Use existing"
 msgstr "使用現有"
@@ -5834,7 +5840,7 @@ msgid "Use global shortcuts"
 msgstr "使用全域快捷鍵"
 
 msgid "Use listening activity"
-msgstr ""
+msgstr "使用播放紀錄"
 
 msgid "Use local files for playback, lyrics, and supported metadata editing"
 msgstr "使用本機檔案進行播放、獲取歌詞和編輯支援的元資料"
@@ -5846,7 +5852,7 @@ msgid "Use source setting"
 msgstr "使用來源設定"
 
 msgid "User flatpak:"
-msgstr ""
+msgstr "用戶級 flatpak："
 
 msgid "User token"
 msgstr "用戶令牌"
@@ -5867,7 +5873,7 @@ msgid "Uses available karaoke lyrics or fetches them from the internet"
 msgstr "使用現有卡拉 OK 歌詞，或從網路獲取"
 
 msgid "Values are written as they change"
-msgstr ""
+msgstr "數值會在變更時寫入"
 
 msgid "Verification Code"
 msgstr "驗證碼"
@@ -5879,7 +5885,7 @@ msgid "Version History"
 msgstr "版本歷史"
 
 msgid "Via relay"
-msgstr ""
+msgstr "中繼"
 
 msgid "Video at this place"
 msgstr "此處的影片"
@@ -5894,7 +5900,7 @@ msgid "Videos"
 msgstr "影片"
 
 msgid "View all"
-msgstr ""
+msgstr "查看全部"
 
 msgid "View"
 msgstr "視圖"
@@ -5936,13 +5942,13 @@ msgid "Waiting for the host"
 msgstr "正在等待主機"
 
 msgid "Waiting for the other device to approve"
-msgstr ""
+msgstr "等待另一台裝置批准"
 
 msgid "Wallpaper"
 msgstr "桌布"
 
 msgid "Warnings"
-msgstr ""
+msgstr "警告"
 
 msgid "Waveform seekbar"
 msgstr "波形進度條"
@@ -5951,10 +5957,10 @@ msgid "Waveform"
 msgstr "波形圖"
 
 msgid "WebDAV / Nextcloud"
-msgstr ""
+msgstr "WebDAV / Nextcloud"
 
 msgid "WebDAV"
-msgstr ""
+msgstr "WebDAV"
 
 msgid "Website"
 msgstr "網站"
@@ -5963,7 +5969,7 @@ msgid "Wednesday"
 msgstr "週三"
 
 msgid "Weekday"
-msgstr ""
+msgstr "執行日"
 
 msgid "Weekly"
 msgstr "每週"
@@ -6002,10 +6008,10 @@ msgid "Widgets"
 msgstr "Widgets"
 
 msgid "Width unit"
-msgstr ""
+msgstr "寬度單位"
 
 msgid "Width"
-msgstr ""
+msgstr "寬度"
 
 msgid "Window"
 msgstr "視窗"
@@ -6024,7 +6030,7 @@ msgstr "寫入儲存值"
 
 msgid ""
 "Write the ratings and the measured loudness and tempo Rufin already holds"
-msgstr ""
+msgstr "寫入評分，及 Rufin 測得之響度與節奏"
 
 msgid "Write to Files"
 msgstr "寫入檔案"
@@ -6063,13 +6069,13 @@ msgid "You were removed from this room"
 msgstr "您已被請出該房間"
 
 msgid "You"
-msgstr ""
+msgstr "您"
 
 msgid "Your API key"
 msgstr "您的 API 金鑰"
 
 msgid "Your DAC decodes"
-msgstr ""
+msgstr "DAC 解碼"
 
 msgid "Your desktop asks which keys to use"
 msgstr ""
@@ -6078,7 +6084,7 @@ msgid "Your library is ready"
 msgstr "您的媒體庫已就緒"
 
 msgid "Your music belongs here"
-msgstr ""
+msgstr "您的音樂應在這裡"
 
 msgid "Your music keeps playing"
 msgstr "您的音樂會繼續播放"
@@ -6090,10 +6096,10 @@ msgid "Your own relay"
 msgstr "自建中繼"
 
 msgid "Your queue is empty."
-msgstr ""
+msgstr "佇列為空。"
 
 msgid "Your receiver decodes"
-msgstr ""
+msgstr "接收端解碼"
 
 msgid "Your tops of the month"
 msgstr "您的本月精選"
@@ -6105,34 +6111,34 @@ msgid "Your {period}"
 msgstr "您的 {period}"
 
 msgid "Zoom in"
-msgstr ""
+msgstr "放大"
 
 msgid "Zoom out"
-msgstr ""
+msgstr "縮小"
 
 msgid "above {rating}"
-msgstr ""
+msgstr "高於 {rating}"
 
 msgid "above"
-msgstr ""
+msgstr "大於"
 
 msgid "after"
 msgstr "晚於"
 
 msgid "all"
-msgstr ""
+msgstr "全部"
 
 msgid "and {count} more"
 msgstr "以及 {count} 個"
 
 msgid "any"
-msgstr ""
+msgstr "任何"
 
 msgid "before"
 msgstr "早於"
 
 msgid "below {rating}"
-msgstr ""
+msgstr "低於 {rating}"
 
 msgid "below"
 msgstr "低於"
@@ -6156,10 +6162,10 @@ msgid "excludes"
 msgstr "排除"
 
 msgid "fanart.tv key"
-msgstr ""
+msgstr "fanart.tv 金鑰"
 
 msgid "in the last"
-msgstr ""
+msgstr "最近"
 
 msgid "is empty"
 msgstr "為空"
@@ -6174,22 +6180,22 @@ msgid "is"
 msgstr "是"
 
 msgid "not in the last"
-msgstr ""
+msgstr "非最近"
 
 msgid "now"
 msgstr "現在"
 
 msgid "of these rules"
-msgstr ""
+msgstr "以下規則"
 
 msgid "of these"
 msgstr "以下規則中"
 
 msgid "range"
-msgstr ""
+msgstr "介於"
 
 msgid "to"
-msgstr ""
+msgstr "至"
 
 msgid "today"
 msgstr "今天"
@@ -6207,10 +6213,10 @@ msgid "{bits} bit {rate} kHz"
 msgstr ""
 
 msgid "{browser} on {system}"
-msgstr ""
+msgstr "{system} 上的 {browser}"
 
 msgid "{completed} of {total} ({cached} cached)"
-msgstr ""
+msgstr "{completed}/{total} (已快取 {cached} 項)"
 
 msgid "{count} album"
 msgid_plural "{count} albums"
@@ -6245,11 +6251,11 @@ msgstr "{count} 時"
 
 msgid "{count} line could not be read."
 msgid_plural "{count} lines could not be read."
-msgstr[0] ""
+msgstr[0] "{count} 行無法讀取。"
 
 msgid "{count} listen was already in Rufin."
 msgid_plural "{count} listens were already in Rufin."
-msgstr[0] ""
+msgstr[0] "{count} 條播放紀錄已存在 Rufin 中。"
 
 msgid "{count} listening"
 msgstr "{count} 人正在收聽"
@@ -6265,7 +6271,7 @@ msgid "{count} more waiting"
 msgstr "還需等待 {count}"
 
 msgid "{count} of {members} can play this"
-msgstr ""
+msgstr "{members} 人中有 {count} 人可播放"
 
 msgid "{count} of {total} selected"
 msgstr "已選擇 {count}/{total}"
@@ -6276,7 +6282,7 @@ msgstr[0] "{count} 次播放"
 
 msgid "{count} rating is waiting to be written"
 msgid_plural "{count} ratings are waiting to be written"
-msgstr[0] ""
+msgstr[0] "準備寫入 {count} 個評分"
 
 msgid "{count} result"
 msgid_plural "{count} results"
@@ -6307,19 +6313,19 @@ msgstr ""
 
 msgid "{field} · Different across {count} track"
 msgid_plural "{field} · Different across {count} tracks"
-msgstr[0] ""
+msgstr[0] "{field} · {count} 首曲目不一致"
 
 msgid "{filter}: {value}"
 msgstr "{filter}: {value}"
 
 msgid "{first} and {last}"
-msgstr ""
+msgstr "{first} 和 {last}"
 
 msgid "{key} moved here from “{action}”"
 msgstr ""
 
 msgid "{low}–{high}"
-msgstr ""
+msgstr "{low}–{high}"
 
 msgid "{minutes} min"
 msgstr "{minutes} 分"
@@ -6328,7 +6334,7 @@ msgid "{name} added {count} songs"
 msgstr "{name} 新增了 {count} 首曲目"
 
 msgid "{name} added {title}"
-msgstr ""
+msgstr "{name} 新增了 {title}"
 
 msgid "{name} joined"
 msgstr "{name} 加入了"
@@ -6340,16 +6346,16 @@ msgid "{name} played {title}"
 msgstr "{name} 播放了 {title}"
 
 msgid "{name} wants to add {count} songs"
-msgstr ""
+msgstr "{name} 想新增 {count} 曲"
 
 msgid "{name} wants to play {count} songs now"
-msgstr ""
+msgstr "{name} 想播放 {count} 曲"
 
 msgid "{name} will need to sign in again."
 msgstr "{name} 需要重新登入。"
 
 msgid "{name}'s menu"
-msgstr ""
+msgstr "{name} 的選單"
 
 msgid "{name}'s room"
 msgstr "{name} 的房間"
@@ -6359,7 +6365,7 @@ msgid_plural "{number} of {count}"
 msgstr[0] "{number}/{count}"
 
 msgid "{n} lines have no time yet"
-msgstr ""
+msgstr "{n} 行尚無時間戳"
 
 msgid "{position} of {total}"
 msgstr "{position}/{total}"
@@ -6368,16 +6374,16 @@ msgid "{room} can't be reached right now"
 msgstr "目前無法連線 {room}"
 
 msgid "{stage} ({completed} of {total}, {cached} cached)"
-msgstr ""
+msgstr "{stage} ({completed}/{total}，已快取 {cached} 項)"
 
 msgid "{stage} ({count} of {total} tracks)"
-msgstr ""
+msgstr "{stage} ({count}/{total} 首曲目)"
 
 msgid "{stage}: {completed} / {total}"
-msgstr ""
+msgstr "{stage}: {completed}/{total}"
 
 msgid "{stage}: {completed}"
-msgstr ""
+msgstr "{stage}: {completed}"
 
 msgid "{title} and {count} more song"
 msgid_plural "{title} and {count} more songs"

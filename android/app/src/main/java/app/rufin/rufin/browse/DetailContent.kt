@@ -85,6 +85,8 @@ import app.rufin.rufin.core.videoCountText
 import app.rufin.rufin.core.AndroidDetailSummary
 import app.rufin.rufin.shared.rufin_core.createPlaylist
 import app.rufin.rufin.core.AndroidArtistReleaseGroup
+import app.rufin.rufin.core.AndroidArtistTrackSection
+import app.rufin.rufin.shared.rufin_core.ArtistTrackSection
 import app.rufin.rufin.core.AndroidSortField
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.ui.FavoriteHeart
@@ -101,7 +103,7 @@ internal fun DetailContent(
     onScrolled: (Boolean) -> Unit, onRadio: (BrowseItem) -> Unit,
     onDownload: (BrowseItem) -> Unit,
 ) {
-    val favorites = page.favoritePages.collectAsLazyPagingItems()
+    val sectionRows = ArtistTrackSection.entries.associateWith { page.sectionPages.getValue(it).collectAsLazyPagingItems() }
     val state = rememberLazyListState()
     // A pull past the top opens the Find field's row above the cover; scrolling
     // up closes it before the page moves, and a release settles it open or closed.
@@ -161,6 +163,11 @@ internal fun DetailContent(
     val playlistPage = route is Route.PlaylistDetail
     val releasesVisible = route.showsReleases
     fun images(fields: List<AndroidSortField>) = fields.any { it.id == LibraryField.IMAGE || it.id == LibraryField.TITLE_MERGED }
+    /** An artist page's track section `which`, when it lists tracks. */
+    fun trackSection(which: ArtistTrackSection) = page.trackSections.firstOrNull { it.section == which && it.count > 0UL }
+        ?.takeIf { artist }
+    @Composable fun TrackSection(section: AndroidArtistTrackSection) = TrackSectionRows(section, sectionRows.getValue(section.section),
+        page, player, images(page.sectionFields), onActivate, onMenu, onFavorite, onAddToPlaylist)
     BoxWithConstraints(Modifier.fillMaxSize().then(if (edit != null) Modifier.releasesNameFocus(edit) else Modifier)) {
         val width = maxWidth
         val findHeight = with(LocalDensity.current) { findOpen.toDp() }
@@ -175,28 +182,7 @@ internal fun DetailContent(
             } }
             // The filters the page has on, as a list names them: an artist's Videos opens their tracks so.
             if (page.filters?.chips?.isNotEmpty() == true) item("detail-filters") { FilterChipRow(player.model.browse, page, page.options) }
-            if (artist && page.favoriteCount > 0UL) item("detail-favorites") {
-                Column {
-                    val display = favorites.itemSnapshotList.items.firstOrNull()?.displaySettings
-                    DetailSectionHeading(translate("Favorite tracks"))
-                    if (display?.showHeader != false) FieldHeader(page.favoriteFields, display?.size)
-                    val visibleRows = if (favorites.loadState.refresh is LoadState.Loading)
-                        minOf(page.favoriteCount, 4UL).toInt() else minOf(favorites.itemCount, 4)
-                    val baseHeight = (64.dp * displayScale(display?.size ?: DisplaySize.DEFAULT)).coerceAtLeast(48.dp)
-                    val rowHeight = baseHeight * LocalDensity.current.fontScale.coerceAtLeast(1f)
-                    if (favorites.itemCount == 0 && favorites.loadState.refresh is LoadState.NotLoading) {
-                        BrowseEmptyState(page.options.filter.text.isNotBlank(), resetFilters = page::resetFilters)
-                    } else LazyColumn(Modifier.fillMaxWidth().height(rowHeight * visibleRows.coerceAtLeast(1))) {
-                        items(favorites.itemCount, key = favorites.itemKey { "${it.row.key}:${it.index}" }) { index ->
-                            val item = favorites[index]
-                            if (item == null) Spacer(Modifier.height(64.dp)) else FieldRow(item, player,
-                                images(page.favoriteFields), page.favoriteFields, onActivate, onMenu, onFavorite, onAddToPlaylist, allowSwipe = true)
-                        }
-                        item { DetailLoadState(favorites.loadState.append, favorites::retry) }
-                    }
-                    DetailLoadState(favorites.loadState.refresh, favorites::retry)
-                }
-            }
+            trackSection(ArtistTrackSection.FAVORITES)?.let { section -> item("detail-favorites") { TrackSection(section) } }
             if (releasesVisible) {
                 releaseGroups.filter { it.total > 0UL }.forEach { group ->
                     val display = page.options.displaySettings ?: page.displaySettings
@@ -229,6 +215,8 @@ internal fun DetailContent(
                     DetailLoadState(rows.loadState.refresh, rows::retry)
                     DetailLoadState(rows.loadState.append, rows::retry)
                 }
+                // The artist's tracks on no album, which no release lists.
+                trackSection(ArtistTrackSection.OTHER)?.let { section -> item("detail-other") { TrackSection(section) } }
             } else {
                 val display = page.options.displaySettings ?: page.displaySettings
                 // Edit mode keeps the page's rows, which take their picks and handles; Move to… lists its places
@@ -341,10 +329,41 @@ private fun FindField(name: String, open: () -> Unit, modifier: Modifier) {
     }
 }
 
+/** An artist page's track `section`: its heading and fields over at most four of its `rows`, the rest
+ *  scrolling under them. */
+@Composable
+private fun TrackSectionRows(
+    section: AndroidArtistTrackSection, rows: LazyPagingItems<BrowseItem>, page: BrowsePage, player: PlayerConnection,
+    images: Boolean, onActivate: (BrowseItem) -> Unit, onMenu: (BrowseItem) -> Unit, onFavorite: (BrowseItem) -> Unit,
+    onAddToPlaylist: (BrowseItem) -> Unit,
+) {
+    Column {
+        val display = rows.itemSnapshotList.items.firstOrNull()?.displaySettings
+        DetailSectionHeading(translate(section.title))
+        if (display?.showHeader != false) FieldHeader(page.sectionFields, display?.size)
+        val visibleRows = if (rows.loadState.refresh is LoadState.Loading)
+            minOf(section.count, 4UL).toInt() else minOf(rows.itemCount, 4)
+        val baseHeight = (64.dp * displayScale(display?.size ?: DisplaySize.DEFAULT)).coerceAtLeast(48.dp)
+        val rowHeight = baseHeight * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        if (rows.itemCount == 0 && rows.loadState.refresh is LoadState.NotLoading) {
+            BrowseEmptyState(page.options.filter.text.isNotBlank(), resetFilters = page::resetFilters)
+        } else LazyColumn(Modifier.fillMaxWidth().height(rowHeight * visibleRows.coerceAtLeast(1))) {
+            items(rows.itemCount, key = rows.itemKey { "${it.row.key}:${it.index}" }) { index ->
+                val item = rows[index]
+                if (item == null) Spacer(Modifier.height(64.dp)) else FieldRow(item, player,
+                    images, page.sectionFields, onActivate, onMenu, onFavorite, onAddToPlaylist, allowSwipe = true)
+            }
+            item { DetailLoadState(rows.loadState.append, rows::retry) }
+        }
+        DetailLoadState(rows.loadState.refresh, rows::retry)
+    }
+}
+
 /** The name of the section an artist's sub-page shows, which has a plain band for a header. */
 private val Route.sectionTitle get() = when (this) {
     is Route.ArtistDiscography, is Route.AlbumArtistDiscography -> "Discography"
     is Route.ArtistFavoriteTracks, is Route.AlbumArtistFavoriteTracks -> "Favorite tracks"
+    is Route.ArtistOtherTracks, is Route.AlbumArtistOtherTracks -> "Other tracks"
     is Route.ArtistTracks, is Route.AlbumArtistTracks -> "Tracks"
     else -> null
 }
@@ -821,7 +840,7 @@ internal fun FieldRow(
     BrowseSwipeActions(item, allowSwipe && pick == null) {
     Row(Modifier.fillMaxWidth().heightIn(min = rowHeight).pickedRow(item).background(pickFill)
         .then(if (pick != null) Modifier.clickable(onClick = pick.onToggle).carries(pick.carrying, hold = true)
-            else Modifier.combinedClickable(onClick = { activate(item) }, onLongClick = { menu(projected) }))
+            else Modifier.combinedClickable(onClick = { activate(item) }, onLongClick = { menu(projected) }).middleClick(item, LocalMiddleClick.current))
         .padding(start = 8.dp, end = 4.dp, top = rowPadding, bottom = rowPadding),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         androidx.compose.animation.AnimatedVisibility(pick != null,

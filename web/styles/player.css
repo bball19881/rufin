@@ -1314,9 +1314,6 @@ button.lyric-row:hover {
 .player-album-row .metadata-link {
   min-width: 0;
 }
-.player-album-row .metadata-link:empty {
-  display: none;
-}
 #player-live {
   line-height: 18px;
   color: var(--muted);

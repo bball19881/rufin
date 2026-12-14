@@ -147,7 +147,7 @@ pub struct CurrentStream {
     /// What an output Rufin holds does with the stream; None on a shared output.
     pub verdict: Option<crate::OutputVerdict>,
     /// What the output Rufin holds plays the stream as.
-    pub held_format: Option<crate::OutputTuple>,
+    pub held_format: Option<crate::HeldFormat>,
     /// The output Rufin holds has no level of its own: Rufin's volume leaves it as it is.
     pub fixed_volume: bool,
     /// The picture that plays with the audio.
@@ -253,6 +253,9 @@ pub struct OutputSetupFacts {
     pub receiver_codecs: Vec<crate::ReceiverCodec>,
     /// It can't tell what its receiver decodes (S/PDIF): its user says.
     pub asks_receiver: bool,
+    /// It carries DSD only packed into PCM samples (DoP), and can't tell whether the converter
+    /// behind it reads that: its user says.
+    pub asks_dop: bool,
     /// Whether it plays in its full mode, where it has a basic one beside it and this device
     /// lets it switch; None where there is nothing to choose.
     pub full_mode: Option<bool>,
@@ -286,6 +289,9 @@ pub struct BitPerfectOutputView {
     pub asks_receiver: bool,
     /// Compressed formats the receiver behind it decodes, as it reports them.
     pub receiver_decodes: Vec<crate::ReceiverCodec>,
+    /// It carries DSD only packed into PCM samples (DoP), and can't tell whether the converter
+    /// behind it reads that: its user says.
+    pub asks_dop: bool,
     /// What its level does while held, once checked.
     pub volume: Option<String>,
 }

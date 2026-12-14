@@ -147,6 +147,7 @@ pub struct PlayerControls {
     pub video_button: gtk::ToggleButton,
     pub artist: gtk::Label,
     pub artist_links: RefCell<Option<DetailLinkBinding>>,
+    artist_fade: crate::widgets::edge_fade::TextFade,
     pub album: gtk::Label,
     pub album_links: RefCell<Option<DetailLinkBinding>>,
     album_fade: crate::widgets::edge_fade::TextFade,
@@ -211,6 +212,7 @@ pub struct NowPlayingControls {
     pub menu_button: gtk::Button,
     pub video_button: gtk::ToggleButton,
     pub artist: gtk::Label,
+    artist_fade: crate::widgets::edge_fade::TextFade,
     pub album: gtk::Label,
     album_fade: crate::widgets::edge_fade::TextFade,
     album_slide: gtk::ScrolledWindow,
@@ -263,7 +265,7 @@ pub struct PlayerActionControls {
 #[derive(Clone)]
 pub struct WaveformSeekBar {
     pub area: gtk::DrawingArea,
-    pub peaks: Rc<RefCell<Vec<(f64, f64)>>>,
+    pub peaks: Rc<RefCell<Vec<f64>>>,
     pub position: Rc<Cell<f64>>,
 }
 
@@ -332,8 +334,8 @@ impl WaveformSeekBar {
         &self.area
     }
 
-    pub fn set_peaks(&self, peaks: Option<&[(f64, f64)]>) {
-        let next = peaks.map(normalize_waveform_peaks).unwrap_or_default();
+    pub fn set_peaks(&self, peaks: Option<&[f64]>) {
+        let next = peaks.map(<[f64]>::to_vec).unwrap_or_default();
         *self.peaks.borrow_mut() = next;
         self.area.queue_draw();
     }
@@ -412,28 +414,12 @@ pub fn waveform_fraction_for_x(area: &gtk::DrawingArea, x: f64) -> f64 {
     }
 }
 
-pub fn normalize_waveform_peaks(peaks: &[(f64, f64)]) -> Vec<(f64, f64)> {
-    let max = peaks
-        .iter()
-        .flat_map(|(left, right)| [*left, *right])
-        .filter(|value| value.is_finite())
-        .fold(0.0_f64, f64::max);
-    if max <= f64::EPSILON {
-        return Vec::new();
-    }
-    peaks
-        .iter()
-        .filter(|(left, right)| left.is_finite() && right.is_finite())
-        .map(|(left, right)| ((left / max).clamp(0.0, 1.0), (right / max).clamp(0.0, 1.0)))
-        .collect()
-}
-
 pub fn draw_waveform_seekbar(
     area: &gtk::DrawingArea,
     context: &gtk::cairo::Context,
     width: i32,
     height: i32,
-    peaks: &[(f64, f64)],
+    peaks: &[f64],
     position: f64,
     hover_position: Option<f64>,
 ) {
@@ -454,25 +440,16 @@ pub fn draw_waveform_seekbar(
     let block = bar_width + gap;
     let bar_count = ((width + gap) / block).floor().max(1.0) as usize;
 
-    if peaks.is_empty() {
+    // Core says how tall each bar is; silence has none.
+    let bars = rufin_core::runtime::waveform_bars(peaks.to_vec(), bar_count as u32);
+    if bars.is_empty() {
         set_waveform_source(context, &color, 0.32);
         context.rectangle(0.0, center_y - 1.0, width, 2.0);
         let _ = context.fill();
         return;
     }
 
-    for index in 0..bar_count {
-        let start = index * peaks.len() / bar_count;
-        let end = ((index + 1) * peaks.len() / bar_count)
-            .max(start + 1)
-            .min(peaks.len());
-        let samples = &peaks[start..end];
-        let amplitude = samples
-            .iter()
-            .map(|(left, right)| (left + right) / 2.0)
-            .sum::<f64>()
-            / samples.len() as f64;
-        let amplitude = amplitude.powf(0.72);
+    for (index, amplitude) in bars.into_iter().enumerate() {
         let bar_height = (amplitude * height * 0.86).clamp(2.0, height);
         let x = index as f64 * block;
         let center_x = x + bar_width / 2.0;
@@ -537,6 +514,7 @@ pub fn build_bottom_player() -> PlayerControls {
         menu_button,
         video_button,
         artist,
+        artist_fade,
         album,
         album_fade,
         album_slide,
@@ -632,6 +610,7 @@ pub fn build_bottom_player() -> PlayerControls {
         video_button,
         artist,
         artist_links: RefCell::new(None),
+        artist_fade,
         album,
         album_links: RefCell::new(None),
         album_fade,
@@ -693,6 +672,7 @@ pub fn build_now_playing_controls(builder: &gtk::Builder, resource: &str) -> Now
         title_row: gtk::Box,
         title_slide: gtk::ScrolledWindow, title_viewport: gtk::Viewport,
         artist_slide: gtk::ScrolledWindow, artist_viewport: gtk::Viewport,
+        artist_fade: crate::widgets::edge_fade::TextFade,
         album_slide: gtk::ScrolledWindow, album_viewport: gtk::Viewport,
         album_fade: crate::widgets::edge_fade::TextFade,
         title: gtk::Label,
@@ -742,6 +722,7 @@ pub fn build_now_playing_controls(builder: &gtk::Builder, resource: &str) -> Now
         menu_button,
         video_button,
         artist,
+        artist_fade,
         album,
         album_fade,
         album_slide,
@@ -1523,9 +1504,13 @@ impl crate::player::PlayerUi {
         controls
             .album_slide
             .set_propagate_natural_width(beside_station);
+        // A track on no album or by no one shows no line for them.
+        controls
+            .artist_fade
+            .set_visible(!controls.artist.text().is_empty());
         controls
             .album_fade
-            .set_visible(!beside_station || !controls.album.text().is_empty());
+            .set_visible(!controls.album.text().is_empty());
     }
 
     fn apply_bottom_now_playing(self: &Rc<Self>, presentation: &NowPlayingPresentation) {
@@ -1570,6 +1555,7 @@ impl crate::player::PlayerUi {
             .chrome
             .topbar
             .set_now_playing(&presentation.title, &presentation.artist);
+        self.show_bottom_player_live();
         self.sync_bottom_player_rating();
         self.refresh_current_controls();
     }
@@ -1649,7 +1635,7 @@ fn progress_value(live: bool, displayed_seconds: u32, duration_seconds: u32) -> 
     }
 }
 
-fn playback_state_label(state: TransportStatus) -> String {
+pub(super) fn playback_state_label(state: TransportStatus) -> String {
     match state {
         TransportStatus::Stopped | TransportStatus::Failed => tr("Play"),
         TransportStatus::Paused => tr("Resume"),
@@ -1659,7 +1645,7 @@ fn playback_state_label(state: TransportStatus) -> String {
     }
 }
 
-fn repeat_label(repeat_mode: QueueRepeatMode) -> String {
+pub(super) fn repeat_label(repeat_mode: QueueRepeatMode) -> String {
     match repeat_mode {
         QueueRepeatMode::Off => tr("Repeat off"),
         QueueRepeatMode::One => tr("Repeat one"),
@@ -3156,7 +3142,9 @@ pub(crate) fn connect_player_controls(shell: &Rc<Shell>) {
         .views
         .player_controls
         .menu_button
-        .connect_clicked(move |button| present_current_track_context_menu(button, &menu_shell));
+        .connect_clicked(move |button| {
+            present_current_track_context_menu(button, &menu_shell, None)
+        });
     let fullscreen_shell = Rc::clone(shell);
     add_widget_click(
         shell
@@ -3261,23 +3249,25 @@ fn install_current_track_context_menu(target: &impl IsA<gtk::Widget>, shell: &Rc
     crate::widgets::interactions::install_context_menu_openers(
         target,
         Rc::new(move |target, position| {
-            if let Some(entry) = current_entry(&shell) {
-                crate::menus::media_menus::present_track_menu(
-                    target, &shell, entry, position, None, false,
-                );
-            }
+            present_current_track_context_menu(target, &shell, position);
         }),
     );
 }
 
-fn present_current_track_context_menu(target: &impl IsA<gtk::Widget>, shell: &Rc<Shell>) {
+/// The playing track's menu: at the pointer for a right-click or long press, else above
+/// the button that opens it.
+pub(super) fn present_current_track_context_menu(
+    target: &impl IsA<gtk::Widget>,
+    shell: &Rc<Shell>,
+    position: Option<(f64, f64)>,
+) {
     if let Some(entry) = current_entry(shell) {
         crate::menus::media_menus::present_track_menu(
             target.as_ref(),
             shell,
             entry,
-            None,
-            Some(gtk::PositionType::Top),
+            position,
+            position.is_none().then_some(gtk::PositionType::Top),
             false,
         );
     }

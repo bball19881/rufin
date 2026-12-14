@@ -1,16 +1,16 @@
 {% import "macros.html" as m %}
 <div style="{{ size }}" data-page="{{ page }}" data-title="{{ title }}" data-back="{{ back }}" data-section="{{ section }}" data-sort="{{ sort }}" data-descending="{{ descending }}" data-sorts="{{ sorts }}" data-name="{{ name }}" data-play="{{ play }}" data-writable="{{ writable }}" data-playlists="{{ playlists }}" data-selection-menu="{{ selection_menu }}" data-filters="{{ filters }}" data-count="{{ rows.len() }}" data-total="{{ total }}" data-missed="{{ missed }}">
 {% if let Some(head) = head %}{% call m::showcase(head) %}{% endcall %}{% endif %}
-{% if let Some(favorites) = favorites %}
-<section class="favorite-tracks" data-page="{{ favorites.page }}">
-  <h2><a href="{{ favorites.href }}">{{ localization::tr("Favorite tracks") }}</a></h2>
-  <div>{% call m::tracks(&favorites.rows, &favorites.columns, false) %}{% endcall %}</div>
+{% for section in sections %}
+<section class="artist-tracks" data-section="{{ section.kind }}" data-page="{{ section.page }}">
+  <h2><a href="{{ section.href }}">{{ section.title }}</a></h2>
+  <div>{% call m::tracks(&section.rows, &section.columns, false) %}{% endcall %}</div>
 </section>
-{% endif %}
+{% endfor %}
 {% if !cards %}
 {% call m::tracks(rows, columns, album_tracks) %}{% endcall %}
 {% else %}
   <div class="album-grid">{% for row in rows %}{% if let Some(heading) = row.heading %}<h2>{{ heading }}</h2>{% endif %}{% call m::card(row) %}{% endcall %}{% endfor %}</div>
 {% endif %}
-{% if rows.is_empty() %}<p class="empty-note">{{ localization::tr("No results") }}</p>{% endif %}
+{% if rows.is_empty() && sections.is_empty() %}<p class="empty-note">{{ localization::tr("No results") }}</p>{% endif %}
 </div>

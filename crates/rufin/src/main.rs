@@ -8,10 +8,7 @@ use std::ffi::OsStr;
 use std::io::{self, Write};
 use std::process::{Command, ExitCode};
 #[cfg(target_os = "macos")]
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{ffi::OsString, fs, path::PathBuf};
 
 mod video;
 
@@ -28,8 +25,9 @@ fn main() -> ExitCode {
         desktop_integration::Platform::attach_parent_console();
     }
     #[cfg(target_os = "macos")]
-    if let Some(result) = restart_in_macos_bundle() {
-        return result;
+    if let Err(error) = prepare_macos_bundle() {
+        let _ = writeln!(io::stderr().lock(), "Could not prepare Rufin: {error}");
+        return ExitCode::FAILURE;
     }
     #[cfg(unix)]
     playback_gstreamer::force_http1();
@@ -189,51 +187,30 @@ fn restart_with_language(language: &str, updated_restart: bool) -> Option<ExitCo
     }
 }
 
+/// Points GLib, GTK and GStreamer at the bundle's own modules and data. This sets the
+/// environment in place instead of starting the process again: macOS ties the menu bar's status
+/// items to the process LaunchServices started, and stops showing them once it executes anew.
 #[cfg(target_os = "macos")]
-fn restart_in_macos_bundle() -> Option<ExitCode> {
-    const BUNDLE_ENVIRONMENT_READY: &str = "RUFIN_MACOS_BUNDLE_ENVIRONMENT_READY";
-
-    if env::var_os(BUNDLE_ENVIRONMENT_READY).is_some() {
-        return None;
-    }
-    let executable = env::current_exe().ok()?;
-    let macos_dir = executable.parent()?;
-    let contents_dir = macos_dir.parent()?;
+fn prepare_macos_bundle() -> Result<(), String> {
+    let Some(executable) = env::current_exe().ok() else {
+        return Ok(());
+    };
+    let Some(macos_dir) = executable.parent() else {
+        return Ok(());
+    };
+    let Some(contents_dir) = macos_dir.parent() else {
+        return Ok(());
+    };
     if macos_dir.file_name() != Some(OsStr::new("MacOS"))
         || contents_dir.file_name() != Some(OsStr::new("Contents"))
     {
-        return None;
+        return Ok(());
     }
     let resources_dir = contents_dir.join("Resources");
-    let frameworks_dir = contents_dir.join("Frameworks");
-    if !resources_dir.is_dir() || !frameworks_dir.is_dir() {
-        return None;
+    if !resources_dir.is_dir() || !contents_dir.join("Frameworks").is_dir() {
+        return Ok(());
     }
 
-    Some(
-        match macos_bundle_command(&executable, macos_dir, &resources_dir, &frameworks_dir) {
-            Ok(mut command) => {
-                use std::os::unix::process::CommandExt as _;
-
-                let error = command.exec();
-                let _ = writeln!(io::stderr().lock(), "Could not start Rufin: {error}");
-                ExitCode::FAILURE
-            }
-            Err(error) => {
-                let _ = writeln!(io::stderr().lock(), "Could not prepare Rufin: {error}");
-                ExitCode::FAILURE
-            }
-        },
-    )
-}
-
-#[cfg(target_os = "macos")]
-fn macos_bundle_command(
-    executable: &Path,
-    macos_dir: &Path,
-    resources_dir: &Path,
-    frameworks_dir: &Path,
-) -> Result<Command, String> {
     let loader_dir = resources_dir.join("lib/gdk-pixbuf-2.0/loaders");
     let loader_cache = paths::project_cache_dir()
         .unwrap_or_else(|| env::temp_dir().join(app_identity::APP_ID))
@@ -275,46 +252,52 @@ fn macos_bundle_command(
                 .map(|cache_dir| cache_dir.join(&registry_file))
                 .unwrap_or_else(|| env::temp_dir().join(registry_file))
         });
-    let mut command = Command::new(executable);
-    command
-        .args(env::args_os().skip(1))
-        .env("RUFIN_MACOS_BUNDLE_ENVIRONMENT_READY", "1")
-        .env("GDK_PIXBUF_MODULEDIR", &loader_dir)
-        .env("GDK_PIXBUF_MODULE_FILE", loader_cache)
-        .env("GIO_MODULE_DIR", resources_dir.join("lib/gio/modules"))
-        .env(
+    let mut variables = vec![
+        ("GDK_PIXBUF_MODULEDIR", loader_dir.into_os_string()),
+        ("GDK_PIXBUF_MODULE_FILE", loader_cache.into_os_string()),
+        (
+            "GIO_MODULE_DIR",
+            resources_dir.join("lib/gio/modules").into_os_string(),
+        ),
+        (
             "GSETTINGS_SCHEMA_DIR",
-            resources_dir.join("share/glib-2.0/schemas"),
-        )
-        .env(
+            resources_dir
+                .join("share/glib-2.0/schemas")
+                .into_os_string(),
+        ),
+        (
             "GST_PLUGIN_SCANNER_1_0",
-            macos_dir.join("gst-plugin-scanner"),
-        )
-        .env("GST_PLUGIN_PATH", "")
-        .env("GST_PLUGIN_PATH_1_0", "")
-        .env(
+            macos_dir.join("gst-plugin-scanner").into_os_string(),
+        ),
+        ("GST_PLUGIN_PATH", OsString::new()),
+        ("GST_PLUGIN_PATH_1_0", OsString::new()),
+        (
             "GST_PLUGIN_SYSTEM_PATH_1_0",
-            resources_dir.join("lib/gstreamer-1.0"),
-        )
-        .env("RUFIN_LOCALEDIR", resources_dir.join("share/locale"))
-        .env("XDG_DATA_DIRS", resources_dir.join("share"));
+            resources_dir.join("lib/gstreamer-1.0").into_os_string(),
+        ),
+        (
+            "RUFIN_LOCALEDIR",
+            resources_dir.join("share/locale").into_os_string(),
+        ),
+        (
+            "XDG_DATA_DIRS",
+            resources_dir.join("share").into_os_string(),
+        ),
+    ];
     if registry_path
         .parent()
         .is_some_and(|parent| fs::create_dir_all(parent).is_ok())
     {
-        command.env("GST_REGISTRY_1_0", registry_path);
+        variables.push(("GST_REGISTRY_1_0", registry_path.into_os_string()));
     }
-    let library_path = match env::var_os("DYLD_LIBRARY_PATH") {
-        Some(existing) if !existing.is_empty() => {
-            let mut paths = vec![frameworks_dir.to_path_buf()];
-            paths.extend(env::split_paths(&existing));
-            env::join_paths(paths)
-                .map_err(|error| format!("could not prepare the library path: {error}"))?
+    for (name, value) in variables {
+        // SAFETY: No other thread exists yet to read or change the environment.
+        #[allow(unsafe_code)]
+        unsafe {
+            env::set_var(name, value);
         }
-        _ => frameworks_dir.as_os_str().to_owned(),
-    };
-    command.env("DYLD_LIBRARY_PATH", library_path);
-    Ok(command)
+    }
+    Ok(())
 }
 
 #[cfg(target_os = "windows")]

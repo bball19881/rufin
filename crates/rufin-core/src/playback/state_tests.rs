@@ -7,14 +7,14 @@ use crate::playback::QueuePlacement;
 use crate::{
     lyrics::LyricsService, settings::SettingsFile, source::SourceOwner, waveform::WaveformOwner,
 };
-use playback::{BackendError, PlaybackBackend};
+use parking_lot::Mutex;
+use playback::{BackendError, PlaybackBackend, PlaybackTransitionMode};
 use playback::{QueueProvenance, TrackReference};
-use std::sync::Mutex;
 
 pub(in crate::playback) struct IdleBackend(pub(in crate::playback) Arc<Mutex<Vec<BackendCommand>>>);
 impl PlaybackBackend for IdleBackend {
     fn send(&mut self, command: BackendCommand) -> Result<(), BackendError> {
-        self.0.lock().unwrap().push(command);
+        self.0.lock().push(command);
         Ok(())
     }
     fn drain_events(&mut self) -> Vec<BackendEvent> {
@@ -354,7 +354,7 @@ async fn refill_preserves_live_progress_and_prepared_positions() {
     let next = session.sequence.peek_next_eos().unwrap().clone();
     let run = session.current_run();
     let next_run = session.next_plan.as_ref().map(|plan| plan.next_run);
-    commands.lock().unwrap().clear();
+    commands.lock().clear();
     finish_queue(&mut session, &inbox, &sample).await;
     assert!(!session.view().queue_loading);
     assert_eq!(session.current_run(), run);
@@ -371,7 +371,6 @@ async fn refill_preserves_live_progress_and_prepared_positions() {
     assert!(
         !commands
             .lock()
-            .unwrap()
             .iter()
             .any(|command| matches!(command, BackendCommand::Stop { .. }))
     );
@@ -525,7 +524,7 @@ async fn library_changes_preserve_run_progress_prepared_next_and_positions() {
             (id, song)
         })
         .collect::<Vec<_>>();
-    commands.lock().unwrap().clear();
+    commands.lock().clear();
     session.complete_queue_metadata(Ok(rows.clone()), &sample);
     session.publish(&sample);
     let after = owner.updates.current().unwrap();
@@ -569,7 +568,7 @@ async fn library_changes_preserve_run_progress_prepared_next_and_positions() {
             .favorite
     );
     assert!(
-        commands.lock().unwrap().is_empty(),
+        commands.lock().is_empty(),
         "presentation does not restart or reprepare audio"
     );
     session.complete_queue_metadata(Ok(rows), &sample);
@@ -588,7 +587,7 @@ async fn clearing_queue_without_current_keeps_the_active_run() {
         unix_seconds: 0,
         local_period: "1970-01".into(),
     };
-    commands.lock().unwrap().clear();
+    commands.lock().clear();
     session
         .handle_command(
             Command::Clear {
@@ -604,7 +603,6 @@ async fn clearing_queue_without_current_keeps_the_active_run() {
     assert!(
         !commands
             .lock()
-            .unwrap()
             .iter()
             .any(|command| matches!(command, BackendCommand::Stop { .. }))
     );
@@ -653,6 +651,7 @@ async fn stream_access_and_visualizer_settings_leave_the_audible_run_untouched()
     session.stream_resolved(
         run,
         audio_processing::ResolvedStream::new("https://example.test/track.flac"),
+        None,
     );
     session.handle_backend(BackendEvent::Started { run }, &sample);
     let position = session.sequence.selected().unwrap().position;
@@ -661,12 +660,11 @@ async fn stream_access_and_visualizer_settings_leave_the_audible_run_untouched()
         Command::StreamInputsChanged,
         Command::UpdateSettings(session.settings.clone()),
     ] {
-        commands.lock().unwrap().clear();
+        commands.lock().clear();
         session.handle_command(command, &sample).unwrap();
         assert!(
             commands
                 .lock()
-                .unwrap()
                 .iter()
                 .all(|command| matches!(command, BackendCommand::PrepareNext { .. })),
             "background access changes may only replace prepared-next"
@@ -676,14 +674,14 @@ async fn stream_access_and_visualizer_settings_leave_the_audible_run_untouched()
         assert_eq!(session.sequence.progress_millis(), 42_000);
     }
     for (ignore_volume, fft_size) in [(false, 8_192), (true, 16_384), (true, 32_768)] {
-        commands.lock().unwrap().clear();
+        commands.lock().clear();
         let mut settings = session.settings.clone();
         settings.visualizer_ignore_volume = ignore_volume;
         settings.visualizer_fft_size = fft_size;
         session
             .handle_command(Command::UpdateSettings(settings), &sample)
             .unwrap();
-        let commands = commands.lock().unwrap();
+        let commands = commands.lock();
         assert!(commands.iter().any(|command| matches!(command,
             BackendCommand::ConfigureAudio(settings) if settings.visualizer_ignore_volume == ignore_volume && settings.visualizer_fft_size == fft_size)));
         assert!(commands.iter().all(|command| matches!(
@@ -717,7 +715,7 @@ async fn clearing_queue_with_current_stops_the_run_and_empties_the_session() {
         .unwrap();
     session.publish(&sample);
     let request = session.auto_dj_in_flight.clone().unwrap();
-    commands.lock().unwrap().clear();
+    commands.lock().clear();
     session
         .handle_command(
             Command::Clear {
@@ -734,7 +732,7 @@ async fn clearing_queue_with_current_stops_the_run_and_empties_the_session() {
     assert!(session.view().transport.current.is_none());
     assert!(!session.view().queue_loading);
     assert_eq!(catalog.restore_queue(false).await.unwrap().rows.len(), 0);
-    assert!(commands.lock().unwrap().iter().any(
+    assert!(commands.lock().iter().any(
         |command| matches!(command, BackendCommand::Stop { run: stopped } if *stopped == run)
     ));
     session
@@ -787,7 +785,7 @@ async fn restored_media_stays_paused_until_first_play_starts_one_resolution() {
     assert_eq!(session.position_millis(), 42_000);
     assert!(session.view().transport.current.is_some());
     assert!(session.stream_tasks.is_empty());
-    assert!(commands.lock().unwrap().is_empty());
+    assert!(commands.lock().is_empty());
     session
         .handle_command(
             Command::Play,
@@ -1157,15 +1155,17 @@ async fn gapless_preparation_resolves_exactly_the_next_position() {
     session.stream_resolved(
         current_run,
         audio_processing::ResolvedStream::new("file:///current.flac"),
+        None,
     );
     session.stream_resolved(
         next_run,
         audio_processing::ResolvedStream::new("https://music.example/next.m3u8")
             .with_transcoding(true),
+        None,
     );
-    assert!(commands.lock().unwrap().iter().any(|command| matches!(command,
+    assert!(commands.lock().iter().any(|command| matches!(command,
         BackendCommand::PrepareNext { next: Some(prepared), .. }
-        if prepared.run == next_run && prepared.transition == NextTransition::Gapless
+        if prepared.run == next_run && prepared.transition == NextTransition::GAPLESS
             && prepared.stream.transcoded() && prepared.stream.row.as_ref().unwrap().position == 1)));
     let sample = ClockSample {
         monotonic_millis: 0,
@@ -1417,7 +1417,7 @@ async fn receiver_observation_keeps_global_queue_facts_without_commands_or_dupli
         .observe_external(output.clone(), observation.clone(), &sample)
         .unwrap();
     session.publish(&sample);
-    assert!(commands.lock().unwrap().is_empty());
+    assert!(commands.lock().is_empty());
     let view = owner.updates.current().unwrap();
     assert_eq!(view.queue.total, 1000);
     assert_eq!(view.queue.current_index, Some(601));
@@ -1531,11 +1531,12 @@ async fn receiver_observation_keeps_global_queue_facts_without_commands_or_dupli
             .unwrap(),
         0
     );
-    assert!(commands.lock().unwrap().is_empty());
+    assert!(commands.lock().is_empty());
     session
         .adopt_local(
             queue,
             audio_processing::ResolvedStream::new("https://example.test/return.flac").into(),
+            None,
             false,
             None,
             Box::new(IdleBackend(commands.clone())),
@@ -1545,7 +1546,6 @@ async fn receiver_observation_keeps_global_queue_facts_without_commands_or_dupli
     assert!(
         !commands
             .lock()
-            .unwrap()
             .iter()
             .any(|command| matches!(command, BackendCommand::Start { .. }))
     );
@@ -1559,6 +1559,7 @@ async fn receiver_observation_keeps_global_queue_facts_without_commands_or_dupli
         .adopt_local(
             session.sequence.snapshot(),
             audio_processing::ResolvedStream::new("https://example.test/return.flac").into(),
+            None,
             true,
             None,
             Box::new(IdleBackend(commands.clone())),
@@ -1568,7 +1569,6 @@ async fn receiver_observation_keeps_global_queue_facts_without_commands_or_dupli
     assert!(
         commands
             .lock()
-            .unwrap()
             .iter()
             .any(|command| matches!(command, BackendCommand::Start { .. }))
     );
@@ -1992,12 +1992,16 @@ fn skip_session_sample() -> ClockSample {
 async fn skip_session(
     settings: PlaybackSettings,
 ) -> (Player, Arc<Mutex<Vec<BackendCommand>>>, impl Sized) {
-    let (directory, catalog, sequence, owner, commands, playback, inbox) = seeded(
-        (0..8)
-            .map(|track| batch_item(track, QueueProvenance::Manual))
-            .collect(),
-    )
-    .await;
+    let items = (0..8).map(|track| batch_item(track, QueueProvenance::Manual));
+    queue_session(items.collect(), settings).await
+}
+
+/// A queue that plays its first track.
+async fn queue_session(
+    items: Vec<(TrackReference, QueueProvenance)>,
+    settings: PlaybackSettings,
+) -> (Player, Arc<Mutex<Vec<BackendCommand>>>, impl Sized) {
+    let (directory, catalog, sequence, owner, commands, playback, inbox) = seeded(items).await;
     let mut session = Player::new(
         sequence,
         "skip-law",
@@ -2076,6 +2080,12 @@ async fn a_lost_output_pauses_the_track_until_the_output_returns() {
     fail_current(&mut session, FailureKind::Output);
     assert!(session.current_run().is_none());
     assert!(session.last_error.is_none());
+    assert_eq!(
+        session.notices,
+        [PlaybackNotice::OperationFailed(
+            FailureKind::Output.summary().into()
+        )]
+    );
     assert_eq!(session.status(), TransportStatus::Paused);
     assert_eq!(session.sequence.progress_millis(), 42_000);
 
@@ -2106,7 +2116,7 @@ async fn failed_next_preparation_is_skipped_at_the_track_boundary() {
         },
         &skip_session_sample(),
     );
-    assert!(commands.lock().unwrap().iter().any(|command| matches!(
+    assert!(commands.lock().iter().any(|command| matches!(
         command,
         BackendCommand::PrepareNext { current_run: run, next: None } if *run == current_run
     )));
@@ -2129,7 +2139,6 @@ async fn seeks_before_the_backend_loads_a_run_become_its_start_position() {
     assert!(
         !commands
             .lock()
-            .unwrap()
             .iter()
             .any(|command| matches!(command, BackendCommand::Seek { .. }))
     );
@@ -2139,8 +2148,9 @@ async fn seeks_before_the_backend_loads_a_run_become_its_start_position() {
         PreparedStream::from(audio_processing::ResolvedStream::new(
             "https://example.test/track-0",
         )),
+        None,
     );
-    assert!(commands.lock().unwrap().iter().any(|command| matches!(
+    assert!(commands.lock().iter().any(|command| matches!(
         command,
         BackendCommand::Start {
             start_position_millis: 42_000,
@@ -2175,7 +2185,6 @@ async fn a_held_output_goes_back_after_a_pause_or_when_another_app_asks() {
     let released = || {
         commands
             .lock()
-            .unwrap()
             .iter()
             .filter(|command| matches!(command, BackendCommand::Release))
             .count()
@@ -2186,6 +2195,7 @@ async fn a_held_output_goes_back_after_a_pause_or_when_another_app_asks() {
         PreparedStream::from(audio_processing::ResolvedStream::new(
             "https://example.test/track-0",
         )),
+        None,
     );
     let state = |session: &mut Player, state, millis| {
         session.handle_backend(BackendEvent::State { run, state }, &at(millis));
@@ -2210,7 +2220,7 @@ async fn a_held_output_goes_back_after_a_pause_or_when_another_app_asks() {
 
     // Playing again loads the run where it was.
     session.set_playing(true, &at(20_000));
-    assert!(commands.lock().unwrap().iter().any(|command| matches!(
+    assert!(commands.lock().iter().any(|command| matches!(
         command,
         BackendCommand::Start { run: started, start_position_millis: 42_000, .. } if *started == run
     )));
@@ -2232,4 +2242,157 @@ async fn a_held_output_goes_back_after_a_pause_or_when_another_app_asks() {
     session.update_settings(settings);
     session.check_release(&at(31_001));
     assert_eq!(released(), 3);
+}
+
+fn track_stream(track: i64) -> PreparedStream {
+    PreparedStream::from(audio_processing::ResolvedStream::new(format!(
+        "https://example.test/track-{track}"
+    )))
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_picked_track_fades_in_over_the_playing_one_where_tracks_crossfade() {
+    for (mode, fade) in [
+        (PlaybackTransitionMode::Off, 0),
+        (PlaybackTransitionMode::Fixed, 1_000),
+    ] {
+        let settings = PlaybackSettings {
+            transition_mode: mode,
+            ..PlaybackSettings::default()
+        };
+        let (mut session, commands, _guards) = skip_session(settings).await;
+        let sample = skip_session_sample();
+        let started = |run: RunId| {
+            (commands.lock().iter()).find_map(|command| match command {
+                BackendCommand::Start {
+                    run: started,
+                    skip_fade_millis,
+                    ..
+                } if *started == run => Some(*skip_fade_millis),
+                _ => None,
+            })
+        };
+        let stopped = |run: RunId| {
+            (commands.lock().iter())
+                .any(|command| matches!(command, BackendCommand::Stop { run: stopped } if *stopped == run))
+        };
+        let playing = session.current_run().unwrap();
+        session.stream_resolved(playing, track_stream(0), None);
+        session.handle_backend(BackendEvent::Started { run: playing }, &sample);
+        // Nothing played before the first track.
+        assert_eq!(started(playing), Some(0));
+
+        // The playing track stops at once only where nothing fades it out.
+        session
+            .handle_command(Command::Activate(3), &sample)
+            .unwrap();
+        session.publish(&sample);
+        assert_eq!(stopped(playing), fade == 0, "{mode:?}");
+        let picked = session.current_run().unwrap();
+        session.stream_resolved(picked, track_stream(3), None);
+        assert_eq!(started(picked), Some(fade), "{mode:?}");
+
+        // A pause before the next picked track starts leaves nothing to fade out under.
+        session
+            .handle_command(Command::Activate(5), &sample)
+            .unwrap();
+        session.set_playing(false, &sample);
+        session.publish(&sample);
+        assert!(stopped(picked), "{mode:?}");
+        let paused = session.current_run().unwrap();
+        session.stream_resolved(paused, track_stream(5), None);
+        session.set_playing(true, &sample);
+        assert_eq!(started(paused), Some(0), "{mode:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_measurement_that_lands_while_tracks_play_moves_the_gain_and_the_join() {
+    let settings = PlaybackSettings {
+        transition_mode: PlaybackTransitionMode::Adaptive,
+        ..PlaybackSettings::default()
+    };
+    let items = (0..4).map(|track| {
+        let (mut item, provenance) = batch_item(track, QueueProvenance::Manual);
+        item.metadata.album = format!("Album {track}");
+        (item, provenance)
+    });
+    let (mut session, commands, _guards) = queue_session(items.collect(), settings).await;
+    let current = session.current_run().unwrap();
+    let next = session.next_plan.as_ref().unwrap().next_run;
+    session.stream_resolved(current, track_stream(0), None);
+    session.stream_resolved(next, track_stream(1), None);
+    let planned = || {
+        (commands.lock().iter().rev()).find_map(|command| match command {
+            BackendCommand::PrepareNext {
+                next: Some(prepared),
+                ..
+            } if prepared.run == next => Some(prepared.transition),
+            _ => None,
+        })
+    };
+    // Neither track is measured: they join as a fixed crossfade does.
+    assert_eq!(planned(), Some(NextTransition::crossfade(6_000)));
+
+    // Sound from half a second into its file to half a second before its end, which its cues
+    // begin a little before and end hard a little after.
+    let sound = Sound {
+        length_millis: 200_000,
+        audible_millis: (500, 199_500),
+        cues: Some(crate::playback::joins::Cues {
+            cue_in_millis: 300,
+            cue_out_millis: 199_800,
+            cross_millis: 199_800,
+        }),
+    };
+    let loudness = TrackLoudness {
+        track: Some(Box::new(library::LoudnessMeasurement {
+            integrated_lufs: Some(-9.0),
+            true_peak: Some(1.0),
+            replay_gain_db: None,
+            replay_gain_peak: None,
+        })),
+        album: None,
+    };
+    session.measured(current, loudness.clone(), Some(sound.clone()));
+    assert!(commands.lock().iter().any(|command| matches!(
+        command,
+        BackendCommand::SetLoudness { run, loudness: moved }
+            if *run == current && moved.as_ref() == Some(&loudness)
+    )));
+    assert_eq!(
+        planned(),
+        Some(NextTransition {
+            out_end_millis: Some(199_500),
+            ..NextTransition::crossfade(6_000)
+        })
+    );
+    // Both are measured: a hard ending meets a track that starts at its level.
+    session.measured(next, TrackLoudness::default(), Some(sound.clone()));
+    let joined = NextTransition {
+        out_end_millis: Some(199_800),
+        in_start_millis: 300,
+        fade_in_millis: 200,
+        ..NextTransition::GAPLESS
+    };
+    assert_eq!(planned(), Some(joined));
+
+    // The same measurement again is no news to the player.
+    commands.lock().clear();
+    session.measured(current, loudness, Some(sound));
+    assert!(commands.lock().is_empty());
+
+    // The next track starts where its cues begin it, and what plays fades out under it.
+    session
+        .handle_command(Command::Next, &skip_session_sample())
+        .unwrap();
+    assert!(commands.lock().iter().any(|command| matches!(
+        command,
+        BackendCommand::Start {
+            run,
+            start_position_millis: 300,
+            skip_fade_millis: 1_000,
+            ..
+        } if *run == next
+    )));
 }

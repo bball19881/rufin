@@ -44,6 +44,7 @@ import app.rufin.rufin.settings.SettingsResetButton
 import app.rufin.rufin.settings.SettingsRow
 import app.rufin.rufin.settings.SettingsReorderRows
 import app.rufin.rufin.settings.SettingsReorderItem
+import app.rufin.rufin.settings.analysisFirst
 import app.rufin.rufin.ui.Artwork
 import app.rufin.rufin.ui.rememberArtwork
 import app.rufin.rufin.ui.MediaNavigationPills
@@ -125,6 +126,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import app.rufin.rufin.core.AndroidBrowseRow
 import app.rufin.rufin.core.AndroidLibrary
+import app.rufin.rufin.sources.hasDocumentPicker
 import app.rufin.rufin.core.AndroidOpened
 import app.rufin.rufin.core.translate
 import kotlinx.coroutines.CancellationException
@@ -142,7 +144,7 @@ import androidx.compose.ui.semantics.setProgress
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, page: BrowsePage? = browse.visiblePage,
+internal fun BrowseSortSheet(browse: BrowseConnection, player: PlayerConnection, onDismiss: () -> Unit, page: BrowsePage? = browse.visiblePage,
     /** The page shows as the rows beside an opened page: Rows is its layout until Grid is picked, and the
      *  rows carry no fields to size or arrange. */
     beside: Boolean = false) {
@@ -155,6 +157,7 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
     val pager = rememberPagerState { tabs.size }
     val fade = remember { Animatable(1f) }
     val reduceMotion = LocalReduceMotion.current
+    val withAnalysis = analysisFirst(player)
     RufinSheet(onDismissRequest = onDismiss,
         sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         // As Mihon's: the sheet is as tall as the tab it shows, up to most of the screen.
@@ -200,7 +203,12 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
                         if (display.fieldChoices.isNotEmpty() && !beside) SettingsGroup(display.fieldsTitle) {
                             SettingsReorderRows(display.fieldChoices.map { SettingsReorderItem(it.id.name, it.title, it.shown, it.shown, it.canToggle) },
                                 onReorder = { _, id, target, after -> page?.reorderField(LibraryField.valueOf(id), LibraryField.valueOf(target), after) },
-                                onToggle = { id, shown -> page?.showField(LibraryField.valueOf(id), shown) })
+                                // A measured field needs analysis: while it is off, the dialog that turns it on comes first.
+                                onToggle = { id, shown ->
+                                    val field = LibraryField.valueOf(id)
+                                    val show = { page?.showField(field, shown); Unit }
+                                    if (shown && display.fieldChoices.any { it.id == field && it.measured }) withAnalysis(show) else show()
+                                })
                         }
                     }
                 }
@@ -252,8 +260,11 @@ internal fun BrowseMenuSheet(
     var folderPicker by remember { mutableStateOf(false) }
     var pairing by remember { mutableStateOf<VideoEntry?>(null) }
     var creating by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
     val quickMix = listed.quickMix
     val homeContext = androidx.compose.ui.platform.LocalContext.current
+    // A playlist exports to a document the person makes.
+    val documents = remember(homeContext) { homeContext.hasDocumentPicker() }
     val homeScreenPins = remember(homeContext) { app.rufin.rufin.home.HomeShortcuts.pins(homeContext) }
     val homeColors = app.rufin.rufin.home.WidgetColors.of(MaterialTheme.colorScheme)
     val playlistFolder = item.row.playlistFolder
@@ -377,6 +388,7 @@ internal fun BrowseMenuSheet(
                 if (offered.createPlaylist) BrowseMenuAction("rufin-playlists-compact-symbolic", "Create a playlist") { creating = true }
                 if (offered.favorite) BrowseMenuAction(if (item.row.favorite) "rufin-heart-filled-symbolic" else "rufin-heart-outline-symbolic",
                     if (item.row.favorite) "Remove from Favorites" else "Add to Favorites") { browse.favorite(item); onDismiss() }
+                if (offered.export && documents) BrowseMenuAction("rufin-document-send-symbolic", "Export playlist") { exporting = true }
                 offered.folder?.let { inFolder ->
                     BrowseMenuAction("rufin-folders-symbolic", "Add to folder") { folderPicker = true }
                     if (inFolder && folderMember != null) BrowseMenuAction("rufin-list-remove-symbolic", "Remove from folder") { model.runAction {
@@ -467,6 +479,8 @@ internal fun BrowseMenuSheet(
         else if (smartPlaylist != null) SmartPlaylistEditor(model, browse, { rename = false; onDismiss() }, smartPlaylist)
     }
     sharing?.let { share -> BrowseShareSheet(player, item, share) { sharing = null; onDismiss() } }
+    if (exporting) PlaylistExportDialog(model, browse.library, item.row.title, item.row.playlist?.playlistKey,
+        smartPlaylist?.smartPlaylistKey) { exporting = false; onDismiss() }
     if (delete) AlertDialog(onDismissRequest = { delete = false },
         title = { Text(translate("Delete \"{name}\"?").replace("{name}", item.row.title)) },
         confirmButton = { TextButton({ model.runAction {
@@ -910,7 +924,7 @@ internal class BrowseChoiceSource(
                 val page = opened ?: library.open(route, CollectionCategory.TRACKS, filter, LibraryField.TITLE, false, noFilters,
                     null, null, true).also { opened = it }
                 val count = page.count.toInt()
-                val rows = page.view.rows(offset.toULong(), params.loadSize.toUInt(), false).rows
+                val rows = page.view.rows(offset.toULong(), params.loadSize.toUInt(), null).rows
                 LoadResult.Page(items(rows), if (offset == 0) null else (offset - params.loadSize).coerceAtLeast(0),
                     if (offset + rows.size >= count) null else offset + rows.size,
                     itemsBefore = offset, itemsAfter = (count - offset - rows.size).coerceAtLeast(0))

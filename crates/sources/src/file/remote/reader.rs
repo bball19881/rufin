@@ -1,4 +1,5 @@
-//! Bounded synchronous reads for the existing tag parser, driven from its blocking worker.
+//! Bounded synchronous reads of a file wherever it is, for the tag parser and the track list,
+//! driven from a blocking worker.
 
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::sync::Arc;
@@ -12,7 +13,7 @@ use reqwest::{
 use tokio::io::AsyncReadExt;
 
 use super::input::{FileInput, FileInputServer};
-use crate::file::documents::DocumentReader;
+use crate::file::documents::{DocumentReader, open_document_input};
 use crate::{SourceError, SourceResult};
 
 const READ_BYTES: u64 = 64 * 1024;
@@ -62,7 +63,12 @@ impl FileReader {
                 failed: false,
             });
         }
-        let stream = server.playback_stream(path, revision, media_uri).await?;
+        Self::from_stream(server.playback_stream(path, revision, media_uri).await?).await
+    }
+
+    /// Reads what the stream plays: a file, an Android document, or a file over HTTP in
+    /// bounded ranges.
+    async fn from_stream(stream: ResolvedStream) -> SourceResult<Self> {
         let uri = url::Url::parse(stream.uri()).map_err(|e| SourceError::Other(e.to_string()))?;
         let input = if uri.scheme() == "file" {
             let path = uri
@@ -72,10 +78,27 @@ impl FileReader {
                 .await
                 .map_err(|e| SourceError::Other(e.to_string()))?;
             Input::File(file.into_std().await)
+        } else if uri.scheme() == "content" {
+            let uri = stream.uri().to_owned();
+            let document = tokio::task::spawn_blocking(move || open_document_input(&uri))
+                .await
+                .map_err(|error| SourceError::Other(error.to_string()))??;
+            Input::Document(BufReader::with_capacity(READ_BYTES as usize, document))
         } else {
-            let client = Client::builder()
-                .no_proxy()
+            // Rufin's own file server is on this device: no proxy stands between.
+            let local = match uri.host() {
+                Some(url::Host::Ipv4(address)) => address.is_loopback(),
+                Some(url::Host::Ipv6(address)) => address.is_loopback(),
+                Some(url::Host::Domain(name)) => name == "localhost",
+                None => false,
+            };
+            let mut client = Client::builder()
                 .read_timeout(std::time::Duration::from_secs(30))
+                .danger_accept_invalid_certs(stream.trust_invalid_certificate());
+            if local {
+                client = client.no_proxy();
+            }
+            let client = client
                 .build()
                 .map_err(|e| SourceError::Network(e.to_string()))?;
             let (buffer, length, validator) =
@@ -107,6 +130,24 @@ impl FileReader {
     pub fn uri(&self) -> &str {
         self.stream.uri()
     }
+}
+
+/// Whether the stream's file holds a video track, read from its track list in a few bounded
+/// reads. A file whose track list cannot be read counts as holding one.
+pub async fn holds_video_track(stream: &ResolvedStream) -> bool {
+    let read = match FileReader::from_stream(stream.clone()).await {
+        Ok(mut reader) => tokio::task::spawn_blocking(move || {
+            audio_processing::holds_video_track(&mut reader).map_err(|error| error.to_string())
+        })
+        .await
+        .map_err(|error| error.to_string())
+        .flatten(),
+        Err(error) => Err(error.to_string()),
+    };
+    read.unwrap_or_else(|error| {
+        tracing::debug!(uri = %stream.redacted_uri(), %error, "could not read the track list");
+        true
+    })
 }
 
 impl Read for FileReader {

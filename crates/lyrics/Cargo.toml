@@ -26,9 +26,11 @@ tracing.workspace = true
 lindera.workspace = true
 pinyin.workspace = true
 roxmltree.workspace = true
+sha2.workspace = true
 wana_kana.workspace = true
 tempfile.workspace = true
 zip.workspace = true
+parking_lot.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros"] }

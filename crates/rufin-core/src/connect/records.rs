@@ -1,10 +1,10 @@
 //! What each record kind encodes from the Store and settings, the diff that records this
 //! device's changes, and the apply of rows other devices wrote. A row holds its value only
 //! for kinds that live nowhere else; the others are encoded again when a row leaves.
+use parking_lot::Mutex;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
-    io::{Read as _, Write as _},
-    sync::{Arc, Mutex, Weak},
+    sync::{Arc, Weak},
 };
 
 use base64::Engine as _;
@@ -16,7 +16,8 @@ use serde_json::{Value, json};
 
 use super::{ConnectOwner, session::SessionValue};
 use crate::settings::{
-    ConfiguredSource, load_provider_secret, read_scrobbling, seal_credential, store_scrobbling,
+    AgeKey, ConfiguredSource, load_provider_secret, read_scrobbling, seal_credential,
+    store_scrobbling,
 };
 use crate::string_error;
 
@@ -203,11 +204,24 @@ struct ArtworkValue {
     bytes: Option<String>,
 }
 
+/// What analysis holds for one audio. A device from before a kind was kept sends none of it,
+/// and reads none of it. Bytes travel as hex.
 #[derive(Serialize, Deserialize)]
 struct AnalysisValue {
+    /// Integrated loudness and true peak.
     loudness: Option<(Option<f64>, Option<f64>)>,
-    waveform: Option<Vec<(f64, f64)>>,
+    /// With `loudness`: its range and its gating blocks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    loudness_range: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    loudness_blocks: Option<String>,
+    /// The seekbar outline. Devices before it sent `waveform`, pairs of numbers, which is
+    /// not read: those outlines are drawn again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    outline: Option<String>,
     fingerprint: Option<FingerprintValue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    decoded: Option<library::Decoded>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -286,7 +300,7 @@ pub(super) struct Records {
     owner: Weak<ConnectOwner>,
     pub(super) store: Store,
     pub(super) device: String,
-    key: age::x25519::Identity,
+    key: AgeKey,
     pub(super) catalog: Arc<library::Catalog>,
     /// Diff passes and applies run one at a time, so the pass after an apply finds its rows.
     work: tokio::sync::Mutex<()>,
@@ -300,7 +314,7 @@ impl Records {
         owner: &Arc<ConnectOwner>,
         store: Store,
         device: String,
-        key: age::x25519::Identity,
+        key: AgeKey,
     ) -> Arc<Self> {
         Arc::new(Self {
             owner: Arc::downgrade(owner),
@@ -321,30 +335,16 @@ impl Records {
     }
 
     pub(super) fn key_text(&self) -> String {
-        use age::secrecy::ExposeSecret;
-        self.key.to_string().expose_secret().to_owned()
+        self.key.text()
     }
 
     /// Encrypts to the profile key.
     pub(super) fn encrypt(&self, bytes: &[u8]) -> Result<Vec<u8>, String> {
-        let recipient = self.key.to_public();
-        let mut output =
-            age::Encryptor::with_recipients(std::iter::once(&recipient as &dyn age::Recipient))
-                .map_err(string_error)?
-                .wrap_output(Vec::new())
-                .map_err(string_error)?;
-        output.write_all(bytes).map_err(string_error)?;
-        output.finish().map_err(string_error)
+        self.key.seal(bytes)
     }
 
     pub(super) fn decrypt(&self, bytes: &[u8]) -> Result<Vec<u8>, String> {
-        let mut input = age::Decryptor::new(bytes)
-            .map_err(string_error)?
-            .decrypt(std::iter::once(&self.key as &dyn age::Identity))
-            .map_err(string_error)?;
-        let mut plain = Vec::new();
-        input.read_to_end(&mut plain).map_err(string_error)?;
-        Ok(plain)
+        AgeKey::open(std::slice::from_ref(&self.key), bytes)
     }
 
     pub(super) async fn load_devices(&self) -> Result<(), String> {
@@ -359,7 +359,7 @@ impl Records {
                 Some((row.id.strip_prefix("device:")?.to_owned(), value))
             })
             .collect();
-        *self.devices.lock().unwrap_or_else(|p| p.into_inner()) = devices;
+        *self.devices.lock() = devices;
         Ok(())
     }
 
@@ -374,28 +374,21 @@ impl Records {
 
     /// When this device was last paired, as its own record says.
     pub(super) fn paired(&self) -> i64 {
-        let devices = self.devices.lock().unwrap_or_else(|p| p.into_inner());
+        let devices = self.devices.lock();
         devices.get(&self.device).map_or(0, |value| value.paired)
     }
 
     pub(super) fn add_device(&self, device: &str, value: DeviceValue) {
-        self.devices
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .insert(device.to_owned(), value);
+        self.devices.lock().insert(device.to_owned(), value);
     }
 
     /// Every device of the profile, whether it is trusted and when it was last paired, this
     /// one included.
     pub(super) fn trusted(&self) -> HashMap<String, (bool, i64)> {
         let paired = self.paired();
-        let mut trusted = (self
-            .devices
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .iter())
-        .map(|(device, value)| (device.clone(), (value.trusted, value.paired)))
-        .collect::<HashMap<_, _>>();
+        let mut trusted = (self.devices.lock().iter())
+            .map(|(device, value)| (device.clone(), (value.trusted, value.paired)))
+            .collect::<HashMap<_, _>>();
         trusted.insert(self.device.clone(), (true, paired));
         trusted
     }
@@ -404,7 +397,6 @@ impl Records {
     pub(super) fn devices(&self) -> BTreeMap<String, String> {
         self.devices
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
             .iter()
             .filter(|(device, value)| value.trusted && **device != self.device)
             .map(|(device, value)| (device.clone(), value.name.clone()))
@@ -438,7 +430,6 @@ impl Records {
         let value = self
             .devices
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
             .get(device)
             .cloned()
             .ok_or("The device is not paired")?;
@@ -451,7 +442,7 @@ impl Records {
     /// Takes a device's access away: its record says it is no longer trusted.
     pub(super) async fn remove_device(&self, device: &str) -> Result<Option<i64>, String> {
         {
-            let mut devices = self.devices.lock().unwrap_or_else(|p| p.into_inner());
+            let mut devices = self.devices.lock();
             let Some(value) = devices.get_mut(device).filter(|value| value.trusted) else {
                 return Ok(None);
             };
@@ -1322,13 +1313,19 @@ impl Records {
                     format!("analysis:{}", hex(&copy.hash)),
                     None,
                     &AnalysisValue {
-                        loudness: copy.loudness,
-                        waveform: copy.waveform,
+                        loudness: (copy.loudness.as_ref())
+                            .map(|loudness| (loudness.integrated_lufs, loudness.true_peak)),
+                        loudness_range: (copy.loudness.as_ref())
+                            .and_then(|loudness| loudness.range),
+                        loudness_blocks: (copy.loudness.as_ref())
+                            .and_then(|loudness| loudness.blocks.as_deref().map(hex)),
+                        outline: copy.waveform.as_deref().map(hex),
                         fingerprint: copy.fingerprint.map(|row| FingerprintValue {
                             version: row.version,
                             value: row.fingerprint,
                             duration_s: row.duration_seconds,
                         }),
+                        decoded: copy.decoded,
                     },
                 )
             })
@@ -1516,7 +1513,7 @@ impl Records {
     ) -> Result<(Vec<(String, Row)>, Vec<(String, Row)>), String> {
         let present = match kind {
             "device" => {
-                let devices = self.devices.lock().unwrap_or_else(|p| p.into_inner());
+                let devices = self.devices.lock();
                 let rows = rows
                     .into_iter()
                     .filter(|(_, row)| {
@@ -1932,13 +1929,26 @@ impl Records {
                             hash: unhex(&object(row, "analysis:")?)?
                                 .try_into()
                                 .map_err(|_| "Invalid audio hash")?,
-                            loudness: value.loudness,
-                            waveform: value.waveform,
+                            loudness: match value.loudness {
+                                Some((integrated_lufs, true_peak)) => {
+                                    Some(library::MeasuredLoudness {
+                                        integrated_lufs,
+                                        true_peak,
+                                        range: value.loudness_range,
+                                        blocks: (value.loudness_blocks.as_deref())
+                                            .map(unhex)
+                                            .transpose()?,
+                                    })
+                                }
+                                None => None,
+                            },
+                            waveform: value.outline.as_deref().map(unhex).transpose()?,
                             fingerprint: value.fingerprint.map(|row| library::FingerprintRow {
                                 version: row.version,
                                 fingerprint: row.value,
                                 duration_seconds: row.duration_s,
                             }),
+                            decoded: value.decoded,
                         })
                     })
                     .collect::<Result<Vec<_>, String>>()?;
@@ -1969,7 +1979,7 @@ impl Records {
     fn apply_devices(&self, rows: &[&Row]) -> Result<(), String> {
         let mut removed = false;
         {
-            let mut devices = self.devices.lock().unwrap_or_else(|p| p.into_inner());
+            let mut devices = self.devices.lock();
             for row in rows {
                 let device = object(row, "device:")?;
                 let value: DeviceValue = decode(row)?;

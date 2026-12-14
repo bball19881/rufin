@@ -10,9 +10,10 @@ use gstreamer::glib;
 use gstreamer::subclass::prelude::*;
 use gstreamer_audio as audio;
 use gstreamer_audio::subclass::prelude::*;
+use parking_lot::{Condvar, Mutex};
 use playback::{OutputTuple, SampleFormat};
 use std::collections::VecDeque;
-use std::sync::{Arc, Condvar, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -356,7 +357,7 @@ impl Streamer {
             result = ?result,
             "Stopped the USB output's stream"
         );
-        let mut queue = crate::lock_recover(&self.shared.queue);
+        let mut queue = self.shared.queue.lock();
         queue.in_flight = 0;
         if let Err(error) = result {
             queue.error = Some(error);
@@ -374,7 +375,7 @@ impl Streamer {
         loop {
             self.reap()?;
             {
-                let queue = crate::lock_recover(&self.shared.queue);
+                let queue = self.shared.queue.lock();
                 if queue.stop {
                     return Ok(());
                 }
@@ -413,7 +414,7 @@ impl Streamer {
             {
                 let urb = &self.urbs[self.queued.swap_remove(position)];
                 let (frames, errors, status) = (urb.frames, urb.error_count(), urb.status());
-                crate::lock_recover(&self.shared.queue).in_flight -= frames;
+                self.shared.queue.lock().in_flight -= frames;
                 if let Err(error) = gone(status) {
                     return Err(self.fail(error));
                 }
@@ -499,7 +500,7 @@ impl Streamer {
         let silence = (self.silence_left as usize * self.frame).min(total);
         data[..silence].fill(0);
         self.silence_left -= (silence / self.frame) as u32;
-        let mut queue = crate::lock_recover(&self.shared.queue);
+        let mut queue = self.shared.queue.lock();
         if std::mem::take(&mut queue.flushed) || queue.paused {
             self.flowing = false;
         }
@@ -704,7 +705,7 @@ mod imp {
                     "Couldn't start the USB output: {error}"
                 ));
             }
-            *crate::lock_recover(&device.active) = Some(tuple);
+            *device.active.lock() = Some(tuple);
             let shared = Arc::new(Shared::default());
             let streamer = Streamer::new(Arc::clone(&device), Arc::clone(&shared), &stream, tuple);
             let frame = streamer.frame;
@@ -712,7 +713,7 @@ mod imp {
                 .name("usb-audio".into())
                 .spawn(move || streamer.run())
                 .map_err(|error| gst::loggable_error!(gst::CAT_RUST, "{error}"))?;
-            *crate::lock_recover(&self.running) = Some(Running {
+            *self.running.lock() = Some(Running {
                 shared,
                 thread,
                 stream,
@@ -725,8 +726,8 @@ mod imp {
         fn unprepare(&self) -> Result<(), gst::LoggableError> {
             // Taken before the thread ends, which keeps the hold while it runs.
             let device = self.device();
-            if let Some(running) = crate::lock_recover(&self.running).take() {
-                crate::lock_recover(&running.shared.queue).stop = true;
+            if let Some(running) = self.running.lock().take() {
+                running.shared.queue.lock().stop = true;
                 running.shared.changed.notify_all();
                 let _ = running.thread.join();
                 if let Some(device) = &device {
@@ -734,20 +735,20 @@ mod imp {
                 }
             }
             if let Some(device) = &device {
-                *crate::lock_recover(&device.active) = None;
+                *device.active.lock() = None;
             }
             Ok(())
         }
 
         fn write(&self, data: &[u8]) -> Result<i32, gst::LoggableError> {
             let (shared, capacity) = {
-                let running = crate::lock_recover(&self.running);
+                let running = self.running.lock();
                 let running = running.as_ref().ok_or_else(|| {
                     gst::loggable_error!(gst::CAT_RUST, "The USB output isn't started")
                 })?;
                 (Arc::clone(&running.shared), running.capacity)
             };
-            let mut queue = crate::lock_recover(&shared.queue);
+            let mut queue = shared.queue.lock();
             loop {
                 if let Some(error) = queue.error.clone() {
                     gst::element_error!(
@@ -769,27 +770,25 @@ mod imp {
                     queue.audio.extend(data);
                     return Ok(data.len() as i32);
                 }
-                queue = shared
+                shared
                     .changed
-                    .wait_timeout(queue, Duration::from_millis(200))
-                    .unwrap_or_else(|poisoned| poisoned.into_inner())
-                    .0;
+                    .wait_for(&mut queue, Duration::from_millis(200));
             }
         }
 
         fn delay(&self) -> u32 {
-            let running = crate::lock_recover(&self.running);
+            let running = self.running.lock();
             let Some(running) = running.as_ref() else {
                 return 0;
             };
-            let queue = crate::lock_recover(&running.shared.queue);
+            let queue = running.shared.queue.lock();
             (queue.audio.len() / running.frame) as u32 + queue.in_flight
         }
 
         /// Drops what waits; the device plays silence until audio comes again.
         fn reset(&self) {
-            if let Some(running) = crate::lock_recover(&self.running).as_ref() {
-                let mut queue = crate::lock_recover(&running.shared.queue);
+            if let Some(running) = self.running.lock().as_ref() {
+                let mut queue = running.shared.queue.lock();
                 queue.audio.clear();
                 queue.flushed = true;
                 running.shared.changed.notify_all();
@@ -799,8 +798,8 @@ mod imp {
 
     impl UsbSink {
         pub(super) fn set_paused(&self, paused: bool) {
-            if let Some(running) = crate::lock_recover(&self.running).as_ref() {
-                crate::lock_recover(&running.shared.queue).paused = paused;
+            if let Some(running) = self.running.lock().as_ref() {
+                running.shared.queue.lock().paused = paused;
                 running.shared.changed.notify_all();
             }
         }

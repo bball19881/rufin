@@ -6,8 +6,9 @@ use gst::prelude::*;
 use gst::subclass::prelude::*;
 use gstreamer as gst;
 use gstreamer_audio as gst_audio;
+use parking_lot::Mutex;
 use std::ops::ControlFlow;
-use std::sync::{LazyLock, Mutex};
+use std::sync::LazyLock;
 
 /// Output caps field naming what the bursts carry: `ac3`, `eac3` or `dts`.
 pub const IEC61937_CODEC: &str = "iec61937-codec";
@@ -223,8 +224,8 @@ mod imp {
     }
 
     impl Iec61937Framer {
-        fn state(&self) -> std::sync::MutexGuard<'_, State> {
-            self.state.lock().unwrap_or_else(|p| p.into_inner())
+        fn state(&self) -> parking_lot::MutexGuard<'_, State> {
+            self.state.lock()
         }
 
         fn chain(&self, buffer: gst::Buffer) -> Result<gst::FlowSuccess, gst::FlowError> {
@@ -500,13 +501,17 @@ mod tests {
             ..Run::default()
         }));
         let output = run.clone();
+        // The tests feed from their own thread while the pipeline starts: a sink that takes
+        // part in its state changes would hold that thread until the pipeline plays, which a
+        // flush sent meanwhile can keep from ever happening.
         let sink = gst_app::AppSink::builder()
             .sync(false)
+            .async_(false)
             .callbacks(
                 gst_app::AppSinkCallbacks::builder()
                     .new_sample(move |sink| {
                         let sample = sink.pull_sample().map_err(|_| gst::FlowError::Eos)?;
-                        let mut output = output.lock().unwrap();
+                        let mut output = output.lock();
                         output.caps = sample.caps_owned();
                         output.bursts.push(sample.buffer_owned().unwrap());
                         output.timed &= sample
@@ -526,11 +531,7 @@ mod tests {
             .static_pad("sink")
             .unwrap()
             .add_probe(gst::PadProbeType::BUFFER, move |_, probe| {
-                input
-                    .lock()
-                    .unwrap()
-                    .frames
-                    .push(probe.buffer().unwrap().clone());
+                input.lock().frames.push(probe.buffer().unwrap().clone());
                 gst::PadProbeReturn::Ok
             });
         (pipeline, framer, run)
@@ -570,7 +571,7 @@ mod tests {
         pipeline.add(&source).unwrap();
         source.link(&framer).unwrap();
         play(&pipeline, || {})?;
-        Ok(std::mem::take(&mut *run.lock().unwrap()))
+        Ok(std::mem::take(&mut *run.lock()))
     }
 
     fn frame_file(bytes: &[u8], parser: &str) -> Result<Run, String> {
@@ -861,7 +862,7 @@ mod tests {
             pad.push_event(gst::event::Eos::new());
         })
         .unwrap();
-        let run = run.lock().unwrap();
+        let run = run.lock();
         let expected: Vec<_> = [&sent[3..9], &sent[10..16]]
             .into_iter()
             .map(|group| group.iter().flat_map(bytes).collect::<Vec<_>>())

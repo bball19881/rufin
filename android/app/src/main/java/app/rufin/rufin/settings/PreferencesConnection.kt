@@ -146,18 +146,27 @@ internal class PreferencesConnection(private val connection: RufinConnection, co
         withContext(Dispatchers.IO) { settings?.edit() }
     }
     fun nativeSettings(): SettingsOwner = checkNotNull(settings)
+    /** The settings while the runtime is up. */
+    val settingsOwner: SettingsOwner? get() = settings
     /** Whether a Reset of [section] would change nothing, read again with every committed change. */
     fun sectionIsDefault(section: SettingsSection): Boolean {
         connection.preferences ?: return true
         return settings?.settingsSectionIsDefault(section) != false
     }
     fun resetSection(section: SettingsSection) = changePreference { resetSettingsSection(section) }
+    /** The server share a reset leaves, which follows the configured sources; read again with every committed change. */
+    fun defaultServerRecommendationShare(): Double? {
+        connection.preferences ?: return null
+        return settings?.defaultServerRecommendationShare()?.toInt()?.toDouble()
+    }
     fun nativeScrobbling(): ScrobblingOwner = checkNotNull(scrobbling)
     fun selectAccent(accent: AccentPreference) = connection.runAction { withContext(Dispatchers.IO) { settings?.setAccent(accent) } }
-    /** Half stars and rating writes, which the sources' owner sets: it publishes the sources again,
-     *  and queues or drops the ratings to write. */
+    /** Half stars and tag writes, which the sources' owner sets: it publishes the sources again,
+     *  and drops the ratings still waiting when tag writes turn off. */
     fun setHalfStars(enabled: Boolean) = withSources { setHalfStars(enabled) }
-    fun setRatingWrites(enabled: Boolean) = withSources { setRatingWrites(enabled) }
+    fun setTagWrites(enabled: Boolean) = withSources { setTagWrites(enabled) }
+    /** Writes the ratings and measured values Rufin holds into their files. */
+    fun writeStoredTags() = withSources { writeStoredTags() }
     fun changeSecretStorage(mode: SecretStorageMode) = withSources { changeSecretStorage(mode) }
     private fun withSources(change: suspend SourceOwner.() -> Unit) = connection.runAction {
         val source = connection.connectedService().runtime.value!!.getOrThrow().source()

@@ -23,7 +23,10 @@ Rufin takes a pragmatic approach to the guarantees it wants, and moves between h
   Core Audio hog mode. Android offers no app an output of its own and its mixer resamples, so
   there Rufin drives USB DACs with its own USB audio code (`playback-gstreamer/src/android/`).
 - A receiver gets Dolby and DTS as the file holds them, packed by Rufin's own IEC 61937 framer
-  (`audio-processing/src/iec61937.rs`), since the outputs take only PCM.
+  (`audio-processing/src/iec61937.rs`) into the PCM samples an output carries.
+- DSD reaches a held output undecoded: as DSD itself where the device offers that (ALSA), else
+  packed into PCM samples as DoP (`audio-processing/src/dop.rs`) once the output's user says the
+  DAC reads it. Where neither holds it is decoded, and never called bit-perfect.
 - A large library works like a small one: a list, a search or a rescan costs by what it shows
   or changes, not by how much is stored.
 - A library, and what its owner did in it, survives every update. The Store (`crates/library`)

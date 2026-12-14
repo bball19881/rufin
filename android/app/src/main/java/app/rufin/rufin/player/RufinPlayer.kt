@@ -79,7 +79,7 @@ internal class RufinPlayer(private val service: RufinService) : SimpleBasePlayer
     }
 
     private fun metadata(track: TrackView?) = MediaMetadata.Builder().setTitle(track?.metadata?.title)
-        .setArtist(track?.metadata?.artist).setAlbumTitle(track?.metadata?.album)
+        .setArtist(track?.metadata?.artist?.ifEmpty { null }).setAlbumTitle(track?.metadata?.album?.ifEmpty { null })
         .setArtworkUri(track?.artworkBinding?.let(service::artworkUri)).build()
 
     fun updateQueue(page: PreparedQueuePage) {

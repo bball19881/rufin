@@ -1,5 +1,6 @@
-use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex};
+use parking_lot::Mutex;
+use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use library::{LocalFileKind, LocalFileState, LocalFileWrite};
 
@@ -10,7 +11,7 @@ use crate::file::remote::input::{FileInput, FileInputServer};
 use crate::file::walk::{self, Entry, Root};
 use crate::{LocalImageRef, SourceError, SourceResult};
 
-pub const PARSER_VERSION: i64 = 26;
+pub const PARSER_VERSION: i64 = 29;
 
 pub(crate) fn audio_revision(
     path: &str,
@@ -32,19 +33,12 @@ impl FileSource {
         input: &FileInputServer,
         relative: &str,
     ) -> SourceResult<LocalFileWrite> {
-        match self.stat_entry(input, relative).await? {
-            (_, Some((path, document))) => self.document_observation(&path, document),
-            (entry, None) => self.observation(relative, &entry),
-        }
+        let entry = self.stat_entry(input, relative).await?;
+        self.observation(relative, &entry)
     }
 
-    /// The facts the protocol reports for one path, named by its last segment. A document
-    /// also gives its resolved path and entry.
-    async fn stat_entry(
-        &self,
-        input: &FileInputServer,
-        relative: &str,
-    ) -> SourceResult<(Entry, Option<(String, crate::DocumentEntry)>)> {
+    /// The facts the protocol reports for one path, named by its last segment.
+    async fn stat_entry(&self, input: &FileInputServer, relative: &str) -> SourceResult<Entry> {
         let name = |path: &str| path.rsplit('/').next().unwrap_or_default().to_owned();
         let entry = match input.input() {
             FileInput::Link { .. } => {
@@ -55,20 +49,19 @@ impl FileSource {
             FileInput::Documents(access) => {
                 let access = Arc::clone(access);
                 let path = relative.to_owned();
-                let (path, document) =
-                    tokio::task::spawn_blocking(move || access.resolve_path(&path))
-                        .await
-                        .map_err(|error| SourceError::Other(error.to_string()))??;
-                let entry = Entry {
-                    name: name(&crate::file::documents::display_path(&path)),
+                let document = tokio::task::spawn_blocking(move || access.resolve(&path))
+                    .await
+                    .map_err(|error| SourceError::Other(error.to_string()))??;
+                Entry {
+                    name: name(relative),
                     directory: document.directory,
                     size: document.size.and_then(|size| i64::try_from(size).ok()),
-                    native_id: Some(document.native_id.clone()),
-                    revision: document.revision.clone(),
                     mtime_ns: document.modified_ns(),
+                    native_id: Some(document.native_id),
+                    revision: document.revision,
+                    access_uri: Some(document.uri),
                     ..Entry::default()
-                };
-                return Ok((entry, Some((path, document))));
+                }
             }
             FileInput::Smb(client) => {
                 let entry = client.stat(relative).await?;
@@ -97,7 +90,7 @@ impl FileSource {
                 }
             }
         };
-        Ok((entry, None))
+        Ok(entry)
     }
 
     /// Walks the source, then reads the folder artwork of what changed.
@@ -116,6 +109,13 @@ impl FileSource {
             }
             walk::WalkScope::Paths { .. } => false,
         };
+        if let Some(access) = self.document_access() {
+            // A document folder's files are named by their place, which this asks for once.
+            let access = Arc::clone(access);
+            tokio::task::spawn_blocking(move || access.place(""))
+                .await
+                .map_err(|error| SourceError::Other(error.to_string()))?;
+        }
         let walked = walk::walk(
             self,
             observation,
@@ -151,12 +151,7 @@ impl FileSource {
         let (_, _, object_id) =
             library::source_entity_parts(media_uri).ok_or(SourceError::NotFound)?;
         let mut observation = self.stat(input, relative).await?;
-        let display_path = if self.document_access().is_some() {
-            crate::file::documents::display_path(relative)
-        } else {
-            relative.to_owned()
-        };
-        let mut track = media::read_saved_media(temporary, display_path.into()).await?;
+        let mut track = media::read_saved_media(temporary, relative.into()).await?;
         track.track.metadata.modified_at = walk::modified_at(observation.mtime_ns);
         self.read_track_lyrics(None, relative, &mut track).await?;
         track.observe_images(&mut observation)?;
@@ -208,14 +203,18 @@ impl FileSource {
         &self,
         file: &mut LocalFileWrite,
         worker: Arc<Mutex<media::Worker>>,
-        siblings: Option<&BTreeMap<String, String>>,
+        siblings: Option<&BTreeSet<String>>,
     ) -> SourceResult<media::MediaRead> {
         let relative = self.relative(&file.path)?;
         if media::excluded_from_audio_scan(std::path::Path::new(&file.relative_path)) {
             return Ok(media::MediaRead::Rejected);
         }
         let input = self.input().await?;
-        let path = self.input_path(input.input(), &relative)?;
+        // A listed document opens by its link, without a lookup.
+        let path = match (&file.access_uri, self.document_access()) {
+            (Some(link), Some(_)) => link.clone(),
+            _ => self.input_path(input.input(), &relative)?,
+        };
         let mut reader = FileReader::open(
             &input,
             &path,
@@ -229,7 +228,7 @@ impl FileSource {
         let revision = file.revision.clone().unwrap_or_default();
         let display_path = file.relative_path.clone();
         let mut parsed = tokio::task::spawn_blocking(move || {
-            let mut worker = worker.lock().unwrap_or_else(|p| p.into_inner());
+            let mut worker = worker.lock();
             let mut parsed =
                 media::read_media_input(&mut worker, display_path.into(), &mut reader, &uri, None);
             if let media::MediaRead::Accepted(track) = &mut parsed {
@@ -261,64 +260,20 @@ impl FileSource {
         Ok(parsed)
     }
 
-    pub(crate) fn document_observation(
-        &self,
-        relative: &str,
-        entry: crate::DocumentEntry,
-    ) -> SourceResult<LocalFileWrite> {
-        let relative = if entry.directory
-            && !relative.is_empty()
-            && !relative
-                .rsplit('/')
-                .next()
-                .unwrap_or_default()
-                .contains('\u{1f}')
-        {
-            format!(
-                "{relative}\u{1f}{}",
-                percent_encoding::utf8_percent_encode(
-                    &entry.uri,
-                    percent_encoding::NON_ALPHANUMERIC
-                )
-            )
-        } else {
-            relative.to_owned()
-        };
-        let relative = if entry.directory {
-            relative
-        } else {
-            crate::file::documents::document_relative(&relative, &entry.native_id, &entry.uri)
-        };
-        let mut file = self.observation(
-            &relative,
-            &Entry {
-                directory: entry.directory,
-                size: entry.size.and_then(|size| i64::try_from(size).ok()),
-                mtime_ns: entry.modified_ns(),
-                native_id: Some(entry.native_id),
-                revision: entry.revision,
-                ..Entry::default()
-            },
-        )?;
-        file.relative_path = crate::file::documents::display_path(&relative);
-        Ok(file)
-    }
-
     pub(crate) fn observation(
         &self,
         relative: &str,
         entry: &Entry,
     ) -> SourceResult<LocalFileWrite> {
         let directory = entry.directory;
-        let display_path = crate::file::documents::relative_parts(relative).0;
-        let extension = display_path
+        let extension = relative
             .rsplit('.')
             .next()
             .unwrap_or_default()
             .to_ascii_lowercase();
         let kind = if directory {
             LocalFileKind::Directory
-        } else if crate::file::artwork::supported_image(std::path::Path::new(display_path)) {
+        } else if crate::file::artwork::supported_image(std::path::Path::new(relative)) {
             LocalFileKind::Image
         } else {
             match extension.as_str() {
@@ -338,6 +293,7 @@ impl FileSource {
             birth_ns: None,
             native_id: entry.native_id.clone(),
             revision: entry.revision.clone(),
+            access_uri: entry.access_uri.clone(),
             picture_index: None,
             artist_pictures: None,
             parse_version: Some(if directory {
@@ -358,7 +314,6 @@ impl walk::FileSource for FileSource {
                 .folders()
                 .into_iter()
                 .filter(|folder| !self.excludes(folder))
-                .map(|folder| (folder.clone(), folder))
                 .collect(),
         }])
     }
@@ -371,32 +326,27 @@ impl walk::FileSource for FileSource {
         crate::file::artwork::ArtworkFiles::Remote(self)
     }
 
-    fn row(
-        &self,
-        _root: &str,
-        relative: &str,
-        native: &str,
-        entry: &Entry,
-    ) -> SourceResult<LocalFileWrite> {
-        let mut file = self.observation(native, entry)?;
-        relative.clone_into(&mut file.relative_path);
-        Ok(file)
+    fn row(&self, _root: &str, relative: &str, entry: &Entry) -> SourceResult<LocalFileWrite> {
+        self.observation(relative, entry)
     }
 
-    fn place(&self, path: &str) -> Option<(String, String, String)> {
-        let native = match self.relative(path) {
-            Ok(native) => native,
+    fn place(&self, path: &str) -> Option<(String, String)> {
+        let relative = match self.relative(path) {
+            Ok(relative) => relative,
             Err(_) if !path.contains("://") => path.trim_matches('/').to_owned(),
             Err(_) => return None,
         };
-        let relative = crate::file::documents::display_path(&native);
         self.includes(&relative)
-            .then(|| Some((self.location("").ok()?, relative, native)))
+            .then(|| Some((self.location("").ok()?, relative)))
             .flatten()
     }
 
+    fn former_place(&self, path: &str) -> Option<(String, String)> {
+        Some((self.location("").ok()?, self.relative(path).ok()?))
+    }
+
     /// One directory's entries, as the walk orders and locates them.
-    async fn list(&self, _root: &str, native: &str) -> SourceResult<Vec<Entry>> {
+    async fn list(&self, _root: &str, relative: &str, listed: &Entry) -> SourceResult<Vec<Entry>> {
         let input = self.input().await?;
         let mut entries = Vec::new();
         match input.input() {
@@ -406,14 +356,20 @@ impl walk::FileSource for FileSource {
                 ));
             }
             FileInput::Documents(access) => {
-                let access = Arc::clone(access);
-                let path = native.to_owned();
-                let parent = tokio::task::spawn_blocking(move || access.resolve(&path))
-                    .await
-                    .map_err(|error| SourceError::Other(error.to_string()))??;
+                let parent = match &listed.access_uri {
+                    Some(uri) => uri.clone(),
+                    None => {
+                        let access = Arc::clone(access);
+                        let path = relative.to_owned();
+                        tokio::task::spawn_blocking(move || access.resolve(&path))
+                            .await
+                            .map_err(|error| SourceError::Other(error.to_string()))??
+                            .uri
+                    }
+                };
                 let mut offset = 0;
                 loop {
-                    let uri = parent.uri.clone();
+                    let uri = parent.clone();
                     let page =
                         tokio::task::spawn_blocking(move || crate::list_documents(&uri, offset))
                             .await
@@ -426,30 +382,16 @@ impl walk::FileSource for FileSource {
                             }
                             _ => entry.name,
                         };
-                        let native = if entry.directory {
-                            format!(
-                                "{name}\u{1f}{}",
-                                percent_encoding::utf8_percent_encode(
-                                    &entry.uri,
-                                    percent_encoding::NON_ALPHANUMERIC
-                                )
-                            )
-                        } else {
-                            crate::file::documents::document_relative(
-                                &name,
-                                &entry.native_id,
-                                &entry.uri,
-                            )
-                        };
                         entries.push(Entry {
                             mtime_ns,
                             name,
-                            native,
                             directory: entry.directory,
                             size: entry.size.and_then(|size| i64::try_from(size).ok()),
                             // `identify` gives a provisionally named file its identity.
+                            listed_id: entry.provisional.then(|| entry.native_id.clone()),
                             native_id: (!entry.provisional).then_some(entry.native_id),
                             revision: entry.revision,
+                            access_uri: Some(entry.uri),
                             ..Entry::default()
                         });
                     }
@@ -460,34 +402,28 @@ impl walk::FileSource for FileSource {
                 }
             }
             FileInput::Smb(client) => {
-                let found = std::sync::Mutex::new(Vec::new());
+                let found = parking_lot::Mutex::new(Vec::new());
                 client
-                    .list(native, |entry: crate::file::remote::smb::Entry| {
+                    .list(relative, |entry: crate::file::remote::smb::Entry| {
                         let name = entry.path.rsplit('/').next().unwrap_or_default().to_owned();
-                        found
-                            .lock()
-                            .unwrap_or_else(|error| error.into_inner())
-                            .push(Entry {
-                                native: name.clone(),
-                                name,
-                                directory: entry.directory,
-                                size: (!entry.directory)
-                                    .then(|| i64::try_from(entry.size).ok())
-                                    .flatten(),
-                                native_id: entry.native_id,
-                                revision: Some(entry.revision),
-                                mtime_ns: entry.mtime_ns,
-                                ..Entry::default()
-                            });
+                        found.lock().push(Entry {
+                            name,
+                            directory: entry.directory,
+                            size: (!entry.directory)
+                                .then(|| i64::try_from(entry.size).ok())
+                                .flatten(),
+                            native_id: entry.native_id,
+                            revision: Some(entry.revision),
+                            mtime_ns: entry.mtime_ns,
+                            ..Entry::default()
+                        });
                         std::future::ready(Ok(()))
                     })
                     .await?;
-                entries = found
-                    .into_inner()
-                    .unwrap_or_else(|error| error.into_inner());
+                entries = found.into_inner();
             }
             FileInput::WebDav(client) => {
-                let mut collection = url::Url::parse(&self.input_path(input.input(), native)?)
+                let mut collection = url::Url::parse(&self.input_path(input.input(), relative)?)
                     .map_err(|_| SourceError::NotFound)?;
                 if !collection.path().ends_with('/') {
                     collection
@@ -523,7 +459,6 @@ impl walk::FileSource for FileSource {
                                 };
                                 let name = name.into_owned();
                                 entries.push(Entry {
-                                    native: name.clone(),
                                     name,
                                     directory: entry.directory,
                                     size: entry.size.and_then(|size| i64::try_from(size).ok()),
@@ -540,7 +475,7 @@ impl walk::FileSource for FileSource {
                     .await?;
                 if unnamed > 0 {
                     tracing::warn!(
-                        folder = native,
+                        folder = relative,
                         skipped = unnamed,
                         "Skipped entries whose names are not valid Unicode"
                     );
@@ -554,9 +489,8 @@ impl walk::FileSource for FileSource {
     async fn read_cue(
         &self,
         file: &mut LocalFileWrite,
-        _native: &str,
         worker: Arc<Mutex<media::Worker>>,
-        siblings: Option<&BTreeMap<String, String>>,
+        siblings: Option<&BTreeSet<String>>,
     ) -> SourceResult<walk::CueRead> {
         let relative = self.relative(&file.path)?;
         let input = self.input().await?;
@@ -567,16 +501,12 @@ impl walk::FileSource for FileSource {
         else {
             return Ok(walk::CueRead::Rejected);
         };
-        let prefix = format!(
-            "cue:{:016x}",
-            crate::policy::stable_hash(&super::file_identity(&file.path))
-        );
+        let place = self
+            .document_access()
+            .map(|access| access.place(&file.relative_path));
         let (mut inputs, mut tracks) = (Vec::new(), Vec::new());
         for entry in &sheet.files {
-            let referenced = super::referenced_path(
-                crate::file::documents::relative_parts(&relative).0,
-                &entry.path,
-            )?;
+            let referenced = super::referenced_path(&relative, &entry.path)?;
             let mut backing_file = match self.stat(&input, &referenced).await {
                 Ok(file) => file,
                 Err(SourceError::Cancelled) => return Err(SourceError::Cancelled),
@@ -609,7 +539,15 @@ impl walk::FileSource for FileSource {
                     end,
                     &backing,
                 );
-                track.track.object_id = format!("{prefix}:{}", cue.number);
+                track.track.object_id = match &place {
+                    // A document folder's sheet is named by its place, as on desktop.
+                    Some(place) => media::cue_track_id(place, cue.number),
+                    None => format!(
+                        "cue:{:016x}:{}",
+                        crate::policy::stable_hash(&file.path),
+                        cue.number
+                    ),
+                };
                 track.track.cue_path = Some(file.path.clone());
                 if let Err(error) = self
                     .read_track_lyrics(siblings, &referenced, &mut track)
@@ -625,9 +563,9 @@ impl walk::FileSource for FileSource {
         Ok(walk::CueRead::Accepted { inputs, tracks })
     }
 
-    /// A listed document is named by its provider. The identity it shares with the device's
-    /// media collection costs a lookup each, which the row that holds it for the same document
-    /// and revision spares.
+    /// A listed document's identity, which notices it moved, is its media collection one when
+    /// the device's media collection has it. That costs a lookup each, which the row that holds
+    /// it for the same document and revision spares.
     async fn identify(
         &self,
         files: &mut [(Entry, Option<library::StoredFile>)],
@@ -641,8 +579,7 @@ impl walk::FileSource for FileSource {
             if entry.native_id.is_some() {
                 continue;
             }
-            let (name, fragment) = crate::file::documents::relative_parts(&entry.native);
-            let Some((listed, uri)) = fragment.and_then(library::document_fragment_parts) else {
+            let Some(uri) = entry.access_uri.clone() else {
                 continue;
             };
             let known = stored
@@ -652,18 +589,13 @@ impl walk::FileSource for FileSource {
                     !again
                         && stored.revision == entry.revision
                         && stored.size_bytes == entry.size
-                        // A row with the provider's name was not in the media collection yet.
-                        && stored.native_id.as_deref() != Some(listed.as_str())
-                        && library::document_locator_parts(&stored.path)
-                            .is_some_and(|(_, stored)| stored == uri)
+                        // A row with the provider's identity was not in the media collection yet.
+                        && stored.native_id != entry.listed_id
+                        && stored.access_uri.as_deref() == Some(uri.as_str())
                 })
                 .and_then(|stored| stored.native_id.clone());
             match known {
-                Some(identity) => {
-                    let native = crate::file::documents::document_relative(name, &identity, &uri);
-                    entry.native = native;
-                    entry.native_id = Some(identity);
-                }
+                Some(identity) => entry.native_id = Some(identity),
                 None => lookups.push((index, uri)),
             }
         }
@@ -680,39 +612,39 @@ impl walk::FileSource for FileSource {
         })
         .await
         .map_err(|error| SourceError::Other(error.to_string()))??;
-        for ((index, uri), identity) in lookups.into_iter().zip(identities) {
-            let entry = &mut files[index].0;
-            let name = crate::file::documents::relative_parts(&entry.native).0;
-            let native = crate::file::documents::document_relative(name, &identity, &uri);
-            entry.native = native;
-            entry.native_id = Some(identity);
+        for ((index, _), identity) in lookups.into_iter().zip(identities) {
+            files[index].0.native_id = Some(identity);
         }
         Ok(())
     }
 
-    async fn stat(&self, _root: &str, native: &str) -> SourceResult<Entry> {
+    async fn stat(&self, _root: &str, relative: &str) -> SourceResult<Entry> {
         let input = self.input().await?;
-        let (mut entry, _) = self.stat_entry(&input, native).await?;
-        entry.native = native.rsplit('/').next().unwrap_or_default().to_owned();
+        let entry = self.stat_entry(&input, relative).await?;
         Ok(entry)
     }
 
     async fn read_media(
         &self,
         file: &mut LocalFileWrite,
-        _native: &str,
         worker: Arc<Mutex<media::Worker>>,
-        siblings: Option<&BTreeMap<String, String>>,
+        siblings: Option<&BTreeSet<String>>,
     ) -> SourceResult<media::MediaRead> {
         let mut read = self.read_audio(file, worker, siblings).await?;
         if let media::MediaRead::Accepted(track) = &mut read {
-            track.track.object_id = format!(
-                "file:{:016x}",
-                crate::policy::stable_hash(&super::file_identity(&file.path))
-            );
+            track.track.object_id = match self.document_access() {
+                // A document folder's file is named by its place, as on desktop, so every
+                // install names it alike.
+                Some(access) => media::track_id(&access.place(&file.relative_path)),
+                None => format!("file:{:016x}", crate::policy::stable_hash(&file.path)),
+            };
             self.locate_track(track, file);
         }
         Ok(read)
+    }
+
+    fn names_by_place(&self) -> bool {
+        self.document_access().is_some()
     }
 
     fn unchanged_subtree(&self, stored: &LocalFileWrite, listed: &LocalFileWrite) -> bool {

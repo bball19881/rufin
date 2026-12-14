@@ -35,6 +35,15 @@ pub enum SettingsSection {
     /// How the library reads sort tags and grouping; a changed grouping groups the file
     /// sources' tracks again.
     LibraryReading,
+    /// The keys of one group of Controls.
+    ShortcutsPlayback,
+    ShortcutsQueueAndSelection,
+    ShortcutsNavigation,
+    ShortcutsPlaylists,
+    ShortcutsView,
+    ShortcutsApp,
+    /// The keys that work while Rufin is in the background.
+    GlobalShortcuts,
 }
 
 macro_rules! restore {
@@ -47,6 +56,9 @@ macro_rules! restore {
 
 impl Settings {
     pub fn reset_section(&mut self, section: SettingsSection) {
+        if self.reset_shortcut_section(section) {
+            return;
+        }
         let defaults = Settings::default();
         match section {
             SettingsSection::FullscreenLayout => restore!(
@@ -112,10 +124,11 @@ impl Settings {
             SettingsSection::AutoDj => restore!(
                 self,
                 defaults,
-                application.override_server_recommendations,
+                application.server_recommendation_share,
                 application.auto_dj_similar_artists,
                 application.auto_dj_same_artist,
                 application.auto_dj_skip_low_rated,
+                application.auto_dj_steady_tempo,
                 application.auto_dj_refill_threshold,
                 application.auto_dj_refill_count,
             ),
@@ -132,6 +145,13 @@ impl Settings {
                 application.folder_albums,
                 application.split_featured_artists,
             ),
+            SettingsSection::ShortcutsPlayback
+            | SettingsSection::ShortcutsQueueAndSelection
+            | SettingsSection::ShortcutsNavigation
+            | SettingsSection::ShortcutsPlaylists
+            | SettingsSection::ShortcutsView
+            | SettingsSection::ShortcutsApp
+            | SettingsSection::GlobalShortcuts => {}
             SettingsSection::ActivityOverviewDisplay => restore!(
                 self,
                 defaults,
@@ -160,11 +180,23 @@ impl StoredSettings {
         reset.settle_server_recommendations();
         reset.ui == self.ui
     }
+
+    /// The server share a reset leaves, which follows the configured sources.
+    pub fn default_server_recommendation_share(&self) -> u8 {
+        let mut reset = self.clone();
+        reset.ui.application.server_recommendation_share = None;
+        reset.settle_server_recommendations();
+        reset.ui.server_recommendation_share()
+    }
 }
 
 impl Committed {
     pub fn section_is_default(&self, section: SettingsSection) -> bool {
         self.0.section_is_default(section)
+    }
+
+    pub fn default_server_recommendation_share(&self) -> u8 {
+        self.0.default_server_recommendation_share()
     }
 }
 
@@ -198,5 +230,9 @@ impl SettingsOwner {
 
     pub fn settings_section_is_default(&self, section: SettingsSection) -> bool {
         self.file.load().section_is_default(section)
+    }
+
+    pub fn default_server_recommendation_share(&self) -> u8 {
+        self.file.load().default_server_recommendation_share()
     }
 }

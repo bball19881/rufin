@@ -1286,10 +1286,23 @@ impl AlbumTrackSlot {
                 && let Some(track) = row
             {
                 gesture.set_state(gtk::EventSequenceState::Claimed);
-                play_album_track(&shell, &click_rows, &track);
+                if let Some(placement) = crate::shell::shell::shortcuts::track_placement(&shell) {
+                    play_album_track(&shell, &click_rows, &track, placement);
+                }
             }
         });
         widget.add_controller(click);
+        let row = Rc::clone(&current);
+        let middle_rows = rows.clone();
+        crate::shell::shell::shortcuts::install_row_middle_click(
+            &widget,
+            Rc::downgrade(shell.shell()),
+            move |shell, placement| {
+                if let Some(track) = row.borrow().clone() {
+                    play_album_track(shell, &middle_rows, &track, placement);
+                }
+            },
+        );
         let cells = fields
             .iter()
             .map(|field| {
@@ -1331,7 +1344,12 @@ impl AlbumTrackSlot {
                                 if let Some(shell) = play_shell.upgrade()
                                     && let Some(track) = row
                                 {
-                                    play_album_track(&shell, &play_rows, &track);
+                                    play_album_track(
+                                        &shell,
+                                        &play_rows,
+                                        &track,
+                                        QueuePlacement::Now,
+                                    );
                                 }
                             });
                         (cell.clone().upcast(), AlbumTrackField::Index(cell))
@@ -1609,16 +1627,16 @@ fn album_track_column_width(field: LibraryField) -> i32 {
 
 /// Plays `track`'s album from it, as the View plays a track of the Albums list in Detail
 /// layout.
-fn play_album_track(shell: &CatalogUi, rows: &Rows<Row>, track: &TrackRow) {
+fn play_album_track(
+    shell: &crate::shell::shell::Shell,
+    rows: &Rows<Row>,
+    track: &TrackRow,
+    placement: QueuePlacement,
+) {
     if let Some(position) = rows.ready_position(|row| {
         matches!(row, Row::AlbumTrack { track: shown, .. } if shown.track_key == track.track_key)
     }) {
-        rows.play(
-            &shell.products,
-            position as usize,
-            QueuePlacement::Now,
-            false,
-        );
+        rows.play(&shell.products, position as usize, placement, false);
     }
 }
 

@@ -1,10 +1,11 @@
 //! Download queue ownership, command handling, and bounded transfer execution.
 
+use parking_lot::Mutex;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Weak};
 use std::task::Poll;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -52,8 +53,16 @@ pub struct Downloads {
     root: Arc<PathBuf>,
     commands: Sender<Command>,
     status: tokio::sync::watch::Receiver<DownloadStatus>,
-    /// The tracks the stream cache has a copy of now, for playback.
-    kept: Receiver<String>,
+    /// What the stream cache settled of the tracks it follows, for playback.
+    kept: Receiver<CacheNews>,
+}
+
+/// What the stream cache settled of a track it follows.
+pub(crate) enum CacheNews {
+    /// It has a copy of the track now.
+    Kept(String),
+    /// It leaves a track out: no copy of it is coming.
+    LeftOut,
 }
 
 /// Holds the existing download actor at a completed command boundary during restore.
@@ -119,13 +128,15 @@ enum Command {
         source_id: SourceId,
         notify: bool,
     },
-    /// The playing track, whether its stream is read whole, and the ones after it, nearest
-    /// first, for the stream cache.
+    /// The playing track, whether its stream is read whole (None until the stream is known),
+    /// and the ones after it, nearest first, for the stream cache.
     Ahead {
         playing: Option<TrackKey>,
-        whole: bool,
+        whole: Option<bool>,
         upcoming: Vec<TrackKey>,
     },
+    /// Whether the stream cache is about to have a copy of the track.
+    CopyExpected(String, Sender<bool>),
     /// A track's own file, open and whole, that its stream read.
     KeepStreamed {
         media_uri: String,
@@ -1189,17 +1200,17 @@ impl Downloads {
         self.send(Command::KeepPictures(source_id));
     }
 
-    /// The tracks the stream cache has a copy of now, each as it lands.
-    pub(crate) fn stream_cache_copies(&self) -> Receiver<String> {
+    /// What the stream cache settles of the tracks it follows, each as it does.
+    pub(crate) fn stream_cache_copies(&self) -> Receiver<CacheNews> {
         self.kept.clone()
     }
 
-    /// Tells the stream cache the playing track, whether its stream is read whole, and the
-    /// ones after it, nearest first.
+    /// Tells the stream cache the playing track, whether its stream is read whole (None until
+    /// the stream is known), and the ones after it, nearest first.
     pub(crate) fn play_ahead(
         &self,
         playing: Option<TrackKey>,
-        whole: bool,
+        whole: Option<bool>,
         upcoming: Vec<TrackKey>,
     ) {
         self.send(Command::Ahead {
@@ -1207,6 +1218,15 @@ impl Downloads {
             whole,
             upcoming,
         });
+    }
+
+    /// Whether the stream cache is about to have a copy of the track: it fetches the track, or
+    /// keeps the file the track's stream reads whole. Asked after `play_ahead`, it answers for
+    /// what that named.
+    pub(crate) async fn copy_expected(&self, media_uri: &str) -> bool {
+        let (response, receive) = async_channel::bounded(1);
+        self.send(Command::CopyExpected(media_uri.to_owned(), response));
+        receive.recv().await.unwrap_or(false)
     }
 
     /// The stream cache keeps a track's own file that its stream read whole, once all `size`
@@ -1496,6 +1516,9 @@ impl Actor {
                 upcoming,
             } => {
                 self.play_ahead(playing, whole, upcoming, active).await;
+            }
+            Command::CopyExpected(media_uri, response) => {
+                let _ = response.send(self.copy_expected(&media_uri, active)).await;
             }
             Command::KeepStreamed { media_uri, file } => {
                 self.keep_streamed(media_uri, file, active).await;
@@ -1792,7 +1815,7 @@ impl Actor {
         {
             attachment_error = Some(error);
         }
-        (self.events.counts.lock().unwrap_or_else(|p| p.into_inner())).insert(group.clone(), None);
+        (self.events.counts.lock()).insert(group.clone(), None);
         let mut jobs = if let Some(jobs) = self.jobs.get(&group) {
             jobs.clone()
         } else {
@@ -2066,14 +2089,13 @@ impl Actor {
                 .download_files_page(Some(source_id.as_str()), &after, Some(&owner_key))
                 .await
             {
-                Ok(records) if records.is_empty() => break,
                 Ok(records) => records,
                 Err(error) => {
                     warn!(%error, %source_id, "could not read rule downloads");
                     return;
                 }
             };
-            let last = records.last().unwrap();
+            let Some(last) = records.last() else { break };
             after = last.media_uri.clone();
             for mut record in records {
                 if desired.contains(&record.media_uri) {
@@ -3074,14 +3096,13 @@ impl Actor {
                 .download_files_page(Some(source_id.as_str()), &after, Some(&owner_key))
                 .await
             {
-                Ok(records) if records.is_empty() => break,
                 Ok(records) => records,
                 Err(error) => {
                     warn!(%error, %source_id, "could not read download ownership");
                     return;
                 }
             };
-            let last = records.last().unwrap();
+            let Some(last) = records.last() else { break };
             after = last.media_uri.clone();
             for mut record in records {
                 if media_ids.is_some_and(|ids| !ids.contains(&record.media_uri)) {
@@ -3252,7 +3273,7 @@ impl Actor {
             .iter()
             .find(|queue| queue.source_id == group)
             .map(|queue| queue.downloaded_tracks);
-        let change = (self.events.counts.lock().unwrap_or_else(|p| p.into_inner())).remove(&group);
+        let change = (self.events.counts.lock()).remove(&group);
         let downloaded_tracks = match (previous, change) {
             (Some(previous), None) => previous,
             (Some(previous), Some(Some(change))) => previous.saturating_add_signed(change),
@@ -4299,7 +4320,7 @@ impl DownloadEvents {
         let before = before.map(|file| file.source_id.clone());
         // A record saved without a source keeps the one it had.
         let after = after.map(|file| file.source_id.clone().or(before.clone().flatten()));
-        let mut counts = self.counts.lock().unwrap_or_else(|p| p.into_inner());
+        let mut counts = self.counts.lock();
         for (source, change) in [(before, -1), (after, 1)] {
             if let Some(source) = source
                 && let Some(count) = counts.entry(source.map(SourceId::new)).or_insert(Some(0))

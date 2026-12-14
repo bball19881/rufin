@@ -44,16 +44,17 @@ jobs:
           How did you install Rufin?|macOS|platform: macos
           How did you install Rufin?|F-Droid|platform: android,package: fdroid
           How did you install Rufin?|Android APK|platform: android
-          Source|Local files|source: local
-          Source|Jellyfin|source: jellyfin
-          Source|Emby|source: emby
-          Source|Plex|source: plex
-          Source|Navidrome|source: navidrome
-          Source|Other Subsonic server|source: opensubsonic
-          Source|WebDAV|source: webdav
-          Source|SMB|source: smb
-          Source|Internet radio|source: radio
-          Source|Rufin Connect/Rooms|source: connect
+          Playback source|Local files|source: local
+          Playback source|Jellyfin|source: jellyfin
+          Playback source|Emby|source: emby
+          Playback source|Plex|source: plex
+          Playback source|Navidrome|source: navidrome
+          Playback source|Other Subsonic server (please specify)|source: opensubsonic
+          Playback source|Other Subsonic server|source: opensubsonic
+          Playback source|WebDAV|source: webdav
+          Playback source|SMB|source: smb
+          Playback source|Internet radio|source: radio
+          Playback source|Rufin Connect/Rooms|source: connect
           Area|Playback|area: playback
           Area|Library and metadata|area: library
           Area|Interface|area: ui

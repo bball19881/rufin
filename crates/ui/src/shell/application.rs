@@ -238,20 +238,12 @@ fn application() -> (adw::Application, Rc<RefCell<ApplicationOptions>>) {
     let quit_app = app.clone();
     quit.connect_activate(move |_, _| quit_app.quit());
     app.add_action(&quit);
-    #[cfg(target_os = "macos")]
-    {
-        app.set_accels_for_action("app.quit", &["<Meta>q"]);
-        app.set_accels_for_action("window.close", &["<Meta>w"]);
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        app.set_accels_for_action("app.quit", &["<Control>q"]);
-        app.set_accels_for_action("window.close", &["<Control>w"]);
-    }
     (app, options)
 }
 
 fn connect_startup_configuration(app: &adw::Application, options: Rc<RefCell<ApplicationOptions>>) {
+    #[cfg(target_os = "macos")]
+    open_from_macos(app);
     app.connect_startup(move |_| {
         configure_app_icon();
         let requested_options = options.borrow();
@@ -276,6 +268,26 @@ fn connect_startup_configuration(app: &adw::Application, options: Rc<RefCell<App
     });
 }
 
+/// rufin:// links reach Rufin the way the command line's do elsewhere. GTK from 4.25 delivers
+/// them itself.
+#[cfg(target_os = "macos")]
+fn open_from_macos(app: &adw::Application) {
+    if gtk::check_version(4, 25, 0).is_none() {
+        return;
+    }
+    let links = RefCell::new(None);
+    app.connect_startup(move |app| {
+        let app = app.downgrade();
+        links.replace(Some(desktop_integration::OpenLinks::install(
+            move |address| {
+                if let Some(app) = app.upgrade() {
+                    app.open(&[gio::File::for_uri(&address)], "");
+                }
+            },
+        )));
+    });
+}
+
 /// GTK on macOS counts a point as one pixel (72 DPI). The stylesheet's point sizes and
 /// libadwaita's text-scaled lengths are made for 96 DPI, so there they came out a quarter smaller
 /// than on Linux and Windows. The system font keeps its size in pixels.
@@ -295,6 +307,9 @@ fn use_desktop_text_resolution(settings: &gtk::Settings) {
 }
 
 pub(crate) fn present_window(window: &impl IsA<gtk::Window>) {
+    // A window closed to the menu bar took Rufin out of the Dock.
+    #[cfg(target_os = "macos")]
+    desktop_integration::show_in_dock(true);
     let window = window.as_ref();
     let had_focus = gtk::prelude::RootExt::focus(window).is_some();
     window.present();

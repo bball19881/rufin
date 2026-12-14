@@ -124,8 +124,12 @@ pub(crate) fn read_image_input(
     }
 }
 
-fn image_from_info(info: &DiscovererInfo, picture_index: u32) -> SourceResult<ImageBytes> {
-    let audio = admitted_audio_stream(info).ok_or(SourceError::NotFound)?;
+fn image_from_info(
+    info: &DiscovererInfo,
+    video_decoders: &[gst::ElementFactory],
+    picture_index: u32,
+) -> SourceResult<ImageBytes> {
+    let audio = admitted_audio_stream(info, video_decoders).ok_or(SourceError::NotFound)?;
     let tags = ScopedTags::new(container_tags(info), audio.tags());
     let sample = tags
         .images()
@@ -151,8 +155,11 @@ fn image_from_info(info: &DiscovererInfo, picture_index: u32) -> SourceResult<Im
     })
 }
 
-fn metadata_from_info(info: &DiscovererInfo) -> Option<Metadata> {
-    let audio = admitted_audio_stream(info)?;
+fn metadata_from_info(
+    info: &DiscovererInfo,
+    video_decoders: &[gst::ElementFactory],
+) -> Option<Metadata> {
+    let audio = admitted_audio_stream(info, video_decoders)?;
     let tags = ScopedTags::new(container_tags(info), audio.tags());
     let duration_seconds = info
         .duration()
@@ -215,9 +222,35 @@ fn container_is_asf(info: &DiscovererInfo) -> bool {
         .is_some_and(|name| name == "video/x-ms-asf")
 }
 
-/// A file plays as its first audio stream, beside any video it carries.
-fn admitted_audio_stream(info: &DiscovererInfo) -> Option<gstreamer_pbutils::DiscovererAudioInfo> {
-    if info.result() != DiscovererResult::Ok {
+/// A file plays as its first audio stream, beside any video it carries. Discovery decodes no
+/// picture, so it lacks a video's decoder there, and the video needs one playback may plug.
+fn admitted_audio_stream(
+    info: &DiscovererInfo,
+    video_decoders: &[gst::ElementFactory],
+) -> Option<gstreamer_pbutils::DiscovererAudioInfo> {
+    let admitted = match info.result() {
+        DiscovererResult::Ok => true,
+        // GStreamer's installer detail: `gstreamer|1.0|<application>|<description>|<need>`.
+        DiscovererResult::MissingPlugins => {
+            info.missing_elements_installer_details()
+                .iter()
+                .all(|detail| {
+                    detail
+                        .split('|')
+                        .nth(4)
+                        .and_then(|need| need.strip_prefix("decoder-"))
+                        .filter(|caps| caps.starts_with("video/"))
+                        .and_then(|caps| caps.parse::<gst::Caps>().ok())
+                        .is_some_and(|caps| {
+                            video_decoders
+                                .iter()
+                                .any(|decoder| decoder.can_sink_any_caps(&caps))
+                        })
+                })
+        }
+        _ => false,
+    };
+    if !admitted {
         return None;
     }
     info.audio_streams().into_iter().next()

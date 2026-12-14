@@ -267,12 +267,12 @@ async fn external_server_change_uses_the_configured_profile_and_preserves_unavai
     // The receiver endpoint refuses connections. Returning to Rufin must still work.
     plex.observe(stopped_timeline(), false).await.unwrap();
     let plex = Arc::new(plex);
-    *owner.plex.lock().unwrap() = Some(plex.clone());
-    *owner.output.lock().unwrap() = plex.output.clone();
+    *owner.plex.lock() = Some(plex.clone());
+    *owner.output.lock() = plex.output.clone();
     tokio::task::spawn_blocking(move || {
         owner.leave_plex(Arc::new(AtomicBool::new(false))).unwrap();
-        assert!(owner.plex.lock().unwrap().is_none());
-        assert_eq!(*owner.output.lock().unwrap(), PlaybackOutput::Local);
+        assert!(owner.plex.lock().is_none());
+        assert_eq!(*owner.output.lock(), PlaybackOutput::Local);
         assert!(plex.cancelled.load(Ordering::Acquire));
         drop(plex);
         owner.shutdown();

@@ -115,6 +115,7 @@ struct OutputRow {
     lock_delay: adw::SpinRow,
     receiver_ac3: adw::SwitchRow,
     receiver_dts: adw::SwitchRow,
+    dop: adw::SwitchRow,
     decodes: adw::ActionRow,
     volume: adw::ActionRow,
     /// What the row shows; edits send its options back changed.
@@ -141,6 +142,7 @@ impl OutputRow {
             lock_delay: adw::SpinRow,
             receiver_ac3: adw::SwitchRow,
             receiver_dts: adw::SwitchRow,
+            dop: adw::SwitchRow,
             decodes: adw::ActionRow,
             volume: adw::ActionRow,
         });
@@ -157,6 +159,7 @@ impl OutputRow {
             lock_delay,
             receiver_ac3,
             receiver_dts,
+            dop,
             decodes,
             volume,
             view: RefCell::new(view),
@@ -226,6 +229,13 @@ impl OutputRow {
                 }
             });
         }
+        let weak = Rc::downgrade(&row);
+        row.dop.connect_active_notify(move |switch| {
+            if let Some(row) = weak.upgrade() {
+                let dop = switch.is_active();
+                row.edit(|options| options.dop = dop);
+            }
+        });
         row
     }
 
@@ -269,6 +279,8 @@ impl OutputRow {
             switch.set_visible(view.asks_receiver);
             switch.set_active(view.options.receiver_codecs.contains(&codec));
         }
+        self.dop.set_visible(view.asks_dop);
+        self.dop.set_active(view.options.dop);
         self.decodes.set_visible(!view.receiver_decodes.is_empty());
         self.decodes.set_subtitle(
             &view

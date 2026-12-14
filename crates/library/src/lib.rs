@@ -17,6 +17,7 @@ pub use audio::*;
 mod activity;
 mod activity_import;
 mod activity_overview;
+mod analysis;
 pub use activity_overview::{ActivityOverview, ActivityTotals, GenreActivity};
 mod artwork;
 mod backup;
@@ -32,13 +33,12 @@ pub use query::{
 };
 mod read;
 pub use read::{
-    AlbumRow, AlbumSpan, ArtistRow, Fetch, Fetched, FolderRead, FolderRow, Header, HeaderKey, Item,
-    Order, PlaylistEntry, Read, Row, TagRow, TrackRow,
+    ARTIST_TRACK_SECTIONS, AlbumRow, AlbumSpan, ArtistRow, Fetch, Fetched, FolderRead, FolderRow,
+    Header, HeaderKey, Item, Order, PlaylistEntry, Read, Row, TagRow, TrackRow,
 };
 mod db;
 mod downloads;
 mod favorites;
-mod fingerprint;
 mod home;
 mod keys;
 mod local;
@@ -70,7 +70,6 @@ mod queue;
 mod room;
 pub use room::{OwnSongs, RoomServers, RoomSong};
 pub mod rank;
-mod waveform;
 pub use downloads::{DownloadFile, STREAM_CACHE_OWNERS, media_encoding_key};
 mod catalog;
 mod mix;
@@ -101,6 +100,10 @@ pub use activity::{
     ListenWrite, PendingListenDelivery, PendingServerPlay, PlayCount, PlayCountKey, SERVER_PLAY,
 };
 pub use activity_import::ActivityImportReport;
+pub use analysis::{
+    AlbumMember, AlbumOf, AnalysisCopy, Cues, DecodeOutcome, Decoded, FingerprintRow, Measured,
+    MeasuredLoudness,
+};
 pub use artwork::{
     AlbumCover, ArtworkCacheRetention, ArtworkCandidate, ArtworkImage, RepresentativeArtworkScope,
     VIDEO_FRAME, authored_playlist_artwork, automatic_playlist_artwork, normalize_artwork_binding,
@@ -119,7 +122,6 @@ pub use collections::{
 };
 pub use db::{Catalog, ReadCancellation};
 pub use favorites::{Delivery, DeliveryKind, FavoriteTarget, NativeUserState, UserMediaStateWrite};
-pub use fingerprint::FingerprintRow;
 pub use home::{
     HomeAlbumRow, HomeBlockKind, HomeEntryInput, HomeEntryKind, HomePage, HomeProviderSection,
     HomeSectionKind, HomeSectionRows, HomeShowcase, HomeTrackRow,
@@ -127,8 +129,7 @@ pub use home::{
 pub use keys::{
     AlbumKey, ArtistKey, FolderKey, GenreKey, ListenKey, ListenOutboxKey, LocalAccessFileKey,
     LocalFileKey, MoodKey, PlaylistEntryKey, PlaylistFolderKey, PlaylistKey, SmartPlaylistKey,
-    SourceId, SourceKey, TrackKey, cue_media_parts, cue_media_uri, document_access_uri,
-    document_fragment_parts, document_locator_fragment, document_locator_parts, document_media_id,
+    SourceId, SourceKey, TrackKey, cue_media_parts, cue_media_uri, document_media_id,
     document_media_uri, file_media_path, normalize_direct_media_uri, source_entity_parts,
     source_entity_uri, source_id_for_uri, station_media_uri, station_song_uri, station_stream,
 };
@@ -136,7 +137,7 @@ pub use local::{
     Downloads, FileAt, FileEditRow, LocalFileKind, LocalFileState, LocalFileWrite,
     LocalLocatorWrite, LocalMediaLocation, MappingTrackRow,
 };
-pub use loudness::{AnalysisCopy, LoudnessMeasurement, R128TagWrite};
+pub use loudness::{LoudnessMeasurement, MeasuredTags};
 pub use lyrics::LyricsCacheRow;
 pub use mix::{MixCriteria, MixKind, MixPick};
 pub use mosaics::MosaicOwner;
@@ -155,7 +156,7 @@ pub use queue::{
     QueueEntry, QueueLoad, QueuePlacement, QueueProvenance, QueueRank, QueueReorderTarget,
     QueueRepeatMode, QueueRestore, QueueRow, QueueUpdate, shuffle_order,
 };
-pub use radio::{RadioSeed, RadioTaste, SameArtist, SimilarArtist};
+pub use radio::{RadioSeed, RadioTaste, SameArtist, SimilarArtist, SteadyTempo};
 pub use search::{
     LyricsSnippet, LyricsSnippetPart, SEARCH_PAGE, SearchFound, SearchMode, SearchRequest,
 };

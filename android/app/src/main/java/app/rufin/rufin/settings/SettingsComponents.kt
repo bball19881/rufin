@@ -32,6 +32,8 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +62,10 @@ import app.rufin.rufin.ui.LocalPlayerBottomPadding
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.shared.rufin_core.SettingsSection
+import app.rufin.rufin.shared.rufin_core.AnalysisForm
+import app.rufin.rufin.shared.rufin_core.analysisTexts
+import app.rufin.rufin.player.PlayerConnection
+import androidx.compose.foundation.selection.selectable
 
 @Composable
 internal fun SettingsPage(modifier: Modifier = Modifier, embedded: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
@@ -102,6 +108,31 @@ internal fun confirmedReset(section: SettingsSection? = null, reset: () -> Unit)
         confirmButton = { TextButton({ asking = false; reset() }) { Text(translate("Reset")) } },
         dismissButton = { TextButton({ asking = false }) { Text(translate("Cancel")) } })
     return { asking = true }
+}
+
+/** What uses a measurement waits for audio analysis: the returned function runs it at once while analysis is on,
+ *  and otherwise asks for a form first, which confirming sets before it runs. Cancel leaves analysis off and it unrun. */
+@Composable
+internal fun analysisFirst(player: PlayerConnection): (() -> Unit) -> Unit {
+    var waiting by remember { mutableStateOf<(() -> Unit)?>(null) }
+    waiting?.let { then ->
+        val texts = remember { analysisTexts() }
+        var form by remember { mutableStateOf(AnalysisForm.AS_YOU_PLAY) }
+        AlertDialog(onDismissRequest = { waiting = null }, title = { Text(texts.heading) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(texts.body)
+                    listOf(Triple(AnalysisForm.AS_YOU_PLAY, texts.asYouPlay, texts.asYouPlaySubtitle),
+                        Triple(AnalysisForm.WHOLE_LIBRARY, texts.wholeLibrary, texts.wholeLibrarySubtitle)).forEach { (choice, title, summary) ->
+                        SettingsRow(title, summary = summary, leading = { RadioButton(form == choice, null) },
+                            modifier = Modifier.selectable(form == choice, role = Role.RadioButton) { form = choice })
+                    }
+                }
+            },
+            confirmButton = { TextButton({ waiting = null; player.turnOnAnalysis(form, then) }) { Text(texts.confirm) } },
+            dismissButton = { TextButton({ waiting = null }) { Text(translate("Cancel")) } })
+    }
+    return { then -> if (player.settings?.application?.analysisForm == AnalysisForm.OFF) waiting = then else then() }
 }
 
 @Composable
@@ -151,6 +182,20 @@ internal fun SettingsIcon(icon: String) {
 internal fun SettingsLeads(outside: Boolean = false) {
     RufinIcon(if (outside) "rufin-external-link-symbolic" else "rufin-go-next-symbolic", null, Modifier.size(20.dp),
         MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** The information button beside a setting, named `label`: its tip says what the setting does and stays until it
+ *  is dismissed, with `action` under the text where the tip leads somewhere. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun InfoTip(label: String, action: (@Composable (dismiss: () -> Unit) -> Unit)? = null, text: @Composable () -> Unit) {
+    val state = rememberTooltipState(isPersistent = true)
+    val scope = rememberCoroutineScope()
+    TooltipBox(TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above), state = state, tooltip = {
+        RichTooltip(action = action?.let { { it { state.dismiss() } } }, text = text)
+    }) {
+        IconButton({ scope.launch { state.show() } }) { RufinIcon("rufin-dialog-information-symbolic", label) }
+    }
 }
 
 @Composable

@@ -81,6 +81,10 @@ impl ListFilters {
                 ),
             downloaded: offered.downloaded,
             videos: offered.videos,
+            no_album: matches!(
+                route,
+                Route::ArtistOtherTracks(_) | Route::AlbumArtistOtherTracks(_)
+            ),
             genres: offered
                 .genres
                 .iter()
@@ -130,7 +134,11 @@ pub fn filter_support(route: &Route, category: CollectionCategory) -> FilterSupp
         CollectionCategory::Artists => artists,
     };
     match route {
-        Route::Tracks | Route::ArtistTracks(_) | Route::AlbumArtistTracks(_) => tracks,
+        Route::Tracks
+        | Route::ArtistTracks(_)
+        | Route::AlbumArtistTracks(_)
+        | Route::ArtistOtherTracks(_)
+        | Route::AlbumArtistOtherTracks(_) => tracks,
         Route::ArtistFavoriteTracks(_) | Route::AlbumArtistFavoriteTracks(_) => FilterSupport {
             favorites: false,
             ..tracks

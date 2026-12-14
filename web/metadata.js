@@ -1,6 +1,6 @@
 import { api } from "./connection.js";
 import { bindRatingChip, showRating, starValue } from "./library.js";
-import { $, button, el, icon, notice, run, tr } from "./ui.js";
+import { $, button, el, icon, notice, openPopup, run, tr } from "./ui.js";
 import { bindSuggestions } from "./suggestions.js";
 
 // The editor core keeps open for this dialog, as GTK's metadata dialog holds it.
@@ -379,7 +379,10 @@ function showLookup(value) {
     radio.type = "radio";
     radio.name = "lookup-match";
     radio.checked = (candidate?.id ?? null) === (item.selected ?? null);
-    radio.addEventListener("change", () => choose(candidate));
+    radio.addEventListener("change", () => {
+      if ($("lookup-matches").matches(":popover-open")) $("lookup-matches").hidePopover();
+      choose(candidate);
+    });
     const label = el("span", "pref-label");
     label.append(el("span", "", title));
     if (detail) label.append(el("small", "", detail));
@@ -392,6 +395,12 @@ function showLookup(value) {
       match(candidate.title, [tr(matchKinds[candidate.kind] || candidate.kind), candidate.detail].filter(Boolean).join(" · "), candidate)),
   );
   if (!item.ready && !item.candidates.length) $("lookup-matches").append(el("p", "empty-note", tr("Searching...")));
+  const position = item.candidates.findIndex((candidate) => candidate.id === item.selected) + 1;
+  const picked = item.candidates[position - 1];
+  $("lookup-match-title").textContent = picked?.title ?? tr("Original");
+  $("lookup-match-detail").textContent = picked?.detail ?? "";
+  $("lookup-match-detail").hidden = !picked;
+  $("lookup-match-position").textContent = tr("{position} of {total}", { position: position + 1, total: item.candidates.length + 1 });
   $("lookup-comparison").tBodies[0].replaceChildren(
     ...item.fields.map((field) => {
       const row = el("tr", field.changed ? "changed" : "");
@@ -421,6 +430,20 @@ function init() {
   const dialog = $("metadata-dialog");
   $("metadata-lookup-open").addEventListener("click", () => run(openLookup));
   $("lookup-dialog").addEventListener("close", closeLookup);
+  // As GTK: where the matches do not fit beside the comparison, they open from the picked one.
+  new ResizeObserver(([entry]) => {
+    const narrow = entry.contentRect.width > 0 && entry.contentRect.width < 640;
+    const matches = $("lookup-matches");
+    if (narrow === matches.hasAttribute("popover")) return;
+    if (matches.matches(":popover-open")) matches.hidePopover();
+    matches.toggleAttribute("popover", narrow);
+    $("lookup-match").hidden = !narrow;
+  }).observe(document.querySelector(".lookup-review"));
+  $("lookup-match").addEventListener("click", () => {
+    const matches = $("lookup-matches");
+    matches.style.width = `${$("lookup-match").offsetWidth}px`;
+    openPopup(matches, $("lookup-match"));
+  });
   $("lookup-cancel").addEventListener("click", () => $("lookup-dialog").close());
   $("lookup-stop").addEventListener("click", () => run(async () => {
     await api(`/metadata/lookup${query()}`, "DELETE");

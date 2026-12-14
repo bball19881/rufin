@@ -10,6 +10,8 @@ set(RUFIN_BUILD_IDENTITY "stable" CACHE STRING "Rufin application identity")
 set_property(CACHE RUFIN_BUILD_IDENTITY PROPERTY STRINGS stable development nightly)
 set(RUFIN_NIGHTLY_VERSION "" CACHE STRING
   "The version of a Nightly build: the last release and the commits since, as 1.2.3.45")
+set(RUFIN_NIGHTLY_CHANGES "" CACHE FILEPATH
+  "A file listing what changed since the previous Nightly, one change per line")
 set(RUFIN_PACKAGE "" CACHE STRING "How the build is packaged, as the app's log names it")
 set(RUFIN_COMMIT "" CACHE STRING "The source's git describe, for a build outside a repository")
 set(RUFIN_CARGO_PROFILE "auto" CACHE STRING "Cargo profile selected by CMake")
@@ -134,8 +136,9 @@ endif()
 # This minimum covers documented formats and the factories Rufin uses directly.
 set(RUFIN_REQUIRED_GSTREAMER_PLUGINS
   coreelements playback typefindfunctions
-  app audiobuffersplit audioconvert audioresample audiofx bs2b equalizer insertbin level volume
-  lame debugutilsbad chromaprint
+  app audiobuffersplit audioconvert audiomixer audioresample audiofx bs2b equalizer insertbin
+  level volume
+  lame debugutilsbad
   soup hls mpegtsdemux rtp rtpmanager rtsp srtp udp
   aiff alaw apetag asf audioparsers autodetect fdkaac flac gme id3demux
   isomp4 libav matroska mpg123 musepack mulaw ogg openmpt opus opusparse
@@ -182,8 +185,6 @@ if(RUFIN_ENABLE_PACKAGING AND (APPLE OR WIN32))
       list(APPEND RUFIN_GSTREAMER_PLUGIN_FILES "${RUFIN_WAVPACK_PLUGIN}")
     elseif(APPLE AND RUFIN_PLUGIN STREQUAL "bs2b")
       list(APPEND RUFIN_GSTREAMER_PLUGIN_FILES "${RUFIN_BS2B_PLUGIN}")
-    elseif(APPLE AND RUFIN_PLUGIN STREQUAL "chromaprint")
-      list(APPEND RUFIN_GSTREAMER_PLUGIN_FILES "${RUFIN_CHROMAPRINT_PLUGIN}")
     else()
       execute_process(
         COMMAND "${RUFIN_GST_INSPECT}" --no-colors --plugin "${RUFIN_PLUGIN}"
@@ -225,6 +226,7 @@ if(RUFIN_VALIDATE_DEVELOPMENT_RUNTIME)
   set(RUFIN_REQUIRED_GSTREAMER_ELEMENTS
     audiobuffersplit
     audioconvert
+    audiomixer
     audioresample
     "${RUFIN_AUDIO_SINK}"
     equalizer-nbands
@@ -239,7 +241,7 @@ if(RUFIN_VALIDATE_DEVELOPMENT_RUNTIME)
   if(APPLE)
     list(APPEND RUFIN_REQUIRED_GSTREAMER_ELEMENTS avdec_aac)
   else()
-    list(APPEND RUFIN_REQUIRED_GSTREAMER_ELEMENTS bs2b chromaprint)
+    list(APPEND RUFIN_REQUIRED_GSTREAMER_ELEMENTS bs2b)
   endif()
   foreach(RUFIN_GSTREAMER_ELEMENT IN LISTS RUFIN_REQUIRED_GSTREAMER_ELEMENTS)
     execute_process(
@@ -353,6 +355,27 @@ if(UNIX AND NOT APPLE)
       RUFIN_METAINFO_TEXT "${RUFIN_METAINFO_TEXT}")
     string(REPLACE "<name>Rufin</name>" "<name>${RUFIN_DISPLAY_NAME}</name>"
       RUFIN_METAINFO_TEXT "${RUFIN_METAINFO_TEXT}")
+    if(NOT RUFIN_NIGHTLY_VERSION STREQUAL "")
+      # A Nightly release comes first, with what changed since the previous Nightly.
+      string(TIMESTAMP RUFIN_NIGHTLY_DATE "%Y-%m-%d" UTC)
+      set(RUFIN_NIGHTLY_RELEASE
+        "    <release version=\"${RUFIN_NIGHTLY_VERSION}\" date=\"${RUFIN_NIGHTLY_DATE}\">\n")
+      if(NOT RUFIN_NIGHTLY_CHANGES STREQUAL "")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${RUFIN_NIGHTLY_CHANGES}")
+        file(READ "${RUFIN_NIGHTLY_CHANGES}" RUFIN_NIGHTLY_CHANGES_TEXT)
+        string(REPLACE "&" "&amp;" RUFIN_NIGHTLY_CHANGES_TEXT "${RUFIN_NIGHTLY_CHANGES_TEXT}")
+        string(REPLACE "<" "&lt;" RUFIN_NIGHTLY_CHANGES_TEXT "${RUFIN_NIGHTLY_CHANGES_TEXT}")
+        string(REPLACE ">" "&gt;" RUFIN_NIGHTLY_CHANGES_TEXT "${RUFIN_NIGHTLY_CHANGES_TEXT}")
+        string(REGEX REPLACE "([^\n]+)\n?" "          <li>\\1</li>\n"
+          RUFIN_NIGHTLY_CHANGES_TEXT "${RUFIN_NIGHTLY_CHANGES_TEXT}")
+        string(APPEND RUFIN_NIGHTLY_RELEASE
+          "      <description>\n        <ul>\n${RUFIN_NIGHTLY_CHANGES_TEXT}"
+          "        </ul>\n      </description>\n")
+      endif()
+      string(APPEND RUFIN_NIGHTLY_RELEASE "    </release>\n")
+      string(REPLACE "  <releases>\n" "  <releases>\n${RUFIN_NIGHTLY_RELEASE}"
+        RUFIN_METAINFO_TEXT "${RUFIN_METAINFO_TEXT}")
+    endif()
     set(RUFIN_METAINFO "${CMAKE_CURRENT_BINARY_DIR}/${RUFIN_APP_ID}.metainfo.xml")
     file(WRITE "${RUFIN_METAINFO}" "${RUFIN_METAINFO_TEXT}")
     install(FILES resources/icons/hicolor/scalable/apps/app.rufin.rufin.svg

@@ -345,6 +345,7 @@ pub struct TrackRow {
     pub disc_number: i64,
     pub track_number: i64,
     pub year: Option<i64>,
+    /// The source's tempo, else the measured one to the nearest beat.
     pub bpm: Option<i64>,
     /// Unix seconds; shown as its UTC date.
     pub date_added: Option<i64>,
@@ -364,6 +365,8 @@ pub struct TrackRow {
     pub source_path: Option<String>,
     pub audio: AudioProperties,
     pub groupings: Vec<String>,
+    /// What analysis found for the track's audio.
+    pub measured: crate::Measured,
     pub artwork_binding: Option<Vec<u8>>,
 }
 
@@ -435,11 +438,12 @@ pub struct FolderRow {
     pub artwork_binding: Option<Vec<u8>>,
 }
 
-/// One keyed statement: the window's rows, a detail header and an artist's favorite tracks.
+/// One keyed statement: the window's rows, a detail header and the track sections an artist
+/// page lists besides its releases.
 #[derive(Default)]
 pub struct Fetch<'a> {
     pub rows: Option<(&'a Order, Range<usize>)>,
-    pub favorites: Option<(&'a Order, Range<usize>)>,
+    pub sections: [Option<(&'a Order, Range<usize>)>; ARTIST_TRACK_SECTIONS],
     pub header: Option<HeaderKey>,
     pub art: bool,
 }
@@ -481,8 +485,11 @@ pub enum Header {
 pub struct Fetched {
     pub header: Option<Header>,
     pub rows: Vec<Row>,
-    pub favorites: Vec<Row>,
+    pub sections: [Vec<Row>; ARTIST_TRACK_SECTIONS],
 }
+
+/// How many track sections an artist page lists besides its releases.
+pub const ARTIST_TRACK_SECTIONS: usize = 2;
 
 /// A window is at most this many rows; an artist's albums at most half.
 pub(crate) const WINDOW: usize = 256;
@@ -811,7 +818,7 @@ impl<'a> Builder<'a> {
             disc_number: i64::from(record.disc),
             track_number: i64::from(record.number),
             year: year_of(record.year).map(i64::from),
-            bpm: (record.bpm != u16::MAX).then_some(i64::from(record.bpm)),
+            bpm: snapshot.bpm(slot, record).map(i64::from),
             date_added: known(record.added).map(i64::from),
             date_modified: known(record.modified).map(i64::from),
             source_format: optional(snapshot, record.format),
@@ -856,6 +863,7 @@ impl<'a> Builder<'a> {
             source_path: stored.source_path,
             audio: stored.audio,
             groupings: stored.groupings,
+            measured: snapshot.measured(slot),
             artwork_binding: got.binding(self.context.track_art(&self.covers, record))?,
         }))
     }
@@ -889,7 +897,8 @@ impl<'a> Builder<'a> {
                 audio_properties: row.audio,
                 video: row.has_video && !row.paired_video,
                 comment: optional(self.snapshot, record.comment),
-                bpm: row.bpm,
+                // The source's own, which the row shows a measured tempo in place of.
+                bpm: (record.bpm != u16::MAX).then_some(i64::from(record.bpm)),
                 groupings: row.groupings,
                 ..metadata.clone()
             },
@@ -1267,6 +1276,7 @@ impl<'a> Builder<'a> {
                     source_path: None,
                     audio: AudioProperties::default(),
                     groupings: Vec::new(),
+                    measured: crate::Measured::default(),
                     artwork_binding: None,
                 });
                 let listened = self
@@ -1412,14 +1422,14 @@ impl Catalog {
 
     /// Rows of these windows and headers, read on one connection: residents, then one
     /// statement, then a second only for the mosaics of tags without a picture.
-    pub(crate) async fn fetch_on(
+    pub(crate) async fn fetch_on<const N: usize>(
         &self,
         connection: &mut sqlx::SqliteConnection,
-        windows: [(&[Item], &[Listen]); 2],
+        windows: [(&[Item], &[Listen]); N],
         header: Option<HeaderKey>,
         shape: &Shape,
         art: bool,
-    ) -> LibraryResult<(Option<Header>, [Vec<Row>; 2])> {
+    ) -> LibraryResult<(Option<Header>, [Vec<Row>; N])> {
         let mut shape = shape.clone();
         if let Some(HeaderKey::Smart { now, .. }) = header {
             shape.now = now;
@@ -1475,7 +1485,7 @@ impl Catalog {
         }
         let snapshot = self.snapshot();
         let builder = Builder::new(self, &snapshot, &shape, &inputs, art);
-        let mut rows = [Vec::new(), Vec::new()];
+        let mut rows = std::array::from_fn(|_| Vec::new());
         for (built, (items, listens)) in rows.iter_mut().zip(windows) {
             for item in items {
                 built.extend(builder.row(*item, listens, &got, &galleries)?);
@@ -1488,7 +1498,8 @@ impl Catalog {
         Ok((header, rows))
     }
 
-    /// One keyed statement: the window's rows, a detail header and an artist's favorite tracks.
+    /// One keyed statement: the window's rows, a detail header and an artist page's track
+    /// sections.
     pub async fn fetch(
         &self,
         fetch: Fetch<'_>,
@@ -1519,7 +1530,10 @@ impl Catalog {
             )
         }
         let (rows, listens, positions) = window(fetch.rows.as_ref());
-        let (favorites, favorite_listens, _) = window(fetch.favorites.as_ref());
+        let [first, other] = fetch
+            .sections
+            .each_ref()
+            .map(|section| window(section.as_ref()));
         let shape = Shape {
             positions,
             totals: fetch
@@ -1529,10 +1543,10 @@ impl Catalog {
             ..Shape::of(fetch.rows.as_ref().map(|(order, _)| order.read()))
         };
         let mut connection = self.acquire_loaded(cancellation).await?;
-        let (header, [rows, favorites]) = self
+        let (header, [rows, first, other]) = self
             .fetch_on(
                 &mut connection,
-                [(&rows, listens), (&favorites, favorite_listens)],
+                [(&rows, listens), (&first.0, first.1), (&other.0, other.1)],
                 fetch.header,
                 &shape,
                 fetch.art,
@@ -1541,7 +1555,7 @@ impl Catalog {
         Ok(Fetched {
             header,
             rows,
-            favorites,
+            sections: [first, other],
         })
     }
 
@@ -1588,8 +1602,8 @@ impl Catalog {
         shape: &Shape,
         art: bool,
     ) -> LibraryResult<Vec<Row>> {
-        let (_, [rows, _]) = self
-            .fetch_on(connection, [(items, &[]), (&[], &[])], None, shape, art)
+        let (_, [rows]) = self
+            .fetch_on(connection, [(items, &[])], None, shape, art)
             .await?;
         Ok(rows)
     }
@@ -1778,13 +1792,7 @@ impl Catalog {
     ) -> LibraryResult<Option<Header>> {
         let mut connection = self.acquire_loaded(cancellation).await?;
         Ok(self
-            .fetch_on(
-                &mut connection,
-                [(&[], &[]), (&[], &[])],
-                Some(header),
-                &Shape::of(None),
-                true,
-            )
+            .fetch_on(&mut connection, [], Some(header), &Shape::of(None), true)
             .await?
             .0)
     }

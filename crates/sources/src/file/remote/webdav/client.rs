@@ -1,5 +1,5 @@
+use parking_lot::Mutex;
 use std::path::Path;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -352,7 +352,7 @@ impl WebDavClient {
                 Authentication::Bearer(token) => request = request.bearer_auth(token),
                 Authentication::Password { username, password } => {
                     let authorization = {
-                        let mut digest = self.digest.lock().unwrap_or_else(|p| p.into_inner());
+                        let mut digest = self.digest.lock();
                         digest
                             .as_mut()
                             .map(|prompt| {
@@ -423,7 +423,7 @@ impl WebDavClient {
                     .filter_map(|h| h.to_str().ok())
                     .find_map(|h| digest_auth::parse(h).ok());
                 if let Some(challenge) = challenge {
-                    *self.digest.lock().unwrap_or_else(|p| p.into_inner()) = Some(challenge);
+                    *self.digest.lock() = Some(challenge);
                     continue;
                 }
             }

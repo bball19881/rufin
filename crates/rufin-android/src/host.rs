@@ -1,4 +1,5 @@
-use std::sync::{Arc, Mutex, OnceLock};
+use parking_lot::Mutex;
+use std::sync::{Arc, OnceLock};
 
 use crate::media_session::AndroidPlaybackSubscription;
 use gstreamer::{self as gst, prelude::*};
@@ -16,15 +17,13 @@ use rufin_core::{
 // Android ends the process without notice, so the log's guard is never dropped.
 static DIAGNOSTICS: OnceLock<(DiagnosticsHandle, LogGuard)> = OnceLock::new();
 
-/// What Android tells the app about the device and how the app came onto it.
+/// What Android tells the app about the device.
 #[derive(uniffi::Record)]
 pub struct AndroidSystem {
     /// The Android release and its API level.
     pub os: String,
     /// The device's maker and model.
     pub device: String,
-    /// The package and what installed it: `APK (F-Droid)`.
-    pub package: String,
 }
 
 /// Records what the app's Kotlin code logs. `false` when the log does not keep it, before it
@@ -234,7 +233,7 @@ impl AndroidRuntime {
                 Build::new(
                     build_info::VERSION,
                     build_info::DESCRIBE,
-                    &system.package,
+                    build_info::PACKAGE,
                     Client::Android,
                 ),
                 settings.load().ui.debug_logging,
@@ -412,6 +411,42 @@ impl AndroidRuntime {
             .map_err(error)
     }
 
+    /// Takes the folder `path`, as the Local folder list names it, out of the Local source.
+    pub async fn remove_local_folder(&self, path: String) -> Result<(), AndroidError> {
+        self.products
+            .source
+            .remove_local_folder(path)
+            .recv()
+            .await
+            .map_err(error)?
+            .map_err(error)
+    }
+
+    /// Leaves the folder at document `uri`, inside a library folder, out of the Local source.
+    pub async fn exclude_document_folder(&self, uri: String) -> Result<(), AndroidError> {
+        self.products
+            .source
+            .exclude_document_folder(uri)
+            .recv()
+            .await
+            .map_err(error)?
+            .map_err(error)
+    }
+
+    /// Saves the folders the Local source leaves out.
+    pub async fn set_local_excluded_folders(
+        &self,
+        folders: Vec<String>,
+    ) -> Result<(), AndroidError> {
+        self.products
+            .source
+            .set_local_excluded_folders(folders.into_iter().map(Into::into).collect())
+            .recv()
+            .await
+            .map_err(error)?
+            .map_err(error)
+    }
+
     pub fn subscribe_playback(&self) -> Arc<AndroidPlaybackSubscription> {
         Arc::new(AndroidPlaybackSubscription::new(&self.products))
     }
@@ -478,7 +513,6 @@ impl AndroidRuntime {
         let runtime = self
             .runtime
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
             .take()
             .ok_or_else(|| error("Rufin is shutting down"))?;
         let closed = self.products.shutdown(true);
@@ -495,12 +529,7 @@ impl Drop for AndroidRuntime {
         if let Err(error) = self.products.shutdown(false) {
             tracing::warn!(%error, "could not finish saving settings");
         }
-        if let Some(runtime) = self
-            .runtime
-            .get_mut()
-            .unwrap_or_else(|p| p.into_inner())
-            .take()
-        {
+        if let Some(runtime) = self.runtime.get_mut().take() {
             runtime.shutdown_timeout(std::time::Duration::from_secs(1));
         }
     }

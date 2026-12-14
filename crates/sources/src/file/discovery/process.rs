@@ -143,29 +143,38 @@ pub fn run_worker(timeout_seconds: u64) -> io::Result<()> {
     }
 }
 
+/// A video's streams are known from its parsed caps, so discovery decodes no picture: a device's
+/// decoder aborts the process on some files (Android's MediaCodec on the emulator's VP9) and is
+/// shared with playback. Ranks are the process's, and an Android process holds several workers.
+fn unranked_video_decoders() -> &'static [gst::ElementFactory] {
+    static DECODERS: std::sync::OnceLock<Vec<gst::ElementFactory>> = std::sync::OnceLock::new();
+    DECODERS.get_or_init(|| {
+        use gst::prelude::*;
+        let decoders = gst::ElementFactory::factories_with_type(
+            gst::ElementFactoryType::DECODER | gst::ElementFactoryType::MEDIA_VIDEO,
+            gst::Rank::MARGINAL,
+        );
+        for decoder in &decoders {
+            decoder.set_rank(gst::Rank::NONE);
+        }
+        decoders.into_iter().collect()
+    })
+}
+
 /// Shared extraction used inside the desktop worker and Android discovery service.
 pub struct DiscoveryWorker {
     discoverer: Discoverer,
+    /// The video decoders playback may plug, which discovery itself never plugs.
+    video_decoders: &'static [gst::ElementFactory],
 }
 
 impl DiscoveryWorker {
     pub fn new(timeout_seconds: u64) -> io::Result<Self> {
-        use gst::prelude::*;
         ensure_gstreamer_initialized().map_err(io::Error::other)?;
-        // Discovery decodes a frame of each video into memory, which a device's decoder does
-        // only for a codec nothing else decodes: Android's MediaCodec copies the frame out past
-        // its end on some devices (the emulator's), and a device has few decoders to share.
-        for decoder in gst::ElementFactory::factories_with_type(
-            gst::ElementFactoryType::DECODER | gst::ElementFactoryType::MEDIA_VIDEO,
-            gst::Rank::MARGINAL,
-        ) {
-            if decoder.klass().contains("Hardware") {
-                decoder.set_rank(gst::Rank::MARGINAL);
-            }
-        }
         Ok(Self {
             discoverer: Discoverer::new(gst::ClockTime::from_seconds(timeout_seconds))
                 .map_err(io::Error::other)?,
+            video_decoders: unranked_video_decoders(),
         })
     }
 
@@ -180,7 +189,7 @@ impl DiscoveryWorker {
         let info = self.discoverer.discover_uri(request.uri).ok();
         let response = match (info, request.picture_index) {
             (Some(info), _) if info.result() == DiscovererResult::Timeout => Reply::TimedOut,
-            (Some(info), Some(index)) => match image_from_info(&info, index) {
+            (Some(info), Some(index)) => match image_from_info(&info, self.video_decoders, index) {
                 Ok(ImageBytes {
                     bytes,
                     content_type,
@@ -192,7 +201,9 @@ impl DiscoveryWorker {
                 Err(SourceError::NotFound) => Reply::NotFound,
                 Err(error) => Reply::Error(error.to_string()),
             },
-            (Some(info), None) => Reply::Metadata(metadata_from_info(&info).map(Box::new)),
+            (Some(info), None) => {
+                Reply::Metadata(metadata_from_info(&info, self.video_decoders).map(Box::new))
+            }
             (None, _) => Reply::Metadata(None),
         };
         serde_json::to_writer(&mut output, &response)?;

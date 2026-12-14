@@ -89,6 +89,10 @@ private fun HeldOutputSettings(player: PlayerConnection, output: BitPerfectOutpu
                     save { it.copy(receiverCodecs = if (decodes) it.receiverCodecs + codec else it.receiverCodecs - codec) }
                 }
             }
+            if (output.asksDop)
+                SettingsSwitch(translate("DSD over PCM (DoP)"), output.options.dop, translate("Your DAC decodes")) { dop ->
+                    save { it.copy(dop = dop) }
+                }
             if (output.receiverDecodes.isNotEmpty())
                 SettingsRow(translate("Your receiver decodes"), summary = output.receiverDecodes.joinToString(", ", transform = ::codecName))
             output.volume?.let { SettingsRow(translate("Volume"), summary = it) }

@@ -825,6 +825,9 @@ impl JellyfinEmbySource {
                         .as_deref()
                         .and_then(lyrics::normalize_language_tag);
                     document.label = field(stream, "DisplayTitle");
+                    document.subtitle_file = (stream["IsExternal"].as_bool() == Some(true))
+                        .then(|| field(stream, "Path"))
+                        .flatten();
                     Some(document)
                 }
             })
@@ -857,8 +860,9 @@ impl JellyfinEmbySource {
         let url = endpoint(&self.base_url(), path)?;
         let mut body =
             serde_json::to_value(PlaybackReportDto::from_report(track_object_id, report))?;
-        if self.kind == ServerKind::Emby {
-            let object = body.as_object_mut().unwrap();
+        if self.kind == ServerKind::Emby
+            && let Value::Object(object) = &mut body
+        {
             object.remove("PlaybackOrder");
             object.insert("Shuffle".into(), Value::Bool(report.shuffle));
             if report.phase == SourceReportPhase::Ended {

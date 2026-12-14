@@ -92,6 +92,14 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Each fade follows the music. The next track comes in where the current one "
+"drops under its usual loudness, and the current one fades out under it. An "
+"ending that runs longer than the longest crossfade is cut short. A sudden "
+"ending is not faded, and tracks that run into each other stay joined. Tracks "
+"that are not analyzed yet use the fixed fade."
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr ""
@@ -104,6 +112,11 @@ msgstr ""
 msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
 "Rufin. If it is installed as a flatpak, this is not needed."
+msgstr ""
+
+msgid ""
+"Leave out the silence before and after each track's sound; albums keep their "
+"own pauses"
 msgstr ""
 
 msgid ""
@@ -124,6 +137,23 @@ msgid ""
 msgstr ""
 "I log contengono segreti e path assoluti delle cartelle censurati, potresti "
 "comunque voler ricontrollarli prima di condividerli"
+
+msgid ""
+"Loudness, tempo and the seekbar waveform are measured from each track's audio"
+msgstr ""
+
+#, fuzzy
+#| msgid ""
+#| "Rufin will calculate the missing EBU R128 metadata for the whole library. "
+#| "This can use significant CPU, battery, and network bandwidth for a long "
+#| "time."
+msgid ""
+"Measures every track in the background. This can use significant CPU, "
+"battery, and network bandwidth for a long time"
+msgstr ""
+"Rufin calcolerà i metadati EBU R128 mancanti per l'intera libreria. Ciò "
+"causerà un significativo utilizzo della CPU, batteria e banda di rete per un "
+"lungo periodo di tempo."
 
 msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
@@ -169,12 +199,22 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Prefer tracks near the tempo of the one before; tracks without a tempo are "
+"unaffected"
+msgstr ""
+
+msgid ""
 "Press Time word as each word starts; a word ends where the next one starts"
 msgstr ""
 
 msgid ""
 "Profiles come from AutoEQ, which picks the best measurement of each "
 "headphone. The one you choose becomes this output's equalizer."
+msgstr ""
+
+msgid ""
+"Ratings you change and the loudness and tempo Rufin measures are written to "
+"their files. Only values a source supports are written"
 msgstr ""
 
 msgid ""
@@ -249,14 +289,6 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Rufin will calculate the missing EBU R128 metadata for the whole library. "
-"This can use significant CPU, battery, and network bandwidth for a long time."
-msgstr ""
-"Rufin calcolerà i metadati EBU R128 mancanti per l'intera libreria. Ciò "
-"causerà un significativo utilizzo della CPU, batteria e banda di rete per un "
-"lungo periodo di tempo."
-
-msgid ""
 "Run by the Iroh project. They see who connects to whom, never what is sent."
 msgstr ""
 
@@ -291,6 +323,11 @@ msgstr ""
 "fonti configurate, ma non viene sincronizzato con i server remoti."
 
 msgid ""
+"This uses what Rufin measures from each track's audio: loudness, tempo, the "
+"seekbar waveform and whether the file decodes whole."
+msgstr ""
+
+msgid ""
 "This will log you out and clear your secrets including API ones. Your app "
 "cache is not touched."
 msgstr ""
@@ -304,8 +341,9 @@ msgid ""
 msgstr ""
 
 msgid ""
-"This will write the stored ratings to your files, and also modify them every "
-"time you change a rating."
+"This will write the ratings and the measured loudness and tempo Rufin holds "
+"into your files. A tempo a file already states is kept. Only values a source "
+"supports are written."
 msgstr ""
 
 msgid ""
@@ -331,6 +369,16 @@ msgstr ""
 msgid ""
 "While Rufin plays, other apps and this sound card's other outputs aren't "
 "heard."
+msgstr ""
+
+msgid ""
+"While crossfade is on, skipping to another track fades too. On a bit-perfect "
+"output, only tracks of the same format fade into each other."
+msgstr ""
+
+msgid ""
+"While this is on nothing else is needed: “Write stored values” is only for "
+"what Rufin held before"
 msgstr ""
 
 msgid ""
@@ -422,7 +470,13 @@ msgstr "Informazioni su Rufin"
 msgid "About bit-perfect playback"
 msgstr ""
 
+msgid "About crossfade behavior"
+msgstr ""
+
 msgid "About the public relays"
+msgstr ""
+
+msgid "About writing tags to files"
 msgstr ""
 
 msgid "Absolute"
@@ -464,6 +518,11 @@ msgid "Active"
 msgstr "Attività"
 
 msgid "Activity"
+msgstr "Attività"
+
+#, fuzzy
+#| msgid "Activity"
+msgid "Adaptive"
 msgstr "Attività"
 
 #, fuzzy
@@ -700,6 +759,11 @@ msgstr "Aggiungi alla Playlist"
 msgid "Also album types and tag suggestions"
 msgstr ""
 
+#, fuzzy
+#| msgid "All"
+msgid "Alt"
+msgstr "Tutto"
+
 msgid "Altered"
 msgstr ""
 
@@ -710,6 +774,9 @@ msgstr "Indirizzi alternativi"
 #| msgid "Accent color"
 msgid "Alternate row colors"
 msgstr "Colore d'accento"
+
+msgid "Analyze only while charging"
+msgstr ""
 
 msgid "Anonymous (WebDAV / SMB)"
 msgstr "Anonimo (WebDAV / SMB)"
@@ -743,6 +810,9 @@ msgid "App settings"
 msgstr "Impostazioni dell'app"
 
 msgid "App theme"
+msgstr ""
+
+msgid "App"
 msgstr ""
 
 msgid "Appearance"
@@ -829,12 +899,18 @@ msgstr "Copertina"
 msgid "Artwork"
 msgstr "Copertina"
 
+msgid "As you play"
+msgstr ""
+
 #, fuzzy
 #| msgid "Descending"
 msgid "Ascending"
 msgstr "Discendente"
 
 msgid "Asked in this order."
+msgstr ""
+
+msgid "Audio analysis"
 msgstr ""
 
 msgid "Audio effects"
@@ -909,6 +985,9 @@ msgstr "Aggiornamenti automatici"
 msgid "Automatic"
 msgstr "Automatico"
 
+msgid "Automatically write tags to files"
+msgstr ""
+
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
 
@@ -922,6 +1001,11 @@ msgstr ""
 
 msgid "BPM"
 msgstr "BPM"
+
+#, fuzzy
+#| msgid "Back"
+msgid "Back 10 seconds"
+msgstr "Indietro"
 
 #, fuzzy
 #| msgid "Back"
@@ -943,6 +1027,11 @@ msgstr "Sfondo dinamico"
 #| msgid "Dynamic background"
 msgid "Background"
 msgstr "Sfondo dinamico"
+
+#, fuzzy
+#| msgid "Backups"
+msgid "Backspace"
+msgstr "Backup"
 
 msgid "Backup Folder"
 msgstr "Cartella di Backup"
@@ -1047,7 +1136,13 @@ msgstr ""
 msgid "Brightness {}"
 msgstr ""
 
+msgid "Browser keeps this"
+msgstr ""
+
 msgid "Built in"
+msgstr ""
+
+msgid "Buttons that work even when Rufin is not focused"
 msgstr ""
 
 msgid "By Lyrics"
@@ -1164,6 +1259,14 @@ msgid "Channels"
 msgstr "Modifica"
 
 #, fuzzy
+#| msgid "Disc {number}"
+msgid "Chapter {number}"
+msgstr "Disco {number}"
+
+msgid "Chapters"
+msgstr ""
+
+#, fuzzy
 #| msgid "Connection failed"
 msgid "Chat ({count})"
 msgstr "Connessione fallita"
@@ -1198,6 +1301,11 @@ msgstr "Seleziona un Server"
 
 msgid "Choose a device for bit-perfect playback"
 msgstr ""
+
+#, fuzzy
+#| msgid "Choose at least one local music folder"
+msgid "Choose a folder inside a music folder"
+msgstr "Seleziona almeno una cartella con la musica locale"
 
 msgid "Choose a local music folder"
 msgstr "Seleziona una cartella locale"
@@ -1346,11 +1454,6 @@ msgid "Clear video previews"
 msgstr ""
 
 #, fuzzy
-#| msgid "Clear artist"
-msgid "Clear waveform cache"
-msgstr "Rimuovi artista"
-
-#, fuzzy
 #| msgid "Clear queue"
 msgid "Clear"
 msgstr "Rimuovi coda"
@@ -1370,14 +1473,17 @@ msgstr ""
 msgid "Click where they go"
 msgstr ""
 
+msgid "Clicks"
+msgstr ""
+
+msgid "Clipped by {amount} dB"
+msgstr ""
+
 msgid "Clipping"
 msgstr ""
 
 msgid "Close Window"
 msgstr "Chiudi Finestra"
-
-msgid "Close app window"
-msgstr "Chiudi finestra applicazione"
 
 msgid "Close fullscreen player"
 msgstr "Chiudi player a schermo intero"
@@ -1594,6 +1700,11 @@ msgstr "Stato del controller"
 msgid "Controller"
 msgstr "Controller"
 
+#, fuzzy
+#| msgid "Controller"
+msgid "Controls"
+msgstr "Controller"
+
 msgid "Copied"
 msgstr ""
 
@@ -1772,19 +1883,21 @@ msgstr ""
 msgid "Credits"
 msgstr ""
 
-msgid "Crossfade duration"
+#, fuzzy
+#| msgid "Crossfade duration"
+msgid "Crossfade behavior"
 msgstr "Durata dell'effetto di dissolvenza incrociata"
 
-msgid "Crossfade mode"
-msgstr "Modalità di dissolvenza incrociata"
-
-msgid "Crossfade"
-msgstr "Dissolvenza incrociata"
+msgid "Crossfade duration"
+msgstr "Durata dell'effetto di dissolvenza incrociata"
 
 #, fuzzy
 #| msgid "Crossfade"
 msgid "Crossfeed"
 msgstr "Dissolvenza incrociata"
+
+msgid "Ctrl"
+msgstr ""
 
 msgid "Current artwork"
 msgstr ""
@@ -1818,14 +1931,23 @@ msgstr "Personalizza visualizzazione"
 msgid "Customize"
 msgstr "Personalizzato"
 
+msgid "Cut short"
+msgstr ""
+
 msgid "Cut"
 msgstr "Taglia"
+
+msgid "DSD over PCM (DoP)"
+msgstr ""
 
 msgid "DTS"
 msgstr ""
 
 msgid "Daily"
 msgstr "Giornalmente"
+
+msgid "Damaged"
+msgstr ""
 
 msgid "Dance"
 msgstr "Balla"
@@ -1871,6 +1993,9 @@ msgid "December {year}"
 msgstr ""
 
 msgid "Decline"
+msgstr ""
+
+msgid "Decoded length"
 msgstr ""
 
 msgid "Decrease"
@@ -2081,6 +2206,9 @@ msgstr ""
 msgid "Done"
 msgstr ""
 
+msgid "Double-click a track"
+msgstr ""
+
 #, fuzzy
 #| msgid "Download quality"
 msgid "Download Automatically"
@@ -2178,7 +2306,10 @@ msgstr ""
 msgid "Each plays whole"
 msgstr ""
 
-msgid "Each rating you change is also written to its file's tags"
+msgid "Each track fades into the next over the duration you set."
+msgstr ""
+
+msgid "Each track plays to its end, then the next one starts."
 msgstr ""
 
 msgid "Earlier"
@@ -2228,9 +2359,6 @@ msgstr ""
 msgid "Enable Controller"
 msgstr ""
 
-msgid "Enable EBU R128 Analysis?"
-msgstr ""
-
 msgid "Enable Rufin Connect"
 msgstr ""
 
@@ -2249,9 +2377,6 @@ msgid "Enable partial star ratings"
 msgstr ""
 
 msgid "Enable private mode"
-msgstr ""
-
-msgid "Enable"
 msgstr ""
 
 msgid "Encoding peak"
@@ -2287,6 +2412,9 @@ msgstr ""
 msgid "Ends around {time}"
 msgstr ""
 
+msgid "Ends at {time}"
+msgstr ""
+
 msgid "Enter a name and URL."
 msgstr ""
 
@@ -2314,6 +2442,9 @@ msgstr ""
 msgid "Enter your username and password."
 msgstr ""
 
+msgid "Enter"
+msgstr ""
+
 msgid "Entire Library"
 msgstr ""
 
@@ -2324,6 +2455,9 @@ msgid "Equalizer"
 msgstr ""
 
 msgid "Errors"
+msgstr ""
+
+msgid "Esc"
 msgstr ""
 
 msgid "Ever played"
@@ -2514,6 +2648,11 @@ msgstr ""
 msgid "Files"
 msgstr ""
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Fill the screen"
+msgstr "Aggiungi cartella"
+
 msgid "Filled spectrum"
 msgstr ""
 
@@ -2551,6 +2690,9 @@ msgid "Fixed level"
 msgstr ""
 
 msgid "Fixed position"
+msgstr ""
+
+msgid "Fixed"
 msgstr ""
 
 msgid "Flat"
@@ -2601,6 +2743,9 @@ msgid "Format not supported"
 msgstr ""
 
 msgid "Format"
+msgstr ""
+
+msgid "Forward 10 seconds"
 msgstr ""
 
 msgid "Forward 2 s"
@@ -2668,12 +2813,6 @@ msgstr ""
 msgid "Gain"
 msgstr ""
 
-msgid "Gapless mode"
-msgstr ""
-
-msgid "Gapless"
-msgstr ""
-
 msgid "General"
 msgstr ""
 
@@ -2694,6 +2833,11 @@ msgstr ""
 
 msgid "Get a personal key"
 msgstr ""
+
+#, fuzzy
+#| msgid "App settings"
+msgid "Global shortcuts"
+msgstr "Impostazioni dell'app"
 
 msgid "Go to Album"
 msgstr ""
@@ -2905,6 +3049,9 @@ msgstr ""
 msgid "Initials"
 msgstr ""
 
+msgid "Insert"
+msgstr ""
+
 msgid "Install available updates when Rufin starts"
 msgstr ""
 
@@ -2915,6 +3062,9 @@ msgid "Instrumental"
 msgstr ""
 
 msgid "Integrations"
+msgstr ""
+
+msgid "Integrity"
 msgstr ""
 
 msgid "Invite link"
@@ -2998,6 +3148,9 @@ msgstr ""
 msgid "Keep Rufin running after closing the window"
 msgstr ""
 
+msgid "Keep a steady tempo"
+msgstr ""
+
 msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr ""
 
@@ -3056,6 +3209,12 @@ msgid "Last 7 days"
 msgstr ""
 
 msgid "Last played"
+msgstr ""
+
+msgid "Last run completed on {date}"
+msgstr ""
+
+msgid "Last run on {date} did not finish"
 msgstr ""
 
 msgid "Last year"
@@ -3121,6 +3280,9 @@ msgid "Legal"
 msgstr ""
 
 msgid "Let other apps control Rufin"
+msgstr ""
+
+msgid "Libraries 1–10"
 msgstr ""
 
 msgid "Library items"
@@ -3270,6 +3432,9 @@ msgstr ""
 msgid "Lock metadata"
 msgstr ""
 
+msgid "Lock rotation"
+msgstr ""
+
 msgid "Logarithmic"
 msgstr ""
 
@@ -3278,6 +3443,11 @@ msgstr ""
 
 msgid "Logs"
 msgstr ""
+
+#, fuzzy
+#| msgid "Crossfade"
+msgid "Longest crossfade"
+msgstr "Dissolvenza incrociata"
 
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
@@ -3299,10 +3469,16 @@ msgstr "Connessione persa. Riconnettendo..."
 msgid "Loudness normalization"
 msgstr ""
 
+msgid "Loudness range"
+msgstr ""
+
 msgid "Low pass"
 msgstr ""
 
 msgid "Low shelf"
+msgstr ""
+
+msgid "Lower preamp"
 msgstr ""
 
 msgid "Lyrics and visualizer under the cover"
@@ -3396,6 +3572,9 @@ msgstr ""
 msgid "May {year}"
 msgstr ""
 
+msgid "Measures the playing track and the next few"
+msgstr ""
+
 msgid "Members can control playback"
 msgstr ""
 
@@ -3429,6 +3608,9 @@ msgstr ""
 msgid "Metadata"
 msgstr ""
 
+msgid "Middle-click an item"
+msgstr ""
+
 msgid "Minimize overview"
 msgstr ""
 
@@ -3453,17 +3635,16 @@ msgstr ""
 msgid "Mirrored"
 msgstr ""
 
-msgid "Mix (play later)"
-msgstr ""
-
-msgid "Mix (play next)"
-msgstr ""
-
 msgid "Mix"
 msgstr ""
 
 msgid "Mixed from {from} to {to} channels"
 msgstr ""
+
+#, fuzzy
+#| msgid "Artist tracks"
+msgid "Mixed with another track"
+msgstr "Tracce dell'artista"
 
 msgid "Mixes"
 msgstr ""
@@ -3700,16 +3881,10 @@ msgstr ""
 msgid "Next album"
 msgstr "Rimuovi coda"
 
-msgid "Next audio device"
-msgstr ""
-
 msgid "Next page"
 msgstr ""
 
 msgid "Next period"
-msgstr ""
-
-msgid "Next source"
 msgstr ""
 
 msgid "Next"
@@ -3909,6 +4084,11 @@ msgstr "Log di diagnostica salvati"
 msgid "Nothing to play here"
 msgstr ""
 
+#, fuzzy
+#| msgid "Diagnostic log saved"
+msgid "Nothing"
+msgstr "Log di diagnostica salvati"
+
 msgid "Notifications"
 msgstr ""
 
@@ -3928,6 +4108,9 @@ msgid "Number of backups"
 msgstr ""
 
 msgid "Number of songs"
+msgstr ""
+
+msgid "OK"
 msgstr ""
 
 msgid "October {year}"
@@ -3994,6 +4177,9 @@ msgid "Only fill missing information"
 msgstr ""
 
 msgid "Only the host turns Auto DJ on or off"
+msgstr ""
+
+msgid "Only timed lyrics can be saved as a video's subtitles"
 msgstr ""
 
 msgid "Opacity (%)"
@@ -4103,6 +4289,11 @@ msgstr ""
 msgid "Other releases"
 msgstr ""
 
+#, fuzzy
+#| msgid "All tracks"
+msgid "Other tracks"
+msgstr "Tutte le Tracce"
+
 msgid "Otherwise automatic downloads wait for Wi-Fi"
 msgstr ""
 
@@ -4115,10 +4306,13 @@ msgstr ""
 msgid "Output"
 msgstr ""
 
-msgid "Override server recommendations"
+msgid "Overview"
 msgstr ""
 
-msgid "Overview"
+msgid "Page Down"
+msgstr ""
+
+msgid "Page Up"
 msgstr ""
 
 msgid "Page links"
@@ -4216,9 +4410,6 @@ msgid "Play Next (shuffled)"
 msgstr ""
 
 msgid "Play Next"
-msgstr ""
-
-msgid "Play Rufin's picks instead of the server's own"
 msgstr ""
 
 #, fuzzy
@@ -4348,11 +4539,6 @@ msgstr ""
 msgid "Port"
 msgstr ""
 
-#, fuzzy
-#| msgid "Collection"
-msgid "Position"
-msgstr "Collezione"
-
 msgid "Preamp"
 msgstr ""
 
@@ -4391,6 +4577,9 @@ msgstr ""
 msgid "Presets"
 msgstr ""
 
+msgid "Press keys"
+msgstr ""
+
 msgid "Prevent automatic metadata refreshes from replacing these values"
 msgstr ""
 
@@ -4401,9 +4590,6 @@ msgstr ""
 #| msgid "Artist albums"
 msgid "Previous album"
 msgstr "Album dell'artista"
-
-msgid "Previous audio device"
-msgstr ""
 
 msgid "Previous page"
 msgstr ""
@@ -4464,6 +4650,11 @@ msgstr ""
 msgid "Quality"
 msgstr ""
 
+#, fuzzy
+#| msgid "Collection"
+msgid "Queue and selection"
+msgstr "Collezione"
+
 msgid "Queue history"
 msgstr ""
 
@@ -4485,9 +4676,6 @@ msgid "Quick Connect"
 msgstr ""
 
 msgid "Quick Mix"
-msgstr ""
-
-msgid "Quit Rufin"
 msgstr ""
 
 msgid "Quit"
@@ -4677,6 +4865,11 @@ msgstr ""
 
 msgid "Remove Rule, Keep Downloads"
 msgstr ""
+
+#, fuzzy
+#| msgid "Add folder"
+msgid "Remove Shortcut"
+msgstr "Aggiungi cartella"
 
 msgid "Remove all downloads"
 msgstr ""
@@ -5119,9 +5312,6 @@ msgstr ""
 msgid "Search genres"
 msgstr ""
 
-msgid "Search in page"
-msgstr ""
-
 msgid "Search is unavailable"
 msgstr ""
 
@@ -5296,6 +5486,9 @@ msgstr ""
 msgid "Server prefix doesn't match"
 msgstr ""
 
+msgid "Server recommendations"
+msgstr ""
+
 msgid "Server"
 msgstr ""
 
@@ -5303,6 +5496,9 @@ msgid "Service icons on album and artist pages"
 msgstr ""
 
 msgid "Services"
+msgstr ""
+
+msgid "Set Up"
 msgstr ""
 
 msgid "Set from the line you picked"
@@ -5332,6 +5528,9 @@ msgstr ""
 msgid "Share invite"
 msgstr ""
 
+msgid "Share of the picks that come from the server; Rufin picks the rest"
+msgstr ""
+
 msgid "Share"
 msgstr ""
 
@@ -5345,6 +5544,9 @@ msgid "Shares your queue"
 msgstr ""
 
 msgid "Shelf"
+msgstr ""
+
+msgid "Shift"
 msgstr ""
 
 msgid "Shortened from {from} to {to} bits"
@@ -5385,9 +5587,6 @@ msgstr ""
 msgid "Show in right sidebar"
 msgstr "Barra laterale di destra predefinita"
 
-msgid "Show lyrics in the right panel"
-msgstr ""
-
 msgid "Show lyrics"
 msgstr ""
 
@@ -5418,12 +5617,6 @@ msgid "Show video in sidebar"
 msgstr ""
 
 msgid "Show video"
-msgstr ""
-
-msgid "Show visualizer and lyrics in the right panel"
-msgstr ""
-
-msgid "Show visualizer in the right panel"
 msgstr ""
 
 msgid "Show visualizer"
@@ -5465,10 +5658,10 @@ msgstr ""
 msgid "Sidebar item {position}"
 msgstr ""
 
-msgid "Sidebar items"
+msgid "Sidebar items 1–10"
 msgstr ""
 
-msgid "Sidebar route by position"
+msgid "Sidebar items"
 msgstr ""
 
 msgid "Sidebar"
@@ -5552,6 +5745,11 @@ msgstr ""
 
 #, fuzzy
 #| msgid "Album unavailable"
+msgid "Skip silence between tracks"
+msgstr "Album non disponibile"
+
+#, fuzzy
+#| msgid "Album unavailable"
 msgid "Skip unplayable tracks"
 msgstr "Album non disponibile"
 
@@ -5632,9 +5830,6 @@ msgstr "Tutte le Tracce"
 msgid "Soundtracks"
 msgstr "Tutte le Tracce"
 
-msgid "Source by position"
-msgstr ""
-
 #, fuzzy
 #| msgid "Artist unavailable"
 msgid "Source is no longer available"
@@ -5658,6 +5853,9 @@ msgid "Sources"
 msgstr ""
 
 msgid "Sources, sign-ins, playlists, favorites, history and preferences"
+msgstr ""
+
+msgid "Space"
 msgstr ""
 
 msgid "Spacing"
@@ -5739,9 +5937,6 @@ msgstr ""
 msgid "Storage"
 msgstr ""
 
-msgid "Store calculated loudness in supported music files"
-msgstr ""
-
 #, fuzzy
 #| msgid "Choose an address"
 msgid "Stream address"
@@ -5793,10 +5988,10 @@ msgstr ""
 msgid "Sunday"
 msgstr ""
 
-msgid "Swipe left"
+msgid "Super"
 msgstr ""
 
-msgid "Swipe on a row"
+msgid "Swipe left"
 msgstr ""
 
 #, fuzzy
@@ -5845,6 +6040,9 @@ msgstr ""
 msgid "System"
 msgstr ""
 
+msgid "Tab"
+msgstr ""
+
 msgid "Tags"
 msgstr ""
 
@@ -5853,6 +6051,11 @@ msgstr ""
 
 msgid "Tap a rate to leave it out; tracks at it are converted"
 msgstr ""
+
+#, fuzzy
+#| msgid "All tracks"
+msgid "Tap a track"
+msgstr "Tutte le Tracce"
 
 msgid "Tap where they go"
 msgstr ""
@@ -5936,6 +6139,9 @@ msgid "The sheet a long press opens. Tap an entry to show or hide it."
 msgstr ""
 
 msgid "The system's limit on watched folders is reached"
+msgstr ""
+
+msgid "The whole-library analysis waits while the device runs on battery"
 msgstr ""
 
 msgid "TheAudioDB album ID"
@@ -6155,9 +6361,6 @@ msgstr ""
 msgid "Transcoded"
 msgstr ""
 
-msgid "Transition mode"
-msgstr ""
-
 msgid "Translate"
 msgstr ""
 
@@ -6189,6 +6392,12 @@ msgstr ""
 msgid "Tuesday"
 msgstr ""
 
+msgid "Turn On Audio Analysis?"
+msgstr ""
+
+msgid "Turn On"
+msgstr ""
+
 msgid "Turn off only for a server you control"
 msgstr ""
 
@@ -6211,6 +6420,9 @@ msgid "Type to search or create a new playlist"
 msgstr ""
 
 msgid "Type to search"
+msgstr ""
+
+msgid "Typing"
 msgstr ""
 
 msgid "Typography"
@@ -6260,6 +6472,9 @@ msgid "Until {year}"
 msgstr ""
 
 msgid "Untitled"
+msgstr ""
+
+msgid "Up next"
 msgstr ""
 
 msgid "Update check interval"
@@ -6329,6 +6544,11 @@ msgstr ""
 msgid "Use for this output"
 msgstr ""
 
+#, fuzzy
+#| msgid "App settings"
+msgid "Use global shortcuts"
+msgstr "Impostazioni dell'app"
+
 msgid "Use listening activity"
 msgstr ""
 
@@ -6362,6 +6582,9 @@ msgid "Username"
 msgstr ""
 
 msgid "Uses available karaoke lyrics or fetches them from the internet"
+msgstr ""
+
+msgid "Values are written as they change"
 msgstr ""
 
 msgid "Verification Code"
@@ -6451,9 +6674,6 @@ msgstr ""
 msgid "Waveform"
 msgstr ""
 
-msgid "Waveforms"
-msgstr ""
-
 msgid "WebDAV / Nextcloud"
 msgstr ""
 
@@ -6492,6 +6712,11 @@ msgstr ""
 msgid "While Rufin plays, other apps aren't heard on this output."
 msgstr ""
 
+#, fuzzy
+#| msgid "Add to Playlist"
+msgid "Whole library"
+msgstr "Aggiungi alla Playlist"
+
 msgid "Wide"
 msgstr ""
 
@@ -6519,16 +6744,20 @@ msgstr ""
 msgid "Words"
 msgstr ""
 
-msgid "Write EBU R128 tags to files"
+msgid "Write Stored Values to Files?"
 msgstr ""
 
-msgid "Write Ratings to Files?"
+msgid "Write stored values"
 msgstr ""
 
-msgid "Write ratings to files"
+msgid ""
+"Write the ratings and the measured loudness and tempo Rufin already holds"
 msgstr ""
 
 msgid "Write to Files"
+msgstr ""
+
+msgid "Write"
 msgstr ""
 
 msgid "Year"
@@ -6572,6 +6801,12 @@ msgstr ""
 #| msgid "API key"
 msgid "Your API key"
 msgstr "Chiave API"
+
+msgid "Your DAC decodes"
+msgstr ""
+
+msgid "Your desktop asks which keys to use"
+msgstr ""
 
 msgid "Your library is ready"
 msgstr ""
@@ -6847,6 +7082,9 @@ msgid_plural "{count} years ago"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{dsd} as DoP"
+msgstr ""
+
 msgid "{field} · Different across {count} track"
 msgid_plural "{field} · Different across {count} tracks"
 msgstr[0] ""
@@ -6856,6 +7094,9 @@ msgid "{filter}: {value}"
 msgstr ""
 
 msgid "{first} and {last}"
+msgstr ""
+
+msgid "{key} moved here from “{action}”"
 msgstr ""
 
 msgid "{low}–{high}"
@@ -6893,6 +7134,11 @@ msgstr ""
 
 msgid "{name}'s room"
 msgstr ""
+
+msgid "{number} of {count}"
+msgid_plural "{number} of {count}"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "{n} lines have no time yet"
 msgstr ""
@@ -7000,6 +7246,22 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#~ msgid "Close app window"
+#~ msgstr "Chiudi finestra applicazione"
+
+#, fuzzy
+#~| msgid "Collection"
+#~ msgid "Position"
+#~ msgstr "Collezione"
+
+#, fuzzy
+#~| msgid "Clear artist"
+#~ msgid "Clear waveform cache"
+#~ msgstr "Rimuovi artista"
+
+#~ msgid "Crossfade mode"
+#~ msgstr "Modalità di dissolvenza incrociata"
 
 #, fuzzy
 #~| msgid "Artist unavailable"

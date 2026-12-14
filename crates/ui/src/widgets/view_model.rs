@@ -16,7 +16,7 @@ use std::sync::Arc;
 use gtk::prelude::*;
 use gtk::{gio, glib};
 use library::{ReadCancellation, Row};
-use rufin_core::view::{OpenOptions, Opened, Reread, View};
+use rufin_core::view::{ArtistTrackSection, OpenOptions, Opened, Reread, View};
 
 /// How many rows a list reads at a time.
 pub const WINDOW: usize = 64;
@@ -35,20 +35,20 @@ pub type PageReader<T> = Rc<
     ) -> Pin<Box<dyn Future<Output = Result<Vec<T>, String>> + Send>>,
 >;
 
-/// Reads rows `range` of a View, or of an artist page's favorite tracks.
+/// Reads rows `range` of a View, or of an artist page's track section.
 type ViewReader<T> = fn(
     Arc<View>,
-    bool,
+    Option<ArtistTrackSection>,
     Range<usize>,
     ReadCancellation,
 ) -> Pin<Box<dyn Future<Output = Result<Vec<T>, String>> + Send>>;
 
 /// Where a list's windows come from.
 enum Source<T> {
-    /// A page: its View's rows, or an artist page's favorite tracks.
+    /// A page: its View's rows, or an artist page's track section.
     View {
         view: Arc<View>,
-        favorites: bool,
+        section: Option<ArtistTrackSection>,
         read: ViewReader<T>,
     },
     Pages(PageReader<T>),
@@ -241,15 +241,17 @@ pub fn connect_row_bind(
 }
 
 /// Marks `widget` as holding the place of text still being read, or as filled: text that
-/// replaces a placeholder fades in.
+/// replaces a placeholder fades in. The fade is a transition, which runs only when the text
+/// arrives; an animation would play again each time the widget is restyled.
 pub fn set_text_placeholder(widget: &impl IsA<gtk::Widget>, class: &str, placeholder: bool) {
     let widget = widget.as_ref();
     if placeholder {
         widget.remove_css_class("placeholder-filled");
+        widget.add_css_class("placeholder-fills");
         widget.add_css_class(class);
     } else if widget.has_css_class(class) {
         widget.remove_css_class(class);
-        widget.add_css_class("placeholder-filled");
+        crate::player::fullscreen::arrive(widget, "placeholder-filled");
     }
 }
 
@@ -1082,11 +1084,11 @@ fn read_window<T: Send + 'static>(
     match source {
         Source::View {
             view,
-            favorites,
+            section,
             read,
         } => {
-            let (view, favorites, read) = (Arc::clone(view), *favorites, *read);
-            Box::new(move |range, cancel| read(view, favorites, range, cancel))
+            let (view, section, read) = (Arc::clone(view), *section, *read);
+            Box::new(move |range, cancel| read(view, section, range, cancel))
         }
         Source::Pages(reader) => {
             let reader = Rc::clone(reader);
@@ -1098,15 +1100,14 @@ fn read_window<T: Send + 'static>(
 
 fn read_view_rows(
     view: Arc<View>,
-    favorites: bool,
+    section: Option<ArtistTrackSection>,
     range: Range<usize>,
     cancel: ReadCancellation,
 ) -> Pin<Box<dyn Future<Output = Result<Vec<Row>, String>> + Send>> {
     Box::pin(async move {
-        if favorites {
-            view.favorite_rows(range, &cancel).await
-        } else {
-            view.rows(range, &cancel).await
+        match section {
+            Some(section) => view.section_rows(section, range, &cancel).await,
+            None => view.rows(range, &cancel).await,
         }
         .map_err(|error| error.to_string())
     })
@@ -1118,7 +1119,7 @@ impl Rows<Row> {
         let rows = Self::with_source(
             Source::View {
                 view: Arc::clone(&read.view),
-                favorites: false,
+                section: None,
                 read: read_view_rows,
             },
             read.view.len(),
@@ -1132,15 +1133,20 @@ impl Rows<Row> {
         rows
     }
 
-    /// An artist page's favorite tracks, seeded with the first ones `rows`.
-    pub fn favorites(runtime: tokio::runtime::Handle, view: &Arc<View>, rows: Vec<Row>) -> Self {
+    /// An artist page's track `section`, seeded with its first tracks `rows`.
+    pub fn artist_section(
+        runtime: tokio::runtime::Handle,
+        view: &Arc<View>,
+        section: ArtistTrackSection,
+        rows: Vec<Row>,
+    ) -> Self {
         let list = Self::with_source(
             Source::View {
                 view: Arc::clone(view),
-                favorites: true,
+                section: Some(section),
                 read: read_view_rows,
             },
-            view.favorites_len().unwrap_or(0),
+            view.section_len(section).unwrap_or(0),
             Some(runtime),
         );
         list.with(|state| state.seed(0, rows));
@@ -1179,10 +1185,8 @@ impl Rows<Row> {
         let Some(row) = self.ready(index) else {
             return;
         };
-        let Some((view, favorites)) = self.with(|state| match &state.source {
-            Source::View {
-                view, favorites, ..
-            } => Some((Arc::clone(view), *favorites)),
+        let Some((view, section)) = self.with(|state| match &state.source {
+            Source::View { view, section, .. } => Some((Arc::clone(view), *section)),
             _ => None,
         }) else {
             if let Some(target) = rufin_core::view::PlayTarget::of_row(&row) {
@@ -1190,10 +1194,10 @@ impl Rows<Row> {
             }
             return;
         };
-        if favorites {
+        if let Some(section) = section {
             if let Row::Track(track) = row.as_ref()
                 && let Some(request) =
-                    view.play_favorite(track.track_key, index, placement, shuffled)
+                    view.play_section_track(section, track.track_key, index, placement, shuffled)
             {
                 products.playback.play_selection(request);
             }
@@ -1241,7 +1245,7 @@ impl Rows<Row> {
             let page = rows.with(|state| match &state.source {
                 Source::View {
                     view,
-                    favorites: false,
+                    section: None,
                     ..
                 } => Some(Arc::clone(view)),
                 _ => None,
@@ -1267,16 +1271,18 @@ impl Rows<Row> {
 
     /// Takes the View `read` read again over the one shown, and its rows.
     pub fn take(&self, read: &mut Opened) {
-        let (previous, favorites) = self.with(|state| match &mut state.source {
-            Source::View {
-                view, favorites, ..
-            } => (std::mem::replace(view, Arc::clone(&read.view)), *favorites),
+        let (previous, section) = self.with(|state| match &mut state.source {
+            Source::View { view, section, .. } => {
+                (std::mem::replace(view, Arc::clone(&read.view)), *section)
+            }
             _ => unreachable!("only a View's rows read it again"),
         });
         let same = read.view.same_list(&previous);
-        if favorites {
-            let rows = read.favorites.take().unwrap_or_default();
-            self.replace(read.view.favorites_len().unwrap_or(0), 0, rows, same);
+        if let Some(section) = section {
+            let rows = (read.sections.as_mut())
+                .map(|sections| std::mem::take(&mut sections[section as usize]))
+                .unwrap_or_default();
+            self.replace(read.view.section_len(section).unwrap_or(0), 0, rows, same);
         } else {
             let rows = std::mem::take(&mut read.rows);
             // Rows under other sections are other rows to GTK: it takes the whole list again.
@@ -1377,14 +1383,9 @@ impl Rows<Row> {
             .as_ref()
             .and_then(|view| view.folder_len())
             .unwrap_or(0);
-        let favorites = self.with(|state| {
-            matches!(
-                state.source,
-                Source::View {
-                    favorites: true,
-                    ..
-                }
-            )
+        let section = self.with(|state| match state.source {
+            Source::View { section, .. } => section,
+            _ => None,
         });
         let ranges = crate::widgets::selection::selected_ranges(positions)
             .into_iter()
@@ -1394,8 +1395,8 @@ impl Rows<Row> {
             })
             .collect::<Vec<_>>();
         let read = view.and_then(|view| {
-            if favorites {
-                view.favorites().cloned()
+            if let Some(section) = section {
+                view.section_read(section).cloned()
             } else {
                 view.members().cloned()
             }

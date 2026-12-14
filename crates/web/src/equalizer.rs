@@ -70,7 +70,7 @@ async fn outputs(State(products): State<ProductHandles>) -> Result<Response<Body
                 json!({"output": view.output, "name": view.name, "on": view.on, "status": view.status,
                     "checking": view.checking, "failed": view.failed, "result": view.result, "options": view.options,
                     "rates": view.rates, "full_mode": view.full_mode, "asks_receiver": view.asks_receiver,
-                    "receiver_decodes": view.receiver_decodes, "volume": view.volume})
+                    "asks_dop": view.asks_dop, "receiver_decodes": view.receiver_decodes, "volume": view.volume})
             })
             .collect();
         let devices: Vec<_> = outputs

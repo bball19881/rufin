@@ -5,39 +5,23 @@ use std::sync::Arc;
 use tokio::io::AsyncReadExt;
 
 impl FileSource {
-    /// The file's lyrics: a sidecar first, then the embedded text. `siblings` are the files a
+    /// The file's lyrics: a sidecar first, then the embedded text. `siblings` are the names a
     /// listing found in the file's directory; candidates there that it did not list are not
-    /// read, and the others are read where it located them.
+    /// read.
     pub(crate) async fn read_track_lyrics(
         &self,
-        siblings: Option<&std::collections::BTreeMap<String, String>>,
+        siblings: Option<&std::collections::BTreeSet<String>>,
         relative: &str,
         track: &mut crate::file::media::ScannedTrack,
     ) -> SourceResult<()> {
-        let mut candidates = self.lyrics_candidates(
+        // A CUE sheet's listing is of the sheet's folder, which need not be the audio's.
+        let candidates = self.lyrics_candidates(
             relative,
             &track.track.metadata.title,
             track.track.cue_path.is_some(),
+            siblings.filter(|_| track.track.cue_path.is_none()),
         );
         let input = self.input().await?;
-        if let Some(siblings) = siblings.filter(|_| track.track.cue_path.is_none()) {
-            let directory = relative.rsplit_once('/').map_or("", |(parent, _)| parent);
-            candidates = candidates
-                .iter()
-                .filter_map(|candidate| {
-                    let (parent, name) = candidate.rsplit_once('/').unwrap_or(("", candidate));
-                    if parent != directory {
-                        return Some(candidate.clone());
-                    }
-                    let native = siblings.get(name)?;
-                    Some(if parent.is_empty() {
-                        native.clone()
-                    } else {
-                        format!("{parent}/{native}")
-                    })
-                })
-                .collect();
-        }
         let sidecar = self.sidecar_lyrics(&input, &candidates).await?;
         let mut bundle = match sidecar {
             Some(text) => lyrics::lyrics_from_edited_text(&text),
@@ -60,10 +44,9 @@ impl FileSource {
     async fn subtitles(
         &self,
         input: &Arc<FileInputServer>,
-        siblings: Option<&std::collections::BTreeMap<String, String>>,
+        siblings: Option<&std::collections::BTreeSet<String>>,
         relative: &str,
     ) -> SourceResult<Vec<lyrics::LyricsDocument>> {
-        let relative = crate::file::documents::relative_parts(relative).0;
         let (parent, name) = relative
             .rsplit_once('/')
             .map_or(("", relative), |(parent, name)| (parent, name));
@@ -71,21 +54,20 @@ impl FileSource {
         let names = match siblings {
             Some(siblings) => siblings
                 .iter()
-                .filter(|(name, _)| lyrics::subtitle_sidecar_language(stem, name).is_some())
-                .map(|(name, native)| (name.clone(), native.clone()))
+                .filter(|name| lyrics::subtitle_sidecar_language(stem, name).is_some())
+                .cloned()
                 .collect::<Vec<_>>(),
             None => lyrics::SUBTITLE_SIDECAR_EXTENSIONS
                 .iter()
                 .map(|extension| format!("{stem}.{extension}"))
-                .map(|name| (name.clone(), name))
                 .collect(),
         };
         let mut subtitles = Vec::new();
-        for (name, native) in names {
+        for name in names {
             let path = if parent.is_empty() {
-                native
+                name.clone()
             } else {
-                format!("{parent}/{native}")
+                format!("{parent}/{name}")
             };
             let bytes = match self
                 .small_file(input, &path, crate::file::lyrics::SUBTITLE_MAX_BYTES)
@@ -126,8 +108,15 @@ impl FileSource {
         Ok(None)
     }
 
-    pub(crate) fn lyrics_candidates(&self, relative: &str, title: &str, cue: bool) -> Vec<String> {
-        let relative = crate::file::documents::relative_parts(relative).0;
+    /// The sidecar names for the file at `relative`; with `siblings`, the names a listing of
+    /// its folder found, only those that exist.
+    fn lyrics_candidates(
+        &self,
+        relative: &str,
+        title: &str,
+        cue: bool,
+        siblings: Option<&std::collections::BTreeSet<String>>,
+    ) -> Vec<String> {
         let (parent, name) = relative
             .rsplit_once('/')
             .map_or((String::new(), relative), |(parent, name)| {
@@ -138,6 +127,7 @@ impl FileSource {
             .filter(|stem| !stem.is_empty());
         lyrics::lyrics_sidecar_names(stem, title)
             .into_iter()
+            .filter(|name| siblings.is_none_or(|siblings| siblings.contains(name)))
             .map(|name| format!("{parent}{name}"))
             .collect()
     }
@@ -325,7 +315,30 @@ impl FileSource {
         let relative = self.relative(&file.path)?;
         let input = self.input().await?;
         let cue = playable.cue_path.is_some();
-        let candidates = self.lyrics_candidates(&relative, &track.metadata.title, cue);
+        // A share opens each name over the network, so its folder is listed once and only the
+        // sidecars there are read; documents resolve a name on the device.
+        let siblings = match input.input() {
+            FileInput::Smb(_) | FileInput::WebDav(_) => {
+                let directory = relative.rsplit_once('/').map_or("", |(parent, _)| parent);
+                let entries = crate::file::walk::FileSource::list(
+                    self,
+                    "",
+                    directory,
+                    &crate::file::walk::Entry::default(),
+                )
+                .await?;
+                Some(
+                    entries
+                        .into_iter()
+                        .filter(|entry| !entry.directory)
+                        .map(|entry| entry.name)
+                        .collect(),
+                )
+            }
+            FileInput::Documents(_) | FileInput::Link { .. } => None,
+        };
+        let candidates =
+            self.lyrics_candidates(&relative, &track.metadata.title, cue, siblings.as_ref());
         if let Some(text) = self.sidecar_lyrics(&input, &candidates).await? {
             return Ok(Some(text));
         }

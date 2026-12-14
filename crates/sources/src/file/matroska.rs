@@ -1,8 +1,9 @@
 //! The text subtitle tracks inside a Matroska video, as GStreamer's demuxer hands them out:
 //! each one a whole subtitle file in its own format, as if it were saved beside the video.
 
+use parking_lot::Mutex;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use gstreamer_pbutils::gst;
@@ -68,7 +69,7 @@ pub(crate) fn text_subtitles(path: &Path) -> Vec<EmbeddedSubtitle> {
             &[gst::MessageType::Eos, gst::MessageType::Error],
         );
     }
-    let tracks = std::mem::take(&mut *tracks.lock().unwrap_or_else(|p| p.into_inner()));
+    let tracks = std::mem::take(&mut *tracks.lock());
     let subtitles = tracks.into_iter().filter_map(subtitle).collect();
     let _ = pipeline.set_state(gst::State::Null);
     subtitles
@@ -103,7 +104,7 @@ fn demuxer(path: &Path, tracks: &Arc<Mutex<Vec<Track>>>) -> Option<gst::Pipeline
         if let Some((format, header)) = caps.structure(0).and_then(track_format) {
             sink.set_property("signal-handoffs", true);
             let index = {
-                let mut tracks = tracks.lock().unwrap_or_else(|p| p.into_inner());
+                let mut tracks = tracks.lock();
                 tracks.push(Track {
                     format,
                     header,
@@ -116,7 +117,7 @@ fn demuxer(path: &Path, tracks: &Arc<Mutex<Vec<Track>>>) -> Option<gst::Pipeline
             let tracks = Arc::clone(&tracks);
             sink.connect("handoff", false, move |values| {
                 let buffer = values.get(1)?.get::<gst::Buffer>().ok()?;
-                let mut tracks = tracks.lock().unwrap_or_else(|p| p.into_inner());
+                let mut tracks = tracks.lock();
                 tracks.get_mut(index)?.push(&buffer);
                 None
             });

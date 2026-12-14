@@ -28,10 +28,14 @@ const ARTIST_RELEASE_SECTION_GAP: i32 = 18;
 
 const ARTIST_RELEASE_HEADER_GAP: i32 = 10;
 
+/// What an artist page shows besides its releases: its header and favorite tracks above them,
+/// its tracks on no album below them, and the empty state.
 pub struct ArtistReleaseRoutePreamble {
     pub header: gtk::Widget,
     pub favorite: Option<(gtk::Widget, gtk::SearchEntry)>,
     pub favorite_present: bool,
+    pub other: Option<gtk::Widget>,
+    pub other_present: bool,
     pub empty: gtk::Widget,
 }
 
@@ -47,6 +51,8 @@ pub struct ArtistReleaseProjections {
     layout: Rc<Cell<LibraryLayout>>,
     favorite: Option<gtk::Widget>,
     favorite_present: Cell<bool>,
+    other: Option<gtk::Widget>,
+    other_present: Cell<bool>,
     search_targets: HashMap<ArtistRouteTarget, MountedRouteSearchTarget>,
     apply_grid_fields: Rc<dyn Fn(&[LibraryField])>,
     grid_fields: Rc<RefCell<Vec<LibraryField>>>,
@@ -664,6 +670,8 @@ impl ArtistReleaseProjections {
             header,
             favorite,
             favorite_present,
+            other,
+            other_present,
             empty,
         } = preamble;
         header.set_margin_bottom(ARTIST_RELEASE_SECTION_GAP);
@@ -679,14 +687,23 @@ impl ArtistReleaseProjections {
             .map_or_else(gio::ListStore::new::<RowItem>, |widget| {
                 static_artist_route_model(widget.clone())
             });
+        let other_widget = other.inspect(|widget| widget.set_visible(other_present));
+        let other_rows = other_widget
+            .as_ref()
+            .map_or_else(gio::ListStore::new::<RowItem>, |widget| {
+                static_artist_route_model(widget.clone())
+            });
         empty.set_visible(
-            !favorite_present && sections.iter().all(|section| section.source_is_empty()),
+            !favorite_present
+                && !other_present
+                && sections.iter().all(|section| section.source_is_empty()),
         );
         let empty_rows = static_artist_route_model(empty.clone());
-        let mut section_models = Vec::with_capacity(sections.len() + 3);
+        let mut section_models = Vec::with_capacity(sections.len() + 4);
         section_models.push(header_rows.upcast::<gio::ListModel>());
         section_models.push(favorite_rows.upcast::<gio::ListModel>());
         section_models.extend(sections.iter().map(|section| section.rows()));
+        section_models.push(other_rows.upcast::<gio::ListModel>());
         section_models.push(empty_rows.upcast::<gio::ListModel>());
         let section_models = Rc::new(section_models);
         let model_sections = gio::ListStore::new::<gio::ListModel>();
@@ -755,6 +772,8 @@ impl ArtistReleaseProjections {
             layout,
             favorite: favorite_widget,
             favorite_present: Cell::new(favorite_present),
+            other: other_widget,
+            other_present: Cell::new(other_present),
             search_targets,
             apply_grid_fields,
             grid_fields,
@@ -805,9 +824,18 @@ impl ArtistReleaseProjections {
         self.sync_empty();
     }
 
+    pub fn set_other_present(&self, present: bool) {
+        self.other_present.set(present);
+        if let Some(other) = self.other.as_ref() {
+            other.set_visible(present);
+        }
+        self.sync_empty();
+    }
+
     fn sync_empty(&self) {
         self.empty.set_visible(
             !self.favorite_present.get()
+                && !self.other_present.get()
                 && self
                     .sections
                     .iter()
@@ -1136,11 +1164,18 @@ fn artist_route_list(
             .and_then(|section| section.sparse.ready(position))
             && let library::Row::Album(album) = row.as_ref()
         {
-            shell.open_route(rufin_core::route::Route::AlbumDetail(
-                album.media_uri.clone(),
-            ));
+            crate::shell::shell::shortcuts::open_or_play(
+                &shell,
+                Some(crate::widgets::selection::PlayTarget::of_album(album)),
+                || {
+                    shell.open_route(rufin_core::route::Route::AlbumDetail(
+                        album.media_uri.clone(),
+                    ))
+                },
+            );
         }
     });
+    crate::shell::shell::shortcuts::install_middle_click(&list, shell);
     list.set_hexpand(true);
     list.set_halign(gtk::Align::Fill);
     list.set_vexpand(true);

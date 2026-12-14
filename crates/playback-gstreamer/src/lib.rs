@@ -10,11 +10,12 @@ use audio_processing::{
 use gst::glib;
 use gst::prelude::*;
 use gstreamer as gst;
+use parking_lot::Mutex;
 use playback::*;
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 use tracing::{debug, error, info, instrument, warn};
@@ -28,13 +29,13 @@ mod direct;
 mod engine;
 mod file_audio;
 #[cfg(target_os = "linux")]
-#[allow(dead_code)] // Groundwork: the engine takes it up with direct output.
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 mod pipeline;
 #[cfg(unix)]
 mod process;
+mod session;
 mod visualizer;
 #[cfg(target_os = "windows")]
 mod windows;
@@ -88,12 +89,20 @@ fn gstreamer_playback_error(
         message
             .src()
             .and_then(|source| source.downcast_ref::<gst::Element>()),
+        error
+            .details()
+            .and_then(|details| details.get::<u32>("http-status-code").ok()),
     );
     error!(stage, element = %source, audio_sink, error = %cause, ?kind, debug = %details, "GStreamer playback failed");
     Some(BackendFailure::with_kind(kind, kind.summary()))
 }
 
-fn failure_kind(error: &glib::Error, element: Option<&gst::Element>) -> FailureKind {
+/// `http_status` is the status an HTTP source got in reply, when it got one.
+fn failure_kind(
+    error: &glib::Error,
+    element: Option<&gst::Element>,
+    http_status: Option<u32>,
+) -> FailureKind {
     // The element's own class: Rufin's held outputs are elements no factory made.
     let class = element
         .and_then(|element| {
@@ -110,6 +119,9 @@ fn failure_kind(error: &glib::Error, element: Option<&gst::Element>) -> FailureK
         return match error {
             gst::ResourceError::NotFound => FailureKind::UnavailableMedia,
             gst::ResourceError::NotAuthorized => FailureKind::DeniedAccess,
+            // A server that answers with an error fails this track, unless it is a gateway
+            // without its server or is overloaded.
+            _ if matches!(http_status, Some(100..=501 | 505..)) => FailureKind::UnavailableMedia,
             _ if has_class("Network") => FailureKind::Connection,
             gst::ResourceError::OpenRead | gst::ResourceError::Read => {
                 FailureKind::UnavailableMedia
@@ -124,12 +136,6 @@ fn failure_kind(error: &glib::Error, element: Option<&gst::Element>) -> FailureK
         None if has_class("Network") => FailureKind::Connection,
         None => FailureKind::Unclassified,
     }
-}
-
-fn lock_recover<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 #[cfg(test)]
@@ -147,41 +153,66 @@ mod tests {
             (
                 glib::Error::new(gst::ResourceError::NotFound, "missing"),
                 Some(&file),
+                None,
                 FailureKind::UnavailableMedia,
             ),
             (
                 glib::Error::new(gst::ResourceError::NotAuthorized, "denied"),
                 Some(&file),
+                None,
                 FailureKind::DeniedAccess,
             ),
             (
                 glib::Error::new(gst::ResourceError::Write, "device lost"),
                 Some(&sink),
+                None,
                 FailureKind::Output,
             ),
             (
                 glib::Error::new(gst::StreamError::CodecNotFound, "no decoder"),
+                None,
                 None,
                 FailureKind::UnsupportedFormat,
             ),
             (
                 glib::Error::new(gst::StreamError::Decode, "corrupt"),
                 None,
+                None,
                 FailureKind::Decode,
             ),
             (
                 glib::Error::new(gst::StreamError::Failed, "connection refused"),
                 Some(&http),
+                None,
                 FailureKind::Connection,
             ),
             (
                 glib::Error::new(gst::CoreError::StateChange, "state"),
                 None,
+                None,
                 FailureKind::Unclassified,
             ),
+            (
+                glib::Error::new(gst::ResourceError::OpenRead, "Internal Server Error"),
+                Some(&http),
+                Some(500),
+                FailureKind::UnavailableMedia,
+            ),
+            (
+                glib::Error::new(gst::ResourceError::OpenRead, "Service Unavailable"),
+                Some(&http),
+                Some(503),
+                FailureKind::Connection,
+            ),
+            (
+                glib::Error::new(gst::ResourceError::OpenRead, "no connection"),
+                Some(&http),
+                None,
+                FailureKind::Connection,
+            ),
         ];
-        for (error, element, kind) in cases {
-            assert_eq!(failure_kind(&error, element), kind, "{error}");
+        for (error, element, http_status, kind) in cases {
+            assert_eq!(failure_kind(&error, element, http_status), kind, "{error}");
         }
     }
 }

@@ -364,17 +364,11 @@ impl SourceOwner {
             match (self.library(selected.source_id, selected.source_key, folder)).await {
                 // A music folder chosen meanwhile resolves itself.
                 Ok(library) => {
-                    if let Some(current) = shared
-                        .selected
-                        .lock()
-                        .unwrap_or_else(|p| p.into_inner())
-                        .as_mut()
-                        .filter(|current| {
-                            current.source_key == library.source_key
-                                && current.music_folder_object_id == library.music_folder_object_id
-                                && **current != library
-                        })
-                    {
+                    if let Some(current) = shared.selected.lock().as_mut().filter(|current| {
+                        current.source_key == library.source_key
+                            && current.music_folder_object_id == library.music_folder_object_id
+                            && **current != library
+                    }) {
                         *current = library;
                         configured = true;
                     }

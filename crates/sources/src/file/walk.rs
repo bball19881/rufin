@@ -1,10 +1,11 @@
 //! One walker for file sources. It merge-joins each name-sorted directory listing with the
 //! source's stored rows, read in walk order, and stages only new, changed and vanished files.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use parking_lot::Mutex;
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use futures_util::{StreamExt, stream};
@@ -30,14 +31,19 @@ pub(crate) struct Walked(Mutex<Option<Instant>>);
 
 impl Walked {
     pub(crate) fn mark(&self) {
-        *self.0.lock().unwrap_or_else(|error| error.into_inner()) = Some(Instant::now());
+        *self.0.lock() = Some(Instant::now());
+    }
+
+    /// Takes the last whole walk of the client an edit replaced: an edit walks what it changed.
+    pub(crate) fn continue_from(&self, previous: &Self) {
+        let walked = *previous.0.lock();
+        *self.0.lock() = walked;
     }
 
     /// Whether the source has gone an hour without a whole walk.
     pub(crate) fn due(&self) -> bool {
         self.0
             .lock()
-            .unwrap_or_else(|error| error.into_inner())
             .is_none_or(|walked| walked.elapsed() >= RESCAN_INTERVAL)
     }
 }
@@ -47,8 +53,6 @@ impl Walked {
 pub(crate) struct Entry {
     /// The name the walk orders by and stores in `relative_path`.
     pub name: String,
-    /// The segment the source locates the entry by; the name, except for documents.
-    pub native: String,
     pub directory: bool,
     pub size: Option<i64>,
     pub mtime_ns: i64,
@@ -58,6 +62,11 @@ pub(crate) struct Entry {
     pub native_id: Option<String>,
     /// WebDAV ETag, SMB change time, document revision.
     pub revision: Option<String>,
+    /// A document's link, which opens it without a lookup.
+    pub access_uri: Option<String>,
+    /// The provider's identity of a document listed before its media collection one was
+    /// looked up.
+    pub listed_id: Option<String>,
 }
 
 /// When a listed file last changed, in unix seconds; none when its listing gave no time.
@@ -65,10 +74,10 @@ pub(crate) fn modified_at(mtime_ns: i64) -> Option<i64> {
     (mtime_ns > 0).then(|| mtime_ns / 1_000_000_000)
 }
 
-/// A root a full walk lists, from the given (relative, native) starts.
+/// A root a full walk lists, from the given relative starts.
 pub(crate) struct Root {
     pub root: String,
-    pub starts: Vec<(String, String)>,
+    pub starts: Vec<String>,
 }
 
 pub(crate) enum CueRead {
@@ -86,21 +95,20 @@ pub(crate) trait FileSource: Sync {
     fn roots(&self) -> SourceResult<Vec<Root>>;
     fn excluded(&self, root: &str, relative: &str) -> bool;
     /// The row of an entry: its location, kind and parser version.
-    fn row(
-        &self,
-        root: &str,
-        relative: &str,
-        native: &str,
-        entry: &Entry,
-    ) -> SourceResult<LocalFileWrite>;
-    /// Where a path sits: its root, relative path and native path.
-    fn place(&self, path: &str) -> Option<(String, String, String)>;
+    fn row(&self, root: &str, relative: &str, entry: &Entry) -> SourceResult<LocalFileWrite>;
+    /// Where a path sits: its root and relative path.
+    fn place(&self, path: &str) -> Option<(String, String)>;
+    /// Where the rows of a path the source no longer lists were stored: a folder taken out of
+    /// it or left out.
+    fn former_place(&self, path: &str) -> Option<(String, String)>;
+    /// The entries of the directory `listed`, at `relative`.
     fn list(
         &self,
         root: &str,
-        native: &str,
+        relative: &str,
+        listed: &Entry,
     ) -> impl Future<Output = SourceResult<Vec<Entry>>> + Send;
-    fn stat(&self, root: &str, native: &str) -> impl Future<Output = SourceResult<Entry>> + Send;
+    fn stat(&self, root: &str, relative: &str) -> impl Future<Output = SourceResult<Entry>> + Send;
     /// Identifies the listed files of one directory whose listing left that to a lookup. Each
     /// comes with the row the Store holds in its place, which `again` leaves aside.
     fn identify(
@@ -110,24 +118,26 @@ pub(crate) trait FileSource: Sync {
     ) -> impl Future<Output = SourceResult<()>> + Send {
         async { Ok(()) }
     }
-    /// `siblings` are the files in the file's directory, each name with the segment the
-    /// source locates it by, when the walk listed it.
+    /// `siblings` are the names of the files in the file's directory, when the walk listed it.
     fn read_media(
         &self,
         file: &mut LocalFileWrite,
-        native: &str,
         worker: Arc<Mutex<Worker>>,
-        siblings: Option<&BTreeMap<String, String>>,
+        siblings: Option<&BTreeSet<String>>,
     ) -> impl Future<Output = SourceResult<MediaRead>> + Send;
     fn read_cue(
         &self,
         file: &mut LocalFileWrite,
-        native: &str,
         worker: Arc<Mutex<Worker>>,
-        siblings: Option<&BTreeMap<String, String>>,
+        siblings: Option<&BTreeSet<String>>,
     ) -> impl Future<Output = SourceResult<CueRead>> + Send;
     /// Who reads the folder artwork of the walked files.
     fn artwork(&self) -> crate::file::artwork::ArtworkFiles<'_>;
+    /// Whether a file's tracks are named by where it is, so a moved or re-read file's tracks
+    /// take its new names and the old ones fold into them; else they keep their ids.
+    fn names_by_place(&self) -> bool {
+        false
+    }
     /// Nextcloud: a directory whose recursive ETag is unchanged needs no listing below it.
     fn unchanged_subtree(&self, _stored: &LocalFileWrite, _listed: &LocalFileWrite) -> bool {
         false
@@ -251,8 +261,7 @@ fn identity(file: &LocalFileWrite) -> Option<Identity> {
 struct Staged {
     row: LocalFileWrite,
     stored: Option<LocalFileWrite>,
-    native: String,
-    siblings: Option<Arc<BTreeMap<String, String>>>,
+    siblings: Option<Arc<BTreeSet<String>>>,
 }
 
 struct Walker<'w, 'o, F: FileSource> {
@@ -276,7 +285,7 @@ struct Walker<'w, 'o, F: FileSource> {
     fresh: HashMap<Identity, String>,
     gone: HashMap<Identity, String>,
     /// Directories a changed lyrics sidecar of a live change stages again.
-    lyrics: BTreeSet<(String, String, String)>,
+    lyrics: BTreeSet<(String, String)>,
     /// Imported files no listing held.
     imports: Vec<StoredFile>,
     /// The first root or directory the walk could not list.
@@ -536,8 +545,7 @@ impl<F: FileSource> Walker<'_, '_, F> {
         &mut self,
         stored: Option<StoredFile>,
         mut row: LocalFileWrite,
-        native: String,
-        siblings: Option<Arc<BTreeMap<String, String>>>,
+        siblings: Option<Arc<BTreeSet<String>>>,
         new: bool,
     ) {
         if new
@@ -550,24 +558,17 @@ impl<F: FileSource> Walker<'_, '_, F> {
                 self.fresh.insert(id, row.path.clone());
             }
         }
-        if let Some(stored) = &stored {
-            if stored.file.kind != row.kind {
-                // A file that became a directory, or the reverse, leaves its tracks behind.
-                self.batch.removed.push(stored.file.clone());
-            } else if stored.file.path != row.path {
-                // The provider gave the file in this place a new identity, as Android does
-                // once MediaStore indexes a file; its tracks and user data move to the new path.
-                self.batch
-                    .renames
-                    .push((stored.file.path.clone(), row.path.clone()));
-                self.batch.removed.push(stored.file.clone());
-            }
+        // A file that became a directory, or the reverse, leaves its tracks behind.
+        if let Some(stored) = stored
+            .as_ref()
+            .filter(|stored| stored.file.kind != row.kind)
+        {
+            self.batch.removed.push(stored.file.clone());
         }
         if parseable(row.kind) {
             self.staged.push(Staged {
                 row,
                 stored: stored.map(|stored| stored.file),
-                native,
                 siblings,
             });
         } else {
@@ -604,9 +605,9 @@ impl<F: FileSource> Walker<'_, '_, F> {
         roots.sort_by(|a, b| a.root.cmp(&b.root));
         for Root { root, mut starts } in roots {
             self.unwalked_roots(Some(&root)).await?;
-            starts.sort_by_key(|(relative, _)| walk_key(relative));
+            starts.sort_by_key(|relative| walk_key(relative));
             starts.dedup_by(|later, earlier| {
-                later.0 == earlier.0 || later.0.starts_with(&format!("{}/", earlier.0))
+                later == earlier || later.starts_with(&format!("{earlier}/"))
             });
             let entry = match self.files.stat(&root, "").await {
                 Ok(entry) => entry,
@@ -618,18 +619,17 @@ impl<F: FileSource> Walker<'_, '_, F> {
                     continue;
                 }
             };
-            for (relative, native) in starts {
+            for relative in starts {
                 let key = walk_key(&relative);
                 self.vanish_before(&root, "", &key).await?;
                 let entry = if relative.is_empty() {
                     Ok(entry.clone())
                 } else {
-                    self.files.stat(&root, &native).await
+                    self.files.stat(&root, &relative).await
                 };
                 match entry {
                     Ok(entry) => {
-                        self.visit(&root, &relative, &native, entry, None, None)
-                            .await?;
+                        self.visit(&root, &relative, entry, None, None).await?;
                     }
                     Err(SourceError::NotFound) => {
                         self.vanish_subtree(&root, &key).await?;
@@ -658,7 +658,7 @@ impl<F: FileSource> Walker<'_, '_, F> {
             if self
                 .files
                 .place(&row.file.path)
-                .is_some_and(|(root, _, _)| root != row.file.root && self.walked.contains(&root))
+                .is_some_and(|(root, _)| root != row.file.root && self.walked.contains(&root))
             {
                 continue;
             }
@@ -669,33 +669,40 @@ impl<F: FileSource> Walker<'_, '_, F> {
     }
 
     async fn paths(&mut self, paths: &[String], renames: &[(String, String)]) -> SourceResult<()> {
-        let mut places = paths
-            .iter()
-            .filter_map(|path| self.files.place(path))
-            .collect::<Vec<_>>();
-        places.sort_by(|a, b| (&a.0, walk_key(&a.1)).cmp(&(&b.0, walk_key(&b.1))));
-        places.dedup_by(|later, earlier| {
-            later.0 == earlier.0
-                && (earlier.1.is_empty()
-                    || later.1 == earlier.1
-                    || later.1.starts_with(&format!("{}/", earlier.1)))
-        });
+        let (mut places, mut former) = (Vec::new(), Vec::new());
+        for path in paths {
+            match self.files.place(path) {
+                Some(place) => places.push(place),
+                None => former.extend(self.files.former_place(path)),
+            }
+        }
+        for places in [&mut places, &mut former] {
+            places.sort_by(|a, b| (&a.0, walk_key(&a.1)).cmp(&(&b.0, walk_key(&b.1))));
+            places.dedup_by(|later, earlier| {
+                later.0 == earlier.0
+                    && (earlier.1.is_empty()
+                        || later.1 == earlier.1
+                        || later.1.starts_with(&format!("{}/", earlier.1)))
+            });
+        }
+        // What the source no longer lists goes before what it lists anew.
+        for (root, relative) in former {
+            self.check()?;
+            self.seek(&root, &relative);
+            self.vanish_subtree(&root, &walk_key(&relative)).await?;
+        }
         // A rename the source reported moves the old track's identity and user data even
         // without a file identity to match the paths by.
-        for ((old_root, old, old_native), (new_root, new, new_native)) in renames
+        for ((old_root, old), (new_root, new)) in renames
             .iter()
             .filter_map(|(old, new)| Some((self.files.place(old)?, self.files.place(new)?)))
         {
-            let old = self
-                .files
-                .row(&old_root, &old, &old_native, &Entry::default())?;
-            let new = self
-                .files
-                .row(&new_root, &new, &new_native, &Entry::default())?;
+            let old = self.files.row(&old_root, &old, &Entry::default())?;
+            let new = self.files.row(&new_root, &new, &Entry::default())?;
             self.batch.renames.push((old.path, new.path));
         }
         let mut available = HashMap::new();
-        for (root, relative, native) in places {
+        for (root, relative) in places {
             self.check()?;
             // A change under a root that is gone (an unplugged drive) keeps every row.
             if !available.contains_key(&root) {
@@ -711,15 +718,14 @@ impl<F: FileSource> Walker<'_, '_, F> {
             let entry = if self.skipped(&root, &relative) {
                 Err(SourceError::NotFound)
             } else {
-                self.files.stat(&root, &native).await
+                self.files.stat(&root, &relative).await
             };
             match entry {
                 Ok(entry) => {
                     let directory = entry.directory;
-                    self.visit(&root, &relative, &native, entry, None, None)
-                        .await?;
+                    self.visit(&root, &relative, entry, None, None).await?;
                     if !directory && crate::file::lyrics::is_sidecar(&relative) {
-                        self.lyrics_directory(&root, &relative, &native);
+                        self.lyrics_directory(&root, &relative);
                     }
                 }
                 Err(SourceError::NotFound) => {}
@@ -731,28 +737,25 @@ impl<F: FileSource> Walker<'_, '_, F> {
                 }
             }
             if self.vanish_subtree(&root, &key).await? {
-                self.lyrics_directory(&root, &relative, &native);
+                self.lyrics_directory(&root, &relative);
             }
         }
         self.flush(true).await
     }
 
-    fn lyrics_directory(&mut self, root: &str, relative: &str, native: &str) {
-        let parent = |path: &str| {
-            path.rsplit_once('/')
-                .map_or(String::new(), |(parent, _)| parent.to_owned())
-        };
-        self.lyrics
-            .insert((root.to_owned(), parent(relative), parent(native)));
+    fn lyrics_directory(&mut self, root: &str, relative: &str) {
+        let parent = relative
+            .rsplit_once('/')
+            .map_or(String::new(), |(parent, _)| parent.to_owned());
+        self.lyrics.insert((root.to_owned(), parent));
     }
 
     fn visit<'s>(
         &'s mut self,
         root: &'s str,
         relative: &'s str,
-        native: &'s str,
         entry: Entry,
-        siblings: Option<Arc<BTreeMap<String, String>>>,
+        siblings: Option<Arc<BTreeSet<String>>>,
         // The device of the directory above, as stored and as listed now.
         above: Option<(Option<i64>, Option<i64>)>,
     ) -> Pin<Box<dyn Future<Output = SourceResult<()>> + Send + 's>> {
@@ -760,10 +763,10 @@ impl<F: FileSource> Walker<'_, '_, F> {
             self.check()?;
             let key = walk_key(relative);
             let stored = self.take(root, &key).await?;
-            let row = self.files.row(root, relative, native, &entry)?;
+            let row = self.files.row(root, relative, &entry)?;
             if !entry.directory {
                 if !self.unchanged(stored.as_ref(), &row) {
-                    self.stage(stored, row, native.to_owned(), siblings, true);
+                    self.stage(stored, row, siblings, true);
                 } else if row.kind == LocalFileKind::Media
                     && stored.is_some_and(|stored| stored.file.state == LocalFileState::Accepted)
                 {
@@ -777,7 +780,7 @@ impl<F: FileSource> Walker<'_, '_, F> {
             {
                 return self.keep_subtree(root, &key).await;
             }
-            let entries = match self.files.list(root, native).await {
+            let entries = match self.files.list(root, relative, &entry).await {
                 Ok(entries) => entries,
                 Err(SourceError::Cancelled) => return Err(SourceError::Cancelled),
                 // A folder this user may not open is no part of the library, and no reason to
@@ -823,7 +826,7 @@ impl<F: FileSource> Walker<'_, '_, F> {
                 row.device_id,
             ));
             if !self.unchanged(stored.as_ref(), &row) {
-                self.stage(stored, row, native.to_owned(), None, true);
+                self.stage(stored, row, None, true);
             }
             let mut entries = entries
                 .into_iter()
@@ -836,13 +839,13 @@ impl<F: FileSource> Walker<'_, '_, F> {
                 entries
                     .iter()
                     .filter(|entry| !entry.directory)
-                    .map(|entry| (entry.name.clone(), entry.native.clone()))
-                    .collect::<BTreeMap<_, _>>(),
+                    .map(|entry| entry.name.clone())
+                    .collect::<BTreeSet<_>>(),
             );
             let mut lyrics = false;
             // Unchanged files are kept for a read only when a listed sidecar can change.
             let sidecars = siblings
-                .keys()
+                .iter()
                 .any(|name| crate::file::lyrics::is_sidecar(name));
             let mut kept = Vec::new();
             let mut files = Vec::new();
@@ -851,9 +854,7 @@ impl<F: FileSource> Walker<'_, '_, F> {
                 let child_key = walk_key(&child);
                 lyrics |= self.vanish_before(root, &key, &child_key).await?;
                 if entry.directory {
-                    let child_native = join(native, &entry.native);
-                    self.visit(root, &child, &child_native, entry, None, below)
-                        .await?;
+                    self.visit(root, &child, entry, None, below).await?;
                     continue;
                 }
                 files.push((entry, self.take(root, &child_key).await?));
@@ -872,8 +873,7 @@ impl<F: FileSource> Walker<'_, '_, F> {
             }
             for (entry, stored) in files {
                 let child = join(relative, &entry.name);
-                let child_native = join(native, &entry.native);
-                let row = self.files.row(root, &child, &child_native, &entry)?;
+                let row = self.files.row(root, &child, &entry)?;
                 if self.unchanged(stored.as_ref(), &row) {
                     if parseable(row.kind) {
                         if row.kind == LocalFileKind::Media
@@ -884,7 +884,7 @@ impl<F: FileSource> Walker<'_, '_, F> {
                             self.accepted += 1;
                         }
                         if sidecars {
-                            kept.push((stored, row, child_native));
+                            kept.push((stored, row));
                         }
                     }
                     continue;
@@ -899,17 +899,16 @@ impl<F: FileSource> Walker<'_, '_, F> {
                             &stored.file.revision,
                         ) != (row.size_bytes, row.mtime_ns, &row.revision)
                     });
-                self.stage(stored, row, child_native, Some(Arc::clone(&siblings)), true);
+                self.stage(stored, row, Some(Arc::clone(&siblings)), true);
             }
             // A changed lyrics sidecar reads its directory's media again. Without a listed
             // sidecar the last one went, and the directory is listed again at the end.
             if lyrics && sidecars {
-                for (stored, row, native) in kept {
-                    self.stage(stored, row, native, Some(Arc::clone(&siblings)), false);
+                for (stored, row) in kept {
+                    self.stage(stored, row, Some(Arc::clone(&siblings)), false);
                 }
             } else if lyrics {
-                self.lyrics
-                    .insert((root.to_owned(), relative.to_owned(), native.to_owned()));
+                self.lyrics.insert((root.to_owned(), relative.to_owned()));
             }
             self.flush(false).await
         })
@@ -947,7 +946,6 @@ impl<F: FileSource> Walker<'_, '_, F> {
                 .files
                 .read_cue(
                     &mut staged.row,
-                    &staged.native,
                     Arc::clone(&self.workers[0]),
                     staged.siblings.as_deref(),
                 )
@@ -1013,12 +1011,7 @@ impl<F: FileSource> Walker<'_, '_, F> {
             let worker = Arc::clone(&workers[index % workers.len()]);
             async move {
                 let read = files
-                    .read_media(
-                        &mut staged.row,
-                        &staged.native,
-                        worker,
-                        staged.siblings.as_deref(),
-                    )
+                    .read_media(&mut staged.row, worker, staged.siblings.as_deref())
                     .await;
                 (staged, read)
             }
@@ -1061,8 +1054,19 @@ impl<F: FileSource> Walker<'_, '_, F> {
                 }
             }
         }
-        // A file read again keeps its tracks' object ids, which server-style URIs derive from,
-        // and a renamed file takes the ids of the path it left.
+        // A file named by its place takes the names it has there; the tracks it had fold into
+        // them, as a renamed file's do.
+        if self.files.names_by_place() {
+            for (staged, _) in &accepted {
+                if staged.stored.is_some() {
+                    self.batch
+                        .renames
+                        .push((staged.row.path.clone(), staged.row.path.clone()));
+                }
+            }
+        }
+        // Else a file read again keeps its tracks' object ids, which server-style URIs derive
+        // from, and a renamed file takes the ids of the path it left.
         let renamed = self
             .batch
             .renames
@@ -1076,16 +1080,17 @@ impl<F: FileSource> Walker<'_, '_, F> {
             .chain(sheets.iter().map(|(sheet, _, _)| sheet.as_str()))
             .chain(renamed.values().map(String::as_str))
             .collect::<Vec<_>>();
-        let mut objects: HashMap<String, String> = if paths.is_empty() {
-            HashMap::new()
-        } else {
-            catalog
-                .file_track_objects(source, &paths)
-                .await?
-                .into_iter()
-                .rev()
-                .collect()
-        };
+        let mut objects: HashMap<String, String> =
+            if paths.is_empty() || self.files.names_by_place() {
+                HashMap::new()
+            } else {
+                catalog
+                    .file_track_objects(source, &paths)
+                    .await?
+                    .into_iter()
+                    .rev()
+                    .collect()
+            };
         for (new, old) in &renamed {
             if let Some(id) = objects.get(old).cloned() {
                 objects.entry(new.clone()).or_insert(id);
@@ -1095,6 +1100,7 @@ impl<F: FileSource> Walker<'_, '_, F> {
         // was or as it is now, names there.
         let shared = accepted
             .iter()
+            .filter(|_| !self.files.names_by_place())
             .filter(|(staged, _)| !objects.contains_key(&staged.row.path))
             .flat_map(|(staged, _)| {
                 let stored = staged
@@ -1162,15 +1168,11 @@ impl<F: FileSource> Walker<'_, '_, F> {
     async fn recheck(&mut self, row: StoredFile) -> SourceResult<()> {
         self.check()?;
         let (root, relative) = (row.file.root.clone(), row.file.relative_path.clone());
-        let native = self
-            .files
-            .place(&row.file.path)
-            .map_or_else(|| relative.clone(), |(_, _, native)| native);
-        match self.files.stat(&root, &native).await {
+        match self.files.stat(&root, &relative).await {
             Ok(entry) if !entry.directory => {
-                let file = self.files.row(&root, &relative, &native, &entry)?;
+                let file = self.files.row(&root, &relative, &entry)?;
                 if !self.unchanged(Some(&row), &file) {
-                    self.stage(Some(row), file, native, None, false);
+                    self.stage(Some(row), file, None, false);
                 }
             }
             Ok(_) => {}
@@ -1202,13 +1204,13 @@ impl<F: FileSource> Walker<'_, '_, F> {
             }
             for path in std::mem::take(&mut self.forced) {
                 self.check()?;
-                let Some((root, relative, native)) = self.files.place(&path) else {
+                let Some((root, relative)) = self.files.place(&path) else {
                     continue;
                 };
-                match self.files.stat(&root, &native).await {
+                match self.files.stat(&root, &relative).await {
                     Ok(entry) if !entry.directory => {
-                        let row = self.files.row(&root, &relative, &native, &entry)?;
-                        self.stage(None, row, native, None, false);
+                        let row = self.files.row(&root, &relative, &entry)?;
+                        self.stage(None, row, None, false);
                     }
                     Ok(_) | Err(SourceError::NotFound) => {}
                     Err(SourceError::Cancelled) => return Err(SourceError::Cancelled),
@@ -1217,17 +1219,17 @@ impl<F: FileSource> Walker<'_, '_, F> {
             }
             self.flush(true).await?;
         }
-        for (root, relative, native) in std::mem::take(&mut self.lyrics) {
+        for (root, relative) in std::mem::take(&mut self.lyrics) {
             self.check()?;
-            let Ok(entries) = self.files.list(&root, &native).await else {
+            let Ok(entries) = self.files.list(&root, &relative, &Entry::default()).await else {
                 continue;
             };
             let siblings = Arc::new(
                 entries
                     .iter()
                     .filter(|entry| !entry.directory)
-                    .map(|entry| (entry.name.clone(), entry.native.clone()))
-                    .collect::<BTreeMap<_, _>>(),
+                    .map(|entry| entry.name.clone())
+                    .collect::<BTreeSet<_>>(),
             );
             let mut files = entries
                 .into_iter()
@@ -1239,10 +1241,9 @@ impl<F: FileSource> Walker<'_, '_, F> {
             self.files.identify(&mut files, true).await?;
             for (entry, _) in files {
                 let child = join(&relative, &entry.name);
-                let child_native = join(&native, &entry.native);
-                let row = self.files.row(&root, &child, &child_native, &entry)?;
+                let row = self.files.row(&root, &child, &entry)?;
                 if parseable(row.kind) && !crate::file::lyrics::is_sidecar(&row.relative_path) {
-                    self.stage(None, row, child_native, Some(Arc::clone(&siblings)), false);
+                    self.stage(None, row, Some(Arc::clone(&siblings)), false);
                 }
             }
         }
@@ -1257,10 +1258,7 @@ pub(crate) struct ArtworkState(Mutex<BTreeSet<String>>);
 
 impl ArtworkState {
     pub(crate) fn defer(&self, mut directories: BTreeSet<String>) {
-        self.0
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .append(&mut directories);
+        self.0.lock().append(&mut directories);
     }
 
     /// The folder-artwork pass for the directories a walk changed and those still owed. A
@@ -1273,7 +1271,7 @@ impl ArtworkState {
         resync: bool,
         cancelled: &(dyn Fn() -> bool + Send + Sync),
     ) -> SourceResult<()> {
-        directories.append(&mut self.0.lock().unwrap_or_else(|error| error.into_inner()));
+        directories.append(&mut self.0.lock());
         if !resync && directories.is_empty() {
             return Ok(());
         }

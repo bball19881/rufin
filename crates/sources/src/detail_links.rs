@@ -81,37 +81,42 @@ impl SourceConfiguration {
                 else {
                     return Ok(None);
                 };
-                let first = first
-                    .path()
-                    .rsplit_once('/')
-                    .map_or("", |(parent, _)| parent);
-                let last = last
-                    .path()
-                    .rsplit_once('/')
-                    .map_or("", |(parent, _)| parent);
-                let common = first
-                    .split('/')
-                    .zip(last.split('/'))
-                    .take_while(|(a, b)| a == b)
-                    .map(|(part, _)| part)
-                    .last()
-                    .unwrap_or_default();
-                let common = percent_encoding::percent_decode_str(common)
-                    .decode_utf8()
-                    .map_err(|error| SourceError::Other(error.to_string()))?;
-                let uri = match common.rsplit_once('\u{1f}') {
-                    Some((_, uri)) => percent_encoding::percent_decode_str(uri)
-                        .decode_utf8()
-                        .map_err(|error| SourceError::Other(error.to_string()))?
-                        .into_owned(),
-                    None => root.uri.clone(),
-                };
                 // MediaStore's flat audio collection is not a browsable document folder.
-                let folder = Url::parse(&uri).map_err(url_error)?;
-                return Ok(folder
+                if Url::parse(&root.uri)
+                    .map_err(url_error)?
                     .path_segments()
-                    .is_some_and(|mut parts| parts.next() == Some("tree"))
-                    .then_some(uri));
+                    .is_none_or(|mut parts| parts.next() != Some("tree"))
+                {
+                    return Ok(None);
+                }
+                let folders = |url: &Url| -> SourceResult<Vec<String>> {
+                    let mut names = url
+                        .path_segments()
+                        .into_iter()
+                        .flatten()
+                        .filter(|part| !part.is_empty())
+                        .map(|part| {
+                            percent_encoding::percent_decode_str(part)
+                                .decode_utf8()
+                                .map(String::from)
+                                .map_err(|error| SourceError::Other(error.to_string()))
+                        })
+                        .collect::<SourceResult<Vec<_>>>()?;
+                    names.pop();
+                    Ok(names)
+                };
+                let (first, last) = (folders(&first)?, folders(&last)?);
+                let common = first
+                    .iter()
+                    .zip(&last)
+                    .take_while(|(a, b)| a == b)
+                    .map(|(part, _)| part.clone())
+                    .collect::<Vec<_>>();
+                if common.is_empty() {
+                    return Ok(Some(root.uri.clone()));
+                }
+                return Ok(crate::file::documents::find_document(&root.uri, &common)?
+                    .map(|folder| folder.uri));
             }
 
             let first = Path::new(first).parent().ok_or(SourceError::NotFound)?;
@@ -365,23 +370,11 @@ mod tests {
                 },
             ])
             .unwrap();
-        let folder = "content://provider/tree/root/document/album%2Fopaque-id";
-        let parent = encode(&format!("Album & Friends\u{1f}{}", encode(folder)));
         assert_eq!(
             source
                 .detail_folder_uri(
-                    &format!("rufin-document://documents/{parent}/one.flac"),
-                    &format!("rufin-document://documents/{parent}/two.flac"),
-                )
-                .unwrap()
-                .as_deref(),
-            Some(folder)
-        );
-        assert_eq!(
-            source
-                .detail_folder_uri(
-                    &format!("rufin-document://documents/{parent}/one.flac"),
-                    "rufin-document://documents/other/two.flac",
+                    "rufin-document://documents/one.flac",
+                    "rufin-document://documents/Album%20%26%20Friends/two.flac",
                 )
                 .unwrap()
                 .as_deref(),

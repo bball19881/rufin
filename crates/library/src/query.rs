@@ -49,6 +49,8 @@ pub struct Filters {
     pub downloaded: bool,
     /// Tracks with a picture to play.
     pub videos: bool,
+    /// Tracks on no album, which an artist's releases do not list.
+    pub no_album: bool,
     /// Lowercased genre names: a row in any of them stays.
     pub genres: Vec<String>,
     pub year_from: Option<i16>,

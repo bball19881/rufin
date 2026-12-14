@@ -3,13 +3,14 @@
 //! configuration, and an in-memory store for tests. Callers ask by `SecretKey`; which store
 //! keeps a profile's secrets is a setting that `rufin-core` applies.
 
+use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::fs;
 #[cfg(all(unix, not(any(target_os = "android", target_vendor = "apple"))))]
 use std::future::Future;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 #[cfg(all(unix, not(any(target_os = "android", target_vendor = "apple"))))]
 use app_identity::PROJECT_NAME;
@@ -32,8 +33,6 @@ static SECRET_SERVICE: Mutex<Option<(tokio::runtime::Runtime, Arc<oo7::Keyring>)
 
 #[derive(Debug, Error)]
 pub enum SecretError {
-    #[error("secret store lock was poisoned")]
-    Locked,
     #[error("secret backend failed: {0}")]
     Backend(String),
     #[error("config secret store failed: {0}")]
@@ -140,13 +139,13 @@ impl SecretStore for CachedSecretStore {
 
     fn save_secret(&self, key: &SecretKey, secret: &str) -> SecretResult<()> {
         self.inner.save_secret(key, secret)?;
-        let mut secrets = self.secrets.lock().map_err(|_| SecretError::Locked)?;
+        let mut secrets = self.secrets.lock();
         secrets.insert(key.clone(), Some(secret.to_string()));
         Ok(())
     }
 
     fn load_secret(&self, key: &SecretKey) -> SecretResult<Option<String>> {
-        let mut secrets = self.secrets.lock().map_err(|_| SecretError::Locked)?;
+        let mut secrets = self.secrets.lock();
         if let Some(secret) = secrets.get(key).cloned() {
             return Ok(secret);
         }
@@ -157,7 +156,7 @@ impl SecretStore for CachedSecretStore {
 
     fn delete_secret(&self, key: &SecretKey) -> SecretResult<()> {
         self.inner.delete_secret(key)?;
-        let mut secrets = self.secrets.lock().map_err(|_| SecretError::Locked)?;
+        let mut secrets = self.secrets.lock();
         secrets.insert(key.clone(), None);
         Ok(())
     }
@@ -178,10 +177,7 @@ impl SwitchableSecretStore {
     }
 
     pub fn replace(&self, inner: Arc<dyn SecretStore>) -> Arc<dyn SecretStore> {
-        let mut current = self
-            .inner
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut current = self.inner.lock();
         let previous = std::mem::replace(&mut *current, inner);
         self.revision
             .fetch_add(1, std::sync::atomic::Ordering::Release);
@@ -193,7 +189,7 @@ impl SwitchableSecretStore {
     }
 
     pub fn current(&self) -> SecretResult<Arc<dyn SecretStore>> {
-        Ok(self.inner.lock().map_err(|_| SecretError::Locked)?.clone())
+        Ok(self.inner.lock().clone())
     }
 }
 
@@ -294,7 +290,7 @@ impl ConfigSecretStore {
 
 impl SecretStore for ConfigSecretStore {
     fn save_secret(&self, key: &SecretKey, secret: &str) -> SecretResult<()> {
-        let _guard = self.lock.lock().map_err(|_| SecretError::Locked)?;
+        let _guard = self.lock.lock();
         let mut file = self.read_file()?;
         file.secrets
             .insert(key.scoped_config_key(&self.scope_id), BASE64.encode(secret));
@@ -302,7 +298,7 @@ impl SecretStore for ConfigSecretStore {
     }
 
     fn load_secret(&self, key: &SecretKey) -> SecretResult<Option<String>> {
-        let _guard = self.lock.lock().map_err(|_| SecretError::Locked)?;
+        let _guard = self.lock.lock();
         let file = self.read_file()?;
         file.secrets
             .get(&key.scoped_config_key(&self.scope_id))
@@ -316,7 +312,7 @@ impl SecretStore for ConfigSecretStore {
     }
 
     fn delete_secret(&self, key: &SecretKey) -> SecretResult<()> {
-        let _guard = self.lock.lock().map_err(|_| SecretError::Locked)?;
+        let _guard = self.lock.lock();
         match fs::metadata(&self.path) {
             Ok(_) => {}
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
@@ -371,18 +367,18 @@ impl SecretStore for MemorySecretStore {
     }
 
     fn save_secret(&self, key: &SecretKey, secret: &str) -> SecretResult<()> {
-        let mut secrets = self.secrets.lock().map_err(|_| SecretError::Locked)?;
+        let mut secrets = self.secrets.lock();
         secrets.insert(key.clone(), secret.to_string());
         Ok(())
     }
 
     fn load_secret(&self, key: &SecretKey) -> SecretResult<Option<String>> {
-        let secrets = self.secrets.lock().map_err(|_| SecretError::Locked)?;
+        let secrets = self.secrets.lock();
         Ok(secrets.get(key).cloned())
     }
 
     fn delete_secret(&self, key: &SecretKey) -> SecretResult<()> {
-        let mut secrets = self.secrets.lock().map_err(|_| SecretError::Locked)?;
+        let mut secrets = self.secrets.lock();
         secrets.remove(key);
         Ok(())
     }
@@ -515,7 +511,7 @@ impl SystemKeyringBackend {
     {
         // The D-Bus connection and portal keyring retain tasks on their originating
         // runtime. Keep that runtime alive and serialize unlocks with the operation.
-        let mut service = SECRET_SERVICE.lock().map_err(|_| SecretError::Locked)?;
+        let mut service = SECRET_SERVICE.lock();
         if service.is_none() {
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
@@ -679,20 +675,14 @@ impl SystemKeyringBackend {
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 impl SecretStore for SystemKeyringBackend {
     fn save_secret(&self, key: &SecretKey, secret: &str) -> SecretResult<()> {
-        let _guard = self
-            .operation_lock
-            .lock()
-            .map_err(|_| SecretError::Locked)?;
+        let _guard = self.operation_lock.lock();
         self.entry(APP_ID, key)?
             .set_password(secret)
             .map_err(native_credential_error)
     }
 
     fn load_secret(&self, key: &SecretKey) -> SecretResult<Option<String>> {
-        let _guard = self
-            .operation_lock
-            .lock()
-            .map_err(|_| SecretError::Locked)?;
+        let _guard = self.operation_lock.lock();
         match self.entry(APP_ID, key)?.get_password() {
             Ok(secret) => Ok(Some(secret)),
             Err(keyring_core::Error::NoEntry) => self.take_previous(key),
@@ -701,10 +691,7 @@ impl SecretStore for SystemKeyringBackend {
     }
 
     fn delete_secret(&self, key: &SecretKey) -> SecretResult<()> {
-        let _guard = self
-            .operation_lock
-            .lock()
-            .map_err(|_| SecretError::Locked)?;
+        let _guard = self.operation_lock.lock();
         let _ = self.entry(PREVIOUS_APP_ID, key)?.delete_credential();
         match self.entry(APP_ID, key)?.delete_credential() {
             Ok(()) | Err(keyring_core::Error::NoEntry) => Ok(()),
@@ -780,13 +767,14 @@ impl SecretStore for SystemKeyringBackend {
 #[cfg(test)]
 mod tests {
     use super::{
-        CachedSecretStore, ConfigSecretStore, MemorySecretStore, SecretError, SecretKey,
-        SecretResult, SecretStore, SwitchableSecretStore,
+        CachedSecretStore, ConfigSecretStore, MemorySecretStore, SecretKey, SecretResult,
+        SecretStore, SwitchableSecretStore,
     };
     #[cfg(all(unix, not(any(target_os = "android", target_vendor = "apple"))))]
     use super::{PROJECT_NAME, SystemKeyringStore};
+    use parking_lot::Mutex;
     use std::fs;
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
 
     const SOURCE: &str = "source-1";
 
@@ -1002,7 +990,7 @@ mod tests {
 
     impl CountingSecretStore {
         fn load_count(&self) -> usize {
-            *self.loads.lock().expect("load count")
+            *self.loads.lock()
         }
     }
 
@@ -1012,7 +1000,7 @@ mod tests {
         }
 
         fn load_secret(&self, key: &SecretKey) -> SecretResult<Option<String>> {
-            *self.loads.lock().map_err(|_| SecretError::Locked)? += 1;
+            *self.loads.lock() += 1;
             self.inner.load_secret(key)
         }
 

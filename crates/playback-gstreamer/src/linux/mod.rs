@@ -11,9 +11,10 @@ pub(super) use playback::{OutputTuple, SampleFormat};
 pub(super) struct HeldCard {
     device: alsa::AlsaDevice,
     tuples: Vec<OutputTuple>,
+    dsd: Vec<playback::DsdTuple>,
     bursts: Option<alsa::BurstDevice>,
     /// Dropped before the hold, so the audio server gets its level back with the card.
-    volume: std::sync::Mutex<Option<alsa::HardwareVolume>>,
+    volume: parking_lot::Mutex<Option<alsa::HardwareVolume>>,
     hold: reserve::Hold,
 }
 
@@ -27,7 +28,7 @@ impl HeldCard {
             .ok_or("This output is not a sound card Rufin can hold")?
             .map_err(|error| error.to_string())?;
         let hold = reserve::Hold::acquire(&device, events)?;
-        let tuples = alsa::probe(&device).map_err(|error| error.to_string())?;
+        let (tuples, dsd) = alsa::probe(&device).map_err(|error| error.to_string())?;
         if tuples.is_empty() {
             return Err(format!("{} takes no format Rufin can send", device.name));
         }
@@ -35,6 +36,7 @@ impl HeldCard {
         tracing::info!(
             device = device.pcm_name(),
             ?tuples,
+            ?dsd,
             ?bursts,
             "Probed the held card"
         );
@@ -50,8 +52,9 @@ impl HeldCard {
         Ok(Self {
             device,
             tuples,
+            dsd,
             bursts,
-            volume: std::sync::Mutex::new(volume),
+            volume: parking_lot::Mutex::new(volume),
             hold,
         })
     }
@@ -81,11 +84,34 @@ impl super::direct::DirectDevice for HeldCard {
     }
 
     fn readback(&self) -> Result<Option<OutputTuple>, String> {
-        Ok(alsa::readback(&self.device).ok().flatten())
+        match alsa::readback(&self.device).ok().flatten() {
+            Some(playback::HeldFormat::Dsd { .. }) => Err("The hardware runs in DSD".into()),
+            Some(playback::HeldFormat::Pcm { tuple } | playback::HeldFormat::Dop { tuple }) => {
+                Ok(Some(tuple))
+            }
+            None => Ok(None),
+        }
+    }
+
+    fn dsd(&self) -> &[playback::DsdTuple] {
+        &self.dsd
+    }
+
+    /// alsasink takes DSD on the same device, in the grouping the device names.
+    fn make_dsd_sink(&self, name: &str) -> Result<gst::Element, playback::BackendFailure> {
+        self.make_sink(name)
+    }
+
+    fn dsd_readback(&self) -> Result<Option<playback::DsdTuple>, String> {
+        match alsa::readback(&self.device).ok().flatten() {
+            Some(playback::HeldFormat::Dsd { tuple }) => Ok(Some(tuple)),
+            Some(_) => Err("The hardware runs in PCM, not the DSD it accepted".into()),
+            None => Ok(None),
+        }
     }
 
     fn set_level(&self, gain: f64, muted: bool) -> bool {
-        let volume = self.volume.lock().unwrap_or_else(|p| p.into_inner());
+        let volume = self.volume.lock();
         let Some(volume) = volume.as_ref() else {
             return false;
         };
@@ -104,10 +130,7 @@ impl super::direct::DirectDevice for HeldCard {
     }
 
     fn has_own_volume(&self) -> bool {
-        self.volume
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .is_some()
+        self.volume.lock().is_some()
     }
 
     fn decodes(&self, codec: playback::ReceiverCodec, rate: u32) -> Option<bool> {

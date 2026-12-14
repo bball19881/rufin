@@ -55,7 +55,7 @@ pub type ReleaseUpdateHandle = Arc<crate::release_update::ReleaseUpdateOwner>;
 
 #[cfg_attr(feature = "bindings", derive(uniffi::Object))]
 pub struct ReleaseSubscription {
-    initial: std::sync::Mutex<Option<ReleaseHistory>>,
+    initial: parking_lot::Mutex<Option<ReleaseHistory>>,
     events: async_channel::Receiver<ReleaseUpdate>,
 }
 impl ReleaseSubscription {
@@ -64,7 +64,7 @@ impl ReleaseSubscription {
         events: async_channel::Receiver<ReleaseUpdate>,
     ) -> Arc<Self> {
         Arc::new(Self {
-            initial: std::sync::Mutex::new(Some(initial)),
+            initial: parking_lot::Mutex::new(Some(initial)),
             events,
         })
     }
@@ -72,12 +72,7 @@ impl ReleaseSubscription {
 #[cfg_attr(feature = "bindings", uniffi::export)]
 impl ReleaseSubscription {
     pub async fn next(&self) -> Result<ReleaseUpdate, crate::settings::SettingsError> {
-        if let Some(history) = self
-            .initial
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .take()
-        {
+        if let Some(history) = self.initial.lock().take() {
             return Ok(ReleaseUpdate::Refreshed {
                 history,
                 notification_version: None,

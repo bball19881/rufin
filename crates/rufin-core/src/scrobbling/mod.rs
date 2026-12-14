@@ -4,8 +4,9 @@
 //! Rufin's settings and secret storage while the UI sees only editable preferences and
 //! connection progress.
 
+use parking_lot::Mutex;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
 use std::thread;
 
 use crate::runtime::{
@@ -138,10 +139,7 @@ impl ScrobblingOwner {
     /// Reads the accounts' secrets, which waits while the keyring is locked. Accounts the
     /// settings name differently by then are not installed: the change reads them again.
     fn load_credentials(&self) {
-        let _work = self
-            .credential_work
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+        let _work = self.credential_work.lock();
         let read_from = self.settings.load();
         let settings = load_scrobbling_settings(&self.settings, &self.secrets);
         if !read_from.same_scrobbling_accounts(&self.settings.load()) {
@@ -169,10 +167,7 @@ impl ScrobblingOwner {
         let scope = self.settings.load().secret_scope_id.clone();
         self.runtime
             .spawn_blocking(move || {
-                let _work = owner
-                    .credential_work
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner());
+                let _work = owner.credential_work.lock();
                 let mut settings = owner.loaded_settings();
                 edit(&mut settings)?;
                 owner.commit(settings, &scope)
@@ -273,10 +268,7 @@ impl ScrobblingOwner {
         session: AudioscrobblerSession,
         scope: &str,
     ) -> Result<String, String> {
-        let _work = self
-            .credential_work
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+        let _work = self.credential_work.lock();
         let mut settings = self.loaded_settings();
         match request {
             ScrobblingConnection::LastFm {
@@ -352,10 +344,7 @@ impl ScrobblingOwner {
         let owner = self.clone();
         let scope = self.settings.load().secret_scope_id.clone();
         self.runtime.spawn_blocking(move || {
-            let _work = owner
-                .credential_work
-                .lock()
-                .unwrap_or_else(|p| p.into_inner());
+            let _work = owner.credential_work.lock();
             let result = storage
                 .save_to_file()
                 .map_err(|error| error.to_string())
@@ -638,10 +627,7 @@ impl ScrobblingOwner {
         let scope = self.settings.load().secret_scope_id.clone();
         self.runtime
             .spawn_blocking(move || {
-                let _work = owner
-                    .credential_work
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner());
+                let _work = owner.credential_work.lock();
                 let mut settings = owner.loaded_settings();
                 let mut preferences = preferences(&settings, &owner.scrobbler);
                 match edit {

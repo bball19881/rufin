@@ -32,7 +32,6 @@ import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.security.MessageDigest
-import java.security.SecureRandom
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
@@ -40,7 +39,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 
 private const val DOCUMENT_PAGE_SIZE = 128
-private const val ROOT_SEED_FILE = "document-root-seed"
 private const val WRITES_DIRECTORY = "document-writes"
 private const val WRITE_RETENTION_MILLIS = 30L * 24 * 60 * 60 * 1000
 
@@ -50,33 +48,9 @@ class AndroidDocuments(
     private val requestConsent: (IntentSender) -> Boolean = { false },
     private val requestPermission: (String) -> Boolean = { false },
 ) : Closeable {
-    companion object {
-        internal fun clearStoredIdentity(context: Context) {
-            AtomicFile(File(context.noBackupFilesDir, ROOT_SEED_FILE)).delete()
-        }
-    }
-
     private val resolver = context.contentResolver
     private val nextHandle = AtomicLong(1)
     private val handles = ConcurrentHashMap<Long, OpenDocument>()
-    private val rootSeed: ByteArray by lazy {
-        val seed = AtomicFile(File(context.noBackupFilesDir, ROOT_SEED_FILE))
-        try {
-            seed.openRead().use { it.readBytes() }
-        } catch (_: FileNotFoundException) {
-            val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
-            val output = seed.startWrite()
-            try {
-                output.write(bytes)
-                seed.finishWrite(output)
-            } catch (error: Exception) {
-                seed.failWrite(output)
-                throw error
-            }
-            bytes
-        }
-    }
-
     /** The original of each document being overwritten, with the journal that names it. */
     private val writes = File(context.noBackupFilesDir, WRITES_DIRECTORY)
 
@@ -113,14 +87,15 @@ class AndroidDocuments(
                 }
                 "root" -> {
                     val entry = stat(uri)
-                    val hash = MessageDigest.getInstance("SHA-256")
-                    hash.update(rootSeed)
-                    val id = hash.digest(uri.toString().toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+                    val id = MessageDigest.getInstance("SHA-256").digest(uri.toString().toByteArray(Charsets.UTF_8))
+                        .joinToString("") { "%02x".format(it) }
                     JSONObject().put("id", id).put("uri", uri.toString()).put("name", entry.getString("name"))
                 }
                 "holds" -> JSONObject().put("holds", holds(uri, Uri.parse(request.getString("inner"))))
+                "label" -> JSONObject().put("label", label(uri))
                 "list" -> list(uri, request.optLong("offset"))
                 "child" -> JSONObject().put("entry", child(uri, request.getString("name")) ?: JSONObject.NULL)
+                "find" -> find(uri, request.getString("path"))
                 "media_version" -> JSONObject().put("version",
                     if (Build.VERSION.SDK_INT >= 29) MediaStore.getVersion(context) else JSONObject.NULL)
                 "identities" -> {
@@ -363,8 +338,8 @@ class AndroidDocuments(
     }
 
     private fun nativeIdentity(vararg parts: String): String {
+        // The same document has the same identity on every install, so what names it restores.
         val hash = MessageDigest.getInstance("SHA-256")
-        hash.update(rootSeed)
         for (part in parts) {
             val bytes = part.toByteArray(Charsets.UTF_8)
             hash.update(ByteBuffer.allocate(4).putInt(bytes.size).array())
@@ -399,6 +374,42 @@ class AndroidDocuments(
         }
         val next = if (paged && entries.length() > 0) offset + entries.length() else null
         return JSONObject().put("entries", entries).put("next", next ?: JSONObject.NULL)
+    }
+
+    /**
+     * The document at [path] in the library folder [root], named as a listing names it. The external
+     * storage provider's ids are paths, so its documents need no lookup; the media collection is
+     * asked for the file in that folder; any other provider is walked.
+     */
+    private fun find(root: Uri, path: String): JSONObject {
+        val parts = path.split('/').filter { it.isNotEmpty() }
+        if (parts.isEmpty()) return stat(root)
+        val parent = documentUri(root)
+        if (isMediaCollection(parent)) {
+            val (selection, arguments) = if (Build.VERSION.SDK_INT >= 29) {
+                if (parts.size < 2) throw FileNotFoundException("The document is unavailable")
+                val folder = parts.subList(1, parts.size - 1).joinToString("") { "$it/" }
+                "${MediaStore.MediaColumns.VOLUME_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${MediaStore.MediaColumns.DISPLAY_NAME}=?" to
+                    arrayOf(parts.first(), folder, parts.last())
+            } else {
+                @Suppress("DEPRECATION")
+                "${MediaStore.MediaColumns.DATA}=?" to arrayOf("/" + parts.joinToString("/"))
+            }
+            resolver.query(parent, projection(parent), selection, arguments, null)?.use { cursor ->
+                if (cursor.moveToFirst()) return entry(cursor, ContentUris.withAppendedId(parent, cursor.getLong(0)), false)
+            }
+            throw FileNotFoundException("The document is unavailable")
+        }
+        if (parent.authority == "com.android.externalstorage.documents" && DocumentsContract.isTreeUri(root)) {
+            val tree = DocumentsContract.getTreeDocumentId(root)
+            val id = (if (tree.endsWith(":")) tree else "$tree/") + parts.joinToString("/")
+            return stat(DocumentsContract.buildDocumentUriUsingTree(root, id))
+        }
+        var current = parent
+        for (name in parts) {
+            current = Uri.parse((child(current, name) ?: throw FileNotFoundException("The document is unavailable")).getString("uri"))
+        }
+        return stat(current)
     }
 
     /** The entry a folder lists under a name; no other entry has its identity looked up. */
@@ -633,8 +644,8 @@ class AndroidDocuments(
             DocumentsContract.isDocumentUri(context, second) &&
             DocumentsContract.getDocumentId(first) == DocumentsContract.getDocumentId(second)
 
-    /** A mounted storage volume: its folder, and its name to the external storage provider and to the media collection. */
-    private class Volume(val directory: File, val root: String?, val media: String?)
+    /** A mounted storage volume: its folder, its name to the external storage provider and to the media collection, and what the device calls it. */
+    private class Volume(val directory: File, val root: String?, val media: String?, val description: String)
 
     private fun volumes(): List<Volume> = context.getSystemService(StorageManager::class.java).storageVolumes.mapNotNull { volume ->
         val emulated = volume.isPrimary && volume.isEmulated
@@ -642,7 +653,19 @@ class AndroidDocuments(
             else if (emulated) @Suppress("DEPRECATION") Environment.getExternalStorageDirectory()
             else volume.uuid?.let { File("/storage/$it") })?.canonicalFile ?: return@mapNotNull null
         Volume(directory, if (emulated) "primary" else volume.uuid,
-            if (Build.VERSION.SDK_INT < 29) "external" else if (volume.isPrimary) MediaStore.VOLUME_EXTERNAL_PRIMARY else volume.uuid?.lowercase())
+            if (Build.VERSION.SDK_INT < 29) "external" else if (volume.isPrimary) MediaStore.VOLUME_EXTERNAL_PRIMARY else volume.uuid?.lowercase(),
+            volume.getDescription(context))
+    }
+
+    /** Where a library folder is, as the device names its storage: the volume and the folder's path on it. The media
+     *  collection of one volume is that volume, and the whole collection the device. */
+    private fun label(uri: Uri): String {
+        if (isMedia(uri)) return volumes().firstOrNull { it.media == uri.pathSegments.firstOrNull() }?.description
+            ?: app.rufin.rufin.core.translate("This device")
+        val path = hostPath(uri) ?: return stat(uri).getString("name")
+        val volume = volumes().filter { path.startsWith(it.directory) }.maxByOrNull { it.directory.path.length }
+            ?: return path.path
+        return listOf(volume.description, path.relativeTo(volume.directory).path).filter(String::isNotEmpty).joinToString("/")
     }
 
     /** Where a document is on storage, when its provider tells. */

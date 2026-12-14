@@ -54,21 +54,25 @@ fixup_bundle(
   "@RUFIN_MACOS_BREW_PREFIX@/lib"
 )
 
-execute_process(
-  COMMAND /usr/bin/otool -l "${RUFIN_MAIN_EXECUTABLE}"
-  OUTPUT_VARIABLE RUFIN_MAIN_LOAD_COMMANDS
-  RESULT_VARIABLE RUFIN_OTOOL_STATUS
-)
-if(NOT RUFIN_OTOOL_STATUS EQUAL 0)
-  message(FATAL_ERROR "otool failed for ${RUFIN_MAIN_EXECUTABLE}")
-endif()
-if(NOT RUFIN_MAIN_LOAD_COMMANDS MATCHES "path /usr/lib/swift ")
+# GStreamer's Soup plugin opens libsoup by its bare name, which dyld looks up in the rpaths of
+# the process's executable.
+function(rufin_add_rpaths EXECUTABLE)
   execute_process(
-    COMMAND "@RUFIN_MACOS_INSTALL_NAME_TOOL@" -add_rpath /usr/lib/swift
-      "${RUFIN_MAIN_EXECUTABLE}"
+    COMMAND /usr/bin/otool -l "${EXECUTABLE}"
+    OUTPUT_VARIABLE LOAD_COMMANDS
     COMMAND_ERROR_IS_FATAL ANY
   )
-endif()
+  foreach(RPATH IN LISTS ARGN)
+    if(NOT LOAD_COMMANDS MATCHES "path ${RPATH} ")
+      execute_process(
+        COMMAND "@RUFIN_MACOS_INSTALL_NAME_TOOL@" -add_rpath "${RPATH}" "${EXECUTABLE}"
+        COMMAND_ERROR_IS_FATAL ANY
+      )
+    endif()
+  endforeach()
+endfunction()
+rufin_add_rpaths("${RUFIN_MAIN_EXECUTABLE}" /usr/lib/swift "@executable_path/../Frameworks")
+rufin_add_rpaths("${RUFIN_CONTENTS}/MacOS/gst-plugin-scanner" "@executable_path/../Frameworks")
 
 file(GLOB_RECURSE RUFIN_BUNDLE_FILES "${RUFIN_CONTENTS}/*")
 foreach(RUFIN_BUNDLE_FILE IN LISTS RUFIN_BUNDLE_FILES)

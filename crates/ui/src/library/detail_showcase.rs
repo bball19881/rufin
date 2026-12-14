@@ -904,6 +904,12 @@ impl DetailShowcaseView {
             overlay.clone().upcast()
         });
         install_context_menu_openers(&overlay, Rc::clone(&menu));
+        let middle_play = Rc::clone(&play);
+        crate::shell::shell::shortcuts::install_row_middle_click(
+            &overlay,
+            Rc::downgrade(shell.shell()),
+            move |_, placement| middle_play(placement, false),
+        );
         self.imp().cover_overlay.replace(Some(overlay.clone()));
         // Home's showcase steps through albums; a row's own cover changes its picture.
         if shape != ShowcaseShape::Home && subject.row().is_some() {

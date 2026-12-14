@@ -19,6 +19,11 @@ on:
         required: false
         default: ""
         type: string
+      nightly_changes:
+        description: What changed since the previous Nightly, one change per line
+        required: false
+        default: ""
+        type: string
       publish:
         required: false
         default: false
@@ -208,6 +213,7 @@ jobs:
         if: ${{ !inputs.publish }}
         env:
           NIGHTLY_VERSION: ${{ inputs.nightly_version }}
+          NIGHTLY_CHANGES: ${{ inputs.nightly_changes }}
         run: |
           set -euo pipefail
           source_dir="$GITHUB_WORKSPACE"
@@ -215,6 +221,11 @@ jobs:
           staging="/home/builder/package-root"
           target_dir="/home/builder/target"
           install -d -o builder -g builder "$staging"
+          changes=""
+          if [[ -n "$NIGHTLY_CHANGES" ]]; then
+            changes=/home/builder/nightly-changes
+            printf '%s\n' "$NIGHTLY_CHANGES" > "$changes"
+          fi
           runuser -u builder -- bash -lc "
             set -euo pipefail
             export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin
@@ -228,6 +239,7 @@ jobs:
                 -DCMAKE_INSTALL_PREFIX='$INSTALL_PREFIX' \
                 -DRUFIN_BUILD_IDENTITY='$BUILD_IDENTITY' \
                 -DRUFIN_NIGHTLY_VERSION='$NIGHTLY_VERSION' \
+                -DRUFIN_NIGHTLY_CHANGES='$changes' \
                 -DRUFIN_PACKAGE='AUR $PACKAGE_NAME' \
                 -DRUFIN_CARGO_FROZEN=ON
             CARGO_TARGET_DIR='$target_dir' cmake --build build-cmake --target rufin

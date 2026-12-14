@@ -1,4 +1,4 @@
-use rufin_core::view::OpenOptions;
+use rufin_core::view::{ArtistTrackSection, OpenOptions};
 use std::{cell::RefCell, rc::Rc};
 
 use adw::prelude::*;
@@ -23,7 +23,7 @@ use super::routes::SearchableTrackOptions;
 use crate::library::route_layout::PRIMARY_ROUTE_MARGIN_START;
 use crate::menus::media_menus::present_row_menu;
 use rufin_core::route::Route;
-use rufin_core::settings::presentation::ARTIST_RELEASE_TITLES;
+use rufin_core::settings::presentation::{ARTIST_RELEASE_TITLES, artist_track_section_title};
 
 fn artist_discography_route(artist: String, album_artist: bool) -> Route {
     if album_artist {
@@ -41,6 +41,41 @@ fn artist_tracks_route(artist: String, album_artist: bool) -> Route {
     }
 }
 
+/// An artist page's track section: its heading, then the toolbar when it has one, over a list
+/// at most four rows tall.
+fn artist_track_section(
+    section: ArtistTrackSection,
+    toolbar: Option<gtk::Widget>,
+    list: &super::routes::TrackListProjection,
+    count: usize,
+) -> (gtk::Box, gtk::ScrolledWindow) {
+    let widget = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    let heading = localized_label(artist_track_section_title(section));
+    heading.add_css_class("section-heading");
+    heading.set_xalign(0.0);
+    widget.append(&heading);
+    if let Some(toolbar) = toolbar {
+        widget.append(&toolbar);
+    }
+    let scroller = gtk::ScrolledWindow::new();
+    scroller.add_css_class("non-propagating-width-clip");
+    crate::widgets::layout::configure_fill_width_clip(&scroller, gtk::PolicyType::Automatic);
+    scroller.set_overlay_scrolling(true);
+    scroller.set_width_request(1);
+    scroller.set_propagate_natural_height(false);
+    set_track_section_height(&scroller, count);
+    widget.append(&list.mount_in_scroller(&scroller));
+    (widget, scroller)
+}
+
+/// Fits a track section's list to `count` rows, at most four.
+fn set_track_section_height(scroller: &gtk::ScrolledWindow, count: usize) {
+    let height = 30 + count.min(4) as i32 * 64;
+    scroller.set_max_content_height(-1);
+    scroller.set_min_content_height(height);
+    scroller.set_max_content_height(height);
+}
+
 /// An artist page's header, when the read has one and the artist is there.
 fn artist_header(read: &mut Opened) -> Option<ArtistView> {
     match (read.view.is_missing(), read.header.take()) {
@@ -55,10 +90,12 @@ impl CatalogUi {
         album_artist: bool,
         mut read: Opened,
     ) -> MountedRoute {
-        let (Some(summary), Some(favorite_rows), true) = (
+        let (Some(summary), Some([favorite_rows, other_rows]), true) = (
             artist_header(&mut read),
-            read.favorites.take(),
-            read.view.favorites().is_some(),
+            read.sections.take(),
+            read.view
+                .section_read(ArtistTrackSection::Favorites)
+                .is_some(),
         ) else {
             return MountedRoute::static_widget(crate::library::route_layout::placeholder_view(
                 "Artist",
@@ -73,47 +110,48 @@ impl CatalogUi {
             read.view.artist_videos(),
             Rc::clone(&page),
         );
-        let favorite_count = read.view.favorites_len().unwrap_or(0);
-        let favorite_model =
-            Rows::favorites(self.products.runtime.clone(), &read.view, favorite_rows);
-        let favorite = self.track_projection(
-            favorite_model.clone(),
-            LibraryListKey::ArtistTracks,
-            SearchableTrackOptions {
-                content_inset: 0,
-                fixed_layout: Some(crate::library::LibraryLayout::Row),
-                search: None,
-            },
+        let section_list = |model: &Rows<library::Row>| {
+            self.track_projection(
+                model.clone(),
+                LibraryListKey::ArtistTracks,
+                SearchableTrackOptions {
+                    content_inset: 0,
+                    fixed_layout: Some(crate::library::LibraryLayout::Row),
+                    search: None,
+                },
+            )
+        };
+        let runtime = self.products.runtime.clone();
+        let favorite_model = Rows::artist_section(
+            runtime.clone(),
+            &read.view,
+            ArtistTrackSection::Favorites,
+            favorite_rows,
         );
+        let favorite = section_list(&favorite_model);
         let favorite_present = !favorite.source_is_empty();
-        let favorite_section = gtk::Box::new(gtk::Orientation::Vertical, 10);
-        favorite_section.set_visible(favorite_present);
-        let heading = localized_label(msgid("Favorite tracks"));
-        heading.add_css_class("section-heading");
-        heading.set_xalign(0.0);
-        favorite_section.append(&heading);
         let favorite_toolbar = favorite.toolbar(self);
         favorite_toolbar.set_layout_control_visible(false);
-        favorite_section.append(&favorite_toolbar.widget());
-        let favorite_scroller = gtk::ScrolledWindow::new();
-        favorite_scroller.add_css_class("non-propagating-width-clip");
-        crate::widgets::layout::configure_fill_width_clip(
-            &favorite_scroller,
-            gtk::PolicyType::Automatic,
+        let (favorite_section, favorite_scroller) = artist_track_section(
+            ArtistTrackSection::Favorites,
+            Some(favorite_toolbar.widget()),
+            &favorite,
+            favorite_model.len(),
         );
-        favorite_scroller.set_overlay_scrolling(true);
-        favorite_scroller.set_width_request(1);
-        let height = 30 + favorite_count.min(4) as i32 * 64;
-        favorite_scroller.set_min_content_height(height);
-        favorite_scroller.set_max_content_height(height);
-        favorite_scroller.set_propagate_natural_height(false);
-        favorite_section.append(&favorite.mount_in_scroller(&favorite_scroller));
+        // The artist's tracks on no album, which no release lists.
+        let other_model =
+            Rows::artist_section(runtime, &read.view, ArtistTrackSection::Other, other_rows);
+        let other = section_list(&other_model);
+        let (other_section, other_scroller) =
+            artist_track_section(ArtistTrackSection::Other, None, &other, other_model.len());
         let releases = Rc::new(ArtistReleaseProjections::new(
             self,
             ArtistReleaseRoutePreamble {
                 header: header.widget(),
-                favorite: Some((favorite_section.clone().upcast(), favorite.search())),
+                favorite: Some((favorite_section.upcast(), favorite.search())),
                 favorite_present,
+                other: Some(other_section.upcast()),
+                other_present: !other.source_is_empty(),
                 empty: crate::library::route_layout::route_empty_view(msgid(
                     "No music from this artist yet",
                 )),
@@ -127,7 +165,7 @@ impl CatalogUi {
         let apply = {
             let shell = Rc::downgrade(self);
             let favorite_model = favorite_model.clone();
-            let favorite_scroller = favorite_scroller.clone();
+            let other_model = other_model.clone();
             let releases = Rc::downgrade(&releases);
             let header = header.clone();
             move |mut read: Opened| {
@@ -135,20 +173,23 @@ impl CatalogUi {
                     return;
                 };
                 releases.take(&read);
-                if read.favorites.is_some()
-                    && let Some(summary) =
-                        artist_header(&mut read).filter(|_| read.view.favorites().is_some())
+                if read.sections.is_some()
+                    && let Some(summary) = artist_header(&mut read).filter(|_| {
+                        read.view
+                            .section_read(ArtistTrackSection::Favorites)
+                            .is_some()
+                    })
                 {
                     favorite_model.take(&mut read);
+                    other_model.take(&mut read);
                     header.replace(&shell, summary);
                     // A search that matches nothing keeps the section and its search.
                     releases.set_favorite_present(
                         !favorite_model.is_empty() || !read.view.options().filter.is_empty(),
                     );
-                    let height = 30 + favorite_model.len().min(4) as i32 * 64;
-                    favorite_scroller.set_max_content_height(-1);
-                    favorite_scroller.set_min_content_height(height);
-                    favorite_scroller.set_max_content_height(height);
+                    releases.set_other_present(!other_model.is_empty());
+                    set_track_section_height(&favorite_scroller, favorite_model.len());
+                    set_track_section_height(&other_scroller, other_model.len());
                 }
                 releases.apply_library_list_settings(
                     &shell
@@ -176,6 +217,7 @@ impl CatalogUi {
         let resume = {
             let shell = Rc::downgrade(self);
             let favorite = favorite.clone();
+            let other = other.clone();
             let releases = Rc::clone(&releases);
             let reads = reads.clone();
             Rc::new(move || {
@@ -186,6 +228,7 @@ impl CatalogUi {
                     .borrow()
                     .library_list(LibraryListKey::ArtistTracks);
                 favorite.apply_library_list_settings(LibraryListKey::ArtistTracks, &track_settings);
+                other.apply_library_list_settings(LibraryListKey::ArtistTracks, &track_settings);
                 let album_settings = shell
                     .settings
                     .current
@@ -198,6 +241,7 @@ impl CatalogUi {
         MountedRoute::new(releases.widget(), resume)
             .with_rows(&releases.sparse)
             .with_rows(&favorite_model)
+            .with_rows(&other_model)
             .with_header(header.current(), header.shown(self))
             .with_item_scroll({
                 let releases = Rc::downgrade(&releases);
@@ -230,21 +274,25 @@ impl CatalogUi {
                 msgid("This isn't available"),
             ));
         };
-        self.artist_track_surface_restored(summary, read, album_artist, false)
+        self.artist_track_surface_restored(summary, read, album_artist, None)
     }
 
-    pub fn artist_favorite_tracks_view(
+    pub fn artist_section_view(
         self: &Rc<Self>,
+        section: ArtistTrackSection,
         album_artist: bool,
         mut read: Opened,
     ) -> MountedRoute {
         let Some(summary) = artist_header(&mut read) else {
             return MountedRoute::static_widget(crate::library::route_layout::placeholder_view(
-                msgid("Favorite tracks"),
-                msgid("No favorites yet"),
+                artist_track_section_title(section),
+                match section {
+                    ArtistTrackSection::Favorites => msgid("No favorites yet"),
+                    ArtistTrackSection::Other => msgid("This isn't available"),
+                },
             ));
         };
-        self.artist_track_surface_restored(summary, read, album_artist, true)
+        self.artist_track_surface_restored(summary, read, album_artist, Some(section))
     }
 
     pub fn artist_discography_view(self: &Rc<Self>, mut read: Opened) -> MountedRoute {
@@ -260,6 +308,8 @@ impl CatalogUi {
                 header: artist_subroute_header(self, &summary, msgid("Discography")).1,
                 favorite: None,
                 favorite_present: false,
+                other: None,
+                other_present: false,
                 empty: crate::library::route_layout::route_empty_view(msgid(
                     "No albums from this artist yet",
                 )),
@@ -347,17 +397,16 @@ impl CatalogUi {
         summary: ArtistView,
         mut read: Opened,
         album_artist: bool,
-        favorites_only: bool,
+        section: Option<ArtistTrackSection>,
     ) -> MountedRoute {
         let key = LibraryListKey::ArtistTracks;
-        let context = if favorites_only && album_artist {
-            "album-artist-favorite-tracks"
-        } else if favorites_only {
-            "artist-favorite-tracks"
-        } else if album_artist {
-            "album-artist-tracks"
-        } else {
-            "artist-tracks"
+        let context = match (section, album_artist) {
+            (Some(ArtistTrackSection::Favorites), true) => "album-artist-favorite-tracks",
+            (Some(ArtistTrackSection::Favorites), false) => "artist-favorite-tracks",
+            (Some(ArtistTrackSection::Other), true) => "album-artist-other-tracks",
+            (Some(ArtistTrackSection::Other), false) => "artist-other-tracks",
+            (None, true) => "album-artist-tracks",
+            (None, false) => "artist-tracks",
         };
         let rows = Rows::over_view(self.products.runtime.clone(), &mut read);
         let (tracks_widget, tracks, toolbar) =
@@ -367,11 +416,7 @@ impl CatalogUi {
         let (header, header_widget) = artist_subroute_header(
             self,
             &summary,
-            if favorites_only {
-                msgid("Favorite tracks")
-            } else {
-                msgid("Tracks")
-            },
+            section.map_or(msgid("Tracks"), artist_track_section_title),
         );
         root.append(&super::collections::library_route_inset(header_widget));
         root.append(&tracks_widget);

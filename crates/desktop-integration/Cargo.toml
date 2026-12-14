@@ -16,6 +16,7 @@ artwork.workspace = true
 gio.workspace = true
 glib = { workspace = true, features = ["v2_66"] }
 blake3.workspace = true
+library.workspace = true
 localization.workspace = true
 playback.workspace = true
 rufin-core.workspace = true
@@ -26,18 +27,30 @@ url.workspace = true
 ksni = { workspace = true, features = ["blocking"] }
 mpris-server.workspace = true
 
-[target.'cfg(target_os = "windows")'.dependencies]
-async-channel.workspace = true
+[target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
 resvg.workspace = true
 tray-icon.workspace = true
+parking_lot.workspace = true
+
+[target.'cfg(target_os = "windows")'.dependencies]
+async-channel.workspace = true
 windows = { workspace = true, features = [
     "Data_Xml_Dom",
     "Foundation",
+    "Foundation_Collections",
     "Media",
     "Media_Playback",
     "Storage_Streams",
     "System",
     "UI_Notifications",
+    "Win32_Storage_EnhancedStorage",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 winsafe.workspace = true
 
@@ -47,9 +60,6 @@ objc2.workspace = true
 objc2-app-kit.workspace = true
 objc2-foundation.workspace = true
 objc2-media-player.workspace = true
-
-[dev-dependencies]
-library.workspace = true
 
 [lints]
 workspace = true

@@ -114,6 +114,38 @@ pub struct ArtistVideos {
     pub count: u64,
 }
 
+/// The tracks an artist page lists besides its releases: its favorite tracks above them, and
+/// its tracks on no album, such as music videos, below them.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum ArtistTrackSection {
+    Favorites,
+    Other,
+}
+
+impl ArtistTrackSection {
+    pub const ALL: [Self; library::ARTIST_TRACK_SECTIONS] = [Self::Favorites, Self::Other];
+
+    /// The page that lists them for the artist page `route`.
+    pub fn route(self, route: &Route) -> Option<Route> {
+        Some(match (self, route) {
+            (Self::Favorites, Route::ArtistDetail(uri)) => Route::ArtistFavoriteTracks(uri.clone()),
+            (Self::Favorites, Route::AlbumArtistDetail(uri)) => {
+                Route::AlbumArtistFavoriteTracks(uri.clone())
+            }
+            (Self::Other, Route::ArtistDetail(uri)) => Route::ArtistOtherTracks(uri.clone()),
+            (Self::Other, Route::AlbumArtistDetail(uri)) => {
+                Route::AlbumArtistOtherTracks(uri.clone())
+            }
+            _ => return None,
+        })
+    }
+
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
 enum Body {
     /// Lists, detail tracks, History, playlist entries and albums with their tracks, in the
     /// order they opened with: it keeps a Smart Playlist page's members. An album page holds
@@ -124,12 +156,12 @@ enum Body {
         discs: Vec<(u32, i64)>,
     },
     /// An artist's releases, counted per release group as filtered and unfiltered, and the
-    /// artist's favorite tracks when the page shows them.
+    /// artist's track sections when the page shows them.
     Releases {
         read: ListRead,
         counts: [usize; library::ARTIST_RELEASE_GROUPS],
         source_counts: [usize; library::ARTIST_RELEASE_GROUPS],
-        favorites: Option<(MemberRead, usize)>,
+        sections: Box<[Option<(MemberRead, usize)>; library::ARTIST_TRACK_SECTIONS]>,
         /// How many of the artist's tracks have a video.
         videos: usize,
     },
@@ -151,27 +183,26 @@ enum Body {
 /// What a search found so far, each kind best first: the next pages of results its server
 /// found join it as rows past them are read, one page at a time.
 struct Search {
-    results: std::sync::Mutex<Searched>,
+    results: parking_lot::Mutex<Searched>,
     asking: tokio::sync::Mutex<()>,
 }
 
 impl Search {
-    fn results(&self) -> std::sync::MutexGuard<'_, Searched> {
-        self.results
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    fn results(&self) -> parking_lot::MutexGuard<'_, Searched> {
+        self.results.lock()
     }
 }
 
 /// A view and the rows it read when it opened: its header, the seed window starting at
-/// `first`, and an artist's favorite tracks. `header` and `favorites` are None when this read
-/// did not read them; a reread of detail tracks or of releases keeps what the page shows.
+/// `first`, and an artist page's track sections by [`ArtistTrackSection`]. `header` and
+/// `sections` are None when this read did not read them; a reread of detail tracks or of
+/// releases keeps what the page shows.
 pub struct Opened {
     pub view: Arc<View>,
     pub header: Option<Header>,
     pub first: usize,
     pub rows: Vec<Row>,
-    pub favorites: Option<Vec<Row>>,
+    pub sections: Option<[Vec<Row>; library::ARTIST_TRACK_SECTIONS]>,
 }
 
 /// What a view reads before its body is known.
@@ -179,9 +210,9 @@ enum Plan {
     Rows(Read),
     Releases {
         read: ListRead,
-        favorites: Option<MemberRead>,
-        /// The favorite tracks a reread of the releases keeps.
-        kept: Option<(MemberRead, usize)>,
+        sections: Option<Box<[MemberRead; library::ARTIST_TRACK_SECTIONS]>>,
+        /// The track sections a reread of the releases keeps.
+        kept: Box<[Option<(MemberRead, usize)>; library::ARTIST_TRACK_SECTIONS]>,
         /// How many of the artist's tracks have a video, which a reread of the releases keeps;
         /// otherwise the header's count.
         videos: Option<usize>,
@@ -232,7 +263,9 @@ impl Scope {
             | Route::ArtistTracks(_)
             | Route::AlbumArtistTracks(_)
             | Route::ArtistFavoriteTracks(_)
-            | Route::AlbumArtistFavoriteTracks(_) => Kind::Artist,
+            | Route::AlbumArtistFavoriteTracks(_)
+            | Route::ArtistOtherTracks(_)
+            | Route::AlbumArtistOtherTracks(_) => Kind::Artist,
             _ => return Self::Folder,
         };
         if kind.follows_folder() {
@@ -578,7 +611,9 @@ impl SourceOwner {
         | Route::ArtistTracks(uri)
         | Route::AlbumArtistTracks(uri)
         | Route::ArtistFavoriteTracks(uri)
-        | Route::AlbumArtistFavoriteTracks(uri)) = route
+        | Route::AlbumArtistFavoriteTracks(uri)
+        | Route::ArtistOtherTracks(uri)
+        | Route::AlbumArtistOtherTracks(uri)) = route
         else {
             return;
         };
@@ -662,13 +697,16 @@ impl SourceOwner {
             | Route::ArtistTracks(uri)
             | Route::AlbumArtistTracks(uri)
             | Route::ArtistFavoriteTracks(uri)
-            | Route::AlbumArtistFavoriteTracks(uri) => {
+            | Route::AlbumArtistFavoriteTracks(uri)
+            | Route::ArtistOtherTracks(uri)
+            | Route::AlbumArtistOtherTracks(uri) => {
                 let album_artist = matches!(
                     route,
                     Route::AlbumArtistDetail(_)
                         | Route::AlbumArtistDiscography(_)
                         | Route::AlbumArtistTracks(_)
                         | Route::AlbumArtistFavoriteTracks(_)
+                        | Route::AlbumArtistOtherTracks(_)
                 );
                 let artist = catalog.item(uri).and_then(|item| match item {
                     Item::Artist { key, .. } => Some(key),
@@ -694,28 +732,32 @@ impl SourceOwner {
                                 filters: None,
                             });
                             read.source = Some(artist_source);
-                            // The favorite tracks keep the page's search; its order is the
+                            // The track sections keep the page's search; its order is the
                             // releases'.
-                            let favorites = matches!(
+                            let section_options = OpenOptions {
+                                filter: options.filter.clone(),
+                                ..OpenOptions::default()
+                            };
+                            let sections = matches!(
                                 route,
                                 Route::ArtistDetail(_) | Route::AlbumArtistDetail(_)
                             )
                             .then(|| {
-                                let page = if album_artist {
-                                    Route::AlbumArtistFavoriteTracks(uri.clone())
-                                } else {
-                                    Route::ArtistFavoriteTracks(uri.clone())
-                                };
-                                let options = OpenOptions {
-                                    filter: options.filter.clone(),
-                                    ..OpenOptions::default()
-                                };
-                                member_read(&page, folder, &options, settings, tracks.collection)
+                                Box::new(ArtistTrackSection::ALL.map(|section| {
+                                    let page = section.route(route).expect("an artist page");
+                                    member_read(
+                                        &page,
+                                        folder,
+                                        &section_options,
+                                        settings,
+                                        tracks.collection.clone(),
+                                    )
+                                }))
                             });
                             Plan::Releases {
                                 read: release_query(read, route, options, settings),
-                                favorites,
-                                kept: None,
+                                sections,
+                                kept: Default::default(),
                                 videos: None,
                             }
                         } else {
@@ -891,7 +933,7 @@ async fn read(
     view.read = (view.options.read).unwrap_or_else(|| READS.fetch_add(1, Ordering::Relaxed));
     let named = header.is_some();
     view.header = header.or(view.header);
-    let (header, first, rows, favorites) = match plan {
+    let (header, first, rows, sections) = match plan {
         Plan::Rows(read) => {
             let order = catalog.order(&read, cancel).await?;
             let range = seed.range(order.len());
@@ -918,7 +960,7 @@ async fn read(
         }
         Plan::Releases {
             read,
-            favorites,
+            sections,
             kept,
             videos,
         } => {
@@ -946,21 +988,22 @@ async fn read(
                 source_counts
             };
             let range = seed.range(counts.iter().sum());
-            let favorite_order = match &favorites {
-                Some(favorites) => Some(
-                    catalog
-                        .order(&Read::Members(favorites.clone()), cancel)
-                        .await?,
-                ),
-                None => None,
-            };
+            let mut section_orders = None;
+            if let Some(sections) = &sections {
+                let mut orders = Vec::with_capacity(sections.len());
+                for read in sections.iter() {
+                    orders.push(catalog.order(&Read::Members(read.clone()), cancel).await?);
+                }
+                section_orders = Some(orders);
+            }
             let fetched = catalog
                 .fetch(
                     Fetch {
                         rows: Some((&order, range.clone())),
-                        favorites: favorite_order
-                            .as_ref()
-                            .map(|order| (order, RouteSeedWindow::top().range(order.len()))),
+                        sections: std::array::from_fn(|index| {
+                            let order = section_orders.as_ref()?.get(index)?;
+                            Some((order, RouteSeedWindow::top().range(order.len())))
+                        }),
                         header,
                         art: view.art,
                     },
@@ -978,16 +1021,22 @@ async fn read(
                 read,
                 counts,
                 source_counts,
-                favorites: favorites
-                    .zip(favorite_order.as_ref().map(library::Order::len))
-                    .or(kept),
+                sections: match (sections, &section_orders) {
+                    (Some(sections), Some(orders)) => {
+                        let mut orders = orders.iter().map(library::Order::len);
+                        Box::new(
+                            sections.map(|read| Some((read, orders.next().unwrap_or_default()))),
+                        )
+                    }
+                    _ => kept,
+                },
                 videos,
             };
             (
                 fetched.header,
                 range.start,
                 fetched.rows,
-                favorite_order.is_some().then_some(fetched.favorites),
+                section_orders.is_some().then_some(fetched.sections),
             )
         }
         Plan::Folders { projection, tracks } => {
@@ -1034,7 +1083,7 @@ async fn read(
         }
         Plan::Search(results) => {
             view.body = Body::Search(Box::new(Search {
-                results: std::sync::Mutex::new(*results),
+                results: parking_lot::Mutex::new(*results),
                 asking: Default::default(),
             }));
             (None, 0, Vec::new(), None)
@@ -1056,7 +1105,7 @@ async fn read(
             header: None,
             first: 0,
             rows: Vec::new(),
-            favorites,
+            sections,
         });
     }
     // A smart playlist keeps the members it opened with when the page reads again; the Smart
@@ -1083,7 +1132,7 @@ async fn read(
         header,
         first,
         rows,
-        favorites,
+        sections,
     })
 }
 
@@ -1158,21 +1207,25 @@ impl View {
         format!("{context}|result={}", self.read)
     }
 
-    /// The context id a play of an artist page's favorite tracks carries, in their order.
-    pub fn favorites_context_id(&self) -> Option<String> {
-        let read = self.favorites()?;
+    /// The context id a play of an artist page's track `section` carries, in their order.
+    pub fn section_context_id(&self, section: ArtistTrackSection) -> Option<String> {
+        let read = self.section_read(section)?;
         let album_artist = matches!(self.route, Route::AlbumArtistDetail(_));
         let uri = match &self.route {
             Route::ArtistDetail(uri) | Route::AlbumArtistDetail(uri) => uri.clone(),
             _ => return None,
         };
         Some(format!(
-            "{}|favorites|query={}|sort={:?}|descending={}",
+            "{}|{}|query={}|sort={:?}|descending={}",
             crate::collection_context::CollectionTarget::Artist {
                 id: uri,
                 album_artist,
             }
             .context_id(),
+            match section {
+                ArtistTrackSection::Favorites => "favorites",
+                ArtistTrackSection::Other => "other",
+            },
             read.filter,
             read.sort,
             read.descending,
@@ -1297,21 +1350,22 @@ impl View {
         )
     }
 
-    /// What playing an artist page's favorite track `key` at `index` among them queues, as
-    /// [`View::play_track`] does for the page's tracks. None when the page shows no favorite
-    /// tracks.
-    pub fn play_favorite(
+    /// What playing track `key` at `index` in an artist page's track `section` queues, as
+    /// [`View::play_track`] does for the page's tracks. None when the page shows no such
+    /// section.
+    pub fn play_section_track(
         &self,
+        section: ArtistTrackSection,
         key: library::TrackKey,
         index: usize,
         placement: QueuePlacement,
         shuffled: bool,
     ) -> Option<PlayRequest> {
-        let read = self.favorites()?;
+        let read = self.section_read(section)?;
         if !matches!(placement, QueuePlacement::Replace { .. }) {
             return Some(PlayRequest::track(key, placement));
         }
-        self.favorites_context_id().map(|context| {
+        self.section_context_id(section).map(|context| {
             PlayRequest::captured(read.clone().selection(), index, placement, false)
                 .with_context(self.with_read(context).into())
                 .with_anchor(key, None)
@@ -1676,17 +1730,14 @@ impl View {
         }
     }
 
-    /// An artist page's favorite tracks `range`.
-    pub async fn favorite_rows(
+    /// An artist page's track `section`, rows `range`.
+    pub async fn section_rows(
         &self,
+        section: ArtistTrackSection,
         range: Range<usize>,
         cancel: &ReadCancellation,
     ) -> LibraryResult<Vec<Row>> {
-        let Body::Releases {
-            favorites: Some((read, _)),
-            ..
-        } = &self.body
-        else {
+        let Some(read) = self.section_read(section) else {
             return Ok(Vec::new());
         };
         let catalog = self.catalog();
@@ -1694,13 +1745,12 @@ impl View {
         catalog.rows(&order, range, self.art, cancel).await
     }
 
-    /// The member read behind an artist page's favorite tracks, for selections and plays.
-    pub fn favorites(&self) -> Option<&MemberRead> {
+    /// The member read behind an artist page's track `section`, for selections and plays.
+    pub fn section_read(&self, section: ArtistTrackSection) -> Option<&MemberRead> {
         match &self.body {
-            Body::Releases {
-                favorites: Some((read, _)),
-                ..
-            } => Some(read),
+            Body::Releases { sections, .. } => {
+                sections[section.index()].as_ref().map(|(read, _)| read)
+            }
             _ => None,
         }
     }
@@ -1733,13 +1783,12 @@ impl View {
         })
     }
 
-    /// How many favorite tracks an artist page lists.
-    pub fn favorites_len(&self) -> Option<usize> {
+    /// How many tracks an artist page's track `section` lists.
+    pub fn section_len(&self, section: ArtistTrackSection) -> Option<usize> {
         match &self.body {
-            Body::Releases {
-                favorites: Some((_, len)),
-                ..
-            } => Some(*len),
+            Body::Releases { sections, .. } => {
+                sections[section.index()].as_ref().map(|(_, len)| *len)
+            }
             _ => None,
         }
     }
@@ -1934,16 +1983,21 @@ impl View {
                     || orders(read.sort)
                     || matches!(read.kind, ListKind::SmartPlaylists { .. })
             }
-            Body::Releases {
-                favorites: Some(_), ..
-            } => true,
-            Body::Releases { read, .. } => read.filters.favorites || orders(read.sort),
+            Body::Releases { read, sections, .. } => {
+                read.filters.favorites
+                    || orders(read.sort)
+                    || sections
+                        .iter()
+                        .flatten()
+                        .any(|(read, _)| read.filters.favorites || orders(read.effective_sort()))
+            }
             _ => false,
         }
     }
 
-    /// Reads the page again with `options` and current settings. A folder keeps the folder it
-    /// opened, so new child folders show when the route opens again. Album, artist track, genre
+    /// Reads the page again with `options` and current settings. A server's folder keeps the
+    /// folders it opened with, so new child folders show when the route opens again; a file
+    /// source's folder lists them again. Album, artist track, genre
     /// and mood pages read their rows and header again, so a collection that is gone reads as
     /// missing; Discography keeps its header.
     pub async fn reread(
@@ -1960,11 +2014,27 @@ impl View {
         let settings = self.owner.shared.settings.committed();
         match (&self.body, &self.selected) {
             (Body::Folders { projection, .. }, Some(selected)) => {
-                let tracks = folder_tracks(&self.route, selected, projection, &options, &settings);
-                let plan = Plan::Folders {
-                    projection: projection.clone(),
-                    tracks,
+                // A file source's folders are listed from the Store, where a folder added
+                // to the library or found by a scan since shows; a server is asked once.
+                let listed = self
+                    .owner
+                    .configuration(&selected.source_id)
+                    .is_some_and(|source| source.is(library::SourceKind::file_library));
+                let projection = match &self.route {
+                    Route::Folders { path } if listed => {
+                        crate::source::folders::resolve_folder(
+                            &self.owner,
+                            self.catalog(),
+                            selected,
+                            path.last().map(|item| item.id.as_str()),
+                            cancel,
+                        )
+                        .await?
+                    }
+                    _ => projection.clone(),
                 };
+                let tracks = folder_tracks(&self.route, selected, &projection, &options, &settings);
+                let plan = Plan::Folders { projection, tracks };
                 read(self.again(options, settings), plan, None, seed, cancel).await
             }
             (
@@ -1980,6 +2050,8 @@ impl View {
                     | Route::AlbumArtistTracks(_)
                     | Route::ArtistFavoriteTracks(_)
                     | Route::AlbumArtistFavoriteTracks(_)
+                    | Route::ArtistOtherTracks(_)
+                    | Route::AlbumArtistOtherTracks(_)
                     | Route::GenreDetail(_)
                     | Route::MoodDetail(_)
                     // A Quick mix page keeps the tracks it opened with.
@@ -2050,7 +2122,7 @@ impl View {
     }
 
     /// Reads an artist page's releases again with `options` and current settings. The header
-    /// and favorite tracks are not read again; a page whose track order moved since it read
+    /// and track sections are not read again; a page whose track order moved since it read
     /// reads again whole.
     pub async fn reread_releases(
         &self,
@@ -2076,7 +2148,7 @@ impl View {
     ) -> LibraryResult<Opened> {
         let Body::Releases {
             read: releases,
-            favorites,
+            sections,
             videos,
             ..
         } = &self.body
@@ -2088,8 +2160,8 @@ impl View {
             self.again(options, settings),
             Plan::Releases {
                 read: releases,
-                favorites: None,
-                kept: favorites.clone(),
+                sections: None,
+                kept: sections.clone(),
                 videos: Some(*videos),
             },
             None,
@@ -2678,7 +2750,9 @@ pub fn library_list_key(route: &Route, category: CollectionCategory) -> LibraryL
         | Route::ArtistTracks(_)
         | Route::AlbumArtistTracks(_)
         | Route::ArtistFavoriteTracks(_)
-        | Route::AlbumArtistFavoriteTracks(_) => LibraryListKey::ArtistTracks,
+        | Route::AlbumArtistFavoriteTracks(_)
+        | Route::ArtistOtherTracks(_)
+        | Route::AlbumArtistOtherTracks(_) => LibraryListKey::ArtistTracks,
         Route::GenreDetail(_) => LibraryListKey::GenreTracks,
         Route::MoodDetail(_) => LibraryListKey::MoodTracks,
         Route::History => LibraryListKey::History,

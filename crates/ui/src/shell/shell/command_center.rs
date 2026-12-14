@@ -358,10 +358,27 @@ impl CommandCenter {
                             return;
                         }
                         if let Some(catalog) = popup.catalog() {
-                            popup.session.play(category, position, &catalog);
+                            popup.session.play(
+                                category,
+                                position,
+                                &catalog,
+                                rufin_core::playback::QueuePlacement::Now,
+                            );
                         }
                     }
                 });
+                let weak = Rc::downgrade(self);
+                super::shortcuts::install_row_middle_click(
+                    &row.row,
+                    self.shell.clone(),
+                    move |_, placement| {
+                        if let Some(popup) = weak.upgrade()
+                            && let Some(catalog) = popup.catalog()
+                        {
+                            popup.session.play(category, position, &catalog, placement);
+                        }
+                    },
+                );
                 let weak = Rc::downgrade(self);
                 row.body.imp().menu.connect_clicked(move |button| {
                     if let Some(popup) = weak.upgrade() {
@@ -1413,7 +1430,12 @@ impl CommandCenter {
             Some(Action::Result(category, index)) => {
                 if let Some(catalog) = self.catalog() {
                     if play {
-                        self.session.play(category, index, &catalog);
+                        self.session.play(
+                            category,
+                            index,
+                            &catalog,
+                            rufin_core::playback::QueuePlacement::Now,
+                        );
                     } else {
                         self.session.activate(category, index, &catalog);
                     }

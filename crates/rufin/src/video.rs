@@ -1,6 +1,7 @@
 //! The sinks the players render a video's picture into, and the one the window draws.
 
-use std::sync::{Arc, Mutex, Once};
+use parking_lot::Mutex;
+use std::sync::{Arc, Once};
 
 use gstreamer as gst;
 use gstreamer::prelude::*;
@@ -43,14 +44,14 @@ impl playback_gstreamer::PictureHost for Sinks {
             })
             .flatten()
             .unwrap_or_else(|| picture.clone());
-        let mut sinks = self.0.lock().unwrap_or_else(|sinks| sinks.into_inner());
+        let mut sinks = self.0.lock();
         sinks.push((sink.clone(), picture));
         Ok(sink)
     }
 
     fn show(&self, sink: Option<&gst::Element>) {
         let picture = sink.and_then(|sink| {
-            let sinks = self.0.lock().unwrap_or_else(|sinks| sinks.into_inner());
+            let sinks = self.0.lock();
             sinks
                 .iter()
                 .find(|(player, _)| player == sink)

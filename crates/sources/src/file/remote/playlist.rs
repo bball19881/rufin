@@ -46,10 +46,7 @@ impl FileSource {
                         library::source_entity_uri(
                             &self.source_id,
                             "track",
-                            &format!(
-                                "file:{:016x}",
-                                crate::policy::stable_hash(&super::file_identity(&location))
-                            ),
+                            &format!("file:{:016x}", crate::policy::stable_hash(&location)),
                         )
                     });
             }
@@ -71,11 +68,7 @@ impl FileSource {
         expected_revision: Option<&str>,
     ) -> SourceResult<()> {
         self.location(path)?;
-        let display_path = if self.document_access().is_some() {
-            crate::file::documents::display_path(path)
-        } else {
-            path.to_owned()
-        };
+        let display_path = path.to_owned();
         let input = self.input().await?;
         let (existed, revision) = match self.stat(&input, path).await {
             Ok(file) => {
@@ -121,8 +114,10 @@ impl FileSource {
                 // A document's place on the device's storage is how other players name it,
                 // and what a path beside the playlist is counted from; one whose provider
                 // tells none keeps the library's own address.
-                let place = library::document_access_uri(&file.path)
-                    .and_then(|uri| crate::document_host_path(&uri).ok().flatten());
+                let place = file
+                    .access_uri
+                    .as_deref()
+                    .and_then(|uri| crate::document_host_path(uri).ok().flatten());
                 let (playlist, file, address) = match (&folder, place) {
                     (Some(folder), Some(place)) => {
                         (format!("{folder}/{display_path}"), place.clone(), place)
@@ -130,17 +125,8 @@ impl FileSource {
                     (_, place) => {
                         let Ok(file) = self.relative(&file.path) else {
                             // A file in another of the library's folders.
-                            let address = file
-                                .path
-                                .split_once('#')
-                                .map_or(&*file.path, |(path, _)| path);
-                            entry.locator = place.unwrap_or_else(|| address.to_owned());
+                            entry.locator = place.unwrap_or_else(|| file.path.clone());
                             continue;
-                        };
-                        let file = if self.document_access().is_some() {
-                            crate::file::documents::display_path(&file)
-                        } else {
-                            file
                         };
                         let address = self.location(&file)?;
                         (display_path.clone(), file, address)

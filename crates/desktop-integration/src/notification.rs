@@ -161,10 +161,12 @@ impl Notifications {
             return;
         };
         let title = entry.row.track.metadata.title.clone();
-        let body = format!(
-            "{} - {}",
-            entry.row.track.metadata.artist, entry.row.track.metadata.album
-        );
+        let metadata = &entry.row.track.metadata;
+        let body = [metadata.artist.as_str(), metadata.album.as_str()]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" - ");
         self.pending.replace(Some((run, title, body, artwork_path)));
         if self.sending.replace(true) {
             return;

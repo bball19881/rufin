@@ -1,0 +1,38 @@
+name: Weblate
+
+# Weblate's pull requests come from its fork, whose own events get no secrets, and GitHub blocks
+# pull_request_target on public repositories, so Checks finishing on one queues it from here.
+on:
+  workflow_run:
+    workflows:
+      - Checks
+    types:
+      - completed
+
+permissions: {}
+
+jobs:
+  queue:
+    name: Queue translation update
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == 'weblate/Rufin'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Enable auto-merge
+        env:
+          GH_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          number="$(gh pr list --repo "$GITHUB_REPOSITORY" --author weblate --base master --state open \
+            --json number,headRefOid --jq ".[] | select(.headRefOid == \"$HEAD_SHA\") | .number")"
+          [[ -n "$number" ]] || exit 0
+          # The queue runs the PR's own workflows with secrets, so anything beyond the catalogs waits
+          # for review.
+          other="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$number/files" \
+            --jq '.[] | .filename, (.previous_filename // empty) | select(startswith("locales/") | not)')"
+          if [[ -n "$other" ]]; then
+            printf 'Not queued, it changes files outside locales/:\n%s\n' "$other"
+            exit 0
+          fi
+          gh pr merge --auto --repo "$GITHUB_REPOSITORY" "$number"

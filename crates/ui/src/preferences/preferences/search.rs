@@ -33,6 +33,7 @@ pub(super) fn items(shell: &Shell) -> Vec<PreferencesSearchItem> {
         (Page::Storage, "preferences/storage.ui"),
         (Page::Backups, "preferences/backup.ui"),
         (Page::Privacy, "preferences/privacy.ui"),
+        (Page::Keyboard, "preferences/keyboard.ui"),
         (Page::Advanced, "preferences/advanced.ui"),
         (Page::Playback, "player/transition_settings.ui"),
     ] {
@@ -113,12 +114,34 @@ pub(super) fn items(shell: &Shell) -> Vec<PreferencesSearchItem> {
         super::general::VOLUME_SCALE_TITLE,
         super::general::SAME_ARTIST_TITLE,
         super::general::STREAM_QUALITY_TITLE,
-        crate::player::playback_settings::CROSSFADE_DURATION_TITLE,
         crate::player::playback_settings::PLAYBACK_SPEED_TITLE,
         crate::player::playback_settings::PRESERVE_PITCH_TITLE,
         super::bit_perfect::BIT_PERFECT_TITLE,
     ] {
         add(&mut items, Page::Playback, tr(title), "", "", None);
+    }
+    // Rows whose words every client takes from core.
+    let analysis = rufin_core::settings::analysis_texts();
+    add(&mut items, Page::Playback, analysis.title, "", "", None);
+    let transition = rufin_core::settings::transition_texts(
+        shell.settings.current.borrow().playback.transition_mode,
+    );
+    for (title, subtitle) in [
+        (transition.title, String::new()),
+        (transition.seconds_title, String::new()),
+        (
+            transition.skip_silence_title,
+            transition.skip_silence_subtitle,
+        ),
+    ] {
+        add(&mut items, Page::Playback, title, &subtitle, "", None);
+    }
+    super::keyboard::search_items(shell, &mut |title, subtitle, group| {
+        add(&mut items, Page::Keyboard, title, subtitle, group, None)
+    });
+    let tags = rufin_core::runtime::source::tag_writes_texts(0);
+    for title in [tags.title, tags.stored_title] {
+        add(&mut items, Page::Advanced, title, "", "", None);
     }
     for item in rufin_core::settings::SidebarRouteItem::all() {
         add(

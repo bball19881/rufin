@@ -201,10 +201,7 @@ impl NativeFile {
                     true
                 };
                 tokio::task::spawn_blocking(move || {
-                    let mut draft = tags::read_metadata_input(
-                        reader,
-                        Path::new(&crate::file::documents::display_path(&relative)),
-                    )?;
+                    let mut draft = tags::read_metadata_input(reader, Path::new(&relative))?;
                     if !writable {
                         for field in &mut draft.fields {
                             field.writable = false;
@@ -560,13 +557,16 @@ pub async fn write_lyrics(
     uri: &str,
     lyrics: &str,
     sidecar: bool,
-) -> Result<(), Error> {
+    replaces: Option<&str>,
+) -> Result<Option<String>, Error> {
     let Some(source) = source else {
         let file = NativeFile::direct(uri)?;
         file.save_lyrics(lyrics, sidecar, || false).await?;
-        return file.publish_direct(catalog).await;
+        return file.publish_direct(catalog).await.map(|()| None);
     };
-    source.write_lyrics(catalog, uri, lyrics, sidecar).await
+    source
+        .write_lyrics(catalog, uri, lyrics, sidecar, replaces)
+        .await
 }
 
 #[derive(Clone, Default)]
@@ -599,6 +599,7 @@ impl FileEditSession {
             &self.media_uri,
             text,
             sidecar,
+            None,
         )
         .await?;
         if let Some(source) = &self.source {
@@ -800,13 +801,14 @@ impl FileEditSession {
         }) {
             return Err(Error::Unavailable);
         }
-        let mut observation = match &self.source {
-            Some(source) => Some(
+        let mut store = match &self.source {
+            Some(source) => Some((
+                source,
                 catalog
                     .observe(source.source_id().as_str())
                     .await
                     .map_err(failure)?,
-            ),
+            )),
             None => None,
         };
         let cancelled = || {
@@ -824,13 +826,7 @@ impl FileEditSession {
             .source
             .as_ref()
             .is_some_and(|source| matches!(source.implementation, Implementation::OpenSubsonic(_)));
-        let folder_changed = edits.iter().any(|(edit, artist, hint)| {
-            edit.artwork
-                .as_ref()
-                .is_some_and(|art| art.storage == crate::ArtworkStorage::Folder)
-                || tags::artist_image_needs_rename(edit, artist, hint.as_deref().map(Path::new))
-        });
-        let mut work = (mapped || folder_changed).then(SaveWork::default);
+        let mut work = mapped.then(SaveWork::default);
         let scope_tags_changed = edits.iter().any(|(edit, _, _)| {
             !edit.changes.is_empty()
                 || edit
@@ -866,7 +862,7 @@ impl FileEditSession {
                     ordinal += 1;
                 }
                 if mapped {
-                    work.as_mut().unwrap().members.extend(
+                    work.get_or_insert_default().members.extend(
                         page.iter()
                             .filter_map(|(_, file)| file.as_ref().ok()?.1.clone()),
                     );
@@ -884,15 +880,6 @@ impl FileEditSession {
                         let mut edits = edits.clone();
                         if !track_edit.changes.is_empty() || track_edit.artwork.is_some() {
                             edits.push((track_edit, String::new(), hint));
-                        }
-                        let folder_changed = folder_changed
-                            || edits.iter().any(|(edit, _, _)| {
-                                edit.artwork
-                                    .as_ref()
-                                    .is_some_and(|art| art.storage == crate::ArtworkStorage::Folder)
-                            });
-                        if folder_changed && work.is_none() {
-                            work = Some(SaveWork::default());
                         }
                         if tags_changed {
                             let prepared =
@@ -916,7 +903,7 @@ impl FileEditSession {
                                 Ok(committed) => committed,
                                 Err(error @ Error::PartiallySaved { .. }) => {
                                     saved = true;
-                                    if !mapped && self.source.is_some() {
+                                    if !mapped && let Some((source, observation)) = store.as_mut() {
                                         let path = match &file.location {
                                             FileLocation::Native(path) => {
                                                 path.to_string_lossy().into_owned()
@@ -924,12 +911,12 @@ impl FileEditSession {
                                             FileLocation::Document { uri, .. } => uri.clone(),
                                             FileLocation::Remote { path, .. } => path.clone(),
                                         };
-                                        let source = self.source.as_ref().unwrap();
                                         let refresh = source
                                             .acquire_paths(
-                                                observation.as_mut().unwrap(),
+                                                observation,
                                                 &[path],
                                                 &[],
+                                                &|_| {},
                                                 &|| false,
                                             )
                                             .await
@@ -962,19 +949,10 @@ impl FileEditSession {
                             {
                                 rated.push(file.media_uri.clone());
                             }
-                            if !mapped && let Some(source) = &self.source {
-                                pending.push(
-                                    committed
-                                        .read_catalog(source, observation.as_ref().unwrap())
-                                        .await?,
-                                );
+                            if !mapped && let Some((source, observation)) = store.as_mut() {
+                                pending.push(committed.read_catalog(source, observation).await?);
                                 if pending.len() == 128 {
-                                    publish_saved_files(
-                                        source,
-                                        observation.as_mut().unwrap(),
-                                        &mut pending,
-                                    )
-                                    .await?;
+                                    publish_saved_files(source, observation, &mut pending).await?;
                                 }
                             } else if self.source.is_none() {
                                 file.publish_direct(catalog).await.map_err(|error| {
@@ -996,7 +974,7 @@ impl FileEditSession {
                                 continue;
                             }
                             let directory = file.folder_identity(hint.as_deref())?;
-                            if work.as_mut().unwrap().folders.insert(format!(
+                            if work.get_or_insert_default().folders.insert(format!(
                                 "{}:{directory}:{}",
                                 edit.kind.as_str(),
                                 if edit.kind == SourceEntityKind::Track {
@@ -1015,13 +993,15 @@ impl FileEditSession {
                                     Ok(paths) => paths,
                                     Err(error @ Error::PartiallySaved { .. }) => {
                                         saved = true;
-                                        if !mapped && self.source.is_some() {
-                                            let source = self.source.as_ref().unwrap();
+                                        if !mapped
+                                            && let Some((source, observation)) = store.as_mut()
+                                        {
                                             let refresh = source
                                                 .acquire_paths(
-                                                    observation.as_mut().unwrap(),
+                                                    observation,
                                                     &[directory],
                                                     &[],
+                                                    &|_| {},
                                                     &|| false,
                                                 )
                                                 .await
@@ -1040,16 +1020,12 @@ impl FileEditSession {
                                     Err(error) => return Err(error),
                                 };
                                 saved = true;
-                                if !mapped && self.source.is_some() && !paths.is_empty() {
-                                    self.source
-                                        .as_ref()
-                                        .unwrap()
-                                        .acquire_paths(
-                                            observation.as_mut().unwrap(),
-                                            &paths,
-                                            &[],
-                                            &|| false,
-                                        )
+                                if !mapped
+                                    && !paths.is_empty()
+                                    && let Some((source, observation)) = store.as_mut()
+                                {
+                                    source
+                                        .acquire_paths(observation, &paths, &[], &|_| {}, &|| false)
                                         .await
                                         .map_err(|error| {
                                             Error::SavedRefreshFailed(error.to_string())
@@ -1081,15 +1057,11 @@ impl FileEditSession {
             Error::combine(failures)
         }
         .await;
-        let publication = if !pending.is_empty() {
-            publish_saved_files(
-                self.source.as_deref().unwrap(),
-                observation.as_mut().unwrap(),
-                &mut pending,
-            )
-            .await
-        } else {
-            Ok(())
+        let publication = match store.as_mut() {
+            Some((source, observation)) => {
+                publish_saved_files(source, observation, &mut pending).await
+            }
+            None => Ok(()),
         };
         // The files hold these ratings now, and the publication above shows them.
         let publication = publication.and(
@@ -1098,11 +1070,11 @@ impl FileEditSession {
                 .await
                 .map_err(|error| Error::SavedRefreshFailed(error.to_string())),
         );
-        if mapped && saved {
-            self.source
-                .as_ref()
-                .unwrap()
-                .refresh_metadata_after_write(catalog, work.take());
+        if mapped
+            && saved
+            && let Some((source, _)) = &store
+        {
+            source.refresh_metadata_after_write(catalog, work.take());
         }
         crate::finish_metadata_save(result, publication, saved)
     }
@@ -1262,6 +1234,7 @@ impl Source {
         if let Implementation::JellyfinEmby(provider) = &self.implementation
             && provider.kind == crate::ServerKind::Jellyfin
         {
+            // A video's lyrics are saved as one of its subtitles.
             return if playable.object_id.is_some() {
                 vec![crate::LyricsStorage::Server]
             } else {
@@ -1274,14 +1247,18 @@ impl Source {
         file.lyrics_storage()
     }
 
+    /// Saves `lyrics` as the track's. A server video keeps them as a subtitle, in place of its
+    /// subtitle file `replaces`; the subtitle file written is returned.
     pub async fn write_lyrics(
         self: &Arc<Self>,
         catalog: &Catalog,
         uri: &str,
         lyrics: &str,
         sidecar: bool,
-    ) -> Result<(), Error> {
+        replaces: Option<&str>,
+    ) -> Result<Option<String>, Error> {
         self.catalog_operation(catalog, async |observation| {
+            let mut written = None;
             let playable = catalog
                 .playable_by_uri(uri)
                 .await
@@ -1296,13 +1273,26 @@ impl Source {
                 if self.is_retired() {
                     return Err(crate::SourceError::Cancelled.into());
                 }
-                provider
-                    .write_lyrics(
-                        playable.object_id.as_deref().ok_or(Error::Unavailable)?,
-                        lyrics,
-                    )
-                    .await
-                    .map_err(failure)?;
+                let id = playable.object_id.as_deref().ok_or(Error::Unavailable)?;
+                if playable.video {
+                    let document = ::lyrics::lyrics_from_edited_text(lyrics)
+                        .and_then(|bundle| bundle.documents().first().cloned());
+                    let subtitles = document
+                        .as_ref()
+                        .and_then(::lyrics::subtitles_srt_text)
+                        .ok_or_else(|| {
+                            Error::InvalidInput(localization::tr(localization::msgid(
+                                "Only timed lyrics can be saved as a video's subtitles",
+                            )))
+                        })?;
+                    let language = document.and_then(|document| document.language);
+                    written = provider
+                        .write_subtitle(id, &subtitles, language.as_deref(), replaces)
+                        .await
+                        .map_err(failure)?;
+                } else {
+                    provider.write_lyrics(id, lyrics).await.map_err(failure)?;
+                }
             } else {
                 let file = self.native_file(playable).await?.0;
                 if let Some(committed) = file
@@ -1314,7 +1304,7 @@ impl Source {
                         Implementation::Local(_) | Implementation::Files(_)
                     ) {
                         committed.write_catalog(self, observation).await?;
-                        return Ok(());
+                        return Ok(None);
                     }
                 }
             }
@@ -1337,29 +1327,30 @@ impl Source {
                     .await
                     .map_err(|error| Error::SavedRefreshFailed(error.to_string()))?;
             }
-            Ok(())
+            Ok(written)
         })
         .await
     }
 
-    pub async fn write_file_r128_tags(
+    /// Writes measured values into the tracks' files: each value its file's tags take.
+    pub async fn write_measured_tags(
         self: &Arc<Self>,
         catalog: &Catalog,
         source: library::SourceKey,
-        measurements: &[(library::TrackKey, Option<f64>, Option<f64>)],
+        measured: &[library::MeasuredTags],
     ) -> Result<(), Error> {
         self.catalog_operation(catalog, async |observation| {
-            self.write_r128_values(observation, source, measurements)
+            self.write_measured_values(observation, source, measured)
                 .await
         })
         .await
     }
 
-    async fn write_r128_values(
+    async fn write_measured_values(
         self: &Arc<Self>,
         observation: &mut library::Observation<'_>,
         source: library::SourceKey,
-        measurements: &[(library::TrackKey, Option<f64>, Option<f64>)],
+        measured: &[library::MeasuredTags],
     ) -> Result<(), Error> {
         let catalog = observation.catalog;
         if !matches!(
@@ -1368,9 +1359,9 @@ impl Source {
         ) {
             return Err(Error::Unavailable);
         }
-        for page in measurements.chunks(64) {
+        for page in measured.chunks(64) {
             let playables = catalog
-                .playables(&page.iter().map(|row| row.0).collect::<Vec<_>>())
+                .playables(&page.iter().map(|row| row.track_key).collect::<Vec<_>>())
                 .await
                 .map_err(failure)?;
             let owner = Arc::clone(self);
@@ -1389,28 +1380,16 @@ impl Source {
             .map_err(failure)?;
             for file in files {
                 let (key, file) = file?;
-                let Some((_, track, album)) = page.iter().find(|value| value.0 == key) else {
+                let Some(row) = page.iter().find(|row| row.track_key == key) else {
                     continue;
                 };
-                if let Some(writer) = file
-                    .format
-                    .as_deref()
-                    .and_then(crate::file::lofty::MetadataWriter::for_source_format)
-                {
-                    if track.is_some()
-                        && !writer.metadata_key_is_writable(lofty::tag::ItemKey::R128TrackGain)
-                        || album.is_some()
-                            && !writer.metadata_key_is_writable(lofty::tag::ItemKey::R128AlbumGain)
-                    {
-                        continue;
-                    }
-                }
                 let prepared = file.prepare(None).await?;
                 let prepared = match prepared
                     .mutate(
-                        TagUpdate::R128 {
-                            track: *track,
-                            album: *album,
+                        TagUpdate::Measured {
+                            track_lufs: row.track_lufs,
+                            album_lufs: row.album_lufs,
+                            bpm: row.bpm,
                         },
                         None,
                     )
@@ -1427,7 +1406,8 @@ impl Source {
         Ok(())
     }
 
-    pub async fn backfill_file_r128_tags(
+    /// Writes every measured value the Store holds that the source's files lack.
+    pub async fn write_stored_measured_tags(
         self: &Arc<Self>,
         catalog: &Catalog,
         source: library::SourceKey,
@@ -1442,18 +1422,15 @@ impl Source {
             let mut after = None;
             loop {
                 let page = catalog
-                    .r128_tag_write_page(source, after, 64, &ReadCancellation::new())
+                    .measured_tags_page(source, after, 64, &ReadCancellation::new())
                     .await
                     .map_err(failure)?;
                 if page.is_empty() {
                     return Ok(());
                 }
                 after = page.last().map(|row| row.track_key);
-                let values = page
-                    .into_iter()
-                    .map(|row| (row.track_key, row.track_lufs, row.album_lufs))
-                    .collect::<Vec<_>>();
-                self.write_r128_values(observation, source, &values).await?;
+                self.write_measured_values(observation, source, &page)
+                    .await?;
             }
         })
         .await
@@ -1560,12 +1537,7 @@ impl NativeFile {
                 let files = source.file_source(Some(path)).ok_or(Error::Unavailable)?;
                 let relative = files.relative(hint.unwrap_or(path)).map_err(failure)?;
                 files
-                    .location(
-                        crate::file::documents::relative_parts(&relative)
-                            .0
-                            .rsplit_once('/')
-                            .map_or("", |(parent, _)| parent),
-                    )
+                    .location(relative.rsplit_once('/').map_or("", |(parent, _)| parent))
                     .map_err(failure)?
             }
         })
@@ -1626,9 +1598,7 @@ impl NativeFile {
             FileLocation::Remote { source, path } => {
                 let files = source.file_source(Some(path)).ok_or(Error::Unavailable)?;
                 let relative = files.relative(path).map_err(failure)?;
-                let relative = crate::file::remote::metadata::sidecar_path(
-                    crate::file::documents::relative_parts(&relative).0,
-                );
+                let relative = crate::file::remote::metadata::sidecar_path(&relative);
                 let input = files.input().await.map_err(failure)?;
                 let previous = match files.stat(&input, &relative).await {
                     Ok(file) => Some(file.revision),
@@ -1761,10 +1731,7 @@ impl NativeFile {
             FileLocation::Remote { source, path } => {
                 let files = source.file_source(Some(path)).ok_or(Error::Unavailable)?;
                 let relative = files.relative(hint.unwrap_or(path)).map_err(failure)?;
-                let directory = crate::file::documents::relative_parts(&relative)
-                    .0
-                    .rsplit_once('/')
-                    .map_or("", |(parent, _)| parent);
+                let directory = relative.rsplit_once('/').map_or("", |(parent, _)| parent);
                 let mut best = None;
                 let mut count = 0;
                 if hint.is_some() {
@@ -1772,8 +1739,8 @@ impl NativeFile {
                 } else {
                     files
                         .visit_files(directory, "", |(path, _)| {
-                            let display = crate::file::documents::relative_parts(&path).0;
-                            let name = display.rsplit('/').next().unwrap_or(display);
+                            let name = path.rsplit('/').next().unwrap_or(&path).to_owned();
+                            let name = name.as_str();
                             if crate::file::artwork::supported_image(Path::new(name))
                                 && (previous.is_some()
                                     || !crate::file::artwork::is_artist_image(name))
@@ -1812,9 +1779,7 @@ impl NativeFile {
                         storage: crate::ArtworkStorage::Folder,
                         change: crate::ArtworkChange::Replace(Arc::new(crate::ImageBytes {
                             bytes,
-                            content_type: crate::file::artwork::content_type(Path::new(
-                                crate::file::documents::relative_parts(current).0,
-                            )),
+                            content_type: crate::file::artwork::content_type(Path::new(current)),
                         })),
                     }
                 } else {
@@ -1822,11 +1787,7 @@ impl NativeFile {
                 };
                 let mut changed = Vec::new();
                 if let crate::ArtworkChange::Replace(image) = artwork.change {
-                    let name = current
-                        .as_deref()
-                        .map(crate::file::documents::relative_parts)
-                        .map(|(path, _)| Path::new(path))
-                        .and_then(Path::file_name);
+                    let name = current.as_deref().map(Path::new).and_then(Path::file_name);
                     let filename = tags::folder_artwork_filename(
                         name,
                         next.as_deref(),
@@ -1839,9 +1800,7 @@ impl NativeFile {
                     };
                     let destination = current
                         .as_ref()
-                        .filter(|current| {
-                            crate::file::documents::relative_parts(current).0 == destination
-                        })
+                        .filter(|current| **current == destination)
                         .cloned()
                         .unwrap_or(destination);
                     let previous = match files.stat(&input, &destination).await {

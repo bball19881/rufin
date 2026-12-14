@@ -11,7 +11,6 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
-import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -93,7 +92,9 @@ class RufinActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) { offerRoom(intent); playFromSearch(intent); openPlace(intent) }
         val model = connection
-        setContent {
+        val content = androidx.compose.ui.platform.ComposeView(this)
+        setContentView(KeyRoot(this).apply { key = ::shortcutKey; addView(content) })
+        content.setContent {
             val measureFrames = BuildConfig.DEBUG || model.debugLogging
             DisposableEffect(measureFrames) {
                 val diagnostics = if (measureFrames)
@@ -158,9 +159,51 @@ class RufinActivity : ComponentActivity() {
         enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().build())
     }
 
+    /** A hardware key runs its shortcut before the page sees it; one without a modifier is a field's while it is
+     *  typed into. Volume and media keys stay the system's. */
+    private fun shortcutKey(event: android.view.KeyEvent): Boolean {
+        if (event.action != android.view.KeyEvent.ACTION_DOWN || app.rufin.rufin.app.KeyPress.systemKey(event)) return false
+        if (connection.keyCapture?.invoke(event) == true) return true
+        val typing = currentFocus?.onCheckIsTextEditor() == true
+        return connection.keys?.press(event, typing) == true
+    }
+
+    override fun onProvideKeyboardShortcuts(data: MutableList<android.view.KeyboardShortcutGroup>, menu: android.view.Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        connection.keys?.groups()?.let(data::addAll)
+    }
+
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         app.rufin.rufin.player.PictureInPicture.shown = isInPictureInPictureMode
     }
 
+}
+
+/** Takes the shell's keys before the input method does. Android leaves touch mode for a key that types (Space) before
+ *  the window's views see it and hands the focus to the first control, which then shows its ring. A key reaches this
+ *  view only through the focus, so it holds the focus whenever nothing inside it does; focused itself, it also keeps
+ *  the focus when Android leaves touch mode. */
+private class KeyRoot(context: android.content.Context) : android.widget.FrameLayout(context) {
+    var key: (android.view.KeyEvent) -> Boolean = { false }
+
+    init {
+        isFocusableInTouchMode = true
+        // A screen reader passes it by: it holds the focus, never anything to read.
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) defaultFocusHighlightEnabled = false
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (!hasFocus()) requestFocus()
+    }
+
+    override fun dispatchKeyEventPreIme(event: android.view.KeyEvent) = key(event) || super.dispatchKeyEventPreIme(event)
+
+    /** A stop only as the start: Tab leads from it into the page, never back to it. */
+    override fun addFocusables(views: java.util.ArrayList<android.view.View>, direction: Int, focusableMode: Int) {
+        if (isFocused) super.addFocusables(views, direction, focusableMode)
+        else for (index in 0 until childCount) getChildAt(index).addFocusables(views, direction, focusableMode)
+    }
 }

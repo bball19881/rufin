@@ -87,7 +87,6 @@ fn entry(
     // An ID of zero or all ones is none.
     let identity = identity.filter(|(_, id)| !matches!(id, 0 | -1));
     Entry {
-        native: name.clone(),
         name,
         directory,
         size: (!directory).then_some(size),
@@ -99,6 +98,8 @@ fn entry(
         // The change time moves with every write, also one that restores the size and the
         // modification time, as a tag editor that preserves them does. FAT keeps none.
         revision: (changed != 0).then(|| changed.to_string()),
+        access_uri: None,
+        listed_id: None,
     }
 }
 
@@ -225,11 +226,7 @@ pub(super) fn list(folder: &Path, follow: &dyn Fn(&Path) -> bool) -> io::Result<
             // A folder's times come from the folder itself: its parent lists them late.
             let own = directory.then(|| stat(&folder.join(&name)).ok()).flatten();
             entries.push(match own {
-                Some(own) => Entry {
-                    native: name.clone(),
-                    name,
-                    ..own
-                },
+                Some(own) => Entry { name, ..own },
                 None => entry(
                     name,
                     directory,
@@ -250,11 +247,7 @@ pub(super) fn list(folder: &Path, follow: &dyn Fn(&Path) -> bool) -> io::Result<
         if follow(&path)
             && let Ok(own) = stat(&path)
         {
-            entries.push(Entry {
-                native: name.clone(),
-                name,
-                ..own
-            });
+            entries.push(Entry { name, ..own });
         }
     }
     super::warn_unnamed(folder, unnamed);

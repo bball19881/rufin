@@ -17,8 +17,10 @@ import app.rufin.rufin.browse.BrowseConnection
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.more.MoreDestination
 import app.rufin.rufin.player.PlaybackTab
+import app.rufin.rufin.shared.playback.PlaybackTransitionMode
 import app.rufin.rufin.shared.rufin_core.DownloadRule
 import app.rufin.rufin.shared.rufin_core.downloadRuleTitle
+import app.rufin.rufin.shared.rufin_core.transitionTexts
 import app.rufin.rufin.ui.RufinIcon
 import kotlinx.coroutines.delay
 
@@ -118,7 +120,6 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         rows("Grids", "Show a badge for favorited items", "Show star ratings")
         group("Library items")
         browse.routeSettings.forEach { row(it.descriptor.title, translate("Library items")) }
-        rows("Swipe on a row", "Swipe right", "Swipe left")
     }
     page(MoreDestination.Customization, CustomizationTab.Home) {
         rows("Display", "Size", "Spacing")
@@ -173,8 +174,13 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         rows("Services", "Last.fm", "MusicBrainz", "Server")
     }
     page(MoreDestination.Playback, PlaybackTab.Queue) {
-        rows(null, "Transition mode", "Crossfade duration", "Skip same-album crossfade",
-            "Skip unplayable tracks", "Clearing queue also clears the current song")
+        // The crossfade rows' words are core's; the seconds are titled for the chosen behavior.
+        val transition = transitionTexts(model.preferences?.player?.playback?.transitionMode ?: PlaybackTransitionMode.OFF)
+        row(transition.title)
+        row(transition.secondsTitle)
+        rows(null, "Skip same-album crossfade")
+        row(transition.skipSilenceTitle, summary = transition.skipSilenceSubtitle)
+        rows(null, "Skip unplayable tracks", "Clearing queue also clears the current song")
         group("Stream quality")
         group("Stream quality on mobile data")
         row(translate("Cache streamed tracks"), translate("Stream cache"), translate("Fetches the next tracks before they play and keeps played ones"))
@@ -182,14 +188,15 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         row(translate("Skip on the local network"), translate("Stream cache"), translate("A server reached at its local address is not cached"))
     }
     page(MoreDestination.Playback, PlaybackTab.AutoDj) {
-        row(translate("Override server recommendations"), summary = translate("Play Rufin's picks instead of the server's own"))
+        row(translate("Server recommendations"), summary = translate("Share of the picks that come from the server; Rufin picks the rest"))
         row(translate("Similar artists from ListenBrainz"), summary = translate("Look up the artists that listeners play alongside the current one"))
         rows(null, "Auto DJ refill threshold", "Tracks per refill", "Same artist")
         row(translate("Skip low-rated tracks"), summary = translate("Leave out tracks rated two stars or lower"))
+        row(translate("Keep a steady tempo"), summary = translate("Prefer tracks near the tempo of the one before; tracks without a tempo are unaffected"))
     }
     page(MoreDestination.Playback, PlaybackTab.Audio) {
-        rows(null, "Audio output", "Loudness normalization", "Normalization scope", "Target loudness", "Volume scale",
-            "Audio fade on play/pause")
+        rows(null, "Audio output", "Loudness normalization", "Normalization scope", "Target loudness", "Audio analysis",
+            "Analyze only while charging", "Volume scale", "Audio fade on play/pause")
         group("Bit-perfect playback")
         rows("Speed", "Playback speed", "Preserve pitch")
     }
@@ -238,10 +245,23 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
     page(MoreDestination.Privacy) {
         rows(null, "Private mode", "Proxy casting through Rufin", "Casting network")
     }
+    page(MoreDestination.Keyboard) {
+        rows("Rows", "Tap a track", "Swipe right", "Swipe left", "Middle-click an item")
+        rows("Typing", "Type to search")
+        // A key's row is found by its name or by its key.
+        model.preferences?.shortcuts?.let { shortcuts ->
+            shortcuts.groups.forEach { group ->
+                shortcuts.rows.filter { it.group == group.group && app.rufin.rufin.app.shortcutShown(it.action, it.place, false) }.forEach { key ->
+                    row(translate(key.title), translate(group.title), key.caps.joinToString("+") { translate(it) })
+                }
+            }
+            shortcuts.digits.forEach { row(translate(it.title), translate("Navigation")) }
+        }
+    }
     page(MoreDestination.Advanced) {
         rows("Library", "Use sort tags", "Group albums by folder", "Split featured artists", "Listening overview")
-        rows("Ratings", "Enable partial star ratings", "Write ratings to files")
-        rows("Files", "Write EBU R128 tags to files", "Allow permanently deleting tracks")
+        rows("Ratings", "Enable partial star ratings")
+        rows("Files", "Automatically write tags to files", "Write stored values", "Allow permanently deleting tracks")
         rows("Security", "Secret storage")
         rows("Automation", "Let other apps control Rufin")
     }

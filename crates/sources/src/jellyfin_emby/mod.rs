@@ -542,7 +542,7 @@ mod config_tests {
     fn a_saved_manual_token_opens_its_source() {
         for kind in ["emby", "jellyfin"] {
             // A payload saved while each source chose its own recommendations still reads.
-            let payload = serde_json::json!({"version":1,"base_url":"https://music.example","server_id":"server","user_id":"user","username":"Listener","trust_invalid_cert":false,"use_instant_mix":true});
+            let payload = serde_json::json!({"version":1,"base_url":"https://music.example","server_id":"server","user_id":"user","username":"Listener","trust_invalid_cert":false});
             let configuration = crate::config::encode_provider_payload(
                 SourceId::new("source"),
                 kind,

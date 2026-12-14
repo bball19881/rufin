@@ -111,7 +111,7 @@ mod imp {
                         .map(|blocked| (pad, blocked)),
                     );
                     decoder.connect_no_more_pads(move |_| {
-                        if let Some((pad, blocked)) = lock_recover(&blocked).take() {
+                        if let Some((pad, blocked)) = blocked.lock().take() {
                             pad.remove_probe(blocked);
                         }
                     });
@@ -246,7 +246,7 @@ fn normalize_frames(pad: &gst::Pad) {
     pad.add_probe(
         gst::PadProbeType::EVENT_DOWNSTREAM | gst::PadProbeType::BUFFER,
         move |_, probe| {
-            let mut audio = lock_recover(&audio);
+            let mut audio = audio.lock();
             if let Some(event) = probe.event() {
                 if let gst::EventView::Caps(caps) = event.view() {
                     *audio = Some(gstreamer_audio::AudioInfo::from_caps(caps.caps()).unwrap());

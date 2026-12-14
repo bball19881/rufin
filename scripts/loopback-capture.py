@@ -7,11 +7,39 @@ Run it while a scripts/check.py run plays FILE with bit-perfect on for the Loopb
 (a run starts muted at zero volume). It reads what the card was opened
 with, records that many seconds from the card's other side, decodes FILE to the same format and
 says where in the file the recording begins and whether every frame after that is the file's.
+A DSD file is compared as DSD where the card runs in DSD, and as DoP where the recording carries
+DoP markers.
 """
 import argparse, pathlib, subprocess, sys, tempfile, time
 
 FORMATS = {"S16_LE": ("S16LE", 2), "S24_3LE": ("S24LE", 3), "S24_LE": ("S24_32LE", 4), "S32_LE": ("S32LE", 4),
            "FLOAT_LE": ("F32LE", 4)}
+DSD = {"DSD_U8": ("DSDU8", 1), "DSD_U16_LE": ("DSDU16LE", 2), "DSD_U16_BE": ("DSDU16BE", 2),
+       "DSD_U32_LE": ("DSDU32LE", 4), "DSD_U32_BE": ("DSDU32BE", 4)}
+# Where a sample's DoP bytes sit, lowest first, in each PCM format that holds 24 bits.
+DOP = {"S24_3LE": 0, "S24_LE": 0, "S32_LE": 1}
+
+
+def dsd_bytes(file, grouping, target):
+    """The file's DSD regrouped as `grouping`, interleaved, each byte's oldest bit first."""
+    subprocess.run(["gst-launch-1.0", "-q", "uridecodebin", f"uri={pathlib.Path(file).resolve().as_uri()}",
+                    "caps=audio/x-dsd", "!", "dsdconvert", "!",
+                    f"audio/x-dsd,format={grouping},layout=interleaved,reversed-bytes=false", "!",
+                    "filesink", f"location={target}"], check=True)
+    return target.read_bytes()
+
+
+def dop(dsd, channels, offset, width):
+    """DSD bytes packed as DoP: two bytes of a channel a sample under an alternating marker."""
+    packed = bytearray(len(dsd) // (2 * channels) * channels * width)
+    for sample in range(len(dsd) // (2 * channels)):
+        marker = 0xfa if sample % 2 else 0x05
+        for channel in range(channels):
+            at = (sample * channels + channel) * width + offset
+            packed[at] = dsd[(2 * sample + 1) * channels + channel]
+            packed[at + 1] = dsd[2 * sample * channels + channel]
+            packed[at + 2] = marker
+    return bytes(packed)
 
 
 def playing(sub):
@@ -39,18 +67,27 @@ def main():
     sub, params = playing(args.sub)
     alsa, rate, channels = params["format"], params["rate"].split()[0], int(params["channels"])
     print(f"the card is open at {alsa} {rate} Hz, {channels} channels")
-    if alsa not in FORMATS:
+    if alsa not in FORMATS and alsa not in DSD:
         sys.exit(f"no comparison for {alsa} yet")
-    gst, width = FORMATS[alsa]
+    gst, width = FORMATS.get(alsa) or DSD[alsa]
     frame = width * channels
     with tempfile.TemporaryDirectory() as folder:
         recorded, decoded = pathlib.Path(folder, "recorded"), pathlib.Path(folder, "decoded")
         subprocess.run(["arecord", "-q", "-D", f"hw:Loopback,1,{sub}", "-f", alsa, "-r", rate, "-c", str(channels),
                         "-t", "raw", "-d", str(args.seconds), str(recorded)], check=True)
-        subprocess.run(["gst-launch-1.0", "-q", "filesrc", f"location={args.file}", "!", "decodebin", "!",
-                        "audioconvert", "dithering=none", "!", f"audio/x-raw,format={gst},channels={channels}", "!",
-                        "filesink", f"location={decoded}"], check=True)
-        capture, file = recorded.read_bytes(), decoded.read_bytes()
+        capture = recorded.read_bytes()
+        markers = alsa in DOP and set(capture[DOP[alsa] + 2::width]) <= {0x05, 0xfa}
+        if alsa in DSD:
+            file = dsd_bytes(args.file, gst, decoded)
+            print("comparing as DSD")
+        elif markers and pathlib.Path(args.file).suffix.lower() in (".dsf", ".dff"):
+            file = dop(dsd_bytes(args.file, "DSDU8", decoded), channels, DOP[alsa], width)
+            print("the recording carries DoP markers: comparing as DoP")
+        else:
+            subprocess.run(["gst-launch-1.0", "-q", "filesrc", f"location={args.file}", "!", "decodebin", "!",
+                            "audioconvert", "dithering=none", "!", f"audio/x-raw,format={gst},channels={channels}",
+                            "!", "filesink", f"location={decoded}"], check=True)
+            file = decoded.read_bytes()
     if not any(capture):
         sys.exit("the recording is silent: unmute the run and set its volume to 1")
     # A stretch from the middle of the recording finds where in the file it sits.

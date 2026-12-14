@@ -15,6 +15,16 @@ val metadata = JsonSlurper().parseText(providers.exec {
 }.standardOutput.asText.get()) as Map<*, *>
 val version = metadata["version"] as String
 val abis = providers.gradleProperty("androidAbis").orElse(metadata["abis"] as String).get()
+val sdk = metadata["sdk"] as Map<*, *>
+val (platformMajor, platformMinor) = (sdk["platform"] as String).split('.').map(String::toInt)
+
+val signingProperties = Properties().apply {
+    val config = rootProject.file("keystore.properties")
+    if (config.isFile) config.inputStream().use { load(it) }
+}
+fun signingValue(property: String, environment: String): String? =
+    providers.environmentVariable(environment).orNull ?: signingProperties.getProperty(property)
+val releaseKeystore = signingValue("storeFile", "RUFIN_ANDROID_KEYSTORE")
 
 repositories {
     google()
@@ -23,8 +33,9 @@ repositories {
 
 android {
     namespace = "app.rufin.rufin"
-    compileSdk { version = release(37) { minorApiLevel = 2 } }
-    ndkVersion = "29.0.14206865"
+    compileSdk { version = release(platformMajor) { minorApiLevel = platformMinor } }
+    buildToolsVersion = sdk["buildTools"] as String
+    ndkVersion = sdk["ndk"] as String
     defaultConfig {
         applicationId = metadata["stableId"] as String
         minSdk = 24
@@ -49,13 +60,6 @@ android {
             resValue("string", "app_name", metadata["nightlyName"] as String)
         }
     }
-    val signingProperties = Properties().apply {
-        val config = rootProject.file("keystore.properties")
-        if (config.isFile) config.inputStream().use { load(it) }
-    }
-    fun signingValue(property: String, environment: String): String? =
-        providers.environmentVariable(environment).orNull ?: signingProperties.getProperty(property)
-    val releaseKeystore = signingValue("storeFile", "RUFIN_ANDROID_KEYSTORE")
     if (releaseKeystore != null) {
         signingConfigs.create("release") {
             storeFile = rootProject.file(releaseKeystore)
@@ -131,12 +135,21 @@ androidComponents.onVariants { variant ->
     }
     val generated = layout.buildDirectory.dir("generated/rufin/${variant.name}")
     val earlierNativeBuilds = nativeBuildTasks.toList()
+    val distribution = variant.productFlavors.single { it.first == "distribution" }.second
+    // The log names where the APK is from. Release APKs with Rufin's key are the GitHub
+    // releases and Nightlies; F-Droid builds Stable unsigned and signs it with its own key.
+    val packageName = when {
+        variant.buildType != "release" -> ""
+        releaseKeystore != null -> "GitHub"
+        distribution == "stable" -> "F-Droid"
+        else -> ""
+    }
     val native = tasks.register<Exec>("build${variant.name.replaceFirstChar(Char::uppercaseChar)}Native") {
         // Variants share native build directories and must finish one at a time.
         mustRunAfter(earlierNativeBuilds)
         workingDir(repository)
-        commandLine("cargo", "run", "-p", "xtask", "--", "android", "native", variant.name,
-            variant.productFlavors.single { it.first == "distribution" }.second, abis)
+        environment("RUFIN_PACKAGE", packageName)
+        commandLine("cargo", "run", "-p", "xtask", "--", "android", "native", variant.name, distribution, abis)
     }
     nativeBuildTasks += native
     val bindings = tasks.register<Exec>("generate${variant.name.replaceFirstChar(Char::uppercaseChar)}Bindings") {

@@ -138,7 +138,7 @@ internal fun ListeningOverviewPage(model: RufinConnection, more: MoreConnection,
                     if (preferences?.tracks != false && report.tracks.isNotEmpty()) item("tracks") {
                         SettingsGroup(translate("Top tracks")) {
                             report.tracks.take(limit).forEachIndexed { rank, row ->
-                                OverviewRow(rank + 1, row.title, "${row.artist} · ${row.album}", row.state.playCount, row.artworkBinding, player) {
+                                OverviewRow(rank + 1, row.title, listOf(row.artist, row.album).filter(String::isNotEmpty).joinToString(" · "), row.state.playCount, row.artworkBinding, player) {
                                     model.openOverview(row.mediaUri, row.title, "track", more.reportPeriod!!.key)
                                 }
                             }

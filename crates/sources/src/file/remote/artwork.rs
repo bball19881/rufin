@@ -22,11 +22,6 @@ pub(crate) async fn directory_images(
             let relative = percent_encoding::percent_decode_str(uri.path())
                 .decode_utf8()
                 .map_err(|_| crate::SourceError::NotFound)?;
-            let relative = if uri.scheme() == "rufin-document" {
-                crate::file::documents::display_path(&relative)
-            } else {
-                relative.into_owned()
-            };
             let name = relative.rsplit('/').next().unwrap_or_default();
             if crate::file::artwork::supported_image(std::path::Path::new(name)) {
                 images.push(FolderImage {

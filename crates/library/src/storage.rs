@@ -22,10 +22,6 @@ impl Catalog {
         self.cached_table_usage("fingerprint").await
     }
 
-    pub async fn waveform_cache_usage(&self) -> LibraryResult<CacheUsage> {
-        self.cached_table_usage("waveform").await
-    }
-
     pub async fn loudness_cache_usage(&self) -> LibraryResult<CacheUsage> {
         let tracks = self.cached_table_usage("loudness").await?;
         let albums = self.cached_table_usage("album_loudness").await?;
@@ -54,12 +50,14 @@ impl Catalog {
         self.clear_cached_table("fingerprint").await
     }
 
-    pub async fn clear_waveform_cache(&self) -> LibraryResult<()> {
-        self.clear_cached_table("waveform").await
-    }
-
     pub async fn clear_loudness_cache(&self) -> LibraryResult<()> {
-        self.clear_cached_table("loudness").await?;
+        let mut write = self.write().await?;
+        // Rows show the loudness range of their audio.
+        let hashes: Vec<Vec<u8>> = sqlx::query_scalar("DELETE FROM loudness RETURNING audio_hash")
+            .fetch_all(write.connection().await?)
+            .await?;
+        write.read_measured_of(&hashes).await?;
+        write.commit().await?;
         self.clear_cached_table("album_loudness").await
     }
 

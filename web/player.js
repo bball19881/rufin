@@ -740,6 +740,15 @@ function updateVolumeIcon() {
 
 let volumeEditing = false;
 
+// Moves the volume one volume step up (1) or down (-1), as GTK's keys and wheel do.
+function stepVolume(direction) {
+  if ($("volume").disabled) return;
+  const step = Number($("volume").dataset.step) / 100;
+  $("volume").value = Math.min(1, Math.max(0, Number($("volume").value) + direction * step));
+  run(() => setVolume(false));
+  run(() => setVolume(true));
+}
+
 let volumeRequest = null;
 
 let sendingVolume = false;
@@ -848,10 +857,7 @@ function init() {
   $("volume").addEventListener("wheel", (event) => {
     if (!event.deltaY || $("volume").disabled) return;
     event.preventDefault();
-    const step = Number($("volume").dataset.step) / 100;
-    $("volume").value = Math.min(1, Math.max(0, Number($("volume").value) - Math.sign(event.deltaY) * step));
-    run(() => setVolume(false));
-    run(() => setVolume(true));
+    stepVolume(-Math.sign(event.deltaY));
   }, { passive: false });
   $("volume").addEventListener("pointerdown", () => {
     volumeEditing = true;
@@ -884,19 +890,6 @@ function init() {
     seeking = false;
     seekPreview = null;
     updatePosition();
-  });
-  document.addEventListener("keydown", (event) => {
-    if (
-      event.code === "Space" &&
-      !event.defaultPrevented &&
-      !["INPUT", "TEXTAREA", "SELECT", "BUTTON", "SUMMARY"].includes(
-        event.target.tagName,
-      ) &&
-      !document.querySelector("dialog[open]")
-    ) {
-      event.preventDefault();
-      $("play-pause").click();
-    }
   });
   setInterval(() => {
     if (!document.hidden) updatePosition();
@@ -1036,6 +1029,7 @@ export {
   restoreLyricsOffset,
   seek,
   setLyricsOffset,
+  stepVolume,
   showDictionary,
   showLyrics,
   showLyricsStage,

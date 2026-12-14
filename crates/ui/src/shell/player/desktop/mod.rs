@@ -3,9 +3,7 @@ pub(crate) mod lifecycle;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
-#[cfg(not(target_os = "macos"))]
-use std::sync::mpsc::Receiver;
-use std::sync::mpsc::{TryRecvError, channel};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
 use adw::prelude::*;
@@ -19,7 +17,8 @@ use crate::shell::shell::Shell;
 use crate::widgets::artwork::THUMB_COVER_SIZE;
 use rufin_core::settings::Settings as UiSettings;
 
-#[cfg(not(target_os = "macos"))]
+/// Shells show media-control art large and read it from our cache with no size limit.
+const MEDIA_CONTROLS_ARTWORK_SIZE: u32 = 512;
 const TRAY_POLL_INTERVAL: Duration = Duration::from_millis(120);
 const QUIT_POLL_INTERVAL: Duration = Duration::from_millis(50);
 const QUIT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -42,6 +41,7 @@ pub(crate) struct DesktopState {
     suspend_inhibit: Cell<Option<u32>>,
     #[cfg(target_os = "linux")]
     background_access: Cell<BackgroundAccess>,
+    pub(crate) global_keys: crate::shell::shell::global_shortcuts::GlobalKeys,
 }
 
 impl DesktopState {
@@ -50,18 +50,41 @@ impl DesktopState {
         transport: std::sync::Arc<rufin_core::playback::PlaybackOwner>,
     ) -> Self {
         let weak = application.downgrade();
+        let favorite_application = application.downgrade();
         Self {
-            media_controls: desktop_integration::MediaControls::start(transport, move |uri| {
-                if let Some(application) = weak.upgrade() {
-                    application.open(&[gtk::gio::File::for_uri(uri)], "");
-                }
-            }),
+            media_controls: desktop_integration::MediaControls::start(
+                transport,
+                move |uri| {
+                    if let Some(application) = weak.upgrade() {
+                        application.open(&[gtk::gio::File::for_uri(uri)], "");
+                    }
+                },
+                move || {
+                    // The main window keeps its actions while it is closed to the tray.
+                    let Some(application) = favorite_application.upgrade() else {
+                        return;
+                    };
+                    if let Some(window) = application.windows().into_iter().find_map(|window| {
+                        window
+                            .downcast::<gtk::ApplicationWindow>()
+                            .ok()
+                            .filter(|window| window.has_action("toggle-favorite"))
+                    }) {
+                        gtk::gio::prelude::ActionGroupExt::activate_action(
+                            &window,
+                            "toggle-favorite",
+                            None,
+                        );
+                    }
+                },
+            ),
             notifications: desktop_integration::Notifications::new(application.clone().upcast()),
             tray: RefCell::new(None),
             tray_command_source: RefCell::new(None),
             suspend_inhibit: Cell::new(None),
             #[cfg(target_os = "linux")]
             background_access: Cell::new(BackgroundAccess::Unavailable),
+            global_keys: Default::default(),
         }
     }
 }
@@ -93,6 +116,8 @@ impl Shell {
         self.save_window_state();
         self.chrome.window.set_visible(false);
         self.shutdown_tray();
+        #[cfg(target_os = "windows")]
+        desktop_integration::jump_list::clear();
 
         let products = self.products.clone();
         let storage_reset = Rc::clone(&self.storage_reset);
@@ -244,13 +269,12 @@ impl Shell {
     fn current_art_url(&self, media: &CurrentMedia) -> Option<String> {
         let artwork = self
             .artwork
-            .current_playback_cached_artwork_path(media, THUMB_COVER_SIZE)?;
+            .current_playback_cached_artwork_path(media, MEDIA_CONTROLS_ARTWORK_SIZE)?;
         glib::filename_to_uri(artwork.path, None)
             .ok()
             .map(|uri| uri.to_string())
     }
 
-    #[cfg(not(target_os = "macos"))]
     pub(crate) fn set_tray_enabled(self: &Rc<Self>, enabled: bool) {
         let Some(committed) = self
             .settings
@@ -280,7 +304,6 @@ impl Shell {
         }
     }
 
-    #[cfg(not(target_os = "macos"))]
     pub(crate) fn set_keep_running_after_close(self: &Rc<Self>, enabled: bool) {
         let Some(committed) = self.settings.set_app_setting(
             "keep running after close setting",
@@ -348,7 +371,7 @@ impl Shell {
         });
     }
 
-    #[cfg(all(not(target_os = "linux"), not(target_os = "macos")))]
+    #[cfg(not(target_os = "linux"))]
     fn request_background_access(self: &Rc<Self>) {}
 
     #[cfg(target_os = "linux")]
@@ -359,12 +382,11 @@ impl Shell {
         )
     }
 
-    #[cfg(all(not(target_os = "linux"), not(target_os = "macos")))]
+    #[cfg(not(target_os = "linux"))]
     fn background_access_available(&self) -> bool {
         false
     }
 
-    #[cfg(not(target_os = "macos"))]
     pub(crate) fn set_start_minimized_enabled(self: &Rc<Self>, enabled: bool) {
         let Some(committed) =
             self.settings
@@ -380,7 +402,6 @@ impl Shell {
         }
     }
 
-    #[cfg(not(target_os = "macos"))]
     fn ensure_tray(self: &Rc<Self>) -> bool {
         if self.desktop.tray.borrow().is_some() {
             return true;
@@ -423,7 +444,6 @@ impl Shell {
         }
     }
 
-    #[cfg(not(target_os = "macos"))]
     fn install_tray_command_pump(
         self: &Rc<Self>,
         receiver: Receiver<desktop_integration::TrayIntent>,
@@ -460,14 +480,12 @@ impl Shell {
         *self.desktop.tray_command_source.borrow_mut() = Some(source);
     }
 
-    #[cfg(not(target_os = "macos"))]
     fn present_from_tray(&self) {
         crate::shell::application::present_window(&self.chrome.window);
     }
 }
 
 pub(crate) fn install_desktop_lifecycle(shell: &Rc<Shell>) {
-    #[cfg(not(target_os = "macos"))]
     {
         let settings = shell.settings.current.borrow().clone();
         if settings.tray_enabled {
@@ -477,6 +495,11 @@ pub(crate) fn install_desktop_lifecycle(shell: &Rc<Shell>) {
             shell.request_background_access();
         }
     }
+    #[cfg(target_os = "windows")]
+    {
+        attach_taskbar(shell);
+        desktop_integration::jump_list::publish();
+    }
     let close_shell = Rc::clone(shell);
     shell
         .chrome
@@ -484,18 +507,33 @@ pub(crate) fn install_desktop_lifecycle(shell: &Rc<Shell>) {
         .connect_close_request(move |_| close_window(&close_shell));
 }
 
-#[cfg(target_os = "macos")]
-fn close_window(shell: &Rc<Shell>) -> glib::Propagation {
-    shell.save_window_state();
-    if let Err(error) =
-        gtk::prelude::WidgetExt::activate_action(&shell.chrome.window, "gtkinternal.hide", None)
-    {
-        warn!(%error, "could not hide Rufin");
+/// The taskbar thumbnail's buttons belong to the window's native handle, which exists once the
+/// window is realized.
+#[cfg(target_os = "windows")]
+fn attach_taskbar(shell: &Rc<Shell>) {
+    fn attach(shell: &Shell) {
+        let Some(surface) = shell.chrome.window.surface() else {
+            return;
+        };
+        let Ok(surface) = surface.downcast::<gdk4_win32::Win32Surface>() else {
+            return;
+        };
+        shell
+            .desktop
+            .media_controls
+            .attach_window(surface.handle().0);
     }
-    glib::Propagation::Stop
+    if shell.chrome.window.is_realized() {
+        attach(shell);
+    }
+    let weak = Rc::downgrade(shell);
+    shell.chrome.window.connect_realize(move |_| {
+        if let Some(shell) = weak.upgrade() {
+            attach(&shell);
+        }
+    });
 }
 
-#[cfg(not(target_os = "macos"))]
 fn close_window(shell: &Rc<Shell>) -> glib::Propagation {
     let settings = shell.settings.current.borrow().clone();
     let tray_available = settings.tray_enabled && shell.ensure_tray();
@@ -508,15 +546,37 @@ fn close_window(shell: &Rc<Shell>) -> glib::Propagation {
         host_is_sandboxed(),
         shell.background_access_available(),
     ) {
-        shell.save_window_state();
-        shell.chrome.window.set_visible(false);
+        hide_to_tray(shell);
     } else {
-        shell.request_quit("window close");
+        close_without_tray(shell);
     }
     glib::Propagation::Stop
 }
 
+/// The window goes, and on macOS its Dock icon with it: the menu bar item brings both back.
+fn hide_to_tray(shell: &Shell) {
+    shell.save_window_state();
+    shell.chrome.window.set_visible(false);
+    #[cfg(target_os = "macos")]
+    desktop_integration::show_in_dock(false);
+}
+
+/// macOS keeps an app running with its windows closed, in the Dock; elsewhere closing quits.
+#[cfg(target_os = "macos")]
+fn close_without_tray(shell: &Rc<Shell>) {
+    shell.save_window_state();
+    if let Err(error) =
+        gtk::prelude::WidgetExt::activate_action(&shell.chrome.window, "gtkinternal.hide", None)
+    {
+        warn!(%error, "could not hide Rufin");
+    }
+}
+
 #[cfg(not(target_os = "macos"))]
+fn close_without_tray(shell: &Rc<Shell>) {
+    shell.request_quit("window close");
+}
+
 fn close_should_hide(
     keep_running: bool,
     tray_available: bool,
@@ -540,7 +600,6 @@ fn close_should_hide(
     }
 }
 
-#[cfg(not(target_os = "macos"))]
 fn host_is_sandboxed() -> bool {
     #[cfg(target_os = "linux")]
     {
@@ -550,23 +609,19 @@ fn host_is_sandboxed() -> bool {
     false
 }
 
-#[cfg(target_os = "macos")]
-pub(crate) fn present_initial_window(shell: &Rc<Shell>, _force_visible: bool) {
-    crate::shell::application::present_window(&shell.chrome.window);
-}
-
-#[cfg(not(target_os = "macos"))]
 pub(crate) fn present_initial_window(shell: &Rc<Shell>, force_visible: bool) {
     let settings = shell.settings.current.borrow().clone();
     let tray_available = settings.tray_enabled && settings.start_minimized && shell.ensure_tray();
     if !force_visible && settings.tray_enabled && settings.start_minimized && tray_available {
         shell.chrome.window.set_visible(false);
+        #[cfg(target_os = "macos")]
+        desktop_integration::show_in_dock(false);
     } else {
         crate::shell::application::present_window(&shell.chrome.window);
     }
 }
 
-#[cfg(all(test, not(target_os = "macos")))]
+#[cfg(test)]
 mod tests {
     use super::close_should_hide;
 
@@ -575,7 +630,7 @@ mod tests {
         assert!(!close_should_hide(false, true, false, true));
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     fn unix_without_a_tray_needs_native_or_portal_support() {
         assert!(close_should_hide(true, false, false, false));

@@ -11,6 +11,7 @@ struct Folder {
     place: PathBuf,
     uri: String,
     root: String,
+    root_id: String,
     prefix: String,
 }
 
@@ -29,6 +30,7 @@ impl PlaylistFolders {
                     place,
                     uri: root.uri.clone(),
                     root: root.location(),
+                    root_id: root.id.clone(),
                     prefix,
                 });
             };
@@ -69,19 +71,25 @@ impl PlaylistFolders {
         }
     }
 
-    /// Where the folder listed under `root` has the path `relative`.
+    /// Where the folder listed under `root` has the path `relative`, as its files are named.
     pub(crate) fn place_in(&self, root: &str, relative: &str) -> Option<PathBuf> {
-        self.0.iter().find_map(|folder| {
-            if folder.root != root {
-                return None;
-            }
-            let relative = if folder.prefix.is_empty() {
-                relative
-            } else {
-                relative.strip_prefix(&folder.prefix)?.strip_prefix('/')?
-            };
-            Some(folder.place.join(relative))
-        })
+        let folders = self
+            .0
+            .iter()
+            .filter(|folder| folder.root == root)
+            .collect::<Vec<_>>();
+        let places = folders
+            .iter()
+            .map(|folder| documents::FolderPlace {
+                path: folder.place.to_string_lossy().into_owned(),
+                prefix: folder.prefix.clone(),
+            })
+            .collect::<Vec<_>>();
+        Some(documents::place_in(
+            &places,
+            &folders.first()?.root_id,
+            relative,
+        ))
     }
 
     /// The place of a file a playlist names by its library address, which a saved playlist
@@ -93,7 +101,7 @@ impl PlaylistFolders {
             .ok()?;
         self.place_in(
             &format!("rufin-document://{}/", uri.host_str()?),
-            &documents::display_path(relative.trim_start_matches('/')),
+            relative.trim_start_matches('/'),
         )
     }
 
@@ -158,7 +166,7 @@ impl PlaylistFolders {
             .pop()
             .into_iter()
             .flatten()
-            .find_map(|file| library::document_access_uri(&file.path)))
+            .find_map(|file| file.access_uri))
     }
 }
 
@@ -241,7 +249,7 @@ pub(crate) async fn import_folder_playlist_file(
     target: Option<library::PlaylistKey>,
 ) -> SourceResult<library::PlaylistImportReport> {
     let root = folder.location("")?;
-    let relative = documents::display_path(path);
+    let relative = path.to_owned();
     let copy = tempfile::NamedTempFile::new().map_err(other)?;
     folder
         .copy_file(path, copy.path())

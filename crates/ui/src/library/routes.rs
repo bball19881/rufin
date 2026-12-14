@@ -311,8 +311,15 @@ impl CatalogUi {
                 self.artist_tracks_view(matches!(route, Route::AlbumArtistTracks(_)), read)
             }
             Route::ArtistFavoriteTracks(_) | Route::AlbumArtistFavoriteTracks(_) => self
-                .artist_favorite_tracks_view(
+                .artist_section_view(
+                    rufin_core::view::ArtistTrackSection::Favorites,
                     matches!(route, Route::AlbumArtistFavoriteTracks(_)),
+                    read,
+                ),
+            Route::ArtistOtherTracks(_) | Route::AlbumArtistOtherTracks(_) => self
+                .artist_section_view(
+                    rufin_core::view::ArtistTrackSection::Other,
+                    matches!(route, Route::AlbumArtistOtherTracks(_)),
                     read,
                 ),
             Route::PlaylistDetail(key) => self.playlist_detail_route(key, read),

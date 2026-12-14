@@ -15,6 +15,8 @@ bindings = ["dep:uniffi"]
 
 [dependencies]
 blake3.workspace = true
+bpm-key.workspace = true
+chromaprint-next.workspace = true
 serde.workspace = true
 uniffi = { workspace = true, optional = true }
 gstreamer-controller = { workspace = true, features = ["v1_26"] }
@@ -25,6 +27,7 @@ gstreamer = { workspace = true, features = ["v1_26"] }
 gstreamer-app = { workspace = true, features = ["v1_26"] }
 gstreamer-audio = { workspace = true, features = ["v1_26"] }
 rustfft.workspace = true
+parking_lot.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 base64.workspace = true

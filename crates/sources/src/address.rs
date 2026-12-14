@@ -1,7 +1,7 @@
 //! The address a server's requests use, chosen again when the network changes or a request
 //! finds no server there.
 
-use std::sync::RwLock;
+use parking_lot::RwLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -24,11 +24,7 @@ impl<T: Clone + PartialEq> Chosen<T> {
     }
 
     pub(crate) fn current(&self) -> T {
-        self.current
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .0
-            .clone()
+        self.current.read().0.clone()
     }
 
     /// Uses the address `find` returns, and keeps the current one when it returns none. A
@@ -38,10 +34,7 @@ impl<T: Clone + PartialEq> Chosen<T> {
         let Some(found) = find().await else {
             return false;
         };
-        let mut current = self
-            .current
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut current = self.current.write();
         if current.1 >= probe {
             return false;
         }

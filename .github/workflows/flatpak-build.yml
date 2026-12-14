@@ -28,6 +28,11 @@ on:
         default: ""
         required: false
         type: string
+      nightly_changes:
+        description: What changed since the previous Nightly, one change per line
+        default: ""
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -101,7 +106,14 @@ jobs:
       - name: Build Flatpak bundle
         env:
           RUFIN_ARTIFACT_ROOT: ${{ github.workspace }}/dist
-        run: just build "$BUILD_TARGET"
+          NIGHTLY_CHANGES: ${{ inputs.nightly_changes }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$NIGHTLY_CHANGES" ]]; then
+            printf '%s\n' "$NIGHTLY_CHANGES" > "$RUNNER_TEMP/nightly-changes"
+            export RUFIN_NIGHTLY_CHANGES="$RUNNER_TEMP/nightly-changes"
+          fi
+          just build "$BUILD_TARGET"
 
       - name: Verify Flatpak bundle
         run: |

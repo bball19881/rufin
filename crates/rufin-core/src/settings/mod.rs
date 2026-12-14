@@ -3,13 +3,14 @@ pub(crate) mod file;
 mod player;
 mod preferences;
 pub use app::{
-    AppearancePreferences, ApplicationPreferences, ArtistImageProvider, CoverProvider,
-    PlayerDisplayPreferences,
+    AnalysisForm, AppearancePreferences, ApplicationPreferences, ArtistImageProvider,
+    CoverProvider, PlayerDisplayPreferences,
 };
 pub(crate) use player::BIT_PERFECT_PROCESSING_OFF;
 pub use player::{
-    BitPerfectChoice, ExternalLyricsProvider, PlaybackRows, PlayerPreferenceOptions,
-    PlayerPreferences, SettingsError, bit_perfect_choice, playback_rows,
+    AnalysisTexts, BitPerfectChoice, ExternalLyricsProvider, PlaybackRows, PlayerPreferenceOptions,
+    PlayerPreferences, SettingsError, TransitionTexts, analysis_texts, bit_perfect_choice,
+    playback_rows, transition_texts,
 };
 pub use preferences::{CommittedPreferences, PreferenceSubscription};
 pub use rufin_connect::IrohRelay;
@@ -20,6 +21,7 @@ mod library_lists;
 pub mod presentation;
 pub mod quick_mix;
 pub mod right_panel;
+pub mod shortcuts;
 mod storage_reset;
 pub(crate) use storage_reset::device_secrets;
 pub use storage_reset::{StorageReset, StorageResetRequest};
@@ -54,10 +56,11 @@ pub use sidebar::{
     SidebarPin, SidebarRouteItem, SidebarRouteItemSettings, SidebarSettings,
 };
 
+use parking_lot::Mutex;
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock, mpsc};
+use std::sync::{Arc, OnceLock, mpsc};
 
 use crate::scrobbling::Settings as ScrobblingSettings;
 use app::Settings as UiSettings;
@@ -139,6 +142,18 @@ pub(crate) struct SourceSettings {
     /// featured artists stand apart. None is the grouping of settings that never chose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) file_grouping: Option<[bool; 2]>,
+    /// How the last run of "Write stored values" on this device ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) stored_tags_run: Option<StoredTagsRun>,
+}
+
+/// A run that wrote the values Rufin holds into the files: when it ended, and whether it got
+/// through all of them.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct StoredTagsRun {
+    pub ended_unix_seconds: i64,
+    pub completed: bool,
 }
 
 impl SourceSettings {
@@ -269,6 +284,21 @@ impl StoredSettings {
         self.settle_server_recommendations();
     }
 
+    /// EBU R128 and the seekbar waveform measured tracks before analysis had to be turned on:
+    /// a file from before then that has either goes on measuring as tracks play. Returns
+    /// whether that changed it.
+    fn upgrade_analysis_form(&mut self) -> bool {
+        let measured = self.ui.playback.loudness_normalization
+            == playback::LoudnessNormalization::EbuR128
+            || self.ui.player_display.seekbar_waveform_enabled;
+        let application = &mut self.ui.application;
+        let upgrade = measured && application.analysis_form == app::AnalysisForm::Off;
+        if upgrade {
+            application.analysis_form = app::AnalysisForm::AsYouPlay;
+        }
+        upgrade
+    }
+
     /// A Home block added since this file was saved shows, in its default place among the
     /// shown ones; one the user removed stays removed.
     fn add_new_home_blocks(&mut self) {
@@ -290,37 +320,20 @@ impl StoredSettings {
         }
     }
 
-    /// Server recommendations stay once a Navidrome or Plex server is configured, whose
-    /// picks are good, or where a Jellyfin or Emby source was set to its instant mix before
-    /// the choice became one setting. Once set, the choice is the user's.
+    /// Server recommendations take half the picks once a Navidrome or Plex server, whose picks
+    /// are good, is configured. Once set, the choice is the user's.
     fn settle_server_recommendations(&mut self) {
-        if self
-            .ui
-            .application
-            .override_server_recommendations
-            .is_some()
-        {
+        let application = &mut self.ui.application;
+        if application.server_recommendation_share.is_some() {
             return;
         }
         let recommends = self.sources.configured.iter().any(|source| {
-            match library::SourceKind::parse(&source.configuration.kind) {
-                Some(library::SourceKind::Navidrome | library::SourceKind::Plex) => true,
-                Some(library::SourceKind::Jellyfin | library::SourceKind::Emby) => {
-                    serde_json::from_str::<serde_json::Value>(
-                        &source.configuration.provider_payload,
-                    )
-                    .is_ok_and(|payload| {
-                        ["use_instant_mix", "use_jellyfin_instant_mix"]
-                            .iter()
-                            .any(|key| payload[key] == true)
-                    })
-                }
-                _ => false,
-            }
+            matches!(
+                library::SourceKind::parse(&source.configuration.kind),
+                Some(library::SourceKind::Navidrome | library::SourceKind::Plex)
+            )
         });
-        if recommends {
-            self.ui.application.override_server_recommendations = Some(false);
-        }
+        application.server_recommendation_share = recommends.then_some(50);
     }
 
     /// Whether `other` names the same scrobbling accounts and secrets; the switches may
@@ -383,6 +396,7 @@ pub struct SettingsFile {
     edits: Arc<OnceLock<Result<mpsc::SyncSender<Self>, String>>>,
     persistence_error: tokio::sync::watch::Sender<Option<String>>,
     metered: Arc<std::sync::atomic::AtomicBool>,
+    on_battery: Arc<std::sync::atomic::AtomicBool>,
     pub(crate) secret_storage_fallbacks: (
         async_channel::Sender<KeyringSecretStore>,
         async_channel::Receiver<KeyringSecretStore>,
@@ -441,6 +455,7 @@ impl SettingsFile {
             edits: Arc::new(OnceLock::new()),
             persistence_error: tokio::sync::watch::channel(None).0,
             metered: Arc::default(),
+            on_battery: Arc::default(),
             secret_storage_fallbacks: async_channel::unbounded(),
         })
     }
@@ -463,6 +478,7 @@ impl SettingsFile {
             edits: Arc::new(OnceLock::new()),
             persistence_error: tokio::sync::watch::channel(None).0,
             metered: Arc::default(),
+            on_battery: Arc::default(),
             secret_storage_fallbacks: async_channel::unbounded(),
         }
     }
@@ -505,6 +521,16 @@ impl SettingsFile {
             .store(metered, std::sync::atomic::Ordering::Relaxed);
     }
 
+    /// Whether the device runs on battery; only Android says so.
+    pub(crate) fn on_battery(&self) -> bool {
+        self.on_battery.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub(crate) fn set_on_battery(&self, on_battery: bool) {
+        self.on_battery
+            .store(on_battery, std::sync::atomic::Ordering::Relaxed);
+    }
+
     pub(crate) fn local_configuration(&self) -> Option<SourceConfiguration> {
         self.committed
             .borrow()
@@ -543,7 +569,7 @@ impl SettingsFile {
         } else {
             None
         };
-        let _writing = self.writing.lock().unwrap_or_else(|p| p.into_inner());
+        let _writing = self.writing.lock();
         let current = self.load();
         let mut next = StoredSettings::clone(&current);
         let output = operation(&mut next)?;
@@ -569,13 +595,13 @@ impl SettingsFile {
         &self,
         operation: impl FnOnce(&mut StoredSettings) -> Result<T, String>,
     ) -> Result<T, String> {
-        let _writing = self.writing.lock().unwrap_or_else(|p| p.into_inner());
+        let _writing = self.writing.lock();
         let current = self.load();
         let mut next = StoredSettings::clone(&current);
         let output = operation(&mut next)?;
         next.prepare()?;
         {
-            let mut saved = self.persistence.lock().unwrap_or_else(|p| p.into_inner());
+            let mut saved = self.persistence.lock();
             if next != *saved {
                 self.persist(&saved, &next)?;
                 *saved = next.clone();
@@ -588,7 +614,7 @@ impl SettingsFile {
     }
 
     pub(crate) fn flush(&self) -> Result<(), String> {
-        let mut saved = self.persistence.lock().unwrap_or_else(|p| p.into_inner());
+        let mut saved = self.persistence.lock();
         let result = (|| {
             let next = self.load();
             if *next != *saved {
@@ -1031,53 +1057,137 @@ fn settings_encryption_key() -> SecretKey {
     )
 }
 
-fn settings_key(secrets: &dyn SecretStore, create: bool) -> Result<age::x25519::Identity, String> {
-    use age::secrecy::ExposeSecret as _;
-    let key = settings_encryption_key();
-    if let Some(value) = secrets
-        .load_secret(&key)
-        .map_err(|error| error.to_string())?
-    {
-        return value.parse().map_err(|error: &str| error.to_string());
+/// An age key Rufin keeps. New keys are post-quantum; an X25519 key made before age deprecated
+/// it still opens what was sealed to it.
+#[derive(Clone)]
+pub(crate) enum AgeKey {
+    PostQuantum(age::pq::Identity),
+    X25519(age::x25519::Identity),
+}
+
+impl AgeKey {
+    pub(crate) fn generate() -> Self {
+        Self::PostQuantum(age::pq::Identity::generate())
     }
-    if !create {
-        return Err("Saved credentials are locked or unavailable".into());
+
+    fn is_post_quantum(&self) -> bool {
+        matches!(self, Self::PostQuantum(_))
+    }
+
+    pub(crate) fn text(&self) -> String {
+        use age::secrecy::ExposeSecret as _;
+        match self {
+            Self::PostQuantum(key) => key.to_string().expose_secret().to_owned(),
+            Self::X25519(key) => key.to_string().expose_secret().to_owned(),
+        }
+    }
+
+    pub(crate) fn seal(&self, bytes: &[u8]) -> Result<Vec<u8>, String> {
+        let recipient: Box<dyn age::Recipient> = match self {
+            Self::PostQuantum(key) => Box::new(key.to_public()),
+            Self::X25519(key) => Box::new(key.to_public()),
+        };
+        let mut output = age::Encryptor::with_recipients(std::iter::once(recipient.as_ref()))
+            .map_err(|error| error.to_string())?
+            .wrap_output(Vec::new())
+            .map_err(|error| error.to_string())?;
+        output.write_all(bytes).map_err(|error| error.to_string())?;
+        output.finish().map_err(|error| error.to_string())
+    }
+
+    /// Opens what was sealed to any of `keys`.
+    pub(crate) fn open(keys: &[AgeKey], bytes: &[u8]) -> Result<Vec<u8>, String> {
+        use std::io::Read as _;
+        let mut input = age::Decryptor::new(bytes)
+            .map_err(|error| error.to_string())?
+            .decrypt(keys.iter().map(|key| match key {
+                Self::PostQuantum(key) => key as &dyn age::Identity,
+                Self::X25519(key) => key as &dyn age::Identity,
+            }))
+            .map_err(|error| error.to_string())?;
+        let mut plain = Vec::new();
+        input
+            .read_to_end(&mut plain)
+            .map_err(|error| error.to_string())?;
+        Ok(plain)
+    }
+}
+
+impl std::str::FromStr for AgeKey {
+    type Err = String;
+
+    fn from_str(text: &str) -> Result<Self, String> {
+        if text.starts_with("AGE-SECRET-KEY-PQ-") {
+            text.parse().map(Self::PostQuantum)
+        } else {
+            text.parse().map(Self::X25519)
+        }
+        .map_err(|error: &str| error.to_string())
+    }
+}
+
+/// Whether `encrypted` was sealed to an X25519 key.
+fn sealed_to_x25519(encrypted: &str) -> bool {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD
+        .decode(encrypted)
+        .ok()
+        .and_then(|bytes| {
+            age::Decryptor::new(bytes.as_slice())
+                .ok()?
+                .has_recipient_stanza_tag("X25519")
+        })
+        .unwrap_or(false)
+}
+
+fn load_settings_key(secrets: &dyn SecretStore) -> Result<Option<Vec<AgeKey>>, String> {
+    secrets
+        .load_secret(&settings_encryption_key())
+        .map_err(|error| error.to_string())?
+        .map(|value| value.lines().map(str::parse).collect())
+        .transpose()
+}
+
+fn save_settings_key(secrets: &dyn SecretStore, keys: &[AgeKey]) -> Result<(), String> {
+    let text = keys.iter().map(AgeKey::text).collect::<Vec<_>>().join("\n");
+    secrets
+        .save_secret(&settings_encryption_key(), &text)
+        .map_err(|error| error.to_string())
+}
+
+/// The settings key: the post-quantum key credentials are sealed to first, then the X25519 key
+/// older credentials were sealed to. That key is never dropped: a copy of the settings written
+/// before they were resealed, a backup or another process can bring them back.
+fn settings_key(secrets: &dyn SecretStore, create: bool) -> Result<Vec<AgeKey>, String> {
+    match load_settings_key(secrets)? {
+        Some(keys) if !create || keys.first().is_some_and(AgeKey::is_post_quantum) => {
+            return Ok(keys);
+        }
+        None if !create => return Err("Saved credentials are locked or unavailable".into()),
+        _ => {}
     }
     static CREATION: Mutex<()> = Mutex::new(());
-    let _creation = CREATION
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if let Some(value) = secrets
-        .load_secret(&key)
-        .map_err(|error| error.to_string())?
-    {
-        return value.parse().map_err(|error: &str| error.to_string());
+    let _creation = CREATION.lock();
+    let mut keys = load_settings_key(secrets)?.unwrap_or_default();
+    if !keys.first().is_some_and(AgeKey::is_post_quantum) {
+        keys.insert(0, AgeKey::generate());
+        save_settings_key(secrets, &keys)?;
     }
-    let identity = age::x25519::Identity::generate();
-    secrets
-        .save_secret(&key, identity.to_string().expose_secret())
-        .map_err(|error| error.to_string())?;
-    Ok(identity)
+    Ok(keys)
+}
+
+fn seal_secret(secrets: &dyn SecretStore, value: &str) -> Result<String, String> {
+    use base64::Engine as _;
+    let keys = settings_key(secrets, true)?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(keys[0].seal(value.as_bytes())?))
 }
 
 pub(crate) fn seal_credential(
     secrets: &dyn SecretStore,
     value: &str,
 ) -> Result<Credential, String> {
-    use base64::Engine as _;
-    let identity = settings_key(secrets, true)?;
-    let recipient = identity.to_public();
-    let mut output =
-        age::Encryptor::with_recipients(std::iter::once(&recipient as &dyn age::Recipient))
-            .map_err(|error| error.to_string())?
-            .wrap_output(Vec::new())
-            .map_err(|error| error.to_string())?;
-    output
-        .write_all(value.as_bytes())
-        .map_err(|error| error.to_string())?;
     Ok(Credential::Sealed {
-        encrypted: base64::engine::general_purpose::STANDARD
-            .encode(output.finish().map_err(|error| error.to_string())?),
+        encrypted: seal_secret(secrets, value)?,
         session: !secrets.is_persistent(),
     })
 }
@@ -1087,25 +1197,18 @@ pub(crate) fn load_provider_secret(
     credential: &Credential,
 ) -> Result<Option<String>, String> {
     use base64::Engine as _;
-    use std::io::Read as _;
     let Credential::Sealed { encrypted, .. } = credential else {
         return secrets
             .load_secret(&provider_secret_key(credential))
             .map_err(|error| error.to_string());
     };
-    let identity = settings_key(secrets, false)?;
+    let keys = settings_key(secrets, false)?;
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(encrypted)
         .map_err(|error| error.to_string())?;
-    let mut input = age::Decryptor::new(bytes.as_slice())
-        .map_err(|error| error.to_string())?
-        .decrypt(std::iter::once(&identity as &dyn age::Identity))
-        .map_err(|error| error.to_string())?;
-    let mut value = String::new();
-    input
-        .read_to_string(&mut value)
-        .map_err(|error| error.to_string())?;
-    Ok(Some(value))
+    String::from_utf8(AgeKey::open(&keys, &bytes)?)
+        .map(Some)
+        .map_err(|error| error.to_string())
 }
 
 fn scrobbling_secrets_present(settings: &ScrobblingSettings) -> bool {
@@ -1256,11 +1359,61 @@ pub(crate) fn load_scrobbling_settings(
     }
 }
 
-/// Seals source credentials saved before they were sealed.
-pub(crate) fn migrate_source_credentials(
+/// Reseals credentials sealed to the settings key's X25519 key under its post-quantum key.
+fn reseal_credentials(file: &SettingsFile, secrets: &dyn SecretStore) -> Result<(), String> {
+    let Some(keys) = load_settings_key(secrets)? else {
+        return Ok(());
+    };
+    if keys.iter().all(AgeKey::is_post_quantum) {
+        return Ok(());
+    }
+    let mut resealed = std::collections::BTreeMap::new();
+    let stored = file.load();
+    let sealed = stored
+        .sources
+        .connections()
+        .filter_map(|source| source.credential.as_ref())
+        .chain(stored.scrobbling_credentials.values());
+    for credential in sealed {
+        let Credential::Sealed { encrypted, .. } = credential else {
+            continue;
+        };
+        if !sealed_to_x25519(encrypted) || resealed.contains_key(encrypted) {
+            continue;
+        }
+        // A credential that no longer opens is asked for again, as before.
+        let next = match load_provider_secret(secrets, credential) {
+            Ok(value) => Some(seal_secret(secrets, &value.unwrap_or_default())?),
+            Err(error) => {
+                warn!(%error, "could not open a saved credential to reseal it");
+                None
+            }
+        };
+        resealed.insert(encrypted.clone(), next);
+    }
+    file.update(|stored| {
+        let sealed = stored
+            .sources
+            .connections_mut()
+            .filter_map(|source| source.credential.as_mut())
+            .chain(stored.scrobbling_credentials.values_mut());
+        for credential in sealed {
+            if let Credential::Sealed { encrypted, .. } = credential
+                && let Some(Some(next)) = resealed.get(encrypted.as_str())
+            {
+                *encrypted = next.clone();
+            }
+        }
+        Ok(())
+    })
+}
+
+/// Seals credentials saved before they were sealed, and reseals those sealed to an X25519 key.
+pub(crate) fn migrate_credentials(
     file: &SettingsFile,
     secrets: &dyn SecretStore,
 ) -> Result<(), String> {
+    reseal_credentials(file, secrets)?;
     let mut replacements = std::collections::BTreeMap::new();
     for source in file.load().sources.connections() {
         if let Some(Credential::Legacy(reference)) = &source.credential {
@@ -1353,6 +1506,11 @@ const LEGACY_MIX_KEY: &str = "random_play";
 /// The switch that showed lyrics translations in place of the lyrics, before they could also
 /// show under each line.
 const LEGACY_TRANSLATIONS_KEY: &str = "prefer_translations";
+/// The switch the server share replaced: on played Rufin's picks alone, off the server's first.
+const LEGACY_SERVER_RECOMMENDATIONS_KEY: &str = "override_server_recommendations";
+/// The switches that wrote ratings, and measured loudness, into files before one switch
+/// wrote every tag: the app's, and the one among the playback settings.
+const LEGACY_TAG_WRITES: [&str; 2] = ["write_ratings", "write_ebu_r128_tags"];
 /// The cover provider Last.fm was, before its API took a paid subscription. A saved list
 /// keeps it in the file and loses it on every read.
 const LEGACY_LASTFM_COVERS: &str = "lastfm";
@@ -1398,6 +1556,27 @@ fn lift_source_ratings(settings: &mut serde_json::Value) -> bool {
     lifted
 }
 
+/// Takes out the two switches that each wrote one kind of tag, and turns the one switch on
+/// when the one for ratings was; the one for loudness is not carried over, and a switch the
+/// file already has stays. Returns whether the file had one.
+fn lift_tag_writes(settings: &mut serde_json::Value) -> bool {
+    let Some(fields) = settings.as_object_mut() else {
+        return false;
+    };
+    let [ratings, loudness] = LEGACY_TAG_WRITES;
+    let ratings = fields.remove(ratings);
+    let loudness = fields
+        .get_mut("playback")
+        .and_then(serde_json::Value::as_object_mut)
+        .and_then(|playback| playback.remove(loudness));
+    if ratings.as_ref().and_then(serde_json::Value::as_bool) == Some(true)
+        && !fields.contains_key("write_tags")
+    {
+        fields.insert("write_tags".into(), true.into());
+    }
+    ratings.is_some() || loudness.is_some()
+}
+
 pub(crate) fn decode_settings(
     raw: &serde_json::Value,
 ) -> Result<(StoredSettings, Vec<Vec<String>>), String> {
@@ -1431,6 +1610,17 @@ pub(crate) fn decode_settings(
             serde_json::to_value(choice).map_err(|e| e.to_string())?,
         );
     }
+    if let Some(fields) = migrated.as_object_mut()
+        && let Some(legacy) = fields.remove(LEGACY_SERVER_RECOMMENDATIONS_KEY)
+        && let Some(overrides) = legacy.as_bool()
+        && fields
+            .get("server_recommendation_share")
+            .is_none_or(serde_json::Value::is_null)
+    {
+        let share = if overrides { 0 } else { 100 };
+        fields.insert("server_recommendation_share".into(), share.into());
+    }
+    lift_tag_writes(&mut migrated);
     if let Some(providers) = migrated
         .get_mut("cover_providers")
         .and_then(serde_json::Value::as_array_mut)
@@ -1458,14 +1648,19 @@ fn read_startup_settings(path: &Path) -> Result<(StoredSettings, bool), String> 
     let Some(raw) = file::read(path)? else {
         return Ok((StoredSettings::default(), false));
     };
-    let (stored, unsupported) = decode_settings(&raw)?;
+    let (mut stored, unsupported) = decode_settings(&raw)?;
     if !unsupported.is_empty() {
         warn!(?unsupported, path = %path.display(),
             "using defaults for incompatible preferences; saved values remain intact");
     }
-    let migrated = raw.get(LEGACY_MIX_KEY).is_some()
+    // Only a file that never held the form is from before it.
+    let chose_form = raw.get("analysis_form").is_none() && stored.upgrade_analysis_form();
+    let migrated = chose_form
+        || raw.get(LEGACY_MIX_KEY).is_some()
         || raw.get(LEGACY_TRANSLATIONS_KEY).is_some()
+        || raw.get(LEGACY_SERVER_RECOMMENDATIONS_KEY).is_some()
         || lift_source_ratings(&mut raw.clone())
+        || lift_tag_writes(&mut raw.clone())
         || raw.get("equalizer").is_none()
             && raw
                 .get("playback")
@@ -1581,7 +1776,19 @@ pub(crate) fn write_settings(
                 .map_err(|e| e.to_string())?,
         );
     }
+    if let Some(fields) = merged.as_object_mut()
+        && fields.remove(LEGACY_SERVER_RECOMMENDATIONS_KEY).is_some()
+    {
+        fields.insert(
+            "server_recommendation_share".into(),
+            serde_json::to_value(value.ui.application.server_recommendation_share)
+                .map_err(|e| e.to_string())?,
+        );
+    }
     lift_source_ratings(&mut merged);
+    if lift_tag_writes(&mut merged) {
+        merged["write_tags"] = value.ui.application.write_tags.into();
+    }
     if merged.get("equalizer").is_none() {
         merged["equalizer"] = serde_json::to_value(&value.equalizer).map_err(|e| e.to_string())?;
     }
@@ -1768,6 +1975,24 @@ mod tests {
     }
 
     #[test]
+    fn the_server_recommendations_switch_becomes_the_share_and_leaves_the_file() {
+        for (overrides, share) in [(true, 0), (false, 100)] {
+            let directory = tempfile::tempdir().unwrap();
+            let path = directory.path().join("rufin.toml");
+            fs::write(
+                &path,
+                format!("[auto_dj]\noverride_server_recommendations = {overrides}\n"),
+            )
+            .unwrap();
+            let opened = SettingsFile::open(path.clone()).unwrap().load();
+            assert_eq!(opened.ui.server_recommendation_share(), share);
+            let choices = fs::read_to_string(&path).unwrap();
+            assert!(!choices.contains("override_server_recommendations"));
+            assert!(choices.contains(&format!("server_share = {share}")));
+        }
+    }
+
+    #[test]
     fn source_rating_switches_become_the_apps_and_leave_the_sources() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("rufin.toml");
@@ -1781,14 +2006,53 @@ mod tests {
         )
         .unwrap();
         let opened = SettingsFile::open(path.clone()).unwrap().load();
-        assert!(opened.ui.application.write_ratings);
+        // The switch that wrote ratings is the one that writes every tag now.
+        assert!(opened.ui.application.write_tags);
         // A peer's switch was its owner's choice.
         assert!(!opened.ui.application.half_stars);
         let choices = fs::read_to_string(&path).unwrap();
-        assert!(choices.contains("write_ratings = true"));
+        assert!(choices.contains("write_tags = true") && !choices.contains("write_ratings"));
         let state = fs::read_to_string(directory.path().join("state.json")).unwrap();
         assert!(!state.contains("enable_half_stars") && !state.contains("write_ratings"));
         assert_eq!(*SettingsFile::open(path).unwrap().load(), *opened);
+    }
+
+    #[test]
+    fn the_loudness_tag_switch_goes_and_ebu_r128_goes_on_measuring_as_tracks_play() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("rufin.toml");
+        fs::write(
+            &path,
+            "[playback]\nloudness_normalization = \"EbuR128\"\nwrite_ebu_r128_tags = true\n",
+        )
+        .unwrap();
+        let opened = SettingsFile::open(path.clone()).unwrap().load();
+        // The switch that wrote loudness tags is not carried over.
+        assert!(!opened.ui.application.write_tags);
+        // EBU R128 measured tracks, and goes on doing so as they play.
+        assert_eq!(
+            opened.ui.application.analysis_form,
+            app::AnalysisForm::AsYouPlay
+        );
+        let choices = fs::read_to_string(&path).unwrap();
+        assert!(choices.contains("write_tags = false") && !choices.contains("write_ebu_r128_tags"));
+        assert!(choices.contains("form = \"AsYouPlay\""));
+        assert_eq!(*SettingsFile::open(path).unwrap().load(), *opened);
+
+        // Analysis stays off for whoever used nothing that measures, and a form turned off
+        // by hand is no upgrade.
+        let fresh = directory.path().join("fresh").join("rufin.toml");
+        fs::create_dir_all(fresh.parent().unwrap()).unwrap();
+        let opened = SettingsFile::open(fresh.clone()).unwrap().load();
+        assert_eq!(opened.ui.application.analysis_form, app::AnalysisForm::Off);
+        fs::write(
+            &fresh,
+            "[playback]\nloudness_normalization = \"EbuR128\"\n[analysis]\nform = \"Off\"\n",
+        )
+        .unwrap();
+        let opened = SettingsFile::open(fresh).unwrap().load();
+        assert_eq!(opened.ui.application.analysis_form, app::AnalysisForm::Off);
+        assert!(!opened.ui.application.write_tags);
     }
 
     #[test]
@@ -1956,6 +2220,48 @@ mod tests {
                 .listenbrainz
                 .user_token,
             "new"
+        );
+    }
+
+    #[test]
+    fn credentials_sealed_to_an_x25519_key_are_resealed_post_quantum() {
+        use base64::Engine as _;
+        let file = SettingsFile::memory();
+        let secrets = secrets::MemorySecretStore::new();
+        let legacy: AgeKey =
+            "AGE-SECRET-KEY-1GQ9778VQXMMJVE8SK7J6VT8UJ4HDQAJUVSFCWCM02D8GEWQ72PVQ2Y5J33"
+                .parse()
+                .unwrap();
+        save_settings_key(&secrets, std::slice::from_ref(&legacy)).unwrap();
+        let sealed = Credential::Sealed {
+            encrypted: base64::engine::general_purpose::STANDARD
+                .encode(legacy.seal(b"token").unwrap()),
+            session: false,
+        };
+        file.update(|stored| {
+            stored
+                .scrobbling_credentials
+                .insert("listenbrainz".into(), sealed.clone());
+            Ok(())
+        })
+        .unwrap();
+
+        migrate_credentials(&file, &secrets).unwrap();
+
+        let keys = load_settings_key(&secrets).unwrap().unwrap();
+        assert!(keys.len() == 2 && keys[0].is_post_quantum());
+        // A copy of the settings from before the migration still opens.
+        assert_eq!(
+            load_provider_secret(&secrets, &sealed).unwrap().as_deref(),
+            Some("token")
+        );
+        let credential = file.load().scrobbling_credentials["listenbrainz"].clone();
+        assert!(!sealed_to_x25519(credential.as_str()));
+        assert_eq!(
+            load_provider_secret(&secrets, &credential)
+                .unwrap()
+                .as_deref(),
+            Some("token")
         );
     }
 

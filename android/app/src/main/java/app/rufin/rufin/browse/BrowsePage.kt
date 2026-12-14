@@ -2,6 +2,7 @@ package app.rufin.rufin.browse
 
 import app.rufin.rufin.shared.library.QueuePlacement
 import app.rufin.rufin.shared.library.LibraryField
+import app.rufin.rufin.shared.rufin_core.ArtistTrackSection
 import app.rufin.rufin.shared.rufin_core.Changed
 import app.rufin.rufin.shared.rufin_core.CollectionCategory
 import app.rufin.rufin.shared.rufin_core.LibraryLayout
@@ -37,10 +38,10 @@ internal class BrowsePage(
     private val pins: Boolean = false,
 ) : ShownRows(browse, scope) {
     var active by mutableStateOf(false)
-    /** An artist page's favorite tracks: how many, the fields and display they show. */
-    var favoriteCount by mutableStateOf(0UL)
+    /** An artist page's track sections, which, their titles and how many tracks each lists, and the fields they show. */
+    var trackSections by mutableStateOf<List<AndroidArtistTrackSection>>(emptyList())
         private set
-    var favoriteFields by mutableStateOf<List<AndroidSortField>>(emptyList())
+    var sectionFields by mutableStateOf<List<AndroidSortField>>(emptyList())
         private set
     var releaseGroups by mutableStateOf<List<AndroidArtistReleaseGroup>>(emptyList())
         private set
@@ -86,8 +87,8 @@ internal class BrowsePage(
     private var unshown: Changed? = null
     private val data = MutableStateFlow<PagingData<BrowseItem>>(PagingData.empty())
     val pages: Flow<PagingData<BrowseItem>> = data.cachedIn(scope)
-    private val favoriteData = MutableStateFlow<PagingData<BrowseItem>>(PagingData.empty())
-    val favoritePages: Flow<PagingData<BrowseItem>> = favoriteData.cachedIn(scope)
+    private val sectionData = ArtistTrackSection.entries.associateWith { MutableStateFlow<PagingData<BrowseItem>>(PagingData.empty()) }
+    val sectionPages: Map<ArtistTrackSection, Flow<PagingData<BrowseItem>>> = sectionData.mapValues { it.value.cachedIn(scope) }
 
     val covers get() = displaySettings?.layout == LibraryLayout.GRID
     val hasActiveFilters get() = options.filter.text.isNotBlank() || filters?.chips?.isNotEmpty() == true
@@ -235,7 +236,7 @@ internal class BrowsePage(
                     val sorts = view.sortFields()
                     val display = view.displaySettings()
                     val shownFields = view.fields()
-                    val favoriteShown = view.favoriteFields()
+                    val sectionShown = view.sectionFields()
                     val homeTitles = view.homeTitles()
                     if (currentView !== view) return@collectLatest
                     Snapshot.withMutableSnapshot {
@@ -243,7 +244,7 @@ internal class BrowsePage(
                         sortFields = sorts
                         capturedDisplay = display
                         fields = shownFields
-                        favoriteFields = favoriteShown
+                        sectionFields = sectionShown
                         summary = openedPage?.summary?.let { detail ->
                             detail.copy(links = detail.links.map { it.copy(title = translate(it.title)) })
                         }
@@ -284,19 +285,20 @@ internal class BrowsePage(
                     currentView, false)
                 val view = opened?.view
                 val display = view?.displaySettings()
-                val favoriteDisplay = view?.favoriteDisplay()
-                fun seeds(rows: List<AndroidBrowseRow>?, display: AndroidBrowseDisplay?, favorite: Boolean = false) =
+                val sectionDisplay = view?.sectionDisplay()
+                fun seeds(rows: List<AndroidBrowseRow>?, display: AndroidBrowseDisplay?, section: ArtistTrackSection? = null) =
                     rows?.mapIndexed { index, row ->
                         BrowseItem(row, index.toULong(), view, display, contextTitle = location.playbackTitle,
-                            downloads = opening, favorite = favorite)
+                            downloads = opening, section = section)
                     }
                 val seeds = seeds(opened?.rows, display)
-                val favoriteSeeds = seeds(opened?.favoriteRows, favoriteDisplay, favorite = true)
+                val sectionSeeds = opened?.sections.orEmpty()
+                    .associate { it.section to seeds(it.rows, sectionDisplay, it.section).orEmpty() }
                 val detail = opened?.summary ?: summary.takeIf { opened?.keepsSummary == true }
                 val home = if (view != null && route is Route.Home) homeSections(view, opened.home, display, opening) else emptyList()
                 val sorts = view?.sortFields().orEmpty()
                 val shownFields = view?.fields().orEmpty()
-                val favoriteShown = view?.favoriteFields().orEmpty()
+                val sectionShown = view?.sectionFields().orEmpty()
                 val crumbs = view?.breadcrumbs().orEmpty()
                 val discs = view?.discHeadings(detail?.discTitles.orEmpty()).orEmpty()
                     .associate { it.start.toInt() to it.title }
@@ -315,35 +317,36 @@ internal class BrowsePage(
                         capturedDisplay = display
                         summary = detail
                         fields = shownFields
-                        favoriteFields = favoriteShown
-                        favoriteCount = opened?.favoriteCount ?: 0UL
+                        sectionFields = sectionShown
+                        trackSections = opened?.sections.orEmpty()
                         breadcrumbs = crumbs
                         musicFolders = folders
                         homeSections = home
                         releaseGroups = opened?.groups.orEmpty()
                     }
                     // What committed while it read reaches what it shows as any other change.
-                    hold(seeds.orEmpty() + favoriteSeeds.orEmpty() + home.flatMap { it.items })
+                    hold(seeds.orEmpty() + sectionSeeds.values.flatten() + home.flatMap { it.items })
                     opened?.reading?.missed()?.let(::handle)
                 }
                 if (route is Route.Home && !pins) return@mapLatest null
-                fun pager(count: Int?, display: AndroidBrowseDisplay?, seeds: List<BrowseItem>?, favorites: Boolean = false) =
+                fun pager(count: Int?, display: AndroidBrowseDisplay?, seeds: List<BrowseItem>?, section: ArtistTrackSection? = null) =
                     Pager(PagingConfig(pageSize = 64, initialLoadSize = 64, prefetchDistance = 24,
                         maxSize = 192, enablePlaceholders = !pins,
                         jumpThreshold = if (pins) PagingSource.LoadResult.Page.COUNT_UNDEFINED else 192)) {
-                        BrowsePagingSource(library, view, count, pins, favorites, display, location.playbackTitle, seeds, ::hold,
+                        BrowsePagingSource(library, view, count, pins, section, display, location.playbackTitle, seeds, ::hold,
                             { missed -> withContext(Dispatchers.Main) { handle(missed) } }) { downloads }
                     }.flow
                 Triple(context, pager(opened?.count?.toInt(), display, seeds),
-                    opened?.takeIf { it.favoriteCount > 0UL }?.let { pager(it.favoriteCount.toInt(), favoriteDisplay, favoriteSeeds, true) })
+                    opened?.sections.orEmpty().filter { it.count > 0UL }
+                        .associate { it.section to pager(it.count.toInt(), sectionDisplay, sectionSeeds[it.section], it.section) })
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) { connection.runAction { throw error }; null }
             finally { loading = false }
-        }.filterNotNull().collectLatest { (context, pages, favorites) ->
+        }.filterNotNull().collectLatest { (context, pages, sections) ->
             preparedContext = context
-            if (favorites == null) favoriteData.value = PagingData.empty()
+            sectionData.forEach { (section, data) -> if (section !in sections) data.value = PagingData.empty() }
             coroutineScope {
-                favorites?.let { launch { it.collect { favoriteData.value = it } } }
+                sections.forEach { (section, pager) -> launch { pager.collect { sectionData.getValue(section).value = it } } }
                 pages.collect { data.value = it }
             }
         }
@@ -355,8 +358,8 @@ private class BrowsePagingSource(
     private val view: AndroidView?,
     private val count: Int?,
     private val pins: Boolean,
-    /** Whether it lists an artist page's favorite tracks. */
-    private val favorites: Boolean,
+    /** The artist page's track section it lists, when it lists one. */
+    private val section: ArtistTrackSection?,
     private val display: AndroidBrowseDisplay?,
     private val contextTitle: String,
     /** The first rows, which the page read as it opened. */
@@ -377,10 +380,10 @@ private class BrowsePagingSource(
             val total = pinPage?.total?.toInt() ?: count ?: 0
             val item = { index: Int, row: AndroidBrowseRow ->
                 BrowseItem(row, (offset + index).toULong(), view, display, contextTitle = contextTitle, downloads = revision,
-                    favorite = favorites)
+                    section = section)
             }
             var reading: AndroidReading? = null
-            suspend fun window(from: Int, size: Int) = view!!.rows(from.toULong(), size.toUInt(), favorites).also { reading = it.reading }.rows
+            suspend fun window(from: Int, size: Int) = view!!.rows(from.toULong(), size.toUInt(), section).also { reading = it.reading }.rows
             val items = pinPage?.rows?.mapIndexed(item) ?: if (offset == 0 && seeds != null) {
                 val ready = seeds.take(params.loadSize)
                 if (ready.size >= params.loadSize || ready.size >= total) ready

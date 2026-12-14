@@ -72,7 +72,7 @@ impl PlaybackOwner {
         let settings = self.settings.load();
         let playback = &settings.ui.playback;
         let (setup, running) = {
-            let check = self.output_check.lock().unwrap_or_else(|p| p.into_inner());
+            let check = self.output_check.lock();
             (check.view.clone(), check.running)
         };
         let held = playback
@@ -125,6 +125,7 @@ impl PlaybackOwner {
                         .unwrap_or_default(),
                     full_mode,
                     asks_receiver: found.as_ref().is_some_and(|found| found.asks_receiver),
+                    asks_dop: found.as_ref().is_some_and(|found| found.asks_dop),
                     receiver_decodes: found
                         .as_ref()
                         .map(|found| found.receiver_codecs.clone())
@@ -144,7 +145,7 @@ impl PlaybackOwner {
         self.stop_preview();
         tracing::info!(?options, "checking an output for bit-perfect playback");
         {
-            let mut check = self.output_check.lock().unwrap_or_else(|p| p.into_inner());
+            let mut check = self.output_check.lock();
             check.held = None;
             check.running = true;
             check.view = Some(OutputSetupView {
@@ -155,7 +156,7 @@ impl PlaybackOwner {
         self.publish_output_setup();
         match self.active() {
             Some(active) => {
-                let _ = active.command(super::state::Command::CheckOutput { options, turn_on });
+                active.command(super::state::Command::CheckOutput { options, turn_on });
             }
             None => self.output_check_failed("Rufin's player isn't running".to_owned()),
         }
@@ -186,17 +187,13 @@ impl PlaybackOwner {
     }
 
     pub(super) fn output_setup(&self) -> Option<OutputSetupView> {
-        self.output_check
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .view
-            .clone()
+        self.output_check.lock().view.clone()
     }
 
     /// Stops showing the check, which the queue played over.
     pub(super) fn close_output_check(&self) {
         let shown = {
-            let mut check = self.output_check.lock().unwrap_or_else(|p| p.into_inner());
+            let mut check = self.output_check.lock();
             check.held = None;
             check.running = false;
             check.view.take().is_some()
@@ -243,7 +240,7 @@ impl PlaybackOwner {
     }
 
     fn update_output_check(&self, update: impl FnOnce(&mut OutputCheck) -> Option<()>) {
-        let changed = update(&mut self.output_check.lock().unwrap_or_else(|p| p.into_inner()));
+        let changed = update(&mut self.output_check.lock());
         if changed.is_some() {
             self.publish_output_setup();
         }
@@ -286,13 +283,14 @@ fn facts(held: &HeldOutput, result: Option<String>) -> OutputSetupFacts {
     rates.sort_unstable();
     rates.dedup();
     OutputSetupFacts {
-        offers: presentation::output_offers(&held.tuples),
+        offers: presentation::output_offers(held),
         result,
         holding: presentation::output_holding_text(),
         volume: presentation::held_volume_text(held.own_volume),
         rates,
         receiver_codecs: held.receiver_codecs.clone(),
         asks_receiver: held.asks_receiver,
+        asks_dop: !held.dop_rates().is_empty(),
         full_mode: held.full_mode,
     }
 }

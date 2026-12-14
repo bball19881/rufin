@@ -55,7 +55,7 @@ class AndroidAudioRuntimeTest {
         }
         try {
             NativeHost.start(context)
-            val runtime = AndroidRuntime(files.absolutePath, cache.absolutePath, AndroidSystem("Android", "Instrumentation", "APK"))
+            val runtime = AndroidRuntime(files.absolutePath, cache.absolutePath, AndroidSystem("Android", "Instrumentation"))
             try {
                 runtime.setDebugLogging(true)
                 val transport = runtime.playbackOwner()

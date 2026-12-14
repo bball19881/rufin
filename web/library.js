@@ -1,4 +1,5 @@
 import { openMetadata } from "./metadata.js";
+import { trackClick } from "./shortcuts.js";
 import { openSmartPlaylist } from "./smart-playlists.js";
 import { editColumns, editKey, editingTracks, editPlaylist, endEdit, keepEdited, pickRow, readEdit, showBar, shownEdit } from "./playlist-edit.js";
 import { initFilters, showFilters } from "./filters.js";
@@ -98,7 +99,7 @@ async function loadLibrary(token, extra, signal, initialPage, at) {
   content.append(after);
   let total = null, pageHeight = 1, lastHeight = null, pending = null;
   libraryTotal = total;
-  let header = null, showcase = null, favorites = null, timer, resize;
+  let header = null, showcase = null, sections = [], timer, resize;
   signal.addEventListener("abort", () => {
     clearTimeout(timer);
     resize?.disconnect();
@@ -118,7 +119,7 @@ async function loadLibrary(token, extra, signal, initialPage, at) {
   const logicalPosition = () => scrollPosition() * ratio();
   const targetPage = () => Math.min(Math.max(0, pageCount() - 1), Math.floor(logicalPosition() / pageHeight));
   const layout = () => {
-    content.style.minHeight = `${extent() + [header, showcase, favorites].reduce((sum, node) => sum + (node?.getBoundingClientRect().height || 0), 0)}px`;
+    content.style.minHeight = `${extent() + [header, showcase, ...sections].reduce((sum, node) => sum + (node?.getBoundingClientRect().height || 0), 0)}px`;
     const ordered = [...pages.values()].sort((a, b) => a.start - b.start);
     let previous = before;
     for (const page of ordered) {
@@ -167,9 +168,9 @@ async function loadLibrary(token, extra, signal, initialPage, at) {
         libraryTotal = total;
       }
       const count = Number(data.dataset.count);
-      // An artist's favorite tracks are no rows of the page's list.
-      const favorite = node.querySelector(".favorite-tracks");
-      favorite?.remove();
+      // An artist's track sections are no rows of the page's list.
+      const read = [...node.querySelectorAll(".artist-tracks")];
+      read.forEach((section) => section.remove());
       const table = node.querySelector(".track-list");
       if (table && !header) {
         content.setAttribute("role", "grid");
@@ -183,21 +184,22 @@ async function loadLibrary(token, extra, signal, initialPage, at) {
       }
       if (header) content.setAttribute("aria-rowcount", total + 1);
       // The page's header comes with its first rows and stays above the list, and under it
-      // an artist's favorite tracks.
+      // an artist's favorite tracks; their tracks on no album follow the list.
       const lifted = node.querySelector(".detail-showcase");
       if (lifted) {
         showcase?.remove();
-        favorites?.remove();
+        sections.forEach((section) => section.remove());
         // A header being edited stays, with the facts read now.
         const edited = keepEdited(lifted);
         if (edited) lifted.remove();
         showcase = edited || lifted;
-        favorites = favorite;
+        sections = read;
         content.prepend(showcase);
         if (!edited) bindCard(showcase);
-        if (favorites) {
-          showcase.after(favorites);
-          bindFavorites(favorites, signal);
+        for (const section of sections) {
+          if (section.dataset.section === "other") content.append(section);
+          else showcase.after(section);
+          bindTrackSection(section, signal);
         }
         loadCardCovers(content, signal);
       }
@@ -267,7 +269,7 @@ async function loadLibrary(token, extra, signal, initialPage, at) {
     await loadPage(start);
   }
   // What the page showed before stays until these rows replace it.
-  const kept = new Set([before, after, header, showcase, favorites, pages.get(start).node]);
+  const kept = new Set([before, after, header, showcase, ...sections, pages.get(start).node]);
   for (const node of [...content.children]) if (!kept.has(node)) node.remove();
   measure();
   layout();
@@ -742,13 +744,27 @@ function bindTracks(host, signal, own) {
       },
       { signal },
     );
-    tr.addEventListener(
-      "dblclick",
-      (event) => {
-        if (!editing() && !event.target.closest("button")) run(() => playSelection(page(), index, row));
-      },
-      { signal },
-    );
+    // A middle-click that plays something doesn't start the browser's scrolling.
+    tr.addEventListener("mousedown", (event) => {
+      if (event.button === 1 && trackClick(true)) event.preventDefault();
+    }, { signal });
+    // A double-click, or a middle-click, does what Controls sets.
+    for (const [type, middle] of [["dblclick", false], ["auxclick", true]])
+      tr.addEventListener(
+        type,
+        (event) => {
+          if (editing() || event.target.closest("button") || (middle && event.button !== 1)) return;
+          const mode = trackClick(middle);
+          if (!mode) return;
+          if (middle) event.preventDefault();
+          run(() => mode === "replace"
+            ? playSelection(page(), index, row)
+            : selection.has(index) && selection.count() > 1
+              ? queueMedia({ page: page(), ranges: selection.ranges }, mode)
+              : playUris([row.uri], mode));
+        },
+        { signal },
+      );
     tr.addEventListener(
       "contextmenu",
       (event) => {
@@ -798,9 +814,9 @@ function bindTracks(host, signal, own) {
   markCurrent();
 }
 
-// An artist page's favorite tracks: rows of the page their section names, which their heading
-// opens. Four of them show and the rest scroll, as on GTK.
-function bindFavorites(section, signal) {
+// An artist page's track section: rows of the page the section names, which its heading opens.
+// Four of them show and the rest scroll, as on GTK.
+function bindTrackSection(section, signal) {
   const page = JSON.parse(section.dataset.page);
   section.querySelector("h2 a").addEventListener("click", (event) => {
     event.preventDefault();
@@ -1078,6 +1094,20 @@ function playlistActions(row, kind, options) {
   return actions;
 }
 
+// A middle-click on an item that plays does what Controls sets for one, in place of the
+// browser's new tab or scrolling.
+export function bindMiddleClick(node, play, signal) {
+  node.addEventListener("mousedown", (event) => {
+    if (event.button === 1 && trackClick(true)) event.preventDefault();
+  }, { signal });
+  node.addEventListener("auxclick", (event) => {
+    const mode = event.button === 1 && trackClick(true);
+    if (!mode) return;
+    event.preventDefault();
+    run(() => play(mode));
+  }, { signal });
+}
+
 function bindCard(card) {
   for (const node of card.querySelectorAll(".detail-title, .detail-meta > .detail-facts")) slideText(node);
   // The header's width, not the row's, which the fitting itself changes.
@@ -1106,6 +1136,7 @@ function bindCard(card) {
     // What adding, downloading or deleting it takes: the page it plays, else its track.
     const media = row.play ? { page: row.play } : { uris: [row.uri] };
     const menu = (anchor, event) => showMenu(rowMenu(row, kind, media, play), anchor, event);
+    if (row.play || kind === "track") bindMiddleClick(card, play);
     card.addEventListener("click", (event) => {
       const button = event.target.closest("[data-action]");
       if (!button) return;
@@ -1133,8 +1164,10 @@ function bindCard(card) {
     });
     if (kind === "track" || card.classList.contains("pin-row")) {
       card.addEventListener("dblclick", (event) => {
-        if (event.target.closest(".cover-open, .collection-title, .pin-open") && (row.play || kind === "track"))
-          run(() => play("replace"));
+        if (!event.target.closest(".cover-open, .collection-title, .pin-open") || !(row.play || kind === "track")) return;
+        // A track does what Controls sets for a double-click.
+        const mode = kind === "track" ? trackClick(false) : "replace";
+        if (mode) run(() => play(mode));
       });
       card.addEventListener("keydown", (event) => {
         if (
@@ -1245,6 +1278,7 @@ function bindHome(signal, offsets) {
       };
       // Its menu is core's Quick mix menu; it plays the entry and acts on the page it opens.
       const row = mediaRow(tile);
+      bindMiddleClick(tile, play, signal);
       tile.addEventListener("contextmenu", (event) => {
         event.preventDefault();
         showMenu(rowMenu(row, "quick-mix", { page: row.play }, play), tile, event);

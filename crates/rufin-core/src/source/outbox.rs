@@ -3,8 +3,9 @@
 //! servers. A queued delivery wakes it, and so does a refresh that may have made a source
 //! reachable. It retries deferred ones when they are due.
 
+use parking_lot::Mutex;
 use std::collections::HashSet;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use library::{Catalog, Change, Delivery, DeliveryKind, Scope, SourceKind, SourcePhase};
@@ -12,7 +13,7 @@ use sources::{RatingWrite, SourceEntityKind, SourceError, SourceId};
 use tracing::info;
 
 use super::{
-    Shared, SourceOwner, configured_source, source_error_is_temporary, unix_seconds, writes_ratings,
+    Shared, SourceOwner, configured_source, source_error_is_temporary, tags_in_files, unix_seconds,
 };
 use crate::features::{Feature, Pass};
 use crate::runtime::SourceEvent;
@@ -47,7 +48,7 @@ impl Outbox {
 impl Feature for Outbox {
     fn wanted(&self, settings: &StoredSettings, _: &Catalog) -> bool {
         settings.sources.configured.iter().any(|source| {
-            writes_ratings(settings, source)
+            tags_in_files(source)
                 || source.configuration.is(|kind| {
                     kind.delivers(DeliveryKind::Favorite) || kind.delivers(DeliveryKind::Rating)
                 })
@@ -102,10 +103,7 @@ impl Feature for Outbox {
                         })
                         .abort_handle()
                 });
-                let previous = std::mem::replace(
-                    &mut *self.retry.lock().unwrap_or_else(|p| p.into_inner()),
-                    retry,
-                );
+                let previous = std::mem::replace(&mut *self.retry.lock(), retry);
                 if let Some(previous) = previous {
                     previous.abort();
                 }
@@ -115,7 +113,7 @@ impl Feature for Outbox {
     }
 
     fn stopped(&self) {
-        if let Some(retry) = self.retry.lock().unwrap_or_else(|p| p.into_inner()).take() {
+        if let Some(retry) = self.retry.lock().take() {
             retry.abort();
         }
     }
@@ -237,7 +235,7 @@ impl SourceOwner {
     async fn write(&self, source_id: &SourceId, written: Option<i64>, delivery: &Delivery) -> Sent {
         let settings = self.shared.settings.load();
         let writes = configured_source(&settings.sources, source_id)
-            .is_ok_and(|configured| writes_ratings(&settings, &configured));
+            .is_ok_and(|configured| tags_in_files(&configured));
         let Some(source_key) = self.shared.catalog.source_key(source_id).filter(|_| writes) else {
             return Sent::Undeliverable;
         };

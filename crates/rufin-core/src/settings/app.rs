@@ -193,6 +193,21 @@ impl MixSettings {
 
 pub use library::{HomeBlockKind, HomeSectionKind};
 
+/// Whether, and how much of the library, Rufin measures from its audio: loudness, tempo,
+/// seekbar outlines and the rest of what one decode finds. A feature that uses a measurement
+/// asks for a form when it turns on while this is off.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum AnalysisForm {
+    /// Nothing is measured; what is stored stays in use.
+    #[default]
+    Off,
+    /// The playing track and the next few of the queue.
+    AsYouPlay,
+    /// Every track of the selected library, in the background.
+    WholeLibrary,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 #[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
@@ -282,10 +297,16 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     /// with `SourceOwner::set_half_stars`, which publishes the sources again.
     #[serde(default)]
     half_stars: bool = false;
-    /// File sources write each rating into its file's tags. Set with
-    /// `SourceOwner::set_rating_writes`, which queues or drops the ratings to write.
+    /// A rating or a measured loudness or tempo is written into its file's tags when it
+    /// changes, on the sources that keep such values in files. Set with
+    /// `SourceOwner::set_tag_writes`, which drops the ratings still waiting when it turns off.
     #[serde(default)]
-    write_ratings: bool = false;
+    write_tags: bool = false;
+    #[serde(default)]
+    analysis_form: AnalysisForm = AnalysisForm::Off => set_analysis_form;
+    /// Android: whether the whole-library analysis waits until the device charges.
+    #[serde(default = "default_true")]
+    analysis_while_charging: bool = true => set_analysis_while_charging;
     #[serde(default = "default_true")]
     show_downloaded_badges: bool = true => set_show_downloaded_badges;
     /// Grids: a red corner on the covers of favorites.
@@ -314,11 +335,12 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     /// How many tracks one Auto DJ refill adds.
     #[serde(default = "default_auto_dj_refill_count")]
     auto_dj_refill_count: u8 = DEFAULT_AUTO_DJ_REFILL_COUNT => set_auto_dj_refill_count;
-    /// Whether radio and Auto DJ play Rufin's picks in place of the server's own. Off, the
-    /// server's play first and Rufin's fill what they leave short. Unset until a server that
-    /// recommends well is configured or the user chooses; unset reads as on.
+    /// The percent of radio and Auto DJ picks that are the seed's server's own, spread among
+    /// Rufin's; either side fills what the other leaves short, except that at 100 Rufin picks
+    /// only where the server answers nothing. Unset until a server that recommends well is
+    /// configured or the user chooses; unset reads as none.
     #[serde(default)]
-    override_server_recommendations: Option<bool> = None => set_override_server_recommendations;
+    server_recommendation_share: Option<u8> = None => set_server_recommendation_share;
     /// Whether Rufin's picks ask ListenBrainz for artists similar to the seed's.
     #[serde(default = "default_true")]
     auto_dj_similar_artists: bool = true => set_auto_dj_similar_artists;
@@ -327,6 +349,10 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     /// Leaves tracks rated two stars or lower out of radio and Auto DJ.
     #[serde(default)]
     auto_dj_skip_low_rated: bool = false => set_auto_dj_skip_low_rated;
+    /// Whether Rufin's radio and Auto DJ picks prefer tracks near the tempo of the track they
+    /// follow.
+    #[serde(default = "default_true")]
+    auto_dj_steady_tempo: bool = true => set_auto_dj_steady_tempo;
     #[serde(default)]
     external_site_links: ExternalSiteLinkSettings = ExternalSiteLinkSettings::default() => set_external_site_links;
     #[serde(default)]
@@ -489,6 +515,8 @@ pub struct Settings {
     pub start_minimized: bool,
     #[serde(default = "default_true")]
     pub type_to_search_enabled: bool,
+    #[serde(default)]
+    pub input: super::shortcuts::InputSettings,
     #[serde(flatten)]
     pub rich_presence: RichPresenceSettings,
     #[serde(default)]
@@ -547,6 +575,7 @@ impl Default for Settings {
             keep_running_after_close: false,
             start_minimized: false,
             type_to_search_enabled: true,
+            input: super::shortcuts::InputSettings::default(),
             rich_presence: RichPresenceSettings::default(),
             lastfm_api_key: String::new(),
             auto_dj_enabled: true,
@@ -589,10 +618,11 @@ impl Settings {
         self.application.notifications_enabled
     }
 
-    /// Whether radio and Auto DJ play Rufin's picks without asking the seed's server for its
-    /// own.
-    pub fn overrides_server_recommendations(&self) -> bool {
-        self.application.override_server_recommendations != Some(false)
+    /// The percent of radio and Auto DJ picks that are the seed's server's own.
+    pub fn server_recommendation_share(&self) -> u8 {
+        self.application
+            .server_recommendation_share
+            .unwrap_or_default()
     }
 
     /// Whether nothing may go online: private mode is on, or the first run's setup is open.
@@ -636,6 +666,9 @@ impl Settings {
             .application
             .auto_dj_refill_threshold
             .clamp(MIN_AUTO_DJ_REFILL_THRESHOLD, MAX_AUTO_DJ_REFILL_THRESHOLD);
+        if let Some(share) = &mut self.application.server_recommendation_share {
+            *share = (*share).min(100);
+        }
         self.application.auto_dj_refill_count = self
             .application
             .auto_dj_refill_count
@@ -835,6 +868,9 @@ fn dedupe<T: PartialEq + Copy>(providers: &mut Vec<T>) {
     });
 }
 
+/// Where the server share's slider is marked, in percent; it moves in fives.
+pub const SERVER_RECOMMENDATION_SHARE_MARKS: [u8; 5] = [0, 25, 50, 75, 100];
+pub const SERVER_RECOMMENDATION_SHARE_STEP: u8 = 5;
 pub const MIN_VOLUME_STEP: u8 = 1;
 pub const MAX_VOLUME_STEP: u8 = 20;
 pub const DEFAULT_VOLUME_STEP: u8 = 5;

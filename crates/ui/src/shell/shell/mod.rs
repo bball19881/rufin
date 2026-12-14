@@ -67,6 +67,8 @@ pub(crate) struct Shell {
 }
 
 mod full_artwork;
+pub(crate) mod global_shortcuts;
 mod route_keyboard;
+pub(crate) mod shortcuts;
 
 mod playlist_files;

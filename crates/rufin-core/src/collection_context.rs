@@ -26,6 +26,7 @@ impl CollectionTarget {
             Route::ArtistDetail(uri)
             | Route::ArtistTracks(uri)
             | Route::ArtistFavoriteTracks(uri)
+            | Route::ArtistOtherTracks(uri)
             | Route::ArtistDiscography(uri) => Self::Artist {
                 id: uri.clone(),
                 album_artist: false,
@@ -33,6 +34,7 @@ impl CollectionTarget {
             Route::AlbumArtistDetail(uri)
             | Route::AlbumArtistTracks(uri)
             | Route::AlbumArtistFavoriteTracks(uri)
+            | Route::AlbumArtistOtherTracks(uri)
             | Route::AlbumArtistDiscography(uri) => Self::Artist {
                 id: uri.clone(),
                 album_artist: true,

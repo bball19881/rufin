@@ -44,8 +44,8 @@ install target device="":
     @if [[ "{{ target }}" == "android" ]]; then \
         just _android cargo run -p xtask -- android install {{ device }}; \
     elif [[ "{{ target }}" == "android-sdk" && -z "{{ device }}" ]]; then \
-        just _android "${ANDROID_HOME:-$HOME/Android/Sdk}/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-37.2" "build-tools;36.1.0" "ndk;29.0.14206865" "platform-tools"; \
+        just _android bash -c '"${ANDROID_HOME:-$HOME/Android/Sdk}/cmdline-tools/latest/bin/sdkmanager" \
+            $(cargo run --quiet --locked -p xtask -- android sdk-packages)'; \
     elif [[ "{{ target }}" == "flatpak" && -z "{{ device }}" ]]; then \
         just build flatpak; \
         flatpak install --user --reinstall --noninteractive --bundle \
@@ -432,6 +432,7 @@ _generate:
     @cargo fmt --all
     @cargo run --locked -p xtask -- generate i18n-template
     @cargo run --locked -p xtask -- generate flatpak-sources
+    @cargo run --locked -q -p japanese-dictionary
 
 # Check the commits since BASE: whitespace, dependency policy, formatting, the translation template, and Clippy and unused dependencies for the crates they touch.
 lint base="origin/master":
@@ -459,21 +460,7 @@ _test *args:
         export GETTEXT_DIR="$gettext_prefix"; \
         export PATH="$gettext_prefix/bin:$PATH"; \
     fi; \
-    if command -v cargo-nextest >/dev/null 2>&1; then \
-        nextest_jobs="${NEXTEST_JOBS:-4}"; \
-        if [[ ! "$nextest_jobs" =~ ^[1-9][0-9]*$ ]]; then \
-            echo "NEXTEST_JOBS must be a positive integer." >&2; \
-            exit 1; \
-        fi; \
-        cargo nextest run --config-file nextest.toml --features app-identity/development --test-threads "$nextest_jobs" "$@"; \
-    else \
-        cargo_args=(--features app-identity/development); \
-        if [[ -z "$*" || "$*" == "--locked" ]]; then \
-            cargo_args+=(--lib --bins --tests --benches --examples); \
-        fi; \
-        echo "cargo-nextest is unavailable; falling back to cargo test." >&2; \
-        cargo test "${cargo_args[@]}" "$@"; \
-    fi
+    cargo test --all-targets --no-fail-fast --features app-identity/development "$@"
 
 container action="status":
     @scripts/container {{ action }}
@@ -592,18 +579,26 @@ _build-flatpak identity:
         manifest="$development_manifest"
     elif [[ "$identity" == nightly ]]; then
         # The sources are copied without the repository, so the build is told its commit, and
-        # the version a Nightly release gave it when there is one.
+        # the version a Nightly release gave it and what changed since the previous one when
+        # there is one.
+        changes=""
+        if [[ -n "${RUFIN_NIGHTLY_CHANGES:-}" ]]; then
+            cp "$RUFIN_NIGHTLY_CHANGES" "${source_dir}/nightly-changes"
+            changes=nightly-changes
+        fi
         nightly_manifest="${source_dir}/packaging/flatpak/${app_id}.json"
         jq --arg app_id "$app_id" \
             --arg commit "$(git describe --tags --long --abbrev=7 --match 'v[0-9]*')" \
-            --arg version "${RUFIN_VERSION:-}" '
+            --arg version "${RUFIN_VERSION:-}" \
+            --arg changes "$changes" '
             .["app-id"] = $app_id
             | .modules |= map(
                 if type == "object" and .name == "rufin" then
                     .["build-commands"] |= map(
                         sub("-DRUFIN_BUILD_IDENTITY=stable";
                             "-DRUFIN_BUILD_IDENTITY=nightly -DRUFIN_COMMIT=" + $commit
-                            + " -DRUFIN_NIGHTLY_VERSION=" + $version))
+                            + " -DRUFIN_NIGHTLY_VERSION=" + $version
+                            + " -DRUFIN_NIGHTLY_CHANGES=" + $changes))
                 else . end)
         ' "$manifest" > "$nightly_manifest"
         manifest="$nightly_manifest"

@@ -286,6 +286,8 @@ internal class PlayerConnection(private val connection: RufinConnection) {
         withContext(Dispatchers.IO) { change(current) }
     }
     fun editPreferences(edit: SettingsOwner.() -> Unit) = action { changeSettings(edit) }
+    /** Turns audio analysis on in [form], then runs [then]: what asked for it. */
+    fun turnOnAnalysis(form: AnalysisForm, then: () -> Unit) = action { changeSettings { it.setAnalysisForm(form) }; then() }
     /** The Video toggle: every track with a video plays it, or none does. */
     fun toggleVideo() {
         val on = videoToggle != true
@@ -350,7 +352,7 @@ internal class PlayerConnection(private val connection: RufinConnection) {
         }
         lyricsToken?.let { lyricsOwner?.chooseSubtitle(it, label) }
     }
-    fun prepareDictionary() = action { lyricsOwner?.japaneseDictionary(true) }
+    fun prepareDictionary() = action { lyricsOwner?.japaneseDictionary() }
     suspend fun lyricsText(token: CurrentMediaId, offset: Long = lyricsOffset): String = withContext(readings) {
         check(currentId == token) { translate("This isn't available") }
         sourceLyrics?.takeIf { it.mediaId() == token }?.text(offset) ?: error(translate("No lyrics available."))
@@ -465,6 +467,15 @@ internal class PlayerConnection(private val connection: RufinConnection) {
         withContext(Dispatchers.IO) { playbackOwner?.saveBitPerfectOptions(options) }
     }
     fun volume(value: Double) = action { service?.setVolume(value) }
+    /** Moves the volume one volume step up (1) or down (-1), as a volume shortcut does. */
+    fun stepVolume(direction: Int) = action {
+        val step = (connection.preferences?.volumeStep?.toInt() ?: 5) / 100.0
+        playbackOwner?.adjustVolume(direction * step)
+    }
+    fun toggleMute() = action {
+        val muted = playbackOwner?.toggleMute() ?: return@action
+        connection.showFeedback(translate(if (muted) "Muted" else "Unmuted"), control = true)
+    }
     fun reportError(error: Exception) = action { throw error }
 }
 

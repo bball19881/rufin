@@ -36,6 +36,7 @@ playback-gstreamer.workspace = true
 process-memory.workspace = true
 tracing.workspace = true
 ui.workspace = true
+parking_lot.workspace = true
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 gst-plugin-gtk4 = { workspace = true, features = ["waylandegl", "x11egl", "dmabuf"] }

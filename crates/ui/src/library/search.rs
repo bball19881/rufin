@@ -247,9 +247,14 @@ impl SearchItem {
             });
         shell.search_session.play_row(self.row(), placement, shell);
     }
+    /// A track plays as a double-click does, any item plays on a middle-click, and an album or
+    /// artist opens otherwise.
     fn activate(&self, shell: &Rc<CatalogUi>) {
-        if matches!(self, Self::Track(..)) {
-            self.play(shell, QueuePlacement::Now);
+        use crate::shell::shell::shortcuts::{middle_clicking, track_placement};
+        if matches!(self, Self::Track(..)) || middle_clicking() {
+            if let Some(placement) = track_placement(shell) {
+                self.play(shell, placement);
+            }
         } else {
             session::SearchSession::activate_recent(&self.recent_result(), shell);
         }
@@ -295,9 +300,11 @@ impl SearchGridCell {
         );
         let menu = controls.menu();
         let overlay = controls.imp().overlay.get();
+        let body = CollectionGridCardCell::new(&shell, fields, &controls);
         install_grid_play(
             &shell,
             &current,
+            &body.card,
             [
                 controls.controls().play.clone(),
                 controls.controls().play_next.clone(),
@@ -322,7 +329,6 @@ impl SearchGridCell {
                 None => {}
             }
         });
-        let body = CollectionGridCardCell::new(&shell, fields, &controls);
         let snippet = LyricsSnippetView::new();
         body.card.append(&snippet);
         let drag_current = Rc::clone(&current);
@@ -804,13 +810,14 @@ fn search_collection(
                     .grid_fields;
                 let cell_shell = Rc::clone(&shell);
                 let activate_shell = Rc::clone(&shell);
-                LibraryPresentationProjection::Grid(collection_grid(
+                let grid = collection_grid(
                     model.clone(),
                     Some(selection.clone().upcast()),
                     &fields,
                     move |fields| SearchGridCell::new(Rc::clone(&cell_shell), fields),
                     move |_, item: SearchItem| item.activate(&activate_shell),
-                ))
+                );
+                LibraryPresentationProjection::Grid(grid)
             }
             LibraryLayout::Row | LibraryLayout::Detail => {
                 let fields = shell
@@ -820,36 +827,33 @@ fn search_collection(
                     .library_list(category.key())
                     .row_fields;
                 let activate_shell = Rc::clone(&shell);
-                LibraryPresentationProjection::Row(
-                    dynamic_collection_table(
-                        &shell,
-                        category.key(),
-                        model.clone(),
-                        &fields,
-                        Vec::new(),
-                        {
-                            let column_shell = Rc::clone(&shell);
-                            let playing = playing.clone();
-                            move |field| {
-                                search_column(&column_shell, category, field, playing.as_ref())
-                            }
-                        },
-                        move |field| {
-                            if category == CollectionCategory::Tracks {
-                                super::columns::track_column_fit_width(category.key(), field)
-                            } else {
-                                column_fit_width(field, column_width(field))
-                            }
-                        },
-                        Some(Box::new(move |_, item: SearchItem| {
-                            item.activate(&activate_shell)
-                        })),
-                        Some(selection.clone().upcast()),
-                        shell.table_initial_width(0),
-                    )
-                    // Search results keep their ranking.
-                    .without_header_sort(),
+                let table = dynamic_collection_table(
+                    &shell,
+                    category.key(),
+                    model.clone(),
+                    &fields,
+                    Vec::new(),
+                    {
+                        let column_shell = Rc::clone(&shell);
+                        let playing = playing.clone();
+                        move |field| search_column(&column_shell, category, field, playing.as_ref())
+                    },
+                    move |field| {
+                        if category == CollectionCategory::Tracks {
+                            super::columns::track_column_fit_width(category.key(), field)
+                        } else {
+                            column_fit_width(field, column_width(field))
+                        }
+                    },
+                    Some(Box::new(move |_, item: SearchItem| {
+                        item.activate(&activate_shell)
+                    })),
+                    Some(selection.clone().upcast()),
+                    shell.table_initial_width(0),
                 )
+                // Search results keep their ranking.
+                .without_header_sort();
+                LibraryPresentationProjection::Row(table)
             }
         }),
     )

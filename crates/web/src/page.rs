@@ -5,8 +5,8 @@
 use super::*;
 use library::{Header, Item, PlaylistListRow, ReadCancellation, Row, TagKind};
 use rufin_core::route::Route;
-use rufin_core::settings::LibraryLayout;
-use rufin_core::view::{HomeSection, OpenOptions, View};
+use rufin_core::settings::{LibraryLayout, presentation};
+use rufin_core::view::{ArtistTrackSection, HomeSection, OpenOptions, View};
 use serde::Serialize;
 
 /// A web page: its route, the source and music folder it shows, and how it opens.
@@ -290,7 +290,8 @@ pub(super) struct Opened {
     pub offset: usize,
     pub rows: Vec<Row>,
     /// An artist page's favorite tracks, from the first of them.
-    pub favorites: Vec<Row>,
+    /// An artist page's track sections, by [`ArtistTrackSection`].
+    pub sections: [Vec<Row>; library::ARTIST_TRACK_SECTIONS],
     /// What committed while it read, as an update frame shows it on this page; the client
     /// shows it once it shows the rows.
     pub missed: Option<Value>,
@@ -336,7 +337,7 @@ pub(super) async fn open(
         header: opened.header,
         offset: opened.first,
         rows: opened.rows,
-        favorites: opened.favorites.unwrap_or_default(),
+        sections: opened.sections.unwrap_or_default(),
         missed: missed.filter(|value| value.as_object().is_some_and(|value| !value.is_empty())),
     })
 }
@@ -404,15 +405,10 @@ pub(super) fn release_sections(view: &View) -> Vec<(usize, String, usize)> {
         .collect()
 }
 
-/// The page that lists an artist page's favorite tracks, in the artist page's search: they
+/// The page that lists an artist page's track `section`, in the artist page's search: they
 /// are its rows, which it plays and selects.
-pub(super) fn favorites_page(token: &PageToken) -> Option<PageToken> {
-    let route = match &token.route {
-        Route::ArtistDetail(uri) => Route::ArtistFavoriteTracks(uri.clone()),
-        Route::AlbumArtistDetail(uri) => Route::AlbumArtistFavoriteTracks(uri.clone()),
-        _ => return None,
-    };
-    let mut page = token.at(route);
+pub(super) fn section_page(token: &PageToken, section: ArtistTrackSection) -> Option<PageToken> {
+    let mut page = token.at(section.route(&token.route)?);
     page.options.filter.clone_from(&token.options.filter);
     page.options.read = token.options.read;
     Some(page)
@@ -424,9 +420,12 @@ pub(super) fn artist_section(route: &Route) -> Option<&'static str> {
     match route {
         Route::ArtistDiscography(_) | Route::AlbumArtistDiscography(_) => Some("Discography"),
         Route::ArtistTracks(_) | Route::AlbumArtistTracks(_) => Some("Tracks"),
-        Route::ArtistFavoriteTracks(_) | Route::AlbumArtistFavoriteTracks(_) => {
-            Some("Favorite tracks")
-        }
+        Route::ArtistFavoriteTracks(_) | Route::AlbumArtistFavoriteTracks(_) => Some(
+            presentation::artist_track_section_title(ArtistTrackSection::Favorites),
+        ),
+        Route::ArtistOtherTracks(_) | Route::AlbumArtistOtherTracks(_) => Some(
+            presentation::artist_track_section_title(ArtistTrackSection::Other),
+        ),
         _ => None,
     }
 }
@@ -639,10 +638,12 @@ pub(super) fn parent(token: &PageToken) -> Option<PageToken> {
         Route::AlbumArtistDetail(_) => Route::AlbumArtists,
         Route::ArtistDiscography(uri)
         | Route::ArtistTracks(uri)
-        | Route::ArtistFavoriteTracks(uri) => Route::ArtistDetail(uri.clone()),
+        | Route::ArtistFavoriteTracks(uri)
+        | Route::ArtistOtherTracks(uri) => Route::ArtistDetail(uri.clone()),
         Route::AlbumArtistDiscography(uri)
         | Route::AlbumArtistTracks(uri)
-        | Route::AlbumArtistFavoriteTracks(uri) => Route::AlbumArtistDetail(uri.clone()),
+        | Route::AlbumArtistFavoriteTracks(uri)
+        | Route::AlbumArtistOtherTracks(uri) => Route::AlbumArtistDetail(uri.clone()),
         Route::GenreDetail(_) | Route::QuickMix(_) => Route::Home,
         Route::PlaylistDetail(_) | Route::PlaylistFolder { smart: false, .. } => Route::Playlists,
         Route::SmartPlaylistDetail(_) | Route::PlaylistFolder { smart: true, .. } => {
@@ -667,7 +668,9 @@ pub(super) fn section(route: &Route) -> &'static str {
         | Route::ArtistTracks(_)
         | Route::AlbumArtistTracks(_)
         | Route::ArtistFavoriteTracks(_)
-        | Route::AlbumArtistFavoriteTracks(_) => "Artists",
+        | Route::AlbumArtistFavoriteTracks(_)
+        | Route::ArtistOtherTracks(_)
+        | Route::AlbumArtistOtherTracks(_) => "Artists",
         Route::Playlists
         | Route::PlaylistDetail(_)
         | Route::PlaylistFolder { smart: false, .. } => "Playlists",
@@ -722,10 +725,15 @@ pub(super) fn json(products: &ProductHandles, opened: &Opened, limit: usize, tot
                 .into_iter()
                 .map(|(index, title, total)| json!({"index":index,"title":title,"total":total}))
                 .collect();
-            if let Some(page) = favorites_page(&opened.token) {
-                let rows = listed(&opened.favorites, &self::fields(products, &page));
-                value["favorite_tracks"] = rows.into();
-                value["favorites_page"] = json!(page);
+            for (section, (rows_key, page_key)) in ArtistTrackSection::ALL.into_iter().zip([
+                ("favorite_tracks", "favorites_page"),
+                ("other_tracks", "other_page"),
+            ]) {
+                if let Some(page) = section_page(&opened.token, section) {
+                    let rows = &opened.sections[section as usize];
+                    value[rows_key] = listed(rows, &self::fields(products, &page)).into();
+                    value[page_key] = json!(page);
+                }
             }
         }
         _ => {}

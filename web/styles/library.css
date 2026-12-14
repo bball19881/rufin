@@ -142,22 +142,27 @@
   padding: 8px;
 }
 
-/* An artist page's sections: its favorite tracks, which scroll in their own list, and its
-   release groups, each headed on the grid row above its albums. */
-.favorite-tracks {
+/* An artist page's sections: its favorite tracks above its release groups and its tracks on
+   no album below them, each scrolling in its own list, and the release groups, each headed on
+   the grid row above its albums. */
+.artist-tracks[data-section="favorites"] {
   margin-bottom: 22px;
 }
 
-.favorite-tracks > div {
+.artist-tracks[data-section="other"] {
+  margin-top: 22px;
+}
+
+.artist-tracks > div {
   overflow-y: auto;
 }
 
-.favorite-tracks > h2,
+.artist-tracks > h2,
 .album-grid > h2 {
   font-size: 18px;
 }
 
-.favorite-tracks > h2 {
+.artist-tracks > h2 {
   padding: 8px;
 }
 
@@ -387,6 +392,11 @@ html.fit-covers :is(.cover, .pin-cover, #fullscreen-cover):not(.cover-wrap .cove
   text-align: inherit;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* A track on no album or artist has no link to show. */
+.metadata-link:empty {
+  display: none;
 }
 
 .metadata-link:hover {

@@ -44,26 +44,30 @@ pub struct SourceSummary {
     pub unreachable: bool,
 }
 
-/// The words of the setting that writes ratings into files, and of the question a client asks
-/// before it turns the setting on.
+/// The words of the setting that writes tags into files as they change, and of the button
+/// that writes what Rufin already holds, with the question a client asks before that.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
-pub struct RatingWritesTexts {
+pub struct TagWritesTexts {
     pub title: String,
     /// Names how many ratings still wait to be written, while any do.
     pub subtitle: String,
+    /// Names the tip that says what the switch writes.
+    pub tip_label: String,
+    pub tip: String,
+    pub stored_title: String,
     pub heading: String,
     pub body: String,
     pub confirm: String,
 }
 
 /// The setting's words with `waiting` ratings still to write. Every client asks before it
-/// turns the setting on.
+/// writes the stored values.
 #[cfg_attr(feature = "bindings", uniffi::export)]
-pub fn rating_writes_texts(waiting: u64) -> RatingWritesTexts {
+pub fn tag_writes_texts(waiting: u64) -> TagWritesTexts {
     use localization::{tr, trn_with};
-    RatingWritesTexts {
-        title: tr("Write ratings to files"),
+    TagWritesTexts {
+        title: tr("Automatically write tags to files"),
         subtitle: if waiting > 0 {
             trn_with(
                 "{count} rating is waiting to be written",
@@ -72,28 +76,74 @@ pub fn rating_writes_texts(waiting: u64) -> RatingWritesTexts {
                 &[("count", &waiting.to_string())],
             )
         } else {
-            tr("Each rating you change is also written to its file's tags")
+            tr("Values are written as they change")
         },
-        heading: tr("Write Ratings to Files?"),
+        tip_label: tr("About writing tags to files"),
+        tip: [
+            tr(
+                "Ratings you change and the loudness and tempo Rufin measures are written to their files. Only values a source supports are written",
+            ),
+            tr(
+                "While this is on nothing else is needed: “Write stored values” is only for what Rufin held before",
+            ),
+        ]
+        .join("\n\n"),
+        stored_title: tr("Write stored values"),
+        heading: tr("Write Stored Values to Files?"),
         body: tr(
-            "This will write the stored ratings to your files, and also modify them every time you change a rating.",
+            "This will write the ratings and the measured loudness and tempo Rufin holds into your files. A tempo a file already states is kept. Only values a source supports are written.",
         ),
         confirm: tr("Write to Files"),
+    }
+}
+
+/// What the row that writes the stored values says under its title: what it writes, or how
+/// its last run on this device ended.
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub fn stored_tags_subtitle(last_run: Option<crate::settings::StoredTagsRun>) -> String {
+    use localization::{tr, tr_with};
+    let ended = last_run.and_then(|run| {
+        let at = crate::local_time::at(run.ended_unix_seconds)?;
+        Some((run.completed, at.format("%-e %b, %R").ok()?.to_string()))
+    });
+    match ended {
+        Some((true, date)) => tr_with("Last run completed on {date}", &[("date", &date)]),
+        Some((false, date)) => tr_with("Last run on {date} did not finish", &[("date", &date)]),
+        None => tr("Write the ratings and the measured loudness and tempo Rufin already holds"),
     }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct LocalFolder {
-    /// Where the folder is read: under a sandbox, the path of its folder grant.
+    /// Where the folder is read: under a sandbox, the path of its folder grant; a document
+    /// folder's tree.
     pub path: String,
-    /// The folder on the host, which is the one the user chose.
+    /// The folder's own name.
+    pub name: String,
+    /// The folder on the host, which is the one the user chose; a document folder as the
+    /// device names its storage ("SD card/Music").
     pub location: String,
+    /// What the folder's files are listed under: the Folders page's id of it.
+    pub root: String,
     /// It could not be read when it was last looked at.
     pub unavailable: bool,
     /// The system's file watch limit keeps it from being watched: its changes are found by
     /// the hourly walk.
     pub unwatched: bool,
+}
+
+/// An excluded folder as the clients name it: one under a document folder by where that
+/// folder is and its path in it, any other as it was entered.
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub fn excluded_folder_title(folders: Vec<LocalFolder>, excluded: String) -> String {
+    folders
+        .iter()
+        .find_map(|folder| {
+            let inside = excluded.strip_prefix(&folder.root)?;
+            (folder.root.contains("://")).then(|| format!("{}/{inside}", folder.location))
+        })
+        .unwrap_or(excluded)
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -123,6 +173,8 @@ pub struct ConfiguredSources {
     pub selected_source_id: Option<SourceId>,
     /// How many ratings still wait to be written to files.
     pub ratings_waiting: u64,
+    /// How the last run that wrote the stored values into the files ended.
+    pub stored_tags_run: Option<crate::settings::StoredTagsRun>,
     pub local_folders: Vec<LocalFolder>,
     pub local_excluded_folders: Vec<PathBuf>,
     pub local_access: Vec<SourceLocalAccessSummary>,
@@ -246,6 +298,8 @@ pub fn source_progress_text(progress: &SourceProgress) -> String {
                 ("total", &total.to_string()),
             ],
         ),
+        // A walk that has only removed rows so far has counted nothing to show.
+        _ if progress.completed == 0 => stage,
         _ => localization::tr_with(
             "{stage}: {completed}",
             &[("stage", &stage), ("completed", &completed)],

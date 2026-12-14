@@ -848,8 +848,11 @@ pub(super) fn showcase(
     .map_err(internal)
 }
 
-/// An artist page's favorite tracks, rows of the page that lists them.
-struct Favorites<'a> {
+/// An artist page's track section, rows of the page that lists them: `kind` names it to the
+/// script.
+struct TrackSection<'a> {
+    kind: &'static str,
+    title: String,
     rows: Vec<Shown<'a>>,
     columns: Vec<Column>,
     /// Their page as the script reads it, and a link that opens it.
@@ -862,8 +865,8 @@ struct Favorites<'a> {
 struct Library<'a> {
     /// The page's header, with its first rows.
     head: Option<Head<'a>>,
-    /// An artist page's favorite tracks, when it has any, with its first rows.
-    favorites: Option<Favorites<'a>>,
+    /// An artist page's track sections that have tracks, with its first rows.
+    sections: Vec<TrackSection<'a>>,
     rows: Vec<Shown<'a>>,
     columns: Vec<Column>,
     cards: bool,
@@ -962,22 +965,34 @@ pub(super) fn library(
     for row in &mut rows {
         row.heading = headings.remove(&row.index);
     }
-    let favorites = page::favorites_page(token)
-        .filter(|_| opened.offset == 0 && !opened.favorites.is_empty())
-        .map(|page| {
+    let sections = rufin_core::view::ArtistTrackSection::ALL
+        .into_iter()
+        .filter(|_| opened.offset == 0)
+        .filter_map(|section| {
+            let rows = &opened.sections[section as usize];
+            let page = page::section_page(token, section).filter(|_| !rows.is_empty())?;
             let fields = page::fields(products, &page);
-            Favorites {
-                rows: shown(&page, &opened.favorites, &fields, 0, "favorite"),
+            let (kind, context) = match section {
+                rufin_core::view::ArtistTrackSection::Favorites => ("favorites", "favorite"),
+                rufin_core::view::ArtistTrackSection::Other => ("other", "other"),
+            };
+            Some(TrackSection {
+                kind,
+                title: localization::tr(
+                    rufin_core::settings::presentation::artist_track_section_title(section),
+                ),
+                rows: shown(&page, rows, &fields, 0, context),
                 columns: columns(&fields, None),
                 href: link(&HashMap::from([("page".to_owned(), page.anew().json())])),
                 page: page.json(),
-            }
-        });
+            })
+        })
+        .collect();
     let (sort, descending) = opened.view.order();
     let list = token.list();
     Library {
         head: page_head(products, &settings, opened, form),
-        favorites,
+        sections,
         rows,
         // Search results keep their ranking.
         columns: if cards {

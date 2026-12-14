@@ -524,7 +524,8 @@ pub fn parse_gdm(bytes: &[u8], sender: SocketAddr) -> Option<PlexPlayer> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::{Mutex, mpsc};
+    use parking_lot::Mutex;
+    use std::sync::mpsc;
     use std::thread;
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -559,7 +560,7 @@ mod tests {
                     );
                     sent.send(observed).unwrap();
                     ResponseTemplate::new(200)
-                        .set_body_string(bodies.lock().unwrap().next().expect("response body"))
+                        .set_body_string(bodies.lock().next().expect("response body"))
                 })
                 .expect(count as u64)
                 .mount(&server),

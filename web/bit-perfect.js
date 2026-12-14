@@ -121,6 +121,8 @@ function outputRow(output, open) {
     const delay = Math.min(5000, Math.max(0, Math.round(Number(event.target.value) || 0)));
     void edit(output, (options) => { options.lock_delay_ms = delay; }).catch(report);
   });
+  field("dop").addEventListener("change", (event) =>
+    void edit(output, (options) => { options.dop = event.target.checked; }).catch(report));
   for (const receiver of row.querySelectorAll('[data-field="receiver"]'))
     receiver.querySelector("input").addEventListener("change", (event) => void edit(output, (options) => {
       options.receiver_codecs = options.receiver_codecs.filter((codec) => codec !== receiver.dataset.codec);
@@ -149,6 +151,8 @@ function showOutput(row, view) {
     receiver.hidden = !view.asks_receiver;
     receiver.querySelector("input").checked = view.options.receiver_codecs.includes(receiver.dataset.codec);
   }
+  field("dop-row").hidden = !view.asks_dop;
+  field("dop").checked = view.options.dop;
   field("decodes-row").hidden = view.receiver_decodes.length === 0;
   field("decodes").textContent = view.receiver_decodes.map((codec) => field("decodes").dataset[codec.toLowerCase()]).join(", ");
   field("volume-row").hidden = view.volume == null;

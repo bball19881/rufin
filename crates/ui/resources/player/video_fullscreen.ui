@@ -19,28 +19,58 @@
     </child>
     <child type="overlay">
       <object class="GtkBox" id="heading">
-        <property name="orientation">vertical</property>
         <property name="valign">start</property>
-        <property name="spacing">2</property>
+        <property name="spacing">6</property>
         <style>
           <class name="video-fullscreen-heading" />
         </style>
         <child>
-          <object class="GtkLabel" id="title">
-            <property name="xalign">0</property>
-            <property name="ellipsize">end</property>
-            <style>
-              <class name="video-fullscreen-title" />
-            </style>
+          <object class="GtkBox">
+            <property name="orientation">vertical</property>
+            <property name="valign">center</property>
+            <property name="spacing">2</property>
+            <child>
+              <object class="GtkBox">
+                <property name="spacing">6</property>
+                <child>
+                  <object class="GtkLabel" id="title">
+                    <property name="xalign">0</property>
+                    <property name="ellipsize">end</property>
+                    <style>
+                      <class name="video-fullscreen-title" />
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="more">
+                    <property name="icon-name">rufin-player-more-symbolic</property>
+                    <property name="valign">center</property>
+                    <property name="tooltip-text" translatable="yes">More actions</property>
+                    <style>
+                      <class name="flat" />
+                      <class name="circular" />
+                      <class name="video-fullscreen-more" />
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="artist">
+                <property name="xalign">0</property>
+                <property name="ellipsize">end</property>
+                <style>
+                  <class name="video-fullscreen-artist" />
+                </style>
+              </object>
+            </child>
           </object>
         </child>
         <child>
-          <object class="GtkLabel" id="artist">
-            <property name="xalign">0</property>
-            <property name="ellipsize">end</property>
-            <style>
-              <class name="video-fullscreen-artist" />
-            </style>
+          <object class="GtkBox" id="heading_end">
+            <property name="hexpand">true</property>
+            <property name="halign">end</property>
+            <property name="valign">center</property>
           </object>
         </child>
       </object>
@@ -57,6 +87,29 @@
           <object class="GtkBox">
             <property name="spacing">12</property>
             <child>
+              <object class="GtkLabel" id="chapter">
+                <property name="hexpand">true</property>
+                <property name="xalign">0</property>
+                <property name="ellipsize">end</property>
+                <style>
+                  <class name="video-fullscreen-caption" />
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="ends">
+                <style>
+                  <class name="video-fullscreen-caption" />
+                  <class name="numeric" />
+                </style>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="GtkBox">
+            <property name="spacing">12</property>
+            <child>
               <object class="GtkLabel" id="elapsed">
                 <style>
                   <class name="numeric" />
@@ -67,9 +120,14 @@
               <object class="GtkScale" id="seek">
                 <property name="hexpand">true</property>
                 <property name="draw-value">false</property>
+                <property name="show-fill-level">true</property>
+                <property name="restrict-to-fill-level">false</property>
                 <accessibility>
-                  <property name="label" translatable="yes">Position</property>
+                  <property name="label" translatable="yes">Playback position</property>
                 </accessibility>
+                <style>
+                  <class name="player-progress" />
+                </style>
               </object>
             </child>
             <child>
@@ -82,17 +140,20 @@
           </object>
         </child>
         <child>
-          <object class="GtkCenterBox">
-            <child type="center">
-              <object class="GtkBox">
-                <property name="spacing">6</property>
+          <object class="GtkCenterBox" id="bar">
+            <child type="start">
+              <object class="GtkBox" id="volume_group">
+                <property name="spacing">2</property>
+                <property name="valign">center</property>
                 <child>
-                  <object class="GtkButton" id="previous">
-                    <property name="icon-name">rufin-media-skip-backward-symbolic</property>
-                    <property name="tooltip-text" translatable="yes">Previous</property>
-                    <accessibility>
-                      <property name="label" translatable="yes">Previous</property>
-                    </accessibility>
+                  <object class="GtkButton" id="mute">
+                    <property name="valign">center</property>
+                    <property name="tooltip-text" translatable="yes">Mute</property>
+                    <property name="child">
+                      <object class="GtkImage" id="mute_icon">
+                        <property name="icon-name">rufin-audio-volume-high-symbolic</property>
+                      </object>
+                    </property>
                     <style>
                       <class name="flat" />
                       <class name="circular" />
@@ -100,41 +161,86 @@
                   </object>
                 </child>
                 <child>
-                  <object class="GtkButton" id="play">
-                    <property name="icon-name">rufin-media-playback-start-symbolic</property>
-                    <style>
-                      <class name="flat" />
-                      <class name="circular" />
-                      <class name="video-fullscreen-play" />
-                    </style>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkButton" id="next">
-                    <property name="icon-name">rufin-media-skip-forward-symbolic</property>
-                    <property name="tooltip-text" translatable="yes">Next</property>
+                  <object class="GtkScale" id="volume">
+                    <property name="width-request">100</property>
+                    <property name="valign">center</property>
+                    <property name="draw-value">false</property>
+                    <property name="show-fill-level">true</property>
+                    <property name="restrict-to-fill-level">false</property>
+                    <property name="adjustment">
+                      <object class="GtkAdjustment">
+                        <property name="lower">0</property>
+                        <property name="upper">1</property>
+                        <property name="value">1</property>
+                        <property name="step-increment">0.01</property>
+                      </object>
+                    </property>
                     <accessibility>
-                      <property name="label" translatable="yes">Next</property>
+                      <property name="label" translatable="yes">Volume</property>
                     </accessibility>
                     <style>
-                      <class name="flat" />
-                      <class name="circular" />
+                      <class name="volume-slider" />
                     </style>
                   </object>
                 </child>
               </object>
             </child>
-            <child type="end">
-              <object class="GtkBox">
+            <child type="center">
+              <object class="GtkBox" id="transport">
                 <property name="spacing">6</property>
+                <property name="valign">center</property>
+              </object>
+            </child>
+            <child type="end">
+              <object class="GtkBox" id="tools">
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkMenuButton" id="speed">
+                    <property name="tooltip-text" translatable="yes">Playback speed</property>
+                    <property name="direction">up</property>
+                    <style>
+                      <class name="video-fullscreen-speed" />
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkToggleButton" id="fill">
+                    <property name="icon-name">rufin-zoom-fit-best-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Fill the screen</property>
+                    <style>
+                      <class name="flat" />
+                      <class name="circular" />
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkMenuButton" id="chapters">
+                    <property name="icon-name">rufin-view-list-ordered-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Chapters</property>
+                    <property name="direction">up</property>
+                    <style>
+                      <class name="flat" />
+                      <class name="circular" />
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkMenuButton" id="queue">
+                    <property name="icon-name">rufin-queue-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Up next</property>
+                    <property name="direction">up</property>
+                    <style>
+                      <class name="flat" />
+                      <class name="circular" />
+                    </style>
+                  </object>
+                </child>
                 <child>
                   <object class="GtkMenuButton" id="tracks">
                     <property name="icon-name">rufin-media-view-subtitles-symbolic</property>
                     <property name="tooltip-text" translatable="yes">Subtitles and audio</property>
                     <property name="direction">up</property>
-                    <accessibility>
-                      <property name="label" translatable="yes">Subtitles and audio</property>
-                    </accessibility>
                     <style>
                       <class name="flat" />
                       <class name="circular" />
@@ -145,9 +251,6 @@
                   <object class="GtkButton" id="leave">
                     <property name="icon-name">rufin-view-restore-symbolic</property>
                     <property name="tooltip-text" translatable="yes">Leave fullscreen</property>
-                    <accessibility>
-                      <property name="label" translatable="yes">Leave fullscreen</property>
-                    </accessibility>
                     <style>
                       <class name="flat" />
                       <class name="circular" />
@@ -156,6 +259,13 @@
                 </child>
               </object>
             </child>
+          </object>
+        </child>
+        <child>
+          <object class="GtkBox" id="second">
+            <property name="spacing">6</property>
+            <property name="halign">center</property>
+            <property name="visible">false</property>
           </object>
         </child>
       </object>

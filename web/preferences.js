@@ -5,18 +5,20 @@ import { closeIntegration, init as initIntegrations, integrationOpen, loadIntegr
 import { openSource, ratings, sourceIcon, sources, updateSources } from "./sources.js";
 import { hideLyricsStage, previewLyricsDisplay, showLyricsStage } from "./player.js";
 import { showOutputs } from "./equalizer.js";
+import { loadShortcuts } from "./shortcuts.js";
 import { $, applyGrids, applyMotion, calm, clearSticky, el, icon, notice, openPopup, run, setSticky, tr, setLayoutSettings, wakeFullscreen } from "./ui.js";
 
 let values = {};
 // Each setting's default, by its path.
 let defaults = {};
 let shown = null;
+// The setting whose change waits for the dialog that turns analysis on, if one does.
+let awaitsAnalysis = null;
 // The quality every source streams in, and the one the shown source streams in.
 let streamQuality = null;
 
 // The rows that change the sound, which a bit-perfect output leaves off.
 const processing = [
-  "/playback/transition_mode", "/playback/crossfade_seconds", "/playback/skip_same_album_crossfade",
   "/playback/loudness_normalization", "/playback/loudness_normalization_scope", "/playback/ebu_r128_target_lufs",
   "/playback/audio_fade_on_status_change", "/playback/playback_rate", "/playback/preserve_pitch",
 ];
@@ -106,6 +108,12 @@ function show(preferences) {
     button.hidden = preferences.sections[button.dataset.resetSection] !== false;
   for (const node of document.querySelectorAll("[data-playback-row]"))
     node.hidden = !preferences.playback_rows[node.dataset.playbackRow];
+  // The seconds row says what the seconds set under the chosen behavior.
+  for (const node of document.querySelectorAll("[data-transition-seconds]")) node.textContent = preferences.transition.seconds_title;
+  for (const node of document.querySelectorAll("[data-analysis-text]"))
+    node.textContent = preferences.analysis[node.dataset.analysisText];
+  $("analysis-form-heading").textContent = preferences.analysis.heading;
+  $("analysis-form-body").textContent = preferences.analysis.body;
   // A bit-perfect output leaves Preferences' rows that change the sound off and says why, as GTK's.
   const off = preferences.playback_rows.processing_off;
   for (const path of processing)
@@ -157,6 +165,8 @@ function show(preferences) {
   wakeFullscreen();
   $("right-panel").classList.toggle("without-queue", values["/right_panel/queue_visible"] === false);
   $("right-panel").classList.toggle("without-lyrics", values["/lyrics_panel_visible"] === false);
+  // A group's Reset or a mouse choice changes what the keys and clicks do here.
+  run(loadShortcuts);
 }
 
 // The lyrics settings set the font of the pane they were opened from, as GTK's.
@@ -587,6 +597,16 @@ function set(path, value) {
   return save({ operation: "set", path, value });
 }
 
+// Opens the dialog that turns analysis on, As you play picked; confirming saves `waits`, a
+// setting change, after the form.
+function askAnalysis(waits) {
+  const asks = $("analysis-form-dialog");
+  awaitsAnalysis = waits;
+  asks.querySelector("input").checked = true;
+  asks.returnValue = "cancel";
+  asks.showModal();
+}
+
 function controlValue(node) {
   if (node.type === "checkbox") return node.checked;
   if (node.type === "range") return Number(node.value) / (node.dataset.factor || 1);
@@ -666,18 +686,27 @@ async function importActivity(file) {
   }
 }
 
-// The rating switches the sources' owner sets. Core words the rating write switch, with the
-// ratings still to write, and the question asked before it turns on.
+// The switches the sources' owner sets. Core words the tag write switch, with the ratings
+// still to write, and the question asked before the stored values are written.
 function showRatingWrites() {
   if (!ratings) return;
   $("pref-half-stars").checked = ratings.half_stars;
-  const setting = ratings.rating_writes;
-  $("pref-rating-writes").checked = setting.enabled;
-  $("pref-rating-writes-title").textContent = setting.texts.title;
-  $("pref-rating-writes-subtitle").textContent = setting.texts.subtitle;
-  $("rating-writes-heading").textContent = setting.texts.heading;
-  $("rating-writes-body").textContent = setting.texts.body;
-  $("rating-writes-confirm").textContent = setting.texts.confirm;
+  const setting = ratings.tag_writes;
+  $("pref-tag-writes").checked = setting.enabled;
+  $("pref-tag-writes-title").textContent = setting.texts.title;
+  $("pref-tag-writes-subtitle").textContent = setting.texts.subtitle;
+  $("pref-tag-writes-tip-button").title = setting.texts.tip_label;
+  $("pref-tag-writes-tip-button").ariaLabel = setting.texts.tip_label;
+  $("pref-tag-writes-tip").replaceChildren(...setting.texts.tip.split("\n\n").map((text) => {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = text;
+    return paragraph;
+  }));
+  $("pref-stored-tags-title").textContent = setting.texts.stored_title;
+  $("pref-stored-tags-subtitle").textContent = setting.stored_subtitle;
+  $("stored-tags-heading").textContent = setting.texts.heading;
+  $("stored-tags-body").textContent = setting.texts.body;
+  $("stored-tags-confirm").textContent = setting.texts.confirm;
 }
 
 function setRatingSwitch(path, enabled) {
@@ -689,11 +718,6 @@ function setRatingSwitch(path, enabled) {
       throw error;
     }
   });
-}
-
-function setRatingWrites(enabled) {
-  $("pref-rating-writes").checked = enabled;
-  return setRatingSwitch("/sources/rating-writes", enabled);
 }
 
 function showSource(item) {
@@ -761,6 +785,7 @@ function showPage(page, title = null) {
   if (page === "playback") run(showOutputs);
   if (page === "controller") run(refreshSessions);
   if (page === "downloads") run(renderDownloads);
+  if (page === "keyboard") run(loadShortcuts);
 }
 
 // Opens Preferences at `page`, as the source menu's Manage opens GTK's Library page.
@@ -779,12 +804,20 @@ function init() {
     if (node) {
       const path = node.dataset.setting;
       const value = controlValue(node);
-      if (path === "/playback/loudness_normalization" && value === "EbuR128" && values[path] !== "EbuR128" &&
-        !confirm(tr("Enable EBU R128 Analysis?"))) {
+      // EBU R128 and the waveform seekbar need analysis: while it is off, the dialog that turns
+      // it on comes first, and the control shows the old value until then.
+      const measured = (path === "/playback/loudness_normalization" && value === "EbuR128") ||
+        (path === "/seekbar_waveform_enabled" && value);
+      const analysisOff = values["/analysis_form"] === "Off";
+      if (measured && analysisOff) {
         show(shown);
+        askAnalysis({ path, value });
         return;
       }
       set(path, value);
+      // Adaptive fits each overlap to what analysis measured and stays chosen without it: the
+      // dialog follows it.
+      if (path === "/playback/transition_mode" && value === "Adaptive" && analysisOff) askAnalysis(null);
     }
     if (event.target.name === "page-size" && event.target.value) save({ operation: "page_size", size: JSON.parse(event.target.value) });
     // A page's tabs: the radios named for them show the part each names.
@@ -829,15 +862,25 @@ function init() {
   });
   $("pref-half-stars").addEventListener("change", (event) =>
     setRatingSwitch("/sources/half-stars", event.target.checked));
-  // Off is set at once. On asks first, and the switch stays off until the answer.
-  $("pref-rating-writes").addEventListener("change", (event) => {
-    if (!event.target.checked) return setRatingWrites(false);
-    event.target.checked = false;
-    $("rating-writes-dialog").returnValue = "cancel";
-    $("rating-writes-dialog").showModal();
+  $("pref-tag-writes").addEventListener("change", (event) =>
+    setRatingSwitch("/sources/tag-writes", event.target.checked));
+  // Writing what is already stored asks first.
+  $("pref-stored-tags").addEventListener("click", () => {
+    $("stored-tags-dialog").returnValue = "cancel";
+    $("stored-tags-dialog").showModal();
   });
-  $("rating-writes-dialog").addEventListener("close", (event) => {
-    if (event.target.returnValue === "confirm") setRatingWrites(true);
+  $("stored-tags-dialog").addEventListener("close", (event) => {
+    if (event.target.returnValue === "confirm") run(() => api("/sources/write-stored-tags", "POST"));
+  });
+  $("analysis-form-dialog").addEventListener("close", (event) => {
+    if (event.target.returnValue !== "confirm") return;
+    const form = event.target.querySelector("input:checked").value;
+    const waits = awaitsAnalysis;
+    // The form first, then the setting that waits for it.
+    run(async () => {
+      show(await api("/preferences", "POST", { operation: "set", path: "/analysis_form", value: form }));
+      if (waits) set(waits.path, waits.value);
+    });
   });
   // The source dialog saved a source: Library shows it.
   document.addEventListener("rufin-sources", () => {

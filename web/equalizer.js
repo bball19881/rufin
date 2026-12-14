@@ -74,7 +74,9 @@ export async function showOutputs() {
   output.hidden = !choice;
   setSensitive(output, !casting);
   showBitPerfect(outputs);
-  // Casting or a bit-perfect output leaves the processing rows off and says why; the equalizer
+  // A cast receiver plays each track itself: the crossfade rows are off while casting.
+  setSensitive(document.getElementById("playback-transition"), !casting);
+  // Casting or a bit-perfect output leaves speed and pitch off and says why; the equalizer
   // applies to a receiver too.
   const bypassed = casting ? null : processing_off;
   const note = document.getElementById("playback-processing-off");
@@ -99,7 +101,7 @@ function showPresets() {
 function render(next) {
   if (!shown()) return;
   const busy = document.activeElement?.closest("#eq-body") && (pending.size || sending);
-  if (busy && view && view.output === next.output) { deferredView = next; view.peak_db = next.peak_db; view.spectrum_db = next.spectrum_db; showPeak(); draw(); return; }
+  if (busy && view && view.output === next.output) { deferredView = next; view.peak_db = next.peak_db; view.clipped_db = next.clipped_db; view.spectrum_db = next.spectrum_db; showPeak(); draw(); return; }
   const previous = view;
   view = next;
   if (previous && previous.cast !== view.cast) void showOutputs().catch(report);
@@ -151,6 +153,9 @@ function showPeak() {
   const title = $("peak-title");
   title.dataset.local ??= title.textContent;
   title.textContent = view.cast ? title.dataset.cast : title.dataset.local;
+  const clipped = view.clipped_db;
+  $("clipped").hidden = $("lower-preamp").hidden = clipped == null;
+  $("clipped").textContent = clipped == null ? "" : tr("Clipped by {amount} dB", { amount: clipped.toFixed(1) });
   $("peak").textContent = view.peak_db.map(db => `${db.toFixed(1)} dBFS`).join(" / ");
   if (view.peak_db.some(db => db >= 0)) {
     $("clip").hidden = false; clearTimeout(clipTimer);
@@ -332,6 +337,12 @@ async function searchAutoEq() {
   }));
   $("autoeq-results").hidden = !found.length;
 }
+// A preset file's text as core's preset_file_text reads it: UTF-8, or Latin-1 when it is not.
+async function fileText(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  catch { return Array.from(bytes, byte => String.fromCharCode(byte)).join(""); }
+}
 function setImportText(text) {
   $("import-text").value = text;
   document.querySelector(`input[name="eq-import-format"][value="${text.trimStart().startsWith("{") ? "Json" : "Apo"}"]`).checked = true;
@@ -397,6 +408,7 @@ export function init() {
     for (const field of fields.filter(field => !field.endsWith("scale"))) bindNumber($(field), type, value => ({ value }), reflect);
     if (id !== "preamp") $(`${id}-reset`).addEventListener("click", action(async () => { reflect(0); queue(type, { value: 0 }); await commit(); }));
   }
+  $("lower-preamp").addEventListener("click", action(async () => { queue("LowerPreamp", null); await commit(); }));
   $("reset").addEventListener("click", action(async () => {
     if (!confirm(`${tr("Reset to defaults?")}\n${tr("The settings in this section go back to their defaults.")}`)) return;
     queue("Flatten", null);
@@ -427,7 +439,7 @@ export function init() {
   $("presets-import").addEventListener("click", action(async () => { await flush(); resetFormat("import"); $("import-text").value = ""; importChanged(); $("import-dialog").showModal(); $("import-text").focus(); }));
   $("import-text").addEventListener("input", importChanged);
   $("import-open").addEventListener("click", () => $("file").click());
-  $("file").addEventListener("change", action(async () => { const file = $("file").files[0]; if (file) setImportText(await file.text()); $("file").value = ""; }));
+  $("file").addEventListener("change", action(async () => { const file = $("file").files[0]; if (file) setImportText(await fileText(file)); $("file").value = ""; }));
   $("import-paste").addEventListener("click", async () => { try { setImportText(await navigator.clipboard.readText()); } catch { $("import-text").focus(); } });
   $("import-accept").addEventListener("click", async () => {
     $("import-accept").disabled = true;

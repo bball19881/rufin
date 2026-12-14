@@ -106,6 +106,14 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Each fade follows the music. The next track comes in where the current one "
+"drops under its usual loudness, and the current one fades out under it. An "
+"ending that runs longer than the longest crossfade is cut short. A sudden "
+"ending is not faded, and tracks that run into each other stay joined. Tracks "
+"that are not analyzed yet use the fixed fade."
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr ""
@@ -127,6 +135,11 @@ msgstr ""
 "доступ к сокетам. Если он установлен как Flatpak, это не требуется."
 
 msgid ""
+"Leave out the silence before and after each track's sound; albums keep their "
+"own pauses"
+msgstr ""
+
+msgid ""
 "List shared folders on this server using the entered credentials or guest "
 "access"
 msgstr ""
@@ -146,6 +159,23 @@ msgid ""
 msgstr ""
 "В журналах конфиденциальные данные и абсолютные пути к папкам удалены, но "
 "перед отправкой их всё равно стоит просмотреть"
+
+msgid ""
+"Loudness, tempo and the seekbar waveform are measured from each track's audio"
+msgstr ""
+
+#, fuzzy
+#| msgid ""
+#| "Rufin will calculate the missing EBU R128 metadata for the whole library. "
+#| "This can use significant CPU, battery, and network bandwidth for a long "
+#| "time."
+msgid ""
+"Measures every track in the background. This can use significant CPU, "
+"battery, and network bandwidth for a long time"
+msgstr ""
+"Rufin рассчитает недостающие метаданные EBU R128 для всей библиотеки. Это "
+"может потребовать значительных вычислительных ресурсов, заряда батареи и "
+"пропускной способности сети в течение длительного времени."
 
 msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
@@ -196,12 +226,22 @@ msgstr ""
 "«Присоединиться» или путём копирования кода приглашения"
 
 msgid ""
+"Prefer tracks near the tempo of the one before; tracks without a tempo are "
+"unaffected"
+msgstr ""
+
+msgid ""
 "Press Time word as each word starts; a word ends where the next one starts"
 msgstr ""
 
 msgid ""
 "Profiles come from AutoEQ, which picks the best measurement of each "
 "headphone. The one you choose becomes this output's equalizer."
+msgstr ""
+
+msgid ""
+"Ratings you change and the loudness and tempo Rufin measures are written to "
+"their files. Only values a source supports are written"
 msgstr ""
 
 msgid ""
@@ -283,14 +323,6 @@ msgstr ""
 "Всё это можно изменить позже в настройках."
 
 msgid ""
-"Rufin will calculate the missing EBU R128 metadata for the whole library. "
-"This can use significant CPU, battery, and network bandwidth for a long time."
-msgstr ""
-"Rufin рассчитает недостающие метаданные EBU R128 для всей библиотеки. Это "
-"может потребовать значительных вычислительных ресурсов, заряда батареи и "
-"пропускной способности сети в течение длительного времени."
-
-msgid ""
 "Run by the Iroh project. They see who connects to whom, never what is sent."
 msgstr ""
 "Разработано проектом Iroh. Они отслеживают, кто к кому подключается, но не "
@@ -331,6 +363,11 @@ msgstr ""
 "источников, но не синхронизируется с удалёнными устройствами."
 
 msgid ""
+"This uses what Rufin measures from each track's audio: loudness, tempo, the "
+"seekbar waveform and whether the file decodes whole."
+msgstr ""
+
+msgid ""
 "This will log you out and clear your secrets including API ones. Your app "
 "cache is not touched."
 msgstr ""
@@ -347,11 +384,10 @@ msgstr ""
 "загрузки текстов песен."
 
 msgid ""
-"This will write the stored ratings to your files, and also modify them every "
-"time you change a rating."
+"This will write the ratings and the measured loudness and tempo Rufin holds "
+"into your files. A tempo a file already states is kept. Only values a source "
+"supports are written."
 msgstr ""
-"Это сохранит ваши оценки в файлы и будет изменять их каждый раз, когда вы "
-"меняете оценку."
 
 msgid ""
 "Through public relays, which help devices find each other. They see who "
@@ -381,6 +417,16 @@ msgstr ""
 msgid ""
 "While Rufin plays, other apps and this sound card's other outputs aren't "
 "heard."
+msgstr ""
+
+msgid ""
+"While crossfade is on, skipping to another track fades too. On a bit-perfect "
+"output, only tracks of the same format fade into each other."
+msgstr ""
+
+msgid ""
+"While this is on nothing else is needed: “Write stored values” is only for "
+"what Rufin held before"
 msgstr ""
 
 msgid ""
@@ -472,8 +518,16 @@ msgstr "О программе Rufin"
 msgid "About bit-perfect playback"
 msgstr ""
 
+msgid "About crossfade behavior"
+msgstr ""
+
 msgid "About the public relays"
 msgstr "О публичных ретрансляторах"
+
+#, fuzzy
+#| msgid "Write ratings to files"
+msgid "About writing tags to files"
+msgstr "Записывать оценки в файлы"
 
 msgid "Absolute"
 msgstr "Абсолютный"
@@ -511,6 +565,11 @@ msgstr "Активен"
 
 msgid "Activity"
 msgstr "Активность"
+
+#, fuzzy
+#| msgid "Active"
+msgid "Adaptive"
+msgstr "Активен"
 
 msgid "Add Manually"
 msgstr "Добавить вручную"
@@ -705,6 +764,11 @@ msgid "Also album types and tag suggestions"
 msgstr "Также типы альбомов и рекомендации по тегам"
 
 #, fuzzy
+#| msgid "All"
+msgid "Alt"
+msgstr "Все"
+
+#, fuzzy
 #| msgid "Filter type"
 msgid "Altered"
 msgstr "Тип фильтра"
@@ -714,6 +778,9 @@ msgstr "Альтернативные адреса"
 
 msgid "Alternate row colors"
 msgstr "Чередующиеся цвета строк"
+
+msgid "Analyze only while charging"
+msgstr ""
 
 msgid "Anonymous (WebDAV / SMB)"
 msgstr "Анонимный (WebDAV / SMB)"
@@ -750,6 +817,11 @@ msgstr "Настройки приложения"
 #| msgid "Import theme"
 msgid "App theme"
 msgstr "Импортировать тему"
+
+#, fuzzy
+#| msgid "Apply"
+msgid "App"
+msgstr "Применить"
 
 msgid "Appearance"
 msgstr "Оформление"
@@ -826,11 +898,20 @@ msgstr "Хранилище обложек"
 msgid "Artwork"
 msgstr "Обложка"
 
+#, fuzzy
+#| msgid "{count} play"
+#| msgid_plural "{count} plays"
+msgid "As you play"
+msgstr "{count} воспроизведение"
+
 msgid "Ascending"
 msgstr "По возрастанию"
 
 msgid "Asked in this order."
 msgstr "Заданы в таком порядке."
+
+msgid "Audio analysis"
+msgstr ""
 
 msgid "Audio effects"
 msgstr "Звуковые эффекты"
@@ -898,6 +979,11 @@ msgstr "Автоматические обновления"
 msgid "Automatic"
 msgstr "Автоматически"
 
+#, fuzzy
+#| msgid "Write ratings to files"
+msgid "Automatically write tags to files"
+msgstr "Записывать оценки в файлы"
+
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
 
@@ -911,6 +997,11 @@ msgstr ""
 
 msgid "BPM"
 msgstr "BPM"
+
+#, fuzzy
+#| msgid "Peak hold (seconds)"
+msgid "Back 10 seconds"
+msgstr "Время удержания пикового значения (в секундах)"
 
 #, fuzzy
 #| msgid "Back"
@@ -930,6 +1021,11 @@ msgstr "Фон"
 
 msgid "Background"
 msgstr "Фон"
+
+#, fuzzy
+#| msgid "Backups"
+msgid "Backspace"
+msgstr "Резервные копии"
 
 msgid "Backup Folder"
 msgstr "Папка для резервных копий"
@@ -1040,7 +1136,13 @@ msgstr "Яркость (%)"
 msgid "Brightness {}"
 msgstr "Яркость (%)"
 
+msgid "Browser keeps this"
+msgstr ""
+
 msgid "Built in"
+msgstr ""
+
+msgid "Buttons that work even when Rufin is not focused"
 msgstr ""
 
 msgid "By Lyrics"
@@ -1144,6 +1246,14 @@ msgid "Channels"
 msgstr "Каналы"
 
 #, fuzzy
+#| msgid "Track number"
+msgid "Chapter {number}"
+msgstr "Номер трека"
+
+msgid "Chapters"
+msgstr ""
+
+#, fuzzy
 #| msgid "{count} play"
 #| msgid_plural "{count} plays"
 msgid "Chat ({count})"
@@ -1179,6 +1289,11 @@ msgstr "Выбрать сервер"
 
 msgid "Choose a device for bit-perfect playback"
 msgstr ""
+
+#, fuzzy
+#| msgid "Choose at least one local music folder"
+msgid "Choose a folder inside a music folder"
+msgstr "Выберите хотя бы одну локальную папку с музыкой"
 
 msgid "Choose a local music folder"
 msgstr "Выбрать локальную папку с музыкой"
@@ -1298,9 +1413,6 @@ msgstr "Очистить название"
 msgid "Clear video previews"
 msgstr ""
 
-msgid "Clear waveform cache"
-msgstr "Очистить кэш кривых"
-
 msgid "Clear"
 msgstr "Очистить"
 
@@ -1320,14 +1432,17 @@ msgstr ""
 msgid "Click where they go"
 msgstr ""
 
+msgid "Clicks"
+msgstr ""
+
+msgid "Clipped by {amount} dB"
+msgstr ""
+
 msgid "Clipping"
 msgstr "Клиппинг"
 
 msgid "Close Window"
 msgstr "Закрыть окно"
-
-msgid "Close app window"
-msgstr "Закрыть окно приложения"
 
 msgid "Close fullscreen player"
 msgstr "Закрыть полноэкранный плеер"
@@ -1516,6 +1631,11 @@ msgstr "Статус контроллера"
 msgid "Controller"
 msgstr "Контроллер"
 
+#, fuzzy
+#| msgid "Controller"
+msgid "Controls"
+msgstr "Контроллер"
+
 msgid "Copied"
 msgstr "Скопировано"
 
@@ -1662,17 +1782,19 @@ msgstr ""
 msgid "Credits"
 msgstr "Авторы"
 
+#, fuzzy
+#| msgid "Crossfade duration"
+msgid "Crossfade behavior"
+msgstr "Длительность кроссфейда"
+
 msgid "Crossfade duration"
 msgstr "Длительность кроссфейда"
 
-msgid "Crossfade mode"
-msgstr "Режим кроссфейда"
-
-msgid "Crossfade"
-msgstr "Кроссфейд"
-
 msgid "Crossfeed"
 msgstr "Перекрестная подача"
+
+msgid "Ctrl"
+msgstr ""
 
 msgid "Current artwork"
 msgstr "Текущая обложка"
@@ -1698,14 +1820,25 @@ msgstr "Настроить отображение"
 msgid "Customize"
 msgstr "Настроить"
 
+msgid "Cut short"
+msgstr ""
+
 msgid "Cut"
 msgstr "Вырезать"
+
+msgid "DSD over PCM (DoP)"
+msgstr ""
 
 msgid "DTS"
 msgstr ""
 
 msgid "Daily"
 msgstr "Ежедневно"
+
+#, fuzzy
+#| msgid "Image"
+msgid "Damaged"
+msgstr "Изображение"
 
 msgid "Dance"
 msgstr "Танцевальная"
@@ -1762,6 +1895,9 @@ msgstr "Декабрь {year}"
 #| msgid "Spectrum line"
 msgid "Decline"
 msgstr "Линия спектра"
+
+msgid "Decoded length"
+msgstr ""
 
 msgid "Decrease"
 msgstr "Уменьшить"
@@ -1947,6 +2083,9 @@ msgstr "Пожертвовать"
 msgid "Done"
 msgstr "Готово"
 
+msgid "Double-click a track"
+msgstr ""
+
 msgid "Download Automatically"
 msgstr "Загрузить автоматически"
 
@@ -2034,8 +2173,11 @@ msgstr "ERB"
 msgid "Each plays whole"
 msgstr "Каждый играет целиком"
 
-msgid "Each rating you change is also written to its file's tags"
-msgstr "Каждая измененная вами оценка также записывается в теги файла"
+msgid "Each track fades into the next over the duration you set."
+msgstr ""
+
+msgid "Each track plays to its end, then the next one starts."
+msgstr ""
 
 msgid "Earlier"
 msgstr "Ранее"
@@ -2084,9 +2226,6 @@ msgstr "Emby"
 msgid "Enable Controller"
 msgstr "Включить контроллер"
 
-msgid "Enable EBU R128 Analysis?"
-msgstr "Включить анализ EBU R128?"
-
 msgid "Enable Rufin Connect"
 msgstr "Включить Rufin Connect"
 
@@ -2104,9 +2243,6 @@ msgstr "Включить частичные оценки в виде звёзд"
 
 msgid "Enable private mode"
 msgstr "Включить приватный режим"
-
-msgid "Enable"
-msgstr "Активировать"
 
 msgid "Encoding peak"
 msgstr "Пик кодирования"
@@ -2137,6 +2273,11 @@ msgstr ""
 msgid "Ends around {time}"
 msgstr "Заканчивается около {time}"
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "Ends at {time}"
+msgstr "Заканчивается около {time}"
+
 msgid "Enter a name and URL."
 msgstr "Введите имя и URL-адрес."
 
@@ -2164,6 +2305,11 @@ msgstr "Сначала введите свой токен пользовател
 msgid "Enter your username and password."
 msgstr "Введите ваше имя пользователя и пароль."
 
+#, fuzzy
+#| msgid "Centered bars"
+msgid "Enter"
+msgstr "Центрированные полосы"
+
 msgid "Entire Library"
 msgstr "Вся библиотека"
 
@@ -2175,6 +2321,11 @@ msgstr "Эквалайзер"
 
 msgid "Errors"
 msgstr "Ошибки"
+
+#, fuzzy
+#| msgid "EPs"
+msgid "Esc"
+msgstr "EP-альбомы"
 
 msgid "Ever played"
 msgstr "Когда-либо воспроизводили"
@@ -2350,6 +2501,11 @@ msgstr ""
 msgid "Files"
 msgstr "Размер файла"
 
+#, fuzzy
+#| msgid "Fullscreen"
+msgid "Fill the screen"
+msgstr "Полноэкранный режим"
+
 msgid "Filled spectrum"
 msgstr "Заполненный спектр"
 
@@ -2390,6 +2546,9 @@ msgstr ""
 
 msgid "Fixed position"
 msgstr "Фиксированное расположение"
+
+msgid "Fixed"
+msgstr ""
 
 msgid "Flat"
 msgstr "Плоский"
@@ -2436,6 +2595,11 @@ msgstr "Формат не поддерживается"
 
 msgid "Format"
 msgstr "Формат"
+
+#, fuzzy
+#| msgid "Forward"
+msgid "Forward 10 seconds"
+msgstr "Вперед"
 
 #, fuzzy
 #| msgid "Forward"
@@ -2506,12 +2670,6 @@ msgstr "Усиление · дБ"
 msgid "Gain"
 msgstr "Усиление"
 
-msgid "Gapless mode"
-msgstr "Бесшовный режим"
-
-msgid "Gapless"
-msgstr "Бесшовный"
-
 msgid "General"
 msgstr "Общие"
 
@@ -2532,6 +2690,11 @@ msgstr "Жанры"
 
 msgid "Get a personal key"
 msgstr "Получить персональный ключ"
+
+#, fuzzy
+#| msgid "Keyboard Shortcuts"
+msgid "Global shortcuts"
+msgstr "Сочетания клавиш"
 
 msgid "Go to Album"
 msgstr "Перейти к альбому"
@@ -2743,6 +2906,9 @@ msgstr "Увеличить"
 msgid "Initials"
 msgstr ""
 
+msgid "Insert"
+msgstr ""
+
 msgid "Install available updates when Rufin starts"
 msgstr "Устанавливать доступные обновления при запуске Rufin"
 
@@ -2753,6 +2919,11 @@ msgid "Instrumental"
 msgstr "Инструментальная"
 
 msgid "Integrations"
+msgstr "Интеграции"
+
+#, fuzzy
+#| msgid "Integrations"
+msgid "Integrity"
 msgstr "Интеграции"
 
 msgid "Invite link"
@@ -2824,6 +2995,9 @@ msgstr ""
 msgid "Keep Rufin running after closing the window"
 msgstr "Не останавливать работу Rufin после закрытия окна"
 
+msgid "Keep a steady tempo"
+msgstr ""
+
 msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr ""
 "Сделать музыку доступной в автономном режиме. Изменения в папке будут влиять "
@@ -2889,6 +3063,12 @@ msgstr "Последние 7 дней"
 
 msgid "Last played"
 msgstr "Посл. прослушано"
+
+msgid "Last run completed on {date}"
+msgstr ""
+
+msgid "Last run on {date} did not finish"
+msgstr ""
 
 #, fuzzy
 #| msgid "Last played"
@@ -2956,6 +3136,11 @@ msgstr "Юридическая информация"
 
 msgid "Let other apps control Rufin"
 msgstr ""
+
+#, fuzzy
+#| msgid "Library items"
+msgid "Libraries 1–10"
+msgstr "Элементы библиотеки"
 
 msgid "Library items"
 msgstr "Элементы библиотеки"
@@ -3101,6 +3286,11 @@ msgstr "Заблокировать метаданные"
 msgid "Lock metadata"
 msgstr "Заблокировать метаданные"
 
+#, fuzzy
+#| msgid "Lock metadata"
+msgid "Lock rotation"
+msgstr "Заблокировать метаданные"
+
 msgid "Logarithmic"
 msgstr "Логарифмический"
 
@@ -3109,6 +3299,11 @@ msgstr "Журналы скопированы"
 
 msgid "Logs"
 msgstr "Логи"
+
+#, fuzzy
+#| msgid "Crossfade"
+msgid "Longest crossfade"
+msgstr "Кроссфейд"
 
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr "Посмотрите, каких исполнителей слушатели включают вместе с текущим"
@@ -3128,11 +3323,19 @@ msgstr "Соединение с комнатой потеряно. Повтор�
 msgid "Loudness normalization"
 msgstr "Нормализация громкости"
 
+#, fuzzy
+#| msgid "Loudness normalization"
+msgid "Loudness range"
+msgstr "Нормализация громкости"
+
 msgid "Low pass"
 msgstr ""
 
 msgid "Low shelf"
 msgstr "Низкая полка"
+
+msgid "Lower preamp"
+msgstr ""
 
 msgid "Lyrics and visualizer under the cover"
 msgstr "Текст песни и визуализация под обложкой"
@@ -3220,6 +3423,9 @@ msgstr "Максимальная"
 msgid "May {year}"
 msgstr "Май {year}"
 
+msgid "Measures the playing track and the next few"
+msgstr ""
+
 msgid "Members can control playback"
 msgstr ""
 
@@ -3255,6 +3461,9 @@ msgstr "Метаданные были сохранены, но обновлен�
 msgid "Metadata"
 msgstr "Метаданные"
 
+msgid "Middle-click an item"
+msgstr ""
+
 msgid "Minimize overview"
 msgstr "Свернуть вид"
 
@@ -3279,17 +3488,16 @@ msgstr "Отражённые полосы"
 msgid "Mirrored"
 msgstr "Зеркальные"
 
-msgid "Mix (play later)"
-msgstr "Микс (воспроизвести позже)"
-
-msgid "Mix (play next)"
-msgstr "Перемешать (воспроизвести следующим)"
-
 msgid "Mix"
 msgstr "Микс"
 
 msgid "Mixed from {from} to {to} channels"
 msgstr ""
+
+#, fuzzy
+#| msgid "Finish the last track"
+msgid "Mixed with another track"
+msgstr "Завершить последний трек"
 
 msgid "Mixes"
 msgstr "Миксы"
@@ -3520,17 +3728,11 @@ msgstr "Следующий трек"
 msgid "Next album"
 msgstr "Следующий альбом"
 
-msgid "Next audio device"
-msgstr "Следующее аудиоустройство"
-
 msgid "Next page"
 msgstr "Следующая страница"
 
 msgid "Next period"
 msgstr "Следующий период"
-
-msgid "Next source"
-msgstr "Следующий источник"
 
 msgid "Next"
 msgstr "Следующий"
@@ -3729,6 +3931,11 @@ msgstr "В очереди ничего нет"
 msgid "Nothing to play here"
 msgstr "Здесь нечего воспроизводить"
 
+#, fuzzy
+#| msgid "Nothing queued"
+msgid "Nothing"
+msgstr "В очереди ничего нет"
+
 msgid "Notifications"
 msgstr "Уведомления"
 
@@ -3749,6 +3956,9 @@ msgstr "Количество резервных копий"
 
 msgid "Number of songs"
 msgstr "Количество песен"
+
+msgid "OK"
+msgstr ""
 
 msgid "October {year}"
 msgstr "Октябрь {year}"
@@ -3815,6 +4025,9 @@ msgstr "Заполните только недостающую информац�
 
 msgid "Only the host turns Auto DJ on or off"
 msgstr "Только организатор может включать или выключать функцию «Авто-DJ»"
+
+msgid "Only timed lyrics can be saved as a video's subtitles"
+msgstr ""
 
 msgid "Opacity (%)"
 msgstr "Прозрачность (%)"
@@ -3927,6 +4140,11 @@ msgstr ""
 msgid "Other releases"
 msgstr "Другие выпуски"
 
+#, fuzzy
+#| msgid "Genre tracks"
+msgid "Other tracks"
+msgstr "Треки по жанрам"
+
 msgid "Otherwise automatic downloads wait for Wi-Fi"
 msgstr ""
 "В противном случае автоматические загрузки будут ждать подключения к Wi-Fi"
@@ -3940,11 +4158,16 @@ msgstr "Выходное усиление"
 msgid "Output"
 msgstr "Вывод"
 
-msgid "Override server recommendations"
-msgstr "Отменить рекомендации сервера"
-
 msgid "Overview"
 msgstr "Обзор"
+
+#, fuzzy
+#| msgid "Page links"
+msgid "Page Down"
+msgstr "Ссылки на страницы"
+
+msgid "Page Up"
+msgstr ""
 
 msgid "Page links"
 msgstr "Ссылки на страницы"
@@ -4046,9 +4269,6 @@ msgstr "Воспроизвести следующим (в случайном п�
 
 msgid "Play Next"
 msgstr "Воспроизвести следующим"
-
-msgid "Play Rufin's picks instead of the server's own"
-msgstr "Воспроизвести подборки Rufin вместо подборок сервера"
 
 #, fuzzy
 #| msgid "Playing"
@@ -4177,9 +4397,6 @@ msgstr "Поп"
 msgid "Port"
 msgstr "Порт"
 
-msgid "Position"
-msgstr "Позиция"
-
 msgid "Preamp"
 msgstr "Предварительный усилитель"
 
@@ -4216,6 +4433,11 @@ msgstr "Пресет"
 msgid "Presets"
 msgstr "Пресеты"
 
+#, fuzzy
+#| msgid "Presets"
+msgid "Press keys"
+msgstr "Пресеты"
+
 msgid "Prevent automatic metadata refreshes from replacing these values"
 msgstr ""
 "Запретить автоматическое обновление метаданных, чтобы не перезаписывать эти "
@@ -4226,9 +4448,6 @@ msgstr "Предыдущий трек"
 
 msgid "Previous album"
 msgstr "Предыдущий альбом"
-
-msgid "Previous audio device"
-msgstr "Предыдущее аудиоустройство"
 
 msgid "Previous page"
 msgstr "Предыдущая страница"
@@ -4290,6 +4509,11 @@ msgid "Quality"
 msgstr ""
 
 #, fuzzy
+#| msgid "Queue and transitions"
+msgid "Queue and selection"
+msgstr "Очередь и переходы"
+
+#, fuzzy
 #| msgid "History"
 msgid "Queue history"
 msgstr "История"
@@ -4313,9 +4537,6 @@ msgstr "Быстрое подключение"
 
 msgid "Quick Mix"
 msgstr "Быстрое смешивание"
-
-msgid "Quit Rufin"
-msgstr "Закрыть Rufin"
 
 msgid "Quit"
 msgstr "Выход"
@@ -4492,6 +4713,11 @@ msgstr "Удалить правило и загрузки"
 
 msgid "Remove Rule, Keep Downloads"
 msgstr "Удалить правило, сохранить загрузки"
+
+#, fuzzy
+#| msgid "Remove rule"
+msgid "Remove Shortcut"
+msgstr "Удалить правило"
 
 msgid "Remove all downloads"
 msgstr "Удалить все загрузки"
@@ -4915,9 +5141,6 @@ msgstr "Поиск по запросу \"{query}\""
 msgid "Search genres"
 msgstr "Поиск по жанрам"
 
-msgid "Search in page"
-msgstr "Поиск по странице"
-
 msgid "Search is unavailable"
 msgstr "Поиск недоступен"
 
@@ -5088,6 +5311,11 @@ msgstr "Выбор недоступен"
 msgid "Server prefix doesn't match"
 msgstr "Префикс сервера не совпадает"
 
+#, fuzzy
+#| msgid "Override server recommendations"
+msgid "Server recommendations"
+msgstr "Отменить рекомендации сервера"
+
 msgid "Server"
 msgstr "Сервер"
 
@@ -5096,6 +5324,9 @@ msgstr "Значки сервисов на страницах альбомов �
 
 msgid "Services"
 msgstr "Услуги"
+
+msgid "Set Up"
+msgstr ""
 
 msgid "Set from the line you picked"
 msgstr "Установить из выбранной строки"
@@ -5121,6 +5352,9 @@ msgstr "Тень"
 msgid "Share invite"
 msgstr "Поделиться приглашением"
 
+msgid "Share of the picks that come from the server; Rufin picks the rest"
+msgstr ""
+
 msgid "Share"
 msgstr "Поделиться"
 
@@ -5134,6 +5368,9 @@ msgid "Shares your queue"
 msgstr "Делится вашей очередью"
 
 msgid "Shelf"
+msgstr ""
+
+msgid "Shift"
 msgstr ""
 
 msgid "Shortened from {from} to {to} bits"
@@ -5176,9 +5413,6 @@ msgstr "Показать заголовок"
 msgid "Show in right sidebar"
 msgstr "Показать/скрыть правую боковую панель"
 
-msgid "Show lyrics in the right panel"
-msgstr "Показать текст песни в правой панели"
-
 msgid "Show lyrics"
 msgstr "Показать текст песни"
 
@@ -5212,12 +5446,6 @@ msgstr "Показать/скрыть правую боковую панель"
 #| msgid "Show sidebar"
 msgid "Show video"
 msgstr "Показать боковую панель"
-
-msgid "Show visualizer and lyrics in the right panel"
-msgstr "Показать визуализатор и текст песни в правой панели"
-
-msgid "Show visualizer in the right panel"
-msgstr "Показать визуализатор в правой панели"
 
 msgid "Show visualizer"
 msgstr "Показать визуализатор"
@@ -5260,11 +5488,13 @@ msgstr "Элементы боковой панели"
 msgid "Sidebar item {position}"
 msgstr "Элемент боковой панели {position}"
 
-msgid "Sidebar items"
+#, fuzzy
+#| msgid "Sidebar items"
+msgid "Sidebar items 1–10"
 msgstr "Элементы боковой панели"
 
-msgid "Sidebar route by position"
-msgstr "Маршрут в боковой панели по расположению"
+msgid "Sidebar items"
+msgstr "Элементы боковой панели"
 
 msgid "Sidebar"
 msgstr "Боковая панель"
@@ -5336,6 +5566,11 @@ msgstr "Пропустить в локальной сети"
 
 msgid "Skip same-album crossfade"
 msgstr "Пропускать плавный переход между треками одного альбома"
+
+#, fuzzy
+#| msgid "Skip low-rated tracks"
+msgid "Skip silence between tracks"
+msgstr "Пропускать треки с низким рейтингом"
 
 msgid "Skip unplayable tracks"
 msgstr "Пропускать неиграемые треки"
@@ -5411,9 +5646,6 @@ msgstr "Саундтрек"
 msgid "Soundtracks"
 msgstr "Саундтреки"
 
-msgid "Source by position"
-msgstr "Источник по позиции"
-
 msgid "Source is no longer available"
 msgstr "Источник больше не доступен"
 
@@ -5434,6 +5666,11 @@ msgstr "Источники"
 
 msgid "Sources, sign-ins, playlists, favorites, history and preferences"
 msgstr "Источники, входы в систему, плейлисты, избранное, история и настройки"
+
+#, fuzzy
+#| msgid "Spacing"
+msgid "Space"
+msgstr "Интервал"
 
 msgid "Spacing"
 msgstr "Интервал"
@@ -5504,13 +5741,6 @@ msgstr "Остановить"
 msgid "Storage"
 msgstr "Хранилище"
 
-#, fuzzy
-#| msgid "Store calculated loudness in supported Local music files"
-msgid "Store calculated loudness in supported music files"
-msgstr ""
-"Сохранять рассчитанную громкость в поддерживаемых локальных музыкальных "
-"файлах"
-
 msgid "Stream address"
 msgstr "Адрес потокового воспроизведения"
 
@@ -5553,11 +5783,11 @@ msgstr "Предложенные"
 msgid "Sunday"
 msgstr "Воскресенье"
 
+msgid "Super"
+msgstr ""
+
 msgid "Swipe left"
 msgstr "Свайп влево"
-
-msgid "Swipe on a row"
-msgstr "Проведите пальцем по строке"
 
 msgid "Swipe right"
 msgstr "Свайп вправо"
@@ -5601,6 +5831,9 @@ msgstr "Системная связка ключей"
 msgid "System"
 msgstr "Система"
 
+msgid "Tab"
+msgstr ""
+
 msgid "Tags"
 msgstr "Теги"
 
@@ -5609,6 +5842,11 @@ msgstr ""
 
 msgid "Tap a rate to leave it out; tracks at it are converted"
 msgstr ""
+
+#, fuzzy
+#| msgid "Top tracks"
+msgid "Tap a track"
+msgstr "Лучшие треки"
 
 msgid "Tap where they go"
 msgstr ""
@@ -5693,6 +5931,9 @@ msgstr ""
 "или скрыть его."
 
 msgid "The system's limit on watched folders is reached"
+msgstr ""
+
+msgid "The whole-library analysis waits while the device runs on battery"
 msgstr ""
 
 msgid "TheAudioDB album ID"
@@ -5907,9 +6148,6 @@ msgstr "Треки"
 msgid "Transcoded"
 msgstr "Транскодирован"
 
-msgid "Transition mode"
-msgstr "Режим перехода"
-
 msgid "Translate"
 msgstr "Перевести"
 
@@ -5941,6 +6179,14 @@ msgstr "Доверять самоподписанному сертификату
 msgid "Tuesday"
 msgstr "Вторник"
 
+msgid "Turn On Audio Analysis?"
+msgstr ""
+
+#, fuzzy
+#| msgid "Turn off"
+msgid "Turn On"
+msgstr "Выкл"
+
 msgid "Turn off only for a server you control"
 msgstr "Отключайте только для сервера, которым вы управляете"
 
@@ -5968,6 +6214,9 @@ msgstr "Ввести текст для поиска или создания но
 
 msgid "Type to search"
 msgstr "Ввести текст для поиска"
+
+msgid "Typing"
+msgstr ""
 
 msgid "Typography"
 msgstr "Оформление"
@@ -6017,6 +6266,9 @@ msgstr "Апрель {year}"
 
 msgid "Untitled"
 msgstr "Без названия"
+
+msgid "Up next"
+msgstr ""
 
 msgid "Update check interval"
 msgstr "Интервал проверки обновлений"
@@ -6079,6 +6331,11 @@ msgstr "Использовать существующий"
 msgid "Use for this output"
 msgstr "Использовать для этого вывода"
 
+#, fuzzy
+#| msgid "Keyboard Shortcuts"
+msgid "Use global shortcuts"
+msgstr "Сочетания клавиш"
+
 msgid "Use listening activity"
 msgstr "Использовать данные о прослушиваниях"
 
@@ -6113,6 +6370,9 @@ msgstr "Имя пользователя"
 
 msgid "Uses available karaoke lyrics or fetches them from the internet"
 msgstr "Использует доступные тексты караоке или загружает их из интернета"
+
+msgid "Values are written as they change"
+msgstr ""
 
 msgid "Verification Code"
 msgstr "Код верификации"
@@ -6205,9 +6465,6 @@ msgstr "Индикатор прогресса воспроизведения в 
 msgid "Waveform"
 msgstr "Волновые формы"
 
-msgid "Waveforms"
-msgstr "Волновые формы"
-
 msgid "WebDAV / Nextcloud"
 msgstr "WebDAV / Nextcloud"
 
@@ -6244,6 +6501,11 @@ msgstr "Где ваши устройства?"
 msgid "While Rufin plays, other apps aren't heard on this output."
 msgstr ""
 
+#, fuzzy
+#| msgid "Local library"
+msgid "Whole library"
+msgstr "Локальная библиотека"
+
 msgid "Wide"
 msgstr "Широкий"
 
@@ -6271,17 +6533,27 @@ msgstr "Без жанров и описаний"
 msgid "Words"
 msgstr ""
 
-msgid "Write EBU R128 tags to files"
-msgstr "Записывать теги EBU R128 в файлы"
-
-msgid "Write Ratings to Files?"
+#, fuzzy
+#| msgid "Write Ratings to Files?"
+msgid "Write Stored Values to Files?"
 msgstr "Записывать оценки в файлы?"
 
-msgid "Write ratings to files"
-msgstr "Записывать оценки в файлы"
+#, fuzzy
+#| msgid "Write to Files"
+msgid "Write stored values"
+msgstr "Записать в файлы"
+
+msgid ""
+"Write the ratings and the measured loudness and tempo Rufin already holds"
+msgstr ""
 
 msgid "Write to Files"
 msgstr "Записать в файлы"
+
+#, fuzzy
+#| msgid "Favorite"
+msgid "Write"
+msgstr "Избранное"
 
 msgid "Year"
 msgstr "Год"
@@ -6324,6 +6596,12 @@ msgstr "Вы"
 #| msgid "Your own API key"
 msgid "Your API key"
 msgstr "Ваш собственный ключ API"
+
+msgid "Your DAC decodes"
+msgstr ""
+
+msgid "Your desktop asks which keys to use"
+msgstr ""
 
 msgid "Your library is ready"
 msgstr "Ваша библиотека готова"
@@ -6614,6 +6892,9 @@ msgstr[0] "{count} год назад"
 msgstr[1] "{count} года назад"
 msgstr[2] "{count} лет назад"
 
+msgid "{dsd} as DoP"
+msgstr ""
+
 msgid "{field} · Different across {count} track"
 msgid_plural "{field} · Different across {count} tracks"
 msgstr[0] "{field} · Различается для {count} трека"
@@ -6626,6 +6907,9 @@ msgid "{filter}: {value}"
 msgstr "Оригинал: {value}"
 
 msgid "{first} and {last}"
+msgstr ""
+
+msgid "{key} moved here from “{action}”"
 msgstr ""
 
 msgid "{low}–{high}"
@@ -6673,6 +6957,14 @@ msgstr "Комната {name}"
 
 msgid "{name}'s room"
 msgstr "Комната {name}"
+
+#, fuzzy
+#| msgid "Number of songs"
+msgid "{number} of {count}"
+msgid_plural "{number} of {count}"
+msgstr[0] "Количество песен"
+msgstr[1] "Количество песен"
+msgstr[2] "Количество песен"
 
 msgid "{n} lines have no time yet"
 msgstr ""
@@ -6798,6 +7090,103 @@ msgstr "Параметр автоматического обновления {ap
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Добро пожаловать в программу установки Rufin"
+
+#~ msgid "Close app window"
+#~ msgstr "Закрыть окно приложения"
+
+#~ msgid "Mix (play later)"
+#~ msgstr "Микс (воспроизвести позже)"
+
+#~ msgid "Mix (play next)"
+#~ msgstr "Перемешать (воспроизвести следующим)"
+
+#~ msgid "Next audio device"
+#~ msgstr "Следующее аудиоустройство"
+
+#~ msgid "Next source"
+#~ msgstr "Следующий источник"
+
+#~ msgid "Previous audio device"
+#~ msgstr "Предыдущее аудиоустройство"
+
+#~ msgid "Quit Rufin"
+#~ msgstr "Закрыть Rufin"
+
+#~ msgid "Search in page"
+#~ msgstr "Поиск по странице"
+
+#~ msgid "Show lyrics in the right panel"
+#~ msgstr "Показать текст песни в правой панели"
+
+#~ msgid "Show visualizer and lyrics in the right panel"
+#~ msgstr "Показать визуализатор и текст песни в правой панели"
+
+#~ msgid "Show visualizer in the right panel"
+#~ msgstr "Показать визуализатор в правой панели"
+
+#~ msgid "Sidebar route by position"
+#~ msgstr "Маршрут в боковой панели по расположению"
+
+#~ msgid "Source by position"
+#~ msgstr "Источник по позиции"
+
+#~ msgid "Swipe on a row"
+#~ msgstr "Проведите пальцем по строке"
+
+#~ msgid "Position"
+#~ msgstr "Позиция"
+
+#~ msgid "Clear waveform cache"
+#~ msgstr "Очистить кэш кривых"
+
+#~ msgid "Crossfade mode"
+#~ msgstr "Режим кроссфейда"
+
+#~ msgid "Gapless mode"
+#~ msgstr "Бесшовный режим"
+
+#~ msgid "Gapless"
+#~ msgstr "Бесшовный"
+
+#, fuzzy
+#~| msgid "Waveforms"
+#~ msgid "Store waveforms"
+#~ msgstr "Волновые формы"
+
+#~ msgid "Transition mode"
+#~ msgstr "Режим перехода"
+
+#~ msgid "Waveforms"
+#~ msgstr "Волновые формы"
+
+#~ msgid ""
+#~ "This will write the stored ratings to your files, and also modify them "
+#~ "every time you change a rating."
+#~ msgstr ""
+#~ "Это сохранит ваши оценки в файлы и будет изменять их каждый раз, когда вы "
+#~ "меняете оценку."
+
+#~ msgid "Each rating you change is also written to its file's tags"
+#~ msgstr "Каждая измененная вами оценка также записывается в теги файла"
+
+#~ msgid "Enable EBU R128 Analysis?"
+#~ msgstr "Включить анализ EBU R128?"
+
+#~ msgid "Enable"
+#~ msgstr "Активировать"
+
+#, fuzzy
+#~| msgid "Store calculated loudness in supported Local music files"
+#~ msgid "Store calculated loudness in supported music files"
+#~ msgstr ""
+#~ "Сохранять рассчитанную громкость в поддерживаемых локальных музыкальных "
+#~ "файлах"
+
+#~ msgid "Write EBU R128 tags to files"
+#~ msgstr "Записывать теги EBU R128 в файлы"
+
+#~ msgid "Play Rufin's picks instead of the server's own"
+#~ msgstr "Воспроизвести подборки Rufin вместо подборок сервера"
 
 #~ msgid "Local imports and access"
 #~ msgstr "Локальные источники и доступ к ним"
@@ -6966,9 +7355,6 @@ msgstr "Добро пожаловать в программу установки
 
 #~ msgid "kbps"
 #~ msgstr "кбит/с"
-
-#~ msgid "Queue and transitions"
-#~ msgstr "Очередь и переходы"
 
 #~ msgid "Use the server's Instant Mix for Radio and Auto DJ."
 #~ msgstr "Использовать «Мгновенный микс» сервера для радио и «Авто-DJ»."

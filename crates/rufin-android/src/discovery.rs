@@ -1,5 +1,6 @@
+use parking_lot::Mutex;
 use std::io;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use jni::{
     Env, JavaVM, jni_sig, jni_str,
@@ -92,10 +93,6 @@ impl AndroidDiscoveryWorker {
     }
 
     pub fn request(&self, request: String) -> Result<Vec<u8>, AndroidError> {
-        self.0
-            .lock()
-            .map_err(error)?
-            .request(&request)
-            .map_err(error)
+        self.0.lock().request(&request).map_err(error)
     }
 }

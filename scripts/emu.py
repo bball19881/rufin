@@ -3,8 +3,8 @@
 boots it when it is down, and it shuts itself down after 15 idle minutes. It only ever talks to the
 emulator, never to a phone. Rufin's app data there is kept between checks.
 
-It boots the only AVD the Android SDK has, or the one RUFIN_AVD names (CONTRIBUTING.md creates
-one). On Linux its GPU runs on the desktop's display, which is taken from the systemd user session
+It boots the AVD RufinAOSP35, which the first start creates with the SDK's command-line tools, or
+the one RUFIN_AVD names. On Linux its GPU runs on the desktop's display, which is taken from the systemd user session
 when DISPLAY is unset; no window opens. --crop needs Pillow.
 
 emu.py start            boot it (or find it running); returns once Android is up
@@ -23,14 +23,17 @@ emu.py controller       turns on Rufin's own browser controller there and prints
 emu.py adb ARGS...      any other adb command on the emulator: shell, push, reverse, uninstall ...
 The host's loopback is 10.0.2.2 inside the emulator, so a server on the host is a source there.
 """
-import argparse, base64, fcntl, http.client, os, pathlib, re, shlex, subprocess, sys, tempfile, time, tomllib
+import argparse, base64, fcntl, http.client, os, pathlib, platform, re, shlex, subprocess, sys, tempfile, time, tomllib
 import xml.etree.ElementTree as ElementTree
 
 SDK = pathlib.Path(os.environ.get("ANDROID_HOME") or pathlib.Path.home() / "Android/Sdk")
 PACKAGE = "app.rufin.rufin.Devel"
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+# The emulator Rufin is checked on, and the Android version of its image.
+API = tomllib.loads((ROOT / "android/sdk.toml").read_text())["emulator-api"]
+AVD = f"RufinAOSP{API}"
 PORT = 5556
 SERIAL = f"emulator-{PORT}"
-ROOT = pathlib.Path(__file__).resolve().parent.parent
 # Outside the checkout, so every checkout and agent session sees the same emulator.
 STATE = pathlib.Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "emu"
 USED = STATE / "used"
@@ -38,13 +41,37 @@ IDLE = 15 * 60
 
 
 def avd():
+    """The AVD to boot: RUFIN_AVD's, else Rufin's own, created when it is not there yet."""
     if name := os.environ.get("RUFIN_AVD"):
         return name
     names = subprocess.run([str(SDK / "emulator/emulator"), "-list-avds"], capture_output=True,
                            text=True).stdout.split()
-    if len(names) != 1:
-        sys.exit(f"{len(names)} AVDs ({', '.join(names)}); name one in RUFIN_AVD")
-    return names[0]
+    if AVD not in names:
+        create_avd()
+    return AVD
+
+
+def create_avd():
+    # sdkmanager installs them as latest; nixpkgs names them by version. "latest" sorts last.
+    found = sorted(SDK.glob("cmdline-tools/*/bin/avdmanager"))
+    if not found:
+        sys.exit(f"no AVD named {AVD} and no Android command-line tools in {SDK / 'cmdline-tools'} to create "
+                 "it with: install them (Android Studio: SDK Manager, SDK Tools), or name an AVD in RUFIN_AVD")
+    tools = found[-1].parent
+    abi = "arm64-v8a" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64"
+    image = f"system-images;android-{API};default;{abi}"
+    print(f"creating the emulator {AVD} from {image}", file=sys.stderr)
+    # The flake's android shell has the image in its read-only SDK already.
+    if not (SDK / image.replace(";", "/")).is_dir():
+        # sdkmanager asks about a licence that was not accepted yet, on this terminal.
+        subprocess.run([str(tools / "sdkmanager"), "emulator", image], check=True)
+    # avdmanager asks whether to make a custom hardware profile.
+    subprocess.run([str(tools / "avdmanager"), "create", "avd", "--name", AVD, "--package", image],
+                   input="no\n", text=True, check=True, stdout=subprocess.DEVNULL)
+    home = pathlib.Path(os.environ.get("ANDROID_AVD_HOME") or pathlib.Path.home() / ".android/avd")
+    # Without the host's GPU the emulator exits silently during a cold boot.
+    with open(home / f"{AVD}.avd/config.ini", "a") as config:
+        config.write("hw.gpu.enabled=yes\nhw.gpu.mode=host\n")
 
 
 def adb(*args, check=True, binary=False, timeout=120):

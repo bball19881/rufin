@@ -1,3 +1,44 @@
+/// What the system's media controls show of a track besides its title, artist and album.
+#[cfg(any(
+    target_os = "macos",
+    target_os = "windows",
+    all(unix, not(any(target_os = "android", target_vendor = "apple")))
+))]
+struct TrackDetails {
+    /// macOS's Now Playing has no album artist.
+    #[cfg(not(target_os = "macos"))]
+    album_artist: Option<String>,
+    track_number: Option<u32>,
+    genres: Vec<String>,
+}
+
+#[cfg(any(
+    target_os = "macos",
+    target_os = "windows",
+    all(unix, not(any(target_os = "android", target_vendor = "apple")))
+))]
+impl TrackDetails {
+    fn of(metadata: &library::TrackMetadata) -> Self {
+        Self {
+            #[cfg(not(target_os = "macos"))]
+            album_artist: metadata
+                .album_display_artist
+                .as_deref()
+                .map(str::trim)
+                .filter(|artist| !artist.is_empty())
+                .map(str::to_owned),
+            track_number: u32::try_from(metadata.track_number)
+                .ok()
+                .filter(|number| *number > 0),
+            genres: metadata
+                .genres
+                .iter()
+                .map(|genre| genre.name.clone())
+                .collect(),
+        }
+    }
+}
+
 #[cfg(all(unix, not(any(target_os = "android", target_vendor = "apple"))))]
 mod freedesktop {
     use std::cell::{Cell, RefCell};
@@ -182,6 +223,7 @@ mod freedesktop {
         pub fn start(
             transport: std::sync::Arc<rufin_core::playback::PlaybackOwner>,
             open_uri: impl Fn(&str) + 'static,
+            _toggle_favorite: impl Fn() + 'static,
         ) -> Rc<Self> {
             let mpris = Rc::new(Self::new(transport));
             let setup = Rc::clone(&mpris);
@@ -405,11 +447,11 @@ mod freedesktop {
         else {
             return Metadata::builder().trackid(MprisTrackId::NO_TRACK).build();
         };
+        let details = super::TrackDetails::of(&entry.row.track.metadata);
         let mut builder = Metadata::builder()
             .trackid(mpris_track_id(&entry.id))
             .title(entry.row.track.metadata.title.clone())
-            .artist([entry.row.track.metadata.artist.clone()])
-            .album(entry.row.track.metadata.album.clone())
+            .genre(details.genres)
             // The length playback found, which a catalog without durations lacks.
             .length(Time::from_micros(
                 (transport.duration_millis as i64).saturating_mul(1_000),
@@ -419,6 +461,20 @@ mod freedesktop {
         }
         if let Some(lyrics) = lyrics {
             builder = builder.lyrics(lyrics);
+        }
+        // A track on no album or by no one names none.
+        let metadata = &entry.row.track.metadata;
+        if !metadata.artist.is_empty() {
+            builder = builder.artist([metadata.artist.clone()]);
+        }
+        if !metadata.album.is_empty() {
+            builder = builder.album(metadata.album.clone());
+        }
+        if let Some(album_artist) = details.album_artist {
+            builder = builder.album_artist([album_artist]);
+        }
+        if let Some(track_number) = details.track_number {
+            builder = builder.track_number(i32::try_from(track_number).unwrap_or(i32::MAX));
         }
         builder.build()
     }
@@ -680,12 +736,17 @@ mod freedesktop {
 
 #[cfg(target_os = "windows")]
 mod windows {
+    use parking_lot::Mutex;
+    use std::cell::{Cell, RefCell};
+    use std::ffi::c_void;
     use std::rc::Rc;
+    use std::sync::Arc;
     use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
-    use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
     use playback::{PlaybackView, PositionDiscontinuity, QueueRepeatMode, TransportStatus};
+
+    use crate::thumbbar::{self, ThumbBar};
     use tracing::warn;
     use windows::Foundation::{TimeSpan, TypedEventHandler, Uri};
     use windows::Media::Playback::MediaPlayer;
@@ -702,12 +763,16 @@ mod windows {
 
     pub struct MediaControls {
         manager: Option<WindowsMediaManager>,
+        transport: Arc<rufin_core::playback::PlaybackOwner>,
+        thumb_bar: RefCell<Option<ThumbBar>>,
+        thumb_buttons: Cell<thumbbar::Shown>,
     }
 
     impl MediaControls {
         pub fn start(
             transport: std::sync::Arc<rufin_core::playback::PlaybackOwner>,
             _open_uri: impl Fn(&str) + 'static,
+            _toggle_favorite: impl Fn() + 'static,
         ) -> Rc<Self> {
             let manager = match WindowsMediaManager::new() {
                 Ok(manager) => Some(manager),
@@ -720,6 +785,7 @@ mod windows {
                 .as_ref()
                 .and_then(WindowsMediaManager::take_event_rx)
             {
+                let transport = Arc::clone(&transport);
                 glib::timeout_add_local(Duration::from_millis(100), move || {
                     loop {
                         match events.try_recv() {
@@ -730,7 +796,27 @@ mod windows {
                     }
                 });
             }
-            Rc::new(Self { manager })
+            Rc::new(Self {
+                manager,
+                transport,
+                thumb_bar: RefCell::new(None),
+                thumb_buttons: Cell::new(thumbbar::Shown::default()),
+            })
+        }
+
+        /// Puts previous, play/pause and next under `window`'s taskbar thumbnail.
+        pub fn attach_window(&self, window: *mut c_void) {
+            self.thumb_bar.replace(None);
+            match ThumbBar::install(
+                window,
+                Arc::clone(&self.transport),
+                self.thumb_buttons.get(),
+            ) {
+                Ok(bar) => {
+                    self.thumb_bar.replace(Some(bar));
+                }
+                Err(error) => warn!(%error, "no taskbar thumbnail buttons"),
+            }
         }
 
         pub fn observe(
@@ -740,10 +826,25 @@ mod windows {
             _lyrics: Option<String>,
             _discontinuity: Option<PositionDiscontinuity>,
         ) {
-            let Some(manager) = &self.manager else {
-                return;
-            };
-            manager.update(windows_media_state(playback, art_url));
+            let state = windows_media_state(playback, art_url);
+            let buttons = state
+                .as_ref()
+                .map_or_else(thumbbar::Shown::default, |state| thumbbar::Shown {
+                    playing: matches!(
+                        state.playback,
+                        WindowsPlaybackState::Playing | WindowsPlaybackState::Changing
+                    ),
+                    can_play: state.can_play,
+                    can_previous: state.can_previous,
+                    can_next: state.can_next,
+                });
+            self.thumb_buttons.set(buttons);
+            if let Some(bar) = self.thumb_bar.borrow().as_ref() {
+                bar.show(buttons);
+            }
+            if let Some(manager) = &self.manager {
+                manager.update(state);
+            }
         }
 
         pub fn observe_position(
@@ -792,6 +893,7 @@ mod windows {
         title: String,
         artist: String,
         album: String,
+        details: super::TrackDetails,
         duration_millis: u64,
         position_millis: u64,
         art_url: Option<String>,
@@ -823,6 +925,7 @@ mod windows {
             title: media.row.track.metadata.title.clone(),
             artist: media.row.track.metadata.artist.clone(),
             album: media.row.track.metadata.album.clone(),
+            details: super::TrackDetails::of(&media.row.track.metadata),
             duration_millis: playback.transport.duration_millis,
             position_millis: playback.transport.position_millis,
             art_url,
@@ -886,12 +989,8 @@ mod windows {
             let (startup_tx, startup_rx) = mpsc::channel();
             let queued = queue
                 .TryEnqueue(&DispatcherQueueHandler::new(move || {
-                    let result = create_windows_context(event_tx.clone()).and_then(|created| {
-                        let mut context = context_for_startup.lock().map_err(|_| {
-                            "failed to lock Windows media controls during startup".to_string()
-                        })?;
-                        *context = Some(created);
-                        Ok(())
+                    let result = create_windows_context(event_tx.clone()).map(|created| {
+                        *context_for_startup.lock() = Some(created);
                     });
                     let _sent = startup_tx.send(result);
                     Ok(())
@@ -907,12 +1006,12 @@ mod windows {
                 controller,
                 queue,
                 context,
-                event_rx: std::sync::Mutex::new(Some(event_rx)),
+                event_rx: parking_lot::Mutex::new(Some(event_rx)),
             })
         }
 
         fn take_event_rx(&self) -> Option<Receiver<WindowsMediaEvent>> {
-            self.event_rx.lock().ok()?.take()
+            self.event_rx.lock().take()
         }
 
         fn update(&self, state: Option<WindowsMediaState>) {
@@ -926,9 +1025,7 @@ mod windows {
         fn send(&self, command: WindowsMediaCommand) {
             let context = Arc::clone(&self.context);
             match self.queue.TryEnqueue(&DispatcherQueueHandler::new(move || {
-                let Ok(mut context) = context.lock() else {
-                    return Ok(());
-                };
+                let mut context = context.lock();
                 let Some(context) = context.as_mut() else {
                     return Ok(());
                 };
@@ -957,9 +1054,7 @@ mod windows {
         fn shut_down(&mut self) {
             let context = Arc::clone(&self.context);
             if let Err(error) = self.queue.TryEnqueue(&DispatcherQueueHandler::new(move || {
-                if let Ok(mut context) = context.lock() {
-                    context.take();
-                }
+                context.lock().take();
                 Ok(())
             })) {
                 warn!(%error, "failed to clear Windows media controls");
@@ -1108,8 +1203,23 @@ mod windows {
             let _updated = display.SetType(MediaPlaybackType::Music);
             if let Ok(properties) = display.MusicProperties() {
                 let _updated = properties.SetTitle(&HSTRING::from(&state.title));
-                let _updated = properties.SetArtist(&HSTRING::from(&state.artist));
-                let _updated = properties.SetAlbumTitle(&HSTRING::from(&state.album));
+                if !state.artist.is_empty() {
+                    let _updated = properties.SetArtist(&HSTRING::from(&state.artist));
+                }
+                if !state.album.is_empty() {
+                    let _updated = properties.SetAlbumTitle(&HSTRING::from(&state.album));
+                }
+                if let Some(album_artist) = &state.details.album_artist {
+                    let _updated = properties.SetAlbumArtist(&HSTRING::from(album_artist));
+                }
+                if let Some(track_number) = state.details.track_number {
+                    let _updated = properties.SetTrackNumber(track_number);
+                }
+                if let Ok(genres) = properties.Genres() {
+                    for genre in &state.details.genres {
+                        let _appended = genres.Append(&HSTRING::from(genre));
+                    }
+                }
             }
             if let Some(art_url) = state.art_url.as_ref()
                 && let Ok(uri) = Uri::CreateUri(&HSTRING::from(art_url))
@@ -1209,10 +1319,12 @@ mod macos {
     use objc2_media_player::{
         MPChangePlaybackPositionCommandEvent, MPChangeRepeatModeCommandEvent,
         MPChangeShuffleModeCommandEvent, MPMediaItemArtwork, MPMediaItemPropertyAlbumTitle,
-        MPMediaItemPropertyArtist, MPMediaItemPropertyArtwork, MPMediaItemPropertyPlaybackDuration,
-        MPMediaItemPropertyTitle, MPNowPlayingInfoCenter, MPNowPlayingInfoMediaType,
+        MPMediaItemPropertyAlbumTrackNumber, MPMediaItemPropertyArtist, MPMediaItemPropertyArtwork,
+        MPMediaItemPropertyGenre, MPMediaItemPropertyPlaybackDuration, MPMediaItemPropertyTitle,
+        MPNowPlayingInfoCenter, MPNowPlayingInfoMediaType,
         MPNowPlayingInfoPropertyDefaultPlaybackRate, MPNowPlayingInfoPropertyElapsedPlaybackTime,
-        MPNowPlayingInfoPropertyMediaType, MPNowPlayingInfoPropertyPlaybackRate,
+        MPNowPlayingInfoPropertyMediaType, MPNowPlayingInfoPropertyPlaybackQueueCount,
+        MPNowPlayingInfoPropertyPlaybackQueueIndex, MPNowPlayingInfoPropertyPlaybackRate,
         MPNowPlayingPlaybackState, MPRemoteCommand, MPRemoteCommandCenter, MPRemoteCommandEvent,
         MPRemoteCommandHandlerStatus, MPRepeatType, MPShuffleType,
     };
@@ -1223,6 +1335,7 @@ mod macos {
         center: Retained<MPNowPlayingInfoCenter>,
         state: RefCell<MediaState>,
         _commands: Vec<CommandHandler>,
+        dock: Option<Retained<dock::DockMenu>>,
     }
 
     struct MediaState {
@@ -1234,13 +1347,18 @@ mod macos {
         playback: MPNowPlayingPlaybackState,
         artwork: Option<Retained<MPMediaItemArtwork>>,
         current: bool,
+        details: Option<super::TrackDetails>,
+        /// The playing track's place in the queue, from 0, and the queue's length.
+        queue: Option<(usize, usize)>,
     }
 
     impl MediaControls {
         pub fn start(
             transport: Arc<PlaybackOwner>,
             _open_uri: impl Fn(&str) + 'static,
+            toggle_favorite: impl Fn() + 'static,
         ) -> Rc<Self> {
+            let dock = dock::install(Arc::clone(&transport));
             Rc::new(Self {
                 // SAFETY: the shared center is always available.
                 center: unsafe { MPNowPlayingInfoCenter::defaultCenter() },
@@ -1253,8 +1371,11 @@ mod macos {
                     playback: MPNowPlayingPlaybackState::Unknown,
                     artwork: None,
                     current: false,
+                    details: None,
+                    queue: None,
                 }),
-                _commands: install_commands(transport),
+                _commands: install_commands(transport, toggle_favorite),
+                dock,
             })
         }
 
@@ -1273,7 +1394,10 @@ mod macos {
                 self.clear();
                 return;
             };
-            update_commands(playback);
+            update_commands(playback, media.row.track.state.favorite);
+            if let Some(dock) = &self.dock {
+                dock.show(playback);
+            }
             let artwork = art_url.and_then(load_artwork);
             {
                 let mut state = self.state.borrow_mut();
@@ -1285,6 +1409,11 @@ mod macos {
                 state.playback = playback_state(playback);
                 state.artwork = artwork;
                 state.current = true;
+                state.details = Some(super::TrackDetails::of(&media.row.track.metadata));
+                state.queue = playback
+                    .queue
+                    .current_index
+                    .map(|index| (index, playback.queue.total));
             }
             self.publish();
         }
@@ -1322,8 +1451,12 @@ mod macos {
             // key documents.
             unsafe {
                 text(MPMediaItemPropertyTitle, &state.title);
-                text(MPMediaItemPropertyArtist, &state.artist);
-                text(MPMediaItemPropertyAlbumTitle, &state.album);
+                if !state.artist.is_empty() {
+                    text(MPMediaItemPropertyArtist, &state.artist);
+                }
+                if !state.album.is_empty() {
+                    text(MPMediaItemPropertyAlbumTitle, &state.album);
+                }
                 number(
                     MPMediaItemPropertyPlaybackDuration,
                     state.duration_millis as f64 / 1_000.0,
@@ -1341,6 +1474,27 @@ mod macos {
                 if let Some(artwork) = &state.artwork {
                     info.insert(MPMediaItemPropertyArtwork, artwork);
                 }
+                if let Some(details) = &state.details {
+                    if let Some(track_number) = details.track_number {
+                        info.insert(
+                            MPMediaItemPropertyAlbumTrackNumber,
+                            &NSNumber::new_u32(track_number),
+                        );
+                    }
+                    if !details.genres.is_empty() {
+                        text(MPMediaItemPropertyGenre, &details.genres.join(", "));
+                    }
+                }
+                if let Some((index, count)) = state.queue {
+                    info.insert(
+                        MPNowPlayingInfoPropertyPlaybackQueueIndex,
+                        &NSNumber::new_usize(index),
+                    );
+                    info.insert(
+                        MPNowPlayingInfoPropertyPlaybackQueueCount,
+                        &NSNumber::new_usize(count),
+                    );
+                }
                 self.center.setNowPlayingInfo(Some(&info));
                 self.center.setPlaybackState(state.playback);
             }
@@ -1349,6 +1503,9 @@ mod macos {
         fn clear(&self) {
             self.state.borrow_mut().current = false;
             disable_commands();
+            if let Some(dock) = &self.dock {
+                dock.clear();
+            }
             // SAFETY: both setters take plain values.
             unsafe {
                 self.center
@@ -1388,7 +1545,7 @@ mod macos {
         })
     }
 
-    fn update_commands(playback: &PlaybackView) {
+    fn update_commands(playback: &PlaybackView, favorite: bool) {
         let has_current = playback.transport.current.is_some();
         let has_active_run = playback
             .transport
@@ -1426,6 +1583,9 @@ mod macos {
             } else {
                 MPShuffleType::Off
             });
+            let like = commands.likeCommand();
+            like.setEnabled(has_current);
+            like.setActive(favorite);
         }
     }
 
@@ -1442,6 +1602,7 @@ mod macos {
             commands.changePlaybackPositionCommand().setEnabled(false);
             commands.changeRepeatModeCommand().setEnabled(false);
             commands.changeShuffleModeCommand().setEnabled(false);
+            commands.likeCommand().setEnabled(false);
         }
     }
 
@@ -1510,7 +1671,12 @@ mod macos {
         Some(unsafe { event.shuffleType() })
     }
 
-    fn install_commands(transport: Arc<PlaybackOwner>) -> Vec<CommandHandler> {
+    fn install_commands(
+        transport: Arc<PlaybackOwner>,
+        toggle_favorite: impl Fn() + 'static,
+    ) -> Vec<CommandHandler> {
+        // MediaPlayer asks for Send and Sync; the favorite is toggled on the main thread.
+        let toggle_favorite = Arc::new(glib::thread_guard::ThreadGuard::new(toggle_favorite));
         let transport_command = |command: &MPRemoteCommand, action: fn(&PlaybackOwner)| {
             let transport = transport.clone();
             handle(command, move |_| {
@@ -1563,7 +1729,229 @@ mod macos {
                         MPRemoteCommandHandlerStatus::Success
                     }
                 }),
+                // The heart: Rufin's favorite, which has no opposite to dislike with.
+                handle(&commands.likeCommand(), move |_| {
+                    let toggle_favorite = Arc::clone(&toggle_favorite);
+                    glib::MainContext::default().invoke(move || (toggle_favorite.get_ref())());
+                    MPRemoteCommandHandlerStatus::Success
+                }),
             ]
+        }
+    }
+
+    /// Play/Pause, Previous Track and Next Track in the Dock icon's menu, as in the tray's, and
+    /// the Dock icon bringing back a window closed to the tray.
+    ///
+    /// GTK keeps NSApplication's delegate to itself, so both are methods added to its
+    /// delegate's class. GTK before 4.25 lacks the reopen one (GTK commit 020b2912ac, "macos:
+    /// Implement applicationShouldHandleReopen:hasVisibleWindows:"); a GTK that has it keeps
+    /// its own, which does the same.
+    pub(super) mod dock {
+        use std::cell::{Cell, RefCell};
+        use std::ffi::{CString, c_char};
+        use std::sync::{Arc, Once};
+
+        use localization::tr;
+        use objc2::Encode;
+        use objc2::rc::Retained;
+        use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, Sel};
+        use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+        use objc2_app_kit::{NSApplication, NSMenu, NSMenuItem};
+        use objc2_foundation::{NSObject, NSString};
+        use playback::PlaybackView;
+        use rufin_core::playback::PlaybackOwner;
+        use tracing::warn;
+
+        pub(crate) struct Ivars {
+            transport: Arc<PlaybackOwner>,
+            playing: Cell<bool>,
+            current: Cell<bool>,
+            can_previous: Cell<bool>,
+            can_next: Cell<bool>,
+        }
+
+        define_class!(
+            // SAFETY: NSObject has no subclassing requirements, and DockMenu does not implement
+            // Drop.
+            #[unsafe(super(NSObject))]
+            #[thread_kind = MainThreadOnly]
+            #[ivars = Ivars]
+            pub(crate) struct DockMenu;
+
+            impl DockMenu {
+                #[unsafe(method(playPause:))]
+                fn play_pause(&self, _sender: Option<&AnyObject>) {
+                    self.ivars().transport.play_pause();
+                }
+
+                #[unsafe(method(previousTrack:))]
+                fn previous_track(&self, _sender: Option<&AnyObject>) {
+                    self.ivars().transport.previous();
+                }
+
+                #[unsafe(method(nextTrack:))]
+                fn next_track(&self, _sender: Option<&AnyObject>) {
+                    self.ivars().transport.next();
+                }
+            }
+        );
+
+        thread_local! {
+            /// The latest started controls' menu: a rebuilt shell replaces it.
+            static MENU: RefCell<Option<Retained<DockMenu>>> = const { RefCell::new(None) };
+        }
+
+        static ADD_METHOD: Once = Once::new();
+
+        impl DockMenu {
+            pub(crate) fn show(&self, playback: &PlaybackView) {
+                let ivars = self.ivars();
+                let live = playback
+                    .transport
+                    .current
+                    .as_ref()
+                    .is_some_and(|media| media.live.is_some());
+                ivars.current.set(playback.transport.current.is_some());
+                ivars.playing.set(matches!(
+                    playback.transport.effective_state(),
+                    playback::TransportStatus::Playing | playback::TransportStatus::Buffering
+                ));
+                ivars.can_previous.set(!live);
+                ivars
+                    .can_next
+                    .set(!live && (playback.queue.can_next || playback.controls.auto_dj_enabled));
+            }
+
+            pub(crate) fn clear(&self) {
+                let ivars = self.ivars();
+                ivars.current.set(false);
+                ivars.playing.set(false);
+            }
+
+            fn menu(&self, main_thread: MainThreadMarker) -> Retained<NSMenu> {
+                let ivars = self.ivars();
+                let menu = NSMenu::new(main_thread);
+                menu.setAutoenablesItems(false);
+                let current = ivars.current.get();
+                let play_pause = if ivars.playing.get() {
+                    tr("Pause")
+                } else {
+                    tr("Play")
+                };
+                for (title, action, enabled) in [
+                    (play_pause, sel!(playPause:), current),
+                    (
+                        tr("Previous Track"),
+                        sel!(previousTrack:),
+                        current && ivars.can_previous.get(),
+                    ),
+                    (
+                        tr("Next Track"),
+                        sel!(nextTrack:),
+                        current && ivars.can_next.get(),
+                    ),
+                ] {
+                    // SAFETY: the item calls `action` on this object, which implements it.
+                    let item = unsafe {
+                        NSMenuItem::initWithTitle_action_keyEquivalent(
+                            NSMenuItem::alloc(main_thread),
+                            &NSString::from_str(&title),
+                            Some(action),
+                            &NSString::new(),
+                        )
+                    };
+                    // SAFETY: the target outlives the menu, which the Dock shows and drops.
+                    unsafe { item.setTarget(Some(self)) };
+                    item.setEnabled(enabled);
+                    menu.addItem(&item);
+                }
+                menu
+            }
+        }
+
+        unsafe extern "C-unwind" fn dock_menu(
+            _delegate: &AnyObject,
+            _selector: Sel,
+            _sender: &AnyObject,
+        ) -> *mut NSMenu {
+            let Some(main_thread) = MainThreadMarker::new() else {
+                return std::ptr::null_mut();
+            };
+            MENU.with_borrow(|dock| dock.as_ref().map(|dock| dock.menu(main_thread)))
+                .map_or(std::ptr::null_mut(), Retained::autorelease_return)
+        }
+
+        /// A click on the Dock icon with no window shown shows Rufin's, as GApplication's
+        /// activation does for any other launch.
+        unsafe extern "C-unwind" fn reopen(
+            _delegate: &AnyObject,
+            _selector: Sel,
+            _sender: &AnyObject,
+            has_visible_windows: Bool,
+        ) -> Bool {
+            if !has_visible_windows.as_bool()
+                && let Some(application) = gio::Application::default()
+            {
+                gio::prelude::ApplicationExt::activate(&application);
+            }
+            Bool::YES
+        }
+
+        /// Adds the Dock menu to GTK's application delegate, which exists once GTK started up.
+        pub(crate) fn install(transport: Arc<PlaybackOwner>) -> Option<Retained<DockMenu>> {
+            let main_thread = MainThreadMarker::new().expect("GTK runs on the main thread");
+            let Some(delegate) = NSApplication::sharedApplication(main_thread).delegate() else {
+                warn!("no Dock menu: GTK has no application delegate");
+                return None;
+            };
+            let dock = DockMenu::alloc(main_thread).set_ivars(Ivars {
+                transport,
+                playing: Cell::new(false),
+                current: Cell::new(false),
+                can_previous: Cell::new(false),
+                can_next: Cell::new(false),
+            });
+            // SAFETY: NSObject's init is always valid on a freshly allocated object.
+            let dock: Retained<DockMenu> = unsafe { msg_send![super(dock), init] };
+            MENU.set(Some(dock.clone()));
+            ADD_METHOD.call_once(|| {
+                let delegate: &AnyObject = (*delegate).as_ref();
+                let class = delegate.class() as *const AnyClass as *mut AnyClass;
+                // SAFETY: the function has the signature `@@:@` names, which is
+                // applicationDockMenu:'s, and the class keeps it for the life of the app.
+                let added = unsafe {
+                    objc2::ffi::class_addMethod(
+                        class,
+                        sel!(applicationDockMenu:),
+                        std::mem::transmute::<
+                            unsafe extern "C-unwind" fn(&AnyObject, Sel, &AnyObject) -> *mut NSMenu,
+                            Imp,
+                        >(dock_menu),
+                        c"@@:@".as_ptr().cast::<c_char>(),
+                    )
+                };
+                if !added.as_bool() {
+                    warn!("no Dock menu: GTK's delegate already has one");
+                }
+                let bool_type = Bool::ENCODING.to_string();
+                let types = CString::new(format!("{bool_type}@:@{bool_type}"))
+                    .expect("an encoding has no NUL");
+                // SAFETY: the function has the signature `types` names, which is
+                // applicationShouldHandleReopen:hasVisibleWindows:'s. A GTK delegate that
+                // implements it keeps its own: adding then does nothing.
+                unsafe {
+                    objc2::ffi::class_addMethod(
+                        class,
+                        sel!(applicationShouldHandleReopen:hasVisibleWindows:),
+                        std::mem::transmute::<
+                            unsafe extern "C-unwind" fn(&AnyObject, Sel, &AnyObject, Bool) -> Bool,
+                            Imp,
+                        >(reopen),
+                        types.as_ptr(),
+                    );
+                }
+            });
+            Some(dock)
         }
     }
 
@@ -1600,6 +1988,7 @@ mod unsupported {
         pub fn start(
             _transport: std::sync::Arc<rufin_core::playback::PlaybackOwner>,
             _open_uri: impl Fn(&str) + 'static,
+            _toggle_favorite: impl Fn() + 'static,
         ) -> Rc<Self> {
             Rc::new(Self)
         }

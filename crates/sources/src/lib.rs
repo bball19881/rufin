@@ -109,6 +109,7 @@ pub(crate) async fn searched(
     let page = source
         .live_search(catalog, query, [Some(0); 3], None)
         .await
+        .unwrap()
         .unwrap();
     let mut searched = Searched {
         tracks: Vec::new(),
@@ -311,9 +312,10 @@ pub use file::discovery::{DiscoveryHost, DiscoverySession, install_discovery_hos
 pub use file::documents::{
     DocumentEntry, DocumentHost, DocumentPage, DocumentReader, DocumentRoot, copy_document,
     create_document, create_document_directories, create_document_directory, delete_document,
-    document_holds, document_host_path, document_identity, document_root, find_document,
-    find_document_child, install_document_host, list_documents, open_document_input,
-    rename_document, resolve_document_stream, save_document, stat_document,
+    document_excluded_folder, document_holds, document_host_path, document_identity,
+    document_label, document_root, find_document, find_document_child, install_document_host,
+    list_documents, open_document_input, rename_document, resolve_document_stream, save_document,
+    stat_document,
 };
 pub use file::documents::{
     read_document_image, read_document_prefix, read_document_track_reference,
@@ -328,6 +330,7 @@ pub use file::playlist::{
     PlaylistFolders, import_document_playlist_file, import_local_playlist_file,
     playlist_file_is_non_audio, playlist_file_revision,
 };
+pub use file::remote::reader::holds_video_track;
 pub use file::remote::scan::PARSER_VERSION as REMOTE_PARSER_VERSION;
 pub use file::remote::smb::list_smb_shares;
 pub use file::remote::webdav::nextcloud::authorize_nextcloud;

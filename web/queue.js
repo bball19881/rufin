@@ -112,7 +112,7 @@ function showQueue(value) {
     const metadata = el("div", "queue-track");
     // A radio station that announces no song shows its genres here, or nothing.
     const artist = button(
-      row.track.artist || (row.track.station ? "" : tr("Unknown artist")),
+      row.track.artist,
       () => openLinks(row.track, "artist", artist),
       null,
       "metadata-link queue-artist",

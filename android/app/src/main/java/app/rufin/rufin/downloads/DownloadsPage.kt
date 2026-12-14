@@ -55,7 +55,7 @@ internal fun DownloadsPage(model: RufinConnection, player: PlayerConnection, onS
                             Artwork(art, Modifier.size(56.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(downloadSubjectTitle(job.subject), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                                val subtitle = row.preview?.let { "${it.metadata.album} · ${it.metadata.artist}" }.orEmpty()
+                                val subtitle = row.preview?.let { listOf(it.metadata.album, it.metadata.artist).filter(String::isNotEmpty).joinToString(" · ") }.orEmpty()
                                 if (subtitle.isNotBlank()) Text(subtitle, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("${job.completedTracks}/${job.totalTracks} · ${job.state.title()}", style = MaterialTheme.typography.bodySmall)

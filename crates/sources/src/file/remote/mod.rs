@@ -221,19 +221,21 @@ pub struct FileSource {
     directory_version: i64,
     input: Mutex<Option<Arc<FileInputServer>>>,
     pub(crate) artwork: crate::file::walk::ArtworkState,
-    walked: crate::file::walk::Walked,
+    pub(crate) walked: crate::file::walk::Walked,
 }
 
-#[expect(
-    clippy::large_enum_variant,
-    reason = "Each source owns one backend configuration"
-)]
 enum FileBackend {
     Network {
         settings: FileSourceSettings,
         credentials: FileCredentials,
     },
-    Documents(Arc<crate::file::documents::DocumentAccess>),
+    Documents {
+        access: Arc<crate::file::documents::DocumentAccess>,
+        /// The folders left out, by their names from the document folder.
+        excluded: Vec<String>,
+        /// The folders another library folder lists, which this one leaves to it.
+        held: parking_lot::Mutex<Vec<String>>,
+    },
 }
 
 impl FileSourceSettings {
@@ -303,11 +305,19 @@ impl FileSourceSettings {
 }
 
 impl FileSource {
+    /// A document folder of the Local source, without the folders `excluded` names from it.
     pub(crate) fn documents(
         configuration: &SourceConfiguration,
         root: crate::DocumentRoot,
+        excluded: Vec<String>,
     ) -> Self {
         let mut source = Self::document_profile(root);
+        if let FileBackend::Documents {
+            excluded: folders, ..
+        } = &mut source.backend
+        {
+            *folders = excluded;
+        }
         source.source_id = configuration.source_id.clone();
         source.kind = configuration.kind.clone();
         source.name = configuration.name.clone();
@@ -321,9 +331,11 @@ impl FileSource {
             kind: crate::file::local::LOCAL_SOURCE_ID.into(),
             name: root.name.clone(),
             namespace_url,
-            backend: FileBackend::Documents(Arc::new(crate::file::documents::DocumentAccess::new(
-                root,
-            ))),
+            backend: FileBackend::Documents {
+                access: Arc::new(crate::file::documents::DocumentAccess::new(root)),
+                excluded: Vec::new(),
+                held: parking_lot::Mutex::new(Vec::new()),
+            },
             directory_version: DIRECTORY_VERSION,
             input: Mutex::new(None),
             artwork: Default::default(),
@@ -337,7 +349,7 @@ impl FileSource {
                 settings,
                 credentials,
             } => Ok((settings, credentials)),
-            FileBackend::Documents(_) => Err(SourceError::InvalidRequest(
+            FileBackend::Documents { .. } => Err(SourceError::InvalidRequest(
                 "This source uses document access",
             )),
         }
@@ -345,7 +357,7 @@ impl FileSource {
 
     pub(crate) fn document_access(&self) -> Option<&Arc<crate::file::documents::DocumentAccess>> {
         match &self.backend {
-            FileBackend::Documents(access) => Some(access),
+            FileBackend::Documents { access, .. } => Some(access),
             _ => None,
         }
     }
@@ -473,7 +485,7 @@ impl FileSource {
             return Ok(Arc::clone(input));
         }
         *current = None;
-        if let FileBackend::Documents(access) = &self.backend {
+        if let FileBackend::Documents { access, .. } = &self.backend {
             let input = FileInputServer::start(FileInput::Documents(Arc::clone(access))).await?;
             *current = Some(Arc::clone(&input));
             return Ok(input);
@@ -571,31 +583,36 @@ impl FileSource {
     }
 
     pub(crate) fn excludes(&self, relative: &str) -> bool {
-        let Ok((settings, _)) = self.network() else {
-            return false;
+        let within = |folder: &String| {
+            let folder = folder.trim_matches('/');
+            folder.is_empty()
+                || relative == folder
+                || relative
+                    .strip_prefix(folder)
+                    .is_some_and(|rest| rest.starts_with('/'))
         };
-        settings
-            .excluded_folders
-            .iter()
-            .filter(|folder| !folder.is_empty())
-            .any(|folder| {
-                let folder = folder.trim_matches('/');
-                folder.is_empty()
-                    || relative == folder
-                    || relative
-                        .strip_prefix(folder)
-                        .is_some_and(|rest| rest.starts_with('/'))
-            })
+        match &self.backend {
+            FileBackend::Network { settings, .. } => settings
+                .excluded_folders
+                .iter()
+                .filter(|folder| !folder.is_empty())
+                .any(within),
+            FileBackend::Documents { excluded, held, .. } => {
+                excluded.iter().any(within) || held.lock().iter().any(within)
+            }
+        }
+    }
+
+    /// Leaves the folders `held` names from this document folder to the library folders that
+    /// list them, until the next call.
+    pub(crate) fn leave(&self, folders: Vec<String>) {
+        if let FileBackend::Documents { held, .. } = &self.backend {
+            *held.lock() = folders;
+        }
     }
 
     pub(crate) fn location(&self, relative: &str) -> SourceResult<String> {
-        let (relative, document) = if self.document_access().is_some() {
-            crate::file::documents::relative_parts(relative)
-        } else {
-            (relative, None)
-        };
         let mut url = collection_url(&self.namespace_url)?;
-        url.set_fragment(document);
         {
             let mut parts = url.path_segments_mut().map_err(|_| SourceError::NotFound)?;
             parts.pop_if_empty();
@@ -630,12 +647,7 @@ impl FileSource {
             .map_err(|_| SourceError::NotFound)?
             .into_owned();
         self.location(&relative)?;
-        Ok(
-            match url.fragment().filter(|_| self.document_access().is_some()) {
-                Some(uri) => format!("{}#{uri}", relative.trim_end_matches('/')),
-                None => relative.trim_end_matches('/').into(),
-            },
-        )
+        Ok(relative.trim_end_matches('/').into())
     }
 
     pub(crate) fn input_path(&self, input: &FileInput, relative: &str) -> SourceResult<String> {
@@ -843,10 +855,4 @@ fn referenced_path(cue: &str, value: &str) -> SourceResult<String> {
         }
     }
     Ok(parts.join("/"))
-}
-
-pub(super) fn file_identity(location: &str) -> std::borrow::Cow<'_, str> {
-    library::document_locator_parts(location)
-        .map(|(native_id, _)| std::borrow::Cow::Owned(native_id))
-        .unwrap_or_else(|| std::borrow::Cow::Borrowed(location))
 }

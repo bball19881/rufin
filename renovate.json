@@ -22,33 +22,35 @@
   "semanticCommits": "enabled",
   "semanticCommitType": "deps",
   "semanticCommitScope": null,
-  "minimumReleaseAge": "7 days",
+  "minimumReleaseAge": "2 days",
+  "automerge": true,
   "digest": {
     "description": "A digest update has no release date of its own and is aged against the tag it follows.",
     "minimumReleaseAgeBehaviour": "timestamp-optional"
   },
   "lockFileMaintenance": {
-    "enabled": true
+    "description": "Refresh Cargo.lock and flake.lock weekly. The default 'before 4am on monday' never matches: GitHub starts the scheduled run hours late.",
+    "enabled": true,
+    "schedule": ["* * * * 1"]
   },
   "prHourlyLimit": 0,
   "packageRules": [
     {
-      "description": "Regenerate the Linux Cargo workspace and Flatpak cargo sources after Rust dependency updates.",
+      "description": "Regenerate the Linux Cargo workspace, Flatpak cargo sources and the Japanese dictionary pin after Rust dependency updates.",
       "matchManagers": ["cargo"],
       "postUpgradeTasks": {
-        "commands": ["cargo run --locked -p xtask -- generate flatpak-sources"],
+        "commands": [
+          "cargo run --locked -p xtask -- generate flatpak-sources",
+          "cargo run --locked -p japanese-dictionary"
+        ],
         "fileFilters": [
           "packaging/flatpak/cargo-sources.json",
           "packaging/linux/Cargo.toml",
-          "packaging/linux/Cargo.lock"
+          "packaging/linux/Cargo.lock",
+          "crates/lyrics/src/dictionary.rs"
         ],
         "executionMode": "branch"
       }
-    },
-    {
-      "description": "vodozemac 0.11 needs curve25519-dalek 5.0.0, which smb 0.12.1 pins to 5.0.0-rc.1 through sspi. Remove when smb moves to an sspi without that pin.",
-      "matchPackageNames": ["vodozemac"],
-      "allowedVersions": "<0.11"
     }
   ]
 }

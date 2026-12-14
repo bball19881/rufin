@@ -1,6 +1,10 @@
 //! Bit-perfect output: an output Rufin holds for itself gets each stream's decoded samples as
 //! they are, in the one tuple resolved for that stream. Nothing changes them on the way: no
-//! effects, volume or dither.
+//! effects, volume or dither. Decoded streams reach it through the output session's mixer,
+//! which hands one stream on as it came and sums two that overlap. DSD isn't decoded at all
+//! where the output takes it: as DSD itself, or packed into PCM samples (DoP) for the
+//! converter behind an output that takes only PCM; it and compressed audio for the receiver
+//! behind the output pass from the player straight to the device.
 
 use super::*;
 use std::sync::atomic::AtomicBool;
@@ -45,6 +49,74 @@ pub(super) trait DirectDevice: Send + Sync + std::fmt::Debug {
             "This output takes no compressed audio",
         ))
     }
+    /// What the output takes as DSD itself.
+    fn dsd(&self) -> &[DsdTuple] {
+        &[]
+    }
+    /// A sink playing DSD to the output as it is.
+    fn make_dsd_sink(&self, _name: &str) -> Result<gst::Element, BackendFailure> {
+        Err(BackendFailure::from("This output takes no DSD"))
+    }
+    /// What the hardware runs at while it plays DSD as it is, where `readback` reads PCM.
+    fn dsd_readback(&self) -> Result<Option<DsdTuple>, String> {
+        Ok(None)
+    }
+}
+
+/// How a stream reaches a held output without being decoded.
+#[derive(Clone, Debug)]
+pub(super) enum Undecoded {
+    /// Compressed audio in IEC 61937 bursts, for the receiver behind the output.
+    Bursts(gst::Caps),
+    /// DSD as it is, or packed into PCM samples (DoP).
+    Dsd(HeldFormat),
+}
+
+impl Undecoded {
+    /// How the stream of `format` passes to `device`, among the tuples it may play; None where
+    /// it decodes instead.
+    pub(super) fn of(
+        device: &dyn DirectDevice,
+        offered: &[OutputTuple],
+        format: &gst::CapsRef,
+        settings: &BackendAudioSettings,
+    ) -> Option<Self> {
+        if let Some(dsd) = dsd_format(format) {
+            return device
+                .dsd()
+                .contains(&dsd)
+                .then_some(HeldFormat::Dsd { tuple: dsd })
+                .or_else(|| {
+                    settings
+                        .dop
+                        .then(|| dsd.dop(offered))
+                        .flatten()
+                        .map(|tuple| HeldFormat::Dop { tuple })
+                })
+                .map(Self::Dsd);
+        }
+        bursts_for(device, offered, format, &settings.receiver_codecs).map(Self::Bursts)
+    }
+}
+
+/// The rate and channels of DSD caps: GStreamer counts DSD in bytes a second.
+pub(super) fn dsd_format(caps: &gst::CapsRef) -> Option<DsdTuple> {
+    let structure = caps.structure(0)?;
+    if structure.name() != "audio/x-dsd" {
+        return None;
+    }
+    let (rate, channels) = caps_layout(caps)?;
+    Some(DsdTuple {
+        rate: rate.checked_mul(8)?,
+        channels,
+    })
+}
+
+fn dsd_caps(tuple: &DsdTuple) -> gst::Caps {
+    gst::Caps::builder("audio/x-dsd")
+        .field("rate", (tuple.rate / 8) as i32)
+        .field("channels", i32::from(tuple.channels))
+        .build()
 }
 
 /// What `device` takes, and what the receiver behind it decodes at 48 kHz, the rate every
@@ -62,6 +134,7 @@ pub(super) fn held_output(device: &dyn DirectDevice) -> HeldOutput {
         asks_receiver: false,
         full_mode: device.full_mode(),
         tuples: tuples.clone(),
+        dsd: device.dsd().to_vec(),
     };
     for (codec, burst_rate) in [
         (ReceiverCodec::Ac3, 48_000),
@@ -111,7 +184,7 @@ pub(super) fn burst_chain(bursts: &gst::CapsRef) -> Result<[gst::Element; 2], Ba
 
 /// The bursts a compressed stream passes to the receiver behind a held output in, among the
 /// tuples it may play; None where it doesn't pass and decodes instead.
-pub(super) fn bursts_for(
+fn bursts_for(
     device: &dyn DirectDevice,
     offered: &[OutputTuple],
     format: &gst::CapsRef,
@@ -160,6 +233,14 @@ pub(super) fn caps_layout(caps: &gst::CapsRef) -> Option<(u32, u16)> {
 }
 
 pub(super) fn decoded_format(caps: &gst::CapsRef) -> Option<DecodedFormat> {
+    if let Some(dsd) = dsd_format(caps) {
+        return Some(DecodedFormat {
+            float: false,
+            bits: 1,
+            rate: dsd.rate,
+            channels: dsd.channels,
+        });
+    }
     let info = gstreamer_audio::AudioInfo::from_caps(caps).ok()?;
     Some(DecodedFormat {
         float: info.format_info().is_float(),
@@ -188,36 +269,48 @@ pub(super) fn lossy(caps: &gst::CapsRef) -> bool {
     })
 }
 
-/// The direct output path: `audioresample` and `audioconvert` work only when a stream's
-/// tuple was resolved away from its own rate or layout, then the tuple's caps, 40 ms blocks
-/// and the device. A compressed stream the receiver decodes is parsed and packed into IEC 61937
-/// bursts instead, which pass as 16-bit stereo samples.
+/// A stream that passes to a held output undecoded: a compressed stream the receiver decodes
+/// is parsed and packed into IEC 61937 bursts, which pass as 16-bit stereo samples in 40 ms
+/// blocks. DSD is only regrouped into the bytes the device or the DoP packer takes.
 #[derive(Clone, Debug)]
 pub(super) struct DirectOutput {
     bin: gst::Element,
     sink: gst::Element,
-    /// Where what reaches the output first shows: the decoded caps, or the bursts'.
+    /// Where what reaches the output first shows: the decoded or DSD caps, or the bursts'.
     facts: gst::Pad,
-    tuple: Arc<Mutex<Option<OutputTuple>>>,
+    format: HeldFormat,
     muted: Arc<AtomicBool>,
 }
 
 impl DirectOutput {
-    /// Plays to `device` in the tuples `offered`: what it takes, as the output's settings allow;
-    /// or passes it `bursts` of a compressed stream.
+    /// Passes `device` a stream `undecoded`.
     pub(super) fn new(
         device: &Arc<dyn DirectDevice>,
-        offered: Vec<OutputTuple>,
-        bursts: Option<&gst::Caps>,
+        undecoded: &Undecoded,
         name: &str,
     ) -> Result<Self, BackendFailure> {
-        let make = |factory: &str| {
-            gst::ElementFactory::make(factory)
-                .build()
-                .map_err(|error| BackendFailure::from(error.to_string()))
+        let failure = |error: gst::glib::BoolError| BackendFailure::from(error.to_string());
+        let make = |factory: &str| gst::ElementFactory::make(factory).build().map_err(failure);
+        let filter = |caps: Option<gst::Caps>| {
+            let filter = make("capsfilter")?;
+            if let Some(caps) = caps {
+                filter.set_property("caps", caps);
+            }
+            Ok::<_, BackendFailure>(filter)
         };
-        let (head, sink, tuple) = match bursts.zip(bursts.and_then(|bursts| caps_layout(bursts))) {
-            Some((bursts, (rate, channels))) => {
+        let split = || {
+            let split = make("audiobuffersplit")?;
+            // Whole nanoseconds at every common rate: until GStreamer 1.30 an output drops the
+            // first sample of a first block that isn't (gstaudiobasesink.c, "Clipped start").
+            split.set_property("output-buffer-duration", gst::Fraction::new(1, 25));
+            Ok::<_, BackendFailure>(split)
+        };
+        // The chain, the pad silence is written on with the byte that is silent there, and
+        // where what arrives first shows.
+        let (chain, mute, facts, sink, format) = match undecoded {
+            Undecoded::Bursts(bursts) => {
+                let (rate, channels) =
+                    caps_layout(bursts).ok_or("These bursts have no rate or channels")?;
                 let tuple = OutputTuple {
                     format: SampleFormat::S16,
                     valid_bits: 16,
@@ -225,85 +318,120 @@ impl DirectOutput {
                     channels,
                     channel_mask: None,
                 };
+                let [parser, framer] = burst_chain(bursts)?;
+                let filter = filter(Some(tuple_caps(&tuple)))?;
+                let sink = device.make_burst_sink(name, rate)?;
+                let facts = framer.static_pad("src").expect("framer output");
+                let mute = (filter.static_pad("src").expect("filter output"), 0);
                 (
-                    burst_chain(bursts)?,
-                    device.make_burst_sink(name, rate)?,
-                    Some(tuple),
+                    vec![parser, framer, filter, split()?, sink.clone()],
+                    mute,
+                    Some(facts),
+                    sink,
+                    HeldFormat::Pcm { tuple },
                 )
             }
-            None => {
-                let resample = make("audioresample")?;
-                resample.set_property("quality", 10_i32);
-                let convert = make("audioconvert")?;
-                convert.set_property_from_str("dithering", "none");
-                convert.set_property_from_str("noise-shaping", "none");
-                ([resample, convert], device.make_sink(name)?, None)
+            Undecoded::Dsd(format @ HeldFormat::Dsd { tuple }) => {
+                let regroup = make("dsdconvert")?;
+                let filter = filter(Some(dsd_caps(tuple)))?;
+                let sink = device.make_dsd_sink(name)?;
+                let mute = (
+                    filter.static_pad("src").expect("filter output"),
+                    audio_processing::DSD_SILENCE,
+                );
+                (
+                    vec![regroup, filter, sink.clone()],
+                    mute,
+                    None,
+                    sink,
+                    *format,
+                )
+            }
+            Undecoded::Dsd(format @ HeldFormat::Dop { tuple }) => {
+                let regroup = make("dsdconvert")?;
+                let bytes = filter(Some(audio_processing::DopPacker::input_caps()))?;
+                let packer = tuple
+                    .format
+                    .gst_name()
+                    .parse::<gstreamer_audio::AudioFormat>()
+                    .ok()
+                    .and_then(audio_processing::DopPacker::new)
+                    .ok_or("This output's samples can't carry DSD")?;
+                let packed = filter(Some(tuple_caps(tuple)))?;
+                let sink = device.make_sink(name)?;
+                let mute = (
+                    bytes.static_pad("src").expect("filter output"),
+                    audio_processing::DSD_SILENCE,
+                );
+                (
+                    vec![
+                        regroup,
+                        bytes,
+                        packer.upcast(),
+                        packed,
+                        split()?,
+                        sink.clone(),
+                    ],
+                    mute,
+                    None,
+                    sink,
+                    *format,
+                )
+            }
+            Undecoded::Dsd(HeldFormat::Pcm { .. }) => {
+                return Err(BackendFailure::from(
+                    "Decoded audio plays through the mixer",
+                ));
             }
         };
-        let filter = make("capsfilter")?;
-        if let Some(tuple) = &tuple {
-            filter.set_property("caps", tuple_caps(tuple));
-        }
-        let split = make("audiobuffersplit")?;
-        // Whole nanoseconds at every common rate: until GStreamer 1.30 an output drops the
-        // first sample of a first block that isn't (gstaudiobasesink.c, "Clipped start").
-        split.set_property("output-buffer-duration", gst::Fraction::new(1, 25));
         let bin = gst::Bin::new();
-        let chain = [&head[0], &head[1], &filter, &split, &sink];
-        bin.add_many(chain)
-            .map_err(|error| BackendFailure::from(error.to_string()))?;
-        gst::Element::link_many(chain).map_err(|error| BackendFailure::from(error.to_string()))?;
-        let input = head[0].static_pad("sink").expect("output path input");
-        let facts = match tuple {
-            Some(_) => head[1].static_pad("src").expect("framer output"),
-            None => input.clone(),
-        };
-        let ghost = gst::GhostPad::with_target(&input)
-            .map_err(|error| BackendFailure::from(error.to_string()))?;
-        ghost
-            .set_active(true)
-            .map_err(|error| BackendFailure::from(error.to_string()))?;
-        bin.add_pad(&ghost)
-            .map_err(|error| BackendFailure::from(error.to_string()))?;
+        bin.add_many(&chain).map_err(failure)?;
+        gst::Element::link_many(&chain).map_err(failure)?;
+        let input = chain[0].static_pad("sink").expect("output path input");
+        let facts = facts.unwrap_or_else(|| input.clone());
+        let ghost = gst::GhostPad::with_target(&input).map_err(failure)?;
+        ghost.set_active(true).map_err(failure)?;
+        bin.add_pad(&ghost).map_err(failure)?;
 
-        let tuple = Arc::new(Mutex::new(tuple));
-        // The first decoded caps of a session fix its tuple, before they reach the converters.
-        let (resolved, caps_filter) = (Arc::clone(&tuple), filter.downgrade());
-        input.add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, move |_, info| {
-            let Some(gst::EventView::Caps(caps)) = info.event().map(|event| event.view()) else {
-                return gst::PadProbeReturn::Ok;
-            };
-            let mut resolved = lock_recover(&resolved);
-            if resolved.is_none()
-                && let Some((rate, channels)) = caps_layout(caps.caps())
-                && let Some(tuple) = OutputTuple::resolve(&offered, rate, channels)
-                && let Some(filter) = caps_filter.upgrade()
-            {
-                filter.set_property("caps", tuple_caps(&tuple));
-                *resolved = Some(tuple);
-            }
-            gst::PadProbeReturn::Ok
-        });
-        let muted = Arc::new(AtomicBool::new(false));
-        let silent = Arc::clone(&muted);
-        // Mute sends silence: nothing on this path may scale the samples.
-        filter
-            .static_pad("src")
-            .expect("tuple filter output")
-            .add_probe(gst::PadProbeType::BUFFER, move |_, info| {
-                if silent.load(Ordering::Relaxed)
-                    && let Some(buffer) = info.buffer_mut()
-                    && let Ok(mut map) = buffer.make_mut().map_writable()
-                {
-                    map.fill(0);
+        if matches!(undecoded, Undecoded::Dsd(_)) {
+            // A queued stream that decodes asks what it may send before its start ends this
+            // session: it is told decoded audio goes, as the decoded path would, and then
+            // ends at that start instead of failing to negotiate.
+            input.add_probe(gst::PadProbeType::QUERY_DOWNSTREAM, |_, info| {
+                let Some(query) = info.query_mut() else {
+                    return gst::PadProbeReturn::Ok;
+                };
+                match query.view_mut() {
+                    gst::QueryViewMut::Caps(caps) => {
+                        let mut takes = gst::Caps::new_empty_simple("audio/x-dsd");
+                        takes.merge(gst::Caps::new_empty_simple("audio/x-raw"));
+                        let takes = match caps.filter() {
+                            Some(filter) => filter.intersect(&takes),
+                            None => takes,
+                        };
+                        caps.set_result(&takes);
+                        gst::PadProbeReturn::Handled
+                    }
+                    gst::QueryViewMut::AcceptCaps(accept)
+                        if accept
+                            .caps()
+                            .structure(0)
+                            .is_some_and(|caps| caps.name() == "audio/x-raw") =>
+                    {
+                        accept.set_result(true);
+                        gst::PadProbeReturn::Handled
+                    }
+                    _ => gst::PadProbeReturn::Ok,
                 }
-                gst::PadProbeReturn::Ok
             });
+        }
+        let (mute, silence) = mute;
+        let muted = mute_on(&mute, silence);
         Ok(Self {
             bin: bin.upcast(),
             sink,
             facts,
-            tuple,
+            format,
             muted,
         })
     }
@@ -320,9 +448,112 @@ impl DirectOutput {
         &self.sink
     }
 
-    /// The session's tuple, once its first stream's caps arrived.
-    pub(super) fn tuple(&self) -> Option<OutputTuple> {
-        *lock_recover(&self.tuple)
+    /// What the session plays as.
+    pub(super) fn format(&self) -> HeldFormat {
+        self.format
+    }
+
+    pub(super) fn set_muted(&self, muted: bool) {
+        self.muted.store(muted, Ordering::Relaxed);
+    }
+}
+
+/// Silence in place of what passes `pad` while `muted`: nothing on a held output's path may
+/// scale the samples.
+fn mute_on(pad: &gst::Pad, silence: u8) -> Arc<AtomicBool> {
+    let muted = Arc::new(AtomicBool::new(false));
+    let silent = Arc::clone(&muted);
+    pad.add_probe(gst::PadProbeType::BUFFER, move |_, info| {
+        if silent.load(Ordering::Relaxed)
+            && let Some(buffer) = info.buffer_mut()
+            && let Ok(mut map) = buffer.make_mut().map_writable()
+        {
+            map.fill(silence);
+        }
+        gst::PadProbeReturn::Ok
+    });
+    muted
+}
+
+/// What follows the mixer of an output session on a held output: the samples leave in the
+/// tuple resolved for the session's format, in 40 ms blocks, with nothing on the way that
+/// changes them. One stream at its own level comes out as it went in; two that overlap
+/// come out as their sum.
+pub(super) struct HeldTail {
+    bin: gst::Element,
+    sink: gst::Element,
+    /// Fixes the tuple the device plays, once the session has a format.
+    tuple: gst::Element,
+    device: Arc<dyn DirectDevice>,
+    offered: Vec<OutputTuple>,
+    muted: Arc<AtomicBool>,
+}
+
+impl HeldTail {
+    /// Plays to `device` in the tuples `offered`: what it takes, as the output's settings
+    /// allow.
+    pub(super) fn new(
+        device: &Arc<dyn DirectDevice>,
+        offered: Vec<OutputTuple>,
+        name: &str,
+    ) -> Result<Self, BackendFailure> {
+        let failure = |error: gst::glib::BoolError| BackendFailure::from(error.to_string());
+        let make = |factory: &str| gst::ElementFactory::make(factory).build().map_err(failure);
+        let convert = make("audioconvert")?;
+        convert.set_property_from_str("dithering", "none");
+        convert.set_property_from_str("noise-shaping", "none");
+        let tuple = make("capsfilter")?;
+        let split = make("audiobuffersplit")?;
+        // Whole nanoseconds at every common rate: until GStreamer 1.30 an output drops the
+        // first sample of a first block that isn't (gstaudiobasesink.c, "Clipped start").
+        split.set_property("output-buffer-duration", gst::Fraction::new(1, 25));
+        let sink = device.make_sink(name)?;
+        let chain = [&convert, &tuple, &split, &sink];
+        let bin = gst::Bin::new();
+        bin.add_many(chain).map_err(failure)?;
+        gst::Element::link_many(chain).map_err(failure)?;
+        let ghost =
+            gst::GhostPad::with_target(&convert.static_pad("sink").expect("converter input"))
+                .map_err(failure)?;
+        ghost.set_active(true).map_err(failure)?;
+        bin.add_pad(&ghost).map_err(failure)?;
+        let muted = mute_on(&tuple.static_pad("src").expect("filter output"), 0);
+        Ok(Self {
+            bin: bin.upcast(),
+            sink,
+            tuple,
+            device: Arc::clone(device),
+            offered,
+            muted,
+        })
+    }
+
+    pub(super) fn element(&self) -> &gst::Element {
+        &self.bin
+    }
+
+    pub(super) fn sink(&self) -> &gst::Element {
+        &self.sink
+    }
+
+    pub(super) fn offered(&self) -> &[OutputTuple] {
+        &self.offered
+    }
+
+    /// Whether this is the path to `device` in the tuples `offered`.
+    pub(super) fn plays(&self, device: &Arc<dyn DirectDevice>, offered: &[OutputTuple]) -> bool {
+        Arc::ptr_eq(&self.device, device) && self.offered == offered
+    }
+
+    /// The session plays streams of `layout`, a rate and channels, or none yet: the device
+    /// plays the tuple resolved for them.
+    pub(super) fn set_layout(&mut self, layout: Option<(u32, u16)>) {
+        let tuple =
+            layout.and_then(|(rate, channels)| OutputTuple::resolve(&self.offered, rate, channels));
+        self.tuple.set_property(
+            "caps",
+            tuple.as_ref().map_or_else(gst::Caps::new_any, tuple_caps),
+        );
     }
 
     pub(super) fn set_muted(&self, muted: bool) {
@@ -335,6 +566,11 @@ impl DirectOutput {
 #[derive(Debug)]
 pub(super) struct TestDevice {
     pub(super) tuples: Vec<OutputTuple>,
+    /// What it takes as DSD itself, in bytes with each byte's oldest bit first.
+    pub(super) dsd: Vec<DsdTuple>,
+    /// It plays decoded samples at the clock's pace, as a device does, where a test follows
+    /// what happens while they play; else it takes them as fast as they come.
+    pub(super) paced: bool,
 }
 
 #[cfg(test)]
@@ -347,8 +583,11 @@ impl DirectDevice for TestDevice {
         let sink = gstreamer_app::AppSink::builder()
             .name(name)
             .caps(&self.tuples.iter().map(tuple_caps).collect::<gst::Caps>())
-            .sync(false)
+            .sync(self.paced)
             .build();
+        if self.paced {
+            sink.set_max_buffers(8);
+        }
         Ok(sink.upcast())
     }
 
@@ -362,6 +601,24 @@ impl DirectDevice for TestDevice {
 
     fn has_own_volume(&self) -> bool {
         false
+    }
+
+    fn dsd(&self) -> &[DsdTuple] {
+        &self.dsd
+    }
+
+    fn make_dsd_sink(&self, name: &str) -> Result<gst::Element, BackendFailure> {
+        let caps = gst::Caps::builder("audio/x-dsd")
+            .field("format", "DSDU8")
+            .field("layout", "interleaved")
+            .field("reversed-bytes", false)
+            .build();
+        let sink = gstreamer_app::AppSink::builder()
+            .name(name)
+            .caps(&caps)
+            .sync(false)
+            .build();
+        Ok(sink.upcast())
     }
 
     /// A receiver that decodes everything, where the tuples carry its bursts.

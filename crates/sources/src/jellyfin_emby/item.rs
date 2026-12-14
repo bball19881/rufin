@@ -38,7 +38,7 @@ pub(super) fn album_from_item(
     if !item["AlbumArtists"].is_array() {
         album_artists = artist_credits_from_pairs(server, &item["ArtistItems"]);
     }
-    let title = field(item, "Name").unwrap_or_else(|| "Untitled Album".to_string());
+    let title = field::<String>(item, "Name").unwrap_or_default();
     Ok(Some(library::AlbumObservation {
         metadata: library::AlbumMetadata {
             sort_text: sort_name(item)
@@ -84,8 +84,9 @@ pub(super) fn track_from_item(
         .or_else(|| alternate_primary_image_ref(server, item))
         .or_else(|| backdrop_image_ref(server, item));
     let artists = artist_credits_from_pairs(server, &item["ArtistItems"]);
-    // A music video is a track of its artists, in no album. One without sound is no track,
-    // and one whose only picture is its cover plays as a song.
+    // A music video is a track of its artists, in no album. One whose streams the server lists
+    // without sound is no track, one it has not scanned yet plays as a song until it lists
+    // them, and one whose only picture is its cover plays as a song.
     let streams = items(&item["MediaStreams"]);
     let has = |kind| {
         streams
@@ -93,7 +94,7 @@ pub(super) fn track_from_item(
             .any(|stream| stream["Type"].as_str() == Some(kind))
     };
     let music_video = item["Type"].as_str() == Some("MusicVideo");
-    if music_video && !has("Audio") {
+    if music_video && !streams.is_empty() && !has("Audio") {
         return Ok(None);
     }
     let video = music_video && has("Video");
@@ -130,7 +131,7 @@ pub(super) fn track_from_item(
                 .to_lowercase(),
             title: title,
             artist: track_display_artist(item, &artists),
-            album: field(item, "Album").unwrap_or_else(|| "Unknown Album".to_string()),
+            album: field(item, "Album").unwrap_or_default(),
             year: Some(i64::from(u16_from_option(field(item, "ProductionYear"))))
                 .filter(|year| *year > 0),
             release_date: normalized_date(field(item, "PremiereDate")),
@@ -201,7 +202,7 @@ pub(super) fn home_entry_from_item(
         ),
         library::HomeEntryKind::Album => (
             "album",
-            field(item, "Name").unwrap_or_else(|| "Untitled Album".to_string()),
+            field(item, "Name").unwrap_or_default(),
             album_display_artist(
                 item,
                 &artist_credits_from_pairs(server, &item["AlbumArtists"]),
@@ -223,15 +224,14 @@ fn album_display_artist(item: &Value, credits: &[library::ArtistCredit]) -> Stri
         .filter(|artist| !artist.trim().is_empty())
         .or_else(|| joined_credit_names(credits))
         .or_else(|| joined_artist_names(Some(&strings(&item["Artists"]))))
-        .unwrap_or_else(|| "Unknown Artist".to_string())
+        .unwrap_or_default()
 }
 
 fn track_display_artist(item: &Value, credits: &[library::ArtistCredit]) -> String {
     joined_artist_names(Some(&strings(&item["Artists"])))
         .or_else(|| joined_credit_names(credits))
-        .unwrap_or_else(|| {
-            field(item, "AlbumArtist").unwrap_or_else(|| "Unknown Artist".to_string())
-        })
+        .or_else(|| field(item, "AlbumArtist"))
+        .unwrap_or_default()
 }
 
 fn source_format_from_item(container: Option<&str>, path: Option<&str>) -> Option<String> {
@@ -283,7 +283,7 @@ pub(super) fn artist_from_item(
     let Some(item_id) = id(&item["Id"]) else {
         return Ok(None);
     };
-    let name = field(item, "Name").unwrap_or_else(|| "Unknown Artist".to_string());
+    let name = field::<String>(item, "Name").unwrap_or_default();
     Ok(Some(library::ArtistObservation {
         metadata: library::ArtistMetadata {
             sort_text: Some(
@@ -342,9 +342,7 @@ fn artist_credits_from_pairs(server: ServerKind, pairs: &Value) -> Vec<library::
         .filter_map(|pair| {
             Some(library::ArtistCredit {
                 object_id: server.object_id("artist", &id(&pair["Id"])?),
-                name: field::<String>(pair, "Name")
-                    .filter(|name| !name.trim().is_empty())
-                    .unwrap_or_else(|| "Unknown Artist".into()),
+                name: field::<String>(pair, "Name").unwrap_or_default(),
                 ..Default::default()
             })
         })

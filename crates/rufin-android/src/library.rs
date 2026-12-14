@@ -50,6 +50,11 @@ impl AndroidLibrary {
             .unwrap_or_default()
     }
 
+    /// Lets go of the library's kept orders while the app's screens are hidden.
+    pub fn forget_orders(&self) {
+        self.catalog.forget_orders();
+    }
+
     /// A queue track as a menu row. Menus show no columns.
     pub fn track_item(&self, track: library::TrackView) -> crate::browse::AndroidBrowseRow {
         library::Row::Track(track.into()).into()

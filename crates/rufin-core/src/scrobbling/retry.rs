@@ -1,6 +1,7 @@
+use parking_lot::Mutex;
 use std::collections::HashSet;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
-use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -39,6 +40,8 @@ pub(crate) struct SubmissionTrack {
     pub(crate) artist: String,
     pub(crate) album: String,
     pub(crate) duration_millis: u64,
+    pub(crate) musicbrainz_recording_id: Option<String>,
+    pub(crate) musicbrainz_release_track_id: Option<String>,
 }
 
 impl SubmissionTrack {
@@ -53,6 +56,8 @@ impl SubmissionTrack {
             artist: artist.to_string(),
             album: track.album.trim().to_string(),
             duration_millis: track.duration_millis.max(0) as u64,
+            musicbrainz_recording_id: musicbrainz_id(&track.musicbrainz_recording_id),
+            musicbrainz_release_track_id: musicbrainz_id(&track.musicbrainz_release_track_id),
         })
     }
 
@@ -62,8 +67,17 @@ impl SubmissionTrack {
             artist: pending.artist_name.clone(),
             album: pending.album_title.clone(),
             duration_millis: pending.duration_millis.max(0) as u64,
+            musicbrainz_recording_id: pending.musicbrainz_recording_id.clone(),
+            musicbrainz_release_track_id: pending.musicbrainz_release_track_id.clone(),
         }
     }
+}
+
+fn musicbrainz_id(id: &Option<String>) -> Option<String> {
+    id.as_deref()
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .map(str::to_string)
 }
 
 fn external_scrobble_threshold_millis(duration_millis: u64) -> Option<u64> {
@@ -199,8 +213,8 @@ struct DeliveryState {
 }
 
 impl DeliveryState {
-    fn accounts(&self) -> std::sync::MutexGuard<'_, Accounts> {
-        self.accounts.lock().unwrap_or_else(|p| p.into_inner())
+    fn accounts(&self) -> parking_lot::MutexGuard<'_, Accounts> {
+        self.accounts.lock()
     }
 
     /// The committed settings with the accounts' credentials.
@@ -302,14 +316,13 @@ impl Worker {
     }
 
     fn update(&self, update: impl FnOnce(&mut PendingWork)) {
-        if let Ok(mut pending) = self.pending.lock() {
-            if pending.closed {
-                return;
-            }
-            update(&mut pending);
-            drop(pending);
-            let _ = self.sender.try_send(());
+        let mut pending = self.pending.lock();
+        if pending.closed {
+            return;
         }
+        update(&mut pending);
+        drop(pending);
+        let _ = self.sender.try_send(());
     }
 
     fn wake(&self) {
@@ -321,11 +334,9 @@ impl Worker {
     }
 
     fn shutdown(&self) {
-        if let Ok(mut pending) = self.pending.lock() {
-            pending.closed = true;
-        }
+        self.pending.lock().closed = true;
         let _ = self.sender.try_send(());
-        if let Some(thread) = self.thread.lock().unwrap_or_else(|p| p.into_inner()).take() {
+        if let Some(thread) = self.thread.lock().take() {
             let _ = thread.join();
         }
     }
@@ -347,14 +358,14 @@ pub struct Scrobbler {
 
 impl Scrobbler {
     pub fn shutdown(&self) {
-        if let Some(worker) = self.worker.lock().unwrap_or_else(|p| p.into_inner()).take() {
+        if let Some(worker) = self.worker.lock().take() {
             worker.shutdown();
         }
     }
 
     /// Starts the worker when an account exists and stops it when none does.
     fn follow_accounts(&self, accounts: bool) -> Result<(), String> {
-        let mut worker = self.worker.lock().unwrap_or_else(|p| p.into_inner());
+        let mut worker = self.worker.lock();
         if !accounts {
             if let Some(worker) = worker.take() {
                 worker.shutdown();
@@ -371,14 +382,14 @@ impl Scrobbler {
 
     /// Sends what waits, such as listens recorded since.
     pub fn wake(&self) {
-        if let Some(worker) = &*self.worker.lock().unwrap_or_else(|p| p.into_inner()) {
+        if let Some(worker) = &*self.worker.lock() {
             worker.wake();
         }
     }
 
     /// Sends the scrobbles deferred after failed sends now that the device joined a network.
     pub(crate) fn network_joined(&self) {
-        if let Some(worker) = &*self.worker.lock().unwrap_or_else(|p| p.into_inner()) {
+        if let Some(worker) = &*self.worker.lock() {
             worker.network_joined();
         }
     }
@@ -462,7 +473,7 @@ impl Scrobbler {
             .runtime
             .block_on(self.catalog.held_listen_accounts())
             .map_err(|error| error.to_string())?;
-        *self.state.held.lock().unwrap_or_else(|p| p.into_inner()) = held.into_iter().collect();
+        *self.state.held.lock() = held.into_iter().collect();
         self.wake();
         Ok(())
     }
@@ -470,7 +481,7 @@ impl Scrobbler {
     /// The accounts of `settings`, by name, whose session stopped working: their scrobbles
     /// wait until they sign in again.
     pub(crate) fn signed_out(&self, settings: &Settings) -> Vec<String> {
-        let held = self.state.held.lock().unwrap_or_else(|p| p.into_inner());
+        let held = self.state.held.lock();
         accounts(settings)
             .into_iter()
             .filter(|target| held.contains(&(target.service.clone(), target.account_id.clone())))
@@ -483,7 +494,7 @@ impl Scrobbler {
             .state
             .sending()
             .is_some_and(|settings| !targets(&settings, true).is_empty());
-        if let Some(worker) = &*self.worker.lock().unwrap_or_else(|p| p.into_inner()) {
+        if let Some(worker) = &*self.worker.lock() {
             worker.now_playing(track.filter(|_| enabled).and_then(SubmissionTrack::capture));
         }
     }
@@ -523,17 +534,15 @@ fn run_worker(
     let mut retry_at = Some(Instant::now());
     loop {
         let now = Instant::now();
-        let (wake, joined) = match pending.lock() {
-            Ok(mut pending) => {
-                if pending.closed {
-                    return;
-                }
-                (
-                    std::mem::take(&mut pending.wake),
-                    std::mem::take(&mut pending.network_joined),
-                )
+        let (wake, joined) = {
+            let mut pending = pending.lock();
+            if pending.closed {
+                return;
             }
-            Err(_) => return,
+            (
+                std::mem::take(&mut pending.wake),
+                std::mem::take(&mut pending.network_joined),
+            )
         };
         if joined
             && let Err(error) = runtime.block_on(catalog.retry_listen_deliveries(unix_seconds()))
@@ -548,19 +557,17 @@ fn run_worker(
             };
             continue;
         }
-        let (track, deadline) = match pending.lock() {
-            Ok(mut pending) => {
-                let track = take_stable_now_playing(&mut pending.now_playing, now);
-                let deadline = pending
-                    .now_playing
-                    .as_ref()
-                    .map(|(_, changed_at)| *changed_at + NOW_PLAYING_STABLE_DELAY)
-                    .into_iter()
-                    .chain(retry_at)
-                    .min();
-                (track, deadline)
-            }
-            Err(_) => return,
+        let (track, deadline) = {
+            let mut pending = pending.lock();
+            let track = take_stable_now_playing(&mut pending.now_playing, now);
+            let deadline = pending
+                .now_playing
+                .as_ref()
+                .map(|(_, changed_at)| *changed_at + NOW_PLAYING_STABLE_DELAY)
+                .into_iter()
+                .chain(retry_at)
+                .min();
+            (track, deadline)
         };
         if let Some(track) = track {
             deliver_now_playing(&client, &state, &pending, track);
@@ -608,7 +615,7 @@ fn deliver_now_playing(
         .unwrap_or_default();
     let submission = Submission::NowPlaying(track);
     for target in targets {
-        if pending.lock().map_or(true, |pending| pending.closed) {
+        if pending.lock().closed {
             return;
         }
         if let Err(error) = submit(client, &target, &submission) {
@@ -653,7 +660,7 @@ fn deliver_due(
     }
     let mut settled = false;
     for batch in batches {
-        if work.lock().map_or(true, |work| work.closed) {
+        if work.lock().closed {
             return false;
         }
         let Some(current) = current_target(state, &batch[0].service, &batch[0].account_id) else {
@@ -746,7 +753,6 @@ fn deliver_batch(
             state
                 .held
                 .lock()
-                .unwrap_or_else(|p| p.into_inner())
                 .insert((target.service.clone(), target.account_id.clone()));
             false
         }
@@ -1158,6 +1164,8 @@ mod tests {
             artist: "Artist".to_string(),
             album: "Album".to_string(),
             duration_millis: 180_000,
+            musicbrainz_recording_id: None,
+            musicbrainz_release_track_id: None,
         }
     }
 }

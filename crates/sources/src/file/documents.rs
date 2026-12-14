@@ -1,9 +1,10 @@
 //! Document providers keep their own opaque identifiers and file handles.
 
+use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
-use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::sync::{Arc, OnceLock, Weak};
 
 use serde::{Deserialize, Serialize};
 
@@ -29,7 +30,7 @@ impl DocumentRoot {
     }
 
     /// The library root the folder's files are listed under.
-    pub(crate) fn location(&self) -> String {
+    pub fn location(&self) -> String {
         format!("rufin-document://{}/", self.id)
     }
 }
@@ -201,7 +202,7 @@ pub(crate) enum DocumentPlace {
 
 /// A place on the device's storage where a library folder lists files, and what the folder's
 /// paths start with there: the media collection is on every volume, under the volume's name.
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 pub(crate) struct FolderPlace {
     pub path: String,
     pub prefix: String,
@@ -213,6 +214,51 @@ pub(crate) fn document_folder_places(root: &str) -> SourceResult<Vec<FolderPlace
         places: Vec<FolderPlace>,
     }
     request::<Places>(serde_json::json!({"op":"places", "uri":root})).map(|places| places.places)
+}
+
+/// What leaves the folder at document `uri` out of the library folder among `roots` that
+/// holds it: the folder under that root's location, by its names. None when no root holds it
+/// or `uri` is a root itself. This asks the device.
+pub fn document_excluded_folder(roots: &[DocumentRoot], uri: &str) -> SourceResult<Option<String>> {
+    let uris = roots
+        .iter()
+        .map(|root| root.uri.as_str())
+        .collect::<Vec<_>>();
+    let (root, inside) = match document_place(uri, &uris)? {
+        DocumentPlace::Under { root, names } => {
+            let Some(root) = roots.iter().find(|candidate| candidate.uri == root) else {
+                return Ok(None);
+            };
+            (root, names.join("/"))
+        }
+        DocumentPlace::Storage(path) => {
+            let mut held = None;
+            for root in roots {
+                let Some(folder) = document_host_path(&root.uri)? else {
+                    continue;
+                };
+                if let Ok(inside) = Path::new(&path).strip_prefix(&folder) {
+                    held = Some((root, inside.to_string_lossy().into_owned()));
+                    break;
+                }
+            }
+            let Some(held) = held else {
+                return Ok(None);
+            };
+            held
+        }
+        DocumentPlace::Unknown => return Ok(None),
+    };
+    Ok((!inside.is_empty()).then(|| format!("{}{inside}", root.location())))
+}
+
+/// Where a document folder is, as the device names its storage: "SD card/Music".
+pub fn document_label(uri: &str) -> SourceResult<String> {
+    #[derive(Deserialize)]
+    struct Label {
+        label: String,
+    }
+    request::<Label>(serde_json::json!({"op":"label", "uri":uri})).map(|label| label.label)
 }
 
 pub fn document_root(uri: &str) -> SourceResult<DocumentRoot> {
@@ -242,19 +288,13 @@ pub fn find_document_child(parent: &str, name: &str) -> SourceResult<Option<Docu
         .map(|child| child.entry)
 }
 
+/// The document at `components` under the tree `root`, as a listing names it.
 pub fn find_document(root: &str, components: &[String]) -> SourceResult<Option<DocumentEntry>> {
-    let mut entry = match stat_document(root) {
-        Ok(entry) => entry,
-        Err(SourceError::NotFound) => return Ok(None),
-        Err(error) => return Err(error),
-    };
-    for name in components {
-        let Some(child) = find_document_child(&entry.uri, name)? else {
-            return Ok(None);
-        };
-        entry = child;
+    match request(serde_json::json!({"op":"find", "uri":root, "path":components.join("/")})) {
+        Ok(entry) => Ok(Some(entry)),
+        Err(SourceError::NotFound) => Ok(None),
+        Err(error) => Err(error),
     }
-    Ok(Some(entry))
 }
 
 pub(crate) fn save_mapped_artwork(
@@ -605,6 +645,7 @@ impl Drop for DocumentLease {
 pub(crate) struct DocumentAccess {
     pub root: DocumentRoot,
     opened: Mutex<HashMap<String, Weak<DocumentLease>>>,
+    places: OnceLock<Vec<FolderPlace>>,
 }
 
 impl DocumentAccess {
@@ -612,65 +653,42 @@ impl DocumentAccess {
         Self {
             root,
             opened: Mutex::new(HashMap::new()),
+            places: OnceLock::new(),
         }
     }
 
-    /// A fragment is our locator metadata, never part of a provider URI.
+    /// The document at `relative`, a path in the folder as a listing names it.
     pub fn resolve(&self, relative: &str) -> SourceResult<DocumentEntry> {
-        self.resolve_path(relative).map(|(_, entry)| entry)
+        request(serde_json::json!({"op":"find", "uri":self.root.uri, "path":relative}))
     }
 
-    pub fn resolve_path(&self, relative: &str) -> SourceResult<(String, DocumentEntry)> {
-        if let Some(uri) = relative_parts(relative).1 {
-            let (_, uri) = library::document_fragment_parts(uri).ok_or(SourceError::NotFound)?;
-            return Ok((relative_parts(relative).0.to_owned(), stat_document(&uri)?));
-        }
-        let mut entry = stat_document(&self.root.uri)?;
-        let mut path = Vec::new();
-        for name in relative.split('/').filter(|name| !name.is_empty()) {
-            if let Some((_, uri)) = name.rsplit_once('\u{1f}') {
-                let uri = percent_encoding::percent_decode_str(uri)
-                    .decode_utf8()
-                    .map_err(|_| SourceError::NotFound)?;
-                entry = stat_document(&uri)?;
-            } else {
-                entry = find_document_child(&entry.uri, name)?.ok_or(SourceError::NotFound)?;
-            }
-            path.push(if entry.directory {
-                format!(
-                    "{}\u{1f}{}",
-                    entry.name,
-                    percent_encoding::utf8_percent_encode(
-                        &entry.uri,
-                        percent_encoding::NON_ALPHANUMERIC
-                    )
-                )
-            } else {
-                entry.name.clone()
-            });
-        }
-        Ok((path.join("/"), entry))
+    /// Where the file at `relative` in this folder is on the device's storage. This blocks the
+    /// first time, to ask where the folder is.
+    pub fn place(&self, relative: &str) -> std::path::PathBuf {
+        let places = self
+            .places
+            .get_or_init(|| document_folder_places(&self.root.uri).unwrap_or_default());
+        place_in(places, &self.root.id, relative)
     }
 
-    pub fn open(&self, relative: &str) -> SourceResult<Arc<DocumentLease>> {
-        let uri = if let Some(uri) = relative_parts(relative).1 {
-            library::document_fragment_parts(uri)
-                .ok_or(SourceError::NotFound)?
-                .1
-        } else if relative.is_empty() {
+    /// Opens `document`: a document's link, or a path in the folder.
+    pub fn open(&self, document: &str) -> SourceResult<Arc<DocumentLease>> {
+        let uri = if document.starts_with("content:") {
+            document.to_owned()
+        } else if document.is_empty() {
             self.root.uri.clone()
         } else {
-            self.resolve(relative)?.uri
+            self.resolve(document)?.uri
         };
         {
-            let mut opened = self.opened.lock().unwrap_or_else(|p| p.into_inner());
+            let mut opened = self.opened.lock();
             opened.retain(|_, lease| lease.strong_count() > 0);
             if let Some(lease) = opened.get(&uri).and_then(Weak::upgrade) {
                 return Ok(lease);
             }
         }
         let lease = Arc::new(DocumentLease::open(&uri)?);
-        let mut opened = self.opened.lock().unwrap_or_else(|p| p.into_inner());
+        let mut opened = self.opened.lock();
         if let Some(lease) = opened.get(&uri).and_then(Weak::upgrade) {
             return Ok(lease);
         }
@@ -710,24 +728,23 @@ impl DocumentAccess {
     }
 }
 
-pub(crate) fn document_relative(path: &str, native_id: &str, uri: &str) -> String {
-    format!(
-        "{path}#{}",
-        library::document_locator_fragment(native_id, uri)
-    )
-}
-
-pub(crate) fn relative_parts(path: &str) -> (&str, Option<&str>) {
-    path.rsplit_once('#')
-        .filter(|(_, fragment)| library::document_fragment_parts(fragment).is_some())
-        .map_or((path, None), |(path, uri)| (path, Some(uri)))
-}
-
-pub(crate) fn display_path(path: &str) -> String {
-    relative_parts(path)
-        .0
-        .split('/')
-        .map(|part| part.split('\u{1f}').next().unwrap_or(part))
-        .collect::<Vec<_>>()
-        .join("/")
+/// Where the file at `relative` in a library folder is on the device's storage, the folder
+/// being at `places`; a folder whose provider tells none is under `/rufin-document/<root id>`.
+/// A file is named by this place, on every install.
+pub(crate) fn place_in(
+    places: &[FolderPlace],
+    root_id: &str,
+    relative: &str,
+) -> std::path::PathBuf {
+    places
+        .iter()
+        .find_map(|place| {
+            let rest = if place.prefix.is_empty() {
+                relative
+            } else {
+                relative.strip_prefix(&place.prefix)?.strip_prefix('/')?
+            };
+            Some(Path::new(&place.path).join(rest))
+        })
+        .unwrap_or_else(|| Path::new("/rufin-document").join(root_id).join(relative))
 }

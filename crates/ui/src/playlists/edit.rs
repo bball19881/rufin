@@ -18,6 +18,7 @@ use crate::shell::shell::Shell;
 use crate::widgets::view_model::Rows;
 use rufin_core::playlist_files::PlaylistFileSettings;
 use rufin_core::route::Route;
+use rufin_core::settings::shortcuts::ShortcutAction;
 
 pub(crate) struct PlaylistPageEdit {
     shell: Weak<Shell>,
@@ -1076,32 +1077,30 @@ impl PlaylistPageEdit {
     }
 
     fn install_shortcuts(self: &Rc<Self>, page: &adw::BreakpointBin) {
-        let controller = gtk::ShortcutController::new();
-        let alt = gtk::gdk::ModifierType::ALT_MASK;
-        for (key, to) in [
-            (gtk::gdk::Key::Up, PlaylistMove::Up),
-            (gtk::gdk::Key::Down, PlaylistMove::Down),
-            (gtk::gdk::Key::Home, PlaylistMove::Start),
-            (gtk::gdk::Key::End, PlaylistMove::End),
-        ] {
-            let weak = Rc::downgrade(self);
-            let action = gtk::CallbackAction::new(move |_, _| {
-                let Some(edit) = weak.upgrade() else {
-                    return glib::Propagation::Proceed;
-                };
-                let selection = &edit.entries.selection;
-                if !selection.is_editing() || selection.positions().is_empty() {
-                    return glib::Propagation::Proceed;
-                }
-                edit.move_picked(to);
-                glib::Propagation::Stop
-            });
-            controller.add_shortcut(gtk::Shortcut::new(
-                Some(gtk::KeyvalTrigger::new(key, alt)),
-                Some(action),
-            ));
-        }
-        page.add_controller(controller);
+        let keys = gtk::EventControllerKey::new();
+        let weak = Rc::downgrade(self);
+        keys.connect_key_pressed(move |_, key, _, state| {
+            let Some(edit) = weak.upgrade() else {
+                return glib::Propagation::Proceed;
+            };
+            let Some(shell) = edit.shell.upgrade() else {
+                return glib::Propagation::Proceed;
+            };
+            let to = match crate::shell::shell::shortcuts::pressed_action(&shell, key, state) {
+                Some((ShortcutAction::PlaylistMoveUp, _)) => PlaylistMove::Up,
+                Some((ShortcutAction::PlaylistMoveDown, _)) => PlaylistMove::Down,
+                Some((ShortcutAction::PlaylistMoveStart, _)) => PlaylistMove::Start,
+                Some((ShortcutAction::PlaylistMoveEnd, _)) => PlaylistMove::End,
+                _ => return glib::Propagation::Proceed,
+            };
+            let selection = &edit.entries.selection;
+            if !selection.is_editing() || selection.positions().is_empty() {
+                return glib::Propagation::Proceed;
+            }
+            edit.move_picked(to);
+            glib::Propagation::Stop
+        });
+        page.add_controller(keys);
     }
 }
 

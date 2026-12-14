@@ -56,6 +56,19 @@ SetCompressor /SOLID lzma
 Icon "${RUFIN_ASSET_DIR}\rufin.ico"
 UninstallIcon "${RUFIN_ASSET_DIR}\rufin.ico"
 
+; Uninstall.exe is compiled in a pass of its own, which copies it to RUFIN_UNINSTALLER, so that it
+; can be signed before the installer packs it with the rest of the stage.
+!ifdef RUFIN_UNINSTALLER
+!ifdef NSIS_WIN32_MAKENSIS
+!uninstfinalize 'copy /y "%1" "${RUFIN_UNINSTALLER}"' = 0
+!else
+!uninstfinalize 'cp "%1" "${RUFIN_UNINSTALLER}"' = 0
+!endif
+!else
+; The installer's own uninstall code only built the staged Uninstall.exe.
+!pragma warning disable 6020
+!endif
+
 VIProductVersion "${RUFIN_VERSION_QUAD}"
 VIAddVersionKey /LANG=1033 "ProductName" "${RUFIN_DISPLAY_NAME}"
 VIAddVersionKey /LANG=1033 "CompanyName" "screwy"
@@ -422,6 +435,114 @@ Function WriteUpdateResult
 result_done:
 FunctionEnd
 
+; The audio and playlist files Rufin opens, as its desktop file lists them on Linux, each with
+; the file class that opens it.
+!macro RufinOpenedTypes ACTION
+    !insertmacro ${ACTION} "aac" "AudioFile"
+    !insertmacro ${ACTION} "ac3" "AudioFile"
+    !insertmacro ${ACTION} "aif" "AudioFile"
+    !insertmacro ${ACTION} "aifc" "AudioFile"
+    !insertmacro ${ACTION} "aiff" "AudioFile"
+    !insertmacro ${ACTION} "amr" "AudioFile"
+    !insertmacro ${ACTION} "ape" "AudioFile"
+    !insertmacro ${ACTION} "au" "AudioFile"
+    !insertmacro ${ACTION} "awb" "AudioFile"
+    !insertmacro ${ACTION} "ay" "AudioFile"
+    !insertmacro ${ACTION} "dff" "AudioFile"
+    !insertmacro ${ACTION} "dsf" "AudioFile"
+    !insertmacro ${ACTION} "dts" "AudioFile"
+    !insertmacro ${ACTION} "dtshd" "AudioFile"
+    !insertmacro ${ACTION} "flac" "AudioFile"
+    !insertmacro ${ACTION} "gbs" "AudioFile"
+    !insertmacro ${ACTION} "gym" "AudioFile"
+    !insertmacro ${ACTION} "hes" "AudioFile"
+    !insertmacro ${ACTION} "it" "AudioFile"
+    !insertmacro ${ACTION} "kss" "AudioFile"
+    !insertmacro ${ACTION} "m4a" "AudioFile"
+    !insertmacro ${ACTION} "m4b" "AudioFile"
+    !insertmacro ${ACTION} "m4r" "AudioFile"
+    !insertmacro ${ACTION} "mid" "AudioFile"
+    !insertmacro ${ACTION} "midi" "AudioFile"
+    !insertmacro ${ACTION} "mka" "AudioFile"
+    !insertmacro ${ACTION} "mod" "AudioFile"
+    !insertmacro ${ACTION} "mp1" "AudioFile"
+    !insertmacro ${ACTION} "mp2" "AudioFile"
+    !insertmacro ${ACTION} "mp3" "AudioFile"
+    !insertmacro ${ACTION} "mpc" "AudioFile"
+    !insertmacro ${ACTION} "mpga" "AudioFile"
+    !insertmacro ${ACTION} "nsf" "AudioFile"
+    !insertmacro ${ACTION} "oga" "AudioFile"
+    !insertmacro ${ACTION} "ogg" "AudioFile"
+    !insertmacro ${ACTION} "opus" "AudioFile"
+    !insertmacro ${ACTION} "ra" "AudioFile"
+    !insertmacro ${ACTION} "rf64" "AudioFile"
+    !insertmacro ${ACTION} "rm" "AudioFile"
+    !insertmacro ${ACTION} "s3m" "AudioFile"
+    !insertmacro ${ACTION} "sap" "AudioFile"
+    !insertmacro ${ACTION} "sbc" "AudioFile"
+    !insertmacro ${ACTION} "shn" "AudioFile"
+    !insertmacro ${ACTION} "snd" "AudioFile"
+    !insertmacro ${ACTION} "spc" "AudioFile"
+    !insertmacro ${ACTION} "spx" "AudioFile"
+    !insertmacro ${ACTION} "stm" "AudioFile"
+    !insertmacro ${ACTION} "tta" "AudioFile"
+    !insertmacro ${ACTION} "vgm" "AudioFile"
+    !insertmacro ${ACTION} "voc" "AudioFile"
+    !insertmacro ${ACTION} "w64" "AudioFile"
+    !insertmacro ${ACTION} "wav" "AudioFile"
+    !insertmacro ${ACTION} "weba" "AudioFile"
+    !insertmacro ${ACTION} "wma" "AudioFile"
+    !insertmacro ${ACTION} "wv" "AudioFile"
+    !insertmacro ${ACTION} "xm" "AudioFile"
+    !insertmacro ${ACTION} "m3u" "Playlist"
+    !insertmacro ${ACTION} "m3u8" "Playlist"
+    !insertmacro ${ACTION} "pls" "Playlist"
+    !insertmacro ${ACTION} "xspf" "Playlist"
+!macroend
+
+!macro WriteRufinOpenedType EXTENSION CLASS
+    WriteRegStr HKCU "Software\Classes\.${EXTENSION}\OpenWithProgids" "${RUFIN_PROJECT_NAME}.${CLASS}" ""
+    WriteRegStr HKCU "Software\Clients\Media\${RUFIN_PROJECT_NAME}\Capabilities\FileAssociations" \
+        ".${EXTENSION}" "${RUFIN_PROJECT_NAME}.${CLASS}"
+!macroend
+
+!macro DeleteRufinOpenedType EXTENSION CLASS
+    DeleteRegValue HKCU "Software\Classes\.${EXTENSION}\OpenWithProgids" "${RUFIN_PROJECT_NAME}.${CLASS}"
+!macroend
+
+; Rufin in Open with and Default apps, for the files above and rufin:// links, a room's invite.
+!macro WriteRufinOpenRegistration DIRECTORY
+    WriteRegStr HKCU "Software\Classes\${RUFIN_PROJECT_NAME}.AudioFile\shell\open\command" "" \
+        '$\"${DIRECTORY}\bin\rufin.exe$\" $\"%1$\"'
+    WriteRegStr HKCU "Software\Classes\${RUFIN_PROJECT_NAME}.Playlist\shell\open\command" "" \
+        '$\"${DIRECTORY}\bin\rufin.exe$\" $\"%1$\"'
+    WriteRegStr HKCU "Software\Classes\rufin" "" "URL:${RUFIN_DISPLAY_NAME}"
+    WriteRegStr HKCU "Software\Classes\rufin" "URL Protocol" ""
+    WriteRegStr HKCU "Software\Classes\rufin\shell\open\command" "" \
+        '$\"${DIRECTORY}\bin\rufin.exe$\" $\"%1$\"'
+    WriteRegStr HKCU "Software\Clients\Media\${RUFIN_PROJECT_NAME}\Capabilities" \
+        "ApplicationName" "${RUFIN_DISPLAY_NAME}"
+    WriteRegStr HKCU "Software\Clients\Media\${RUFIN_PROJECT_NAME}\Capabilities" \
+        "ApplicationDescription" "${RUFIN_DISPLAY_NAME}"
+    WriteRegStr HKCU "Software\Clients\Media\${RUFIN_PROJECT_NAME}\Capabilities\URLAssociations" \
+        "rufin" "rufin"
+    !insertmacro RufinOpenedTypes WriteRufinOpenedType
+    WriteRegStr HKCU "Software\RegisteredApplications" "${RUFIN_PROJECT_NAME}" \
+        "Software\Clients\Media\${RUFIN_PROJECT_NAME}\Capabilities"
+    ; SHCNE_ASSOCCHANGED: Explorer rereads the associations.
+    System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+!macroend
+
+!macro DeleteRufinOpenRegistration
+    !insertmacro RufinOpenedTypes DeleteRufinOpenedType
+    DeleteRegValue HKCU "Software\RegisteredApplications" "${RUFIN_PROJECT_NAME}"
+    DeleteRegKey HKCU "Software\Clients\Media\${RUFIN_PROJECT_NAME}"
+    DeleteRegKey HKCU "Software\Classes\${RUFIN_PROJECT_NAME}.AudioFile"
+    DeleteRegKey HKCU "Software\Classes\${RUFIN_PROJECT_NAME}.Playlist"
+    DeleteRegKey HKCU "Software\Classes\rufin"
+    System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+!macroend
+
 !macro WriteRufinUninstallRegistration VERSION DIRECTORY
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${RUFIN_PROJECT_NAME}" \
         "DisplayName" "${RUFIN_DISPLAY_NAME}"
@@ -443,11 +564,7 @@ FunctionEnd
         "NoModify" 1
     WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${RUFIN_PROJECT_NAME}" \
         "NoRepair" 1
-    ; rufin:// links, a room's invite, open the app.
-    WriteRegStr HKCU "Software\Classes\rufin" "" "URL:${RUFIN_DISPLAY_NAME}"
-    WriteRegStr HKCU "Software\Classes\rufin" "URL Protocol" ""
-    WriteRegStr HKCU "Software\Classes\rufin\shell\open\command" "" \
-        '$\"${DIRECTORY}\bin\rufin.exe$\" $\"%1$\"'
+    !insertmacro WriteRufinOpenRegistration "${DIRECTORY}"
 !macroend
 
 Function .onInit
@@ -577,7 +694,7 @@ restore_backups:
     StrCmp $RegistrationStarted 1 0 update_failure_report
     StrCmp $PreviousRegistration 1 restore_registration
     DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${RUFIN_PROJECT_NAME}"
-    DeleteRegKey HKCU "Software\Classes\rufin"
+    !insertmacro DeleteRufinOpenRegistration
     Goto update_failure_report
 restore_registration:
     !insertmacro WriteRufinUninstallRegistration "$PreviousVersion" "$LegacyInstallDir"
@@ -656,7 +773,9 @@ installation_backed_up:
     SetOutPath "$INSTDIR"
     File /r "${RUFIN_STAGE_FILES}"
     File /oname=install-files.txt "${RUFIN_FILES_FILE}"
+!ifdef RUFIN_UNINSTALLER
     WriteUninstaller "$INSTDIR\Uninstall.exe"
+!endif
     IfErrors install_write_failed
     Goto install_written
 
@@ -839,7 +958,7 @@ uninstall_registration_removed:
     IfErrors uninstall_restore_registration
     RMDir "$INSTDIR"
     DeleteRegKey HKCU "Software\${RUFIN_PROJECT_NAME}"
-    DeleteRegKey HKCU "Software\Classes\rufin"
+    !insertmacro DeleteRufinOpenRegistration
     ClearErrors
     Goto uninstall_done
 

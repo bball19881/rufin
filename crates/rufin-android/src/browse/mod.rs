@@ -4,11 +4,11 @@ mod details;
 mod records;
 mod search;
 pub use records::{
-    AndroidArtistLink, AndroidArtistReleaseGroup, AndroidBreadcrumb, AndroidBrowseDisplay,
-    AndroidBrowseRow, AndroidCollectionCategory, AndroidDetailLink, AndroidDetailSummary,
-    AndroidDiscHeading, AndroidFieldChoice, AndroidFieldValue, AndroidHomeSection,
-    AndroidHomeSectionKind, AndroidMusicFolder, AndroidMusicFolderState, AndroidOpened,
-    AndroidPinPage, AndroidPlaylistImport, AndroidQuickMixTile, AndroidReading,
+    AndroidArtistLink, AndroidArtistReleaseGroup, AndroidArtistTrackSection, AndroidBreadcrumb,
+    AndroidBrowseDisplay, AndroidBrowseRow, AndroidCollectionCategory, AndroidDetailLink,
+    AndroidDetailSummary, AndroidDiscHeading, AndroidFieldChoice, AndroidFieldValue,
+    AndroidHomeSection, AndroidHomeSectionKind, AndroidMusicFolder, AndroidMusicFolderState,
+    AndroidOpened, AndroidPinPage, AndroidPlaylistImport, AndroidQuickMixTile, AndroidReading,
     AndroidRecentResult, AndroidRouteDescriptor, AndroidRouteSetting, AndroidRowRange, AndroidRows,
     AndroidScrollSection, AndroidSortField,
 };
@@ -16,7 +16,9 @@ pub use records::{
 use library::{MemberSelection, ReadCancellation, Row};
 use rufin_core::collection_context::CollectionTarget;
 use rufin_core::playback::QueuePlacement;
-use rufin_core::view::{OpenOptions, PlayTarget, SelectionScope, View, library_list_key};
+use rufin_core::view::{
+    ArtistTrackSection, OpenOptions, PlayTarget, SelectionScope, View, library_list_key,
+};
 use rufin_core::{
     route::{CollectionCategory, Route, sidebar_route_descriptor},
     settings::{
@@ -89,6 +91,7 @@ fn browse_display(key: LibraryListKey, settings: &LibraryListSettings) -> Androi
                 title: localization::tr(library_field_title(*field)),
                 shown: shown.contains(field),
                 can_toggle: settings.can_toggle_field(layout, *field),
+                measured: field.measured(),
             })
             .collect(),
         at_defaults: settings.display_is_default(key),
@@ -151,11 +154,13 @@ fn detail_identity(route: &Route) -> Option<(&str, bool)> {
         | Route::ArtistDetail(uri)
         | Route::ArtistDiscography(uri)
         | Route::ArtistTracks(uri)
-        | Route::ArtistFavoriteTracks(uri) => Some((uri, false)),
+        | Route::ArtistFavoriteTracks(uri)
+        | Route::ArtistOtherTracks(uri) => Some((uri, false)),
         Route::AlbumArtistDetail(uri)
         | Route::AlbumArtistDiscography(uri)
         | Route::AlbumArtistTracks(uri)
-        | Route::AlbumArtistFavoriteTracks(uri) => Some((uri, true)),
+        | Route::AlbumArtistFavoriteTracks(uri)
+        | Route::AlbumArtistOtherTracks(uri) => Some((uri, true)),
         _ => None,
     }
 }
@@ -191,9 +196,9 @@ pub struct AndroidView {
     playback: Arc<rufin_core::playback::PlaybackOwner>,
     settings: rufin_core::SettingsHandle,
     source: rufin_core::runtime::SourceHandle,
-    /// The fields its rows show, and the fields an artist's favorite tracks show.
+    /// The fields its rows show, and the fields an artist page's track sections show.
     fields: Vec<LibraryField>,
-    favorite_fields: Vec<LibraryField>,
+    section_fields: Vec<LibraryField>,
     /// The committed changes its rows show.
     changes: rufin_core::shown::ShownChanges,
 }
@@ -203,11 +208,11 @@ impl AndroidView {
         library_list_key(self.view.route(), self.view.options().category)
     }
 
-    /// The rows of the view that start at `first`, of an artist page's favorite tracks when
-    /// `favorites`.
-    fn rows_from(&self, rows: Vec<Row>, first: usize, favorites: bool) -> Vec<AndroidBrowseRow> {
-        let fields = if favorites {
-            &self.favorite_fields
+    /// The rows of the view that start at `first`, of an artist page's track section when
+    /// `in_section`.
+    fn rows_from(&self, rows: Vec<Row>, first: usize, in_section: bool) -> Vec<AndroidBrowseRow> {
+        let fields = if in_section {
+            &self.section_fields
         } else {
             &self.fields
         };
@@ -329,26 +334,25 @@ impl AndroidView {
         }))
     }
 
-    /// Rows `offset` onwards, at most `limit` and 256, an artist page's favorite tracks when
-    /// `favorites`, and what committed while they read.
+    /// Rows `offset` onwards, at most `limit` and 256, of an artist page's track `section` when
+    /// one is given, and what committed while they read.
     pub async fn rows(
         self: Arc<Self>,
         offset: u64,
         limit: u32,
-        favorites: bool,
+        section: Option<ArtistTrackSection>,
     ) -> Result<AndroidRows, AndroidError> {
         let runtime = self.runtime.clone();
         let reading = AndroidReading::new(self.source.reading());
         run_read(&runtime, move |cancel| async move {
             let offset = usize::try_from(offset).map_err(error)?;
             let range = offset..offset + limit.min(256) as usize;
-            let rows = if favorites {
-                self.view.favorite_rows(range, &cancel).await
-            } else {
-                self.view.rows(range, &cancel).await
+            let rows = match section {
+                Some(section) => self.view.section_rows(section, range, &cancel).await,
+                None => self.view.rows(range, &cancel).await,
             };
             Ok(AndroidRows {
-                rows: self.rows_from(rows.map_err(error)?, offset, favorites),
+                rows: self.rows_from(rows.map_err(error)?, offset, section.is_some()),
                 reading,
             })
         })
@@ -508,30 +512,33 @@ impl AndroidView {
             .collect()
     }
 
-    /// The fields an artist page's favorite tracks show, by title.
-    pub fn favorite_fields(&self) -> Vec<AndroidSortField> {
-        self.favorite_fields
+    /// The fields an artist page's track sections show, by title.
+    pub fn section_fields(&self) -> Vec<AndroidSortField> {
+        self.section_fields
             .iter()
             .map(|field| AndroidSortField::of(*field))
             .collect()
     }
 
-    /// The display settings of an artist page's favorite tracks, an artist's tracks list.
-    pub fn favorite_display(&self) -> AndroidBrowseDisplay {
+    /// The display settings of an artist page's track sections, an artist's tracks list.
+    pub fn section_display(&self) -> AndroidBrowseDisplay {
         let key = LibraryListKey::ArtistTracks;
         browse_display(key, &self.settings.load().library_list(key))
     }
 }
 
 impl AndroidLibrary {
-    /// The fields a page on `route` shows in its layout. An artist's favorite tracks show as
-    /// rows, on the artist's page and their own.
+    /// The fields a page on `route` shows in its layout. An artist page's track sections show
+    /// as rows, on the artist's page and their own.
     fn shown_fields(&self, route: &Route, key: LibraryListKey) -> Vec<LibraryField> {
         if matches!(
             route,
-            Route::ArtistFavoriteTracks(_) | Route::AlbumArtistFavoriteTracks(_)
+            Route::ArtistFavoriteTracks(_)
+                | Route::AlbumArtistFavoriteTracks(_)
+                | Route::ArtistOtherTracks(_)
+                | Route::AlbumArtistOtherTracks(_)
         ) {
-            return self.favorite_fields();
+            return self.section_fields();
         }
         let display = self.settings.load().library_list(key);
         display.fields(display.layout).to_vec()
@@ -542,7 +549,7 @@ impl AndroidLibrary {
         let key = library_list_key(view.route(), view.options().category);
         Arc::new(AndroidView {
             fields: self.shown_fields(view.route(), key),
-            favorite_fields: self.favorite_fields(),
+            section_fields: self.section_fields(),
             view,
             runtime: self.runtime.clone(),
             playback: self.playback.clone(),
@@ -552,7 +559,7 @@ impl AndroidLibrary {
         })
     }
 
-    fn favorite_fields(&self) -> Vec<LibraryField> {
+    fn section_fields(&self) -> Vec<LibraryField> {
         self.settings
             .load()
             .library_list(LibraryListKey::ArtistTracks)
@@ -563,7 +570,7 @@ impl AndroidLibrary {
 #[uniffi::export]
 impl AndroidLibrary {
     /// Opens `route` with these options and reads its first rows, its header unless it is
-    /// `embedded`, an artist's release groups and favorite tracks, and Home's sections.
+    /// `embedded`, an artist's release groups and track sections, and Home's sections.
     /// `previous`, the view this one replaces, reads again in place when it lists the same
     /// route in the same library, so an open Smart Playlist keeps its members. History lists
     /// `history_source`'s plays, or every source's. What committed while it read comes with it,
@@ -631,7 +638,22 @@ impl AndroidLibrary {
                         .collect()
                 })
                 .unwrap_or_default();
-            let favorite_rows = view.rows_from(opened.favorites.unwrap_or_default(), 0, true);
+            let sections = match opened.sections {
+                Some(rows) => ArtistTrackSection::ALL
+                    .into_iter()
+                    .zip(rows)
+                    .map(|(section, rows)| AndroidArtistTrackSection {
+                        section,
+                        title: rufin_core::settings::presentation::artist_track_section_title(
+                            section,
+                        )
+                        .into(),
+                        rows: view.rows_from(rows, 0, true),
+                        count: view.view.section_len(section).unwrap_or(0) as u64,
+                    })
+                    .collect(),
+                None => Vec::new(),
+            };
             let shown = !view.view.is_missing() && !embedded;
             let header = opened.header.filter(|_| shown);
             let summary = header
@@ -643,8 +665,7 @@ impl AndroidLibrary {
                 summary,
                 keeps_summary: reread && shown,
                 groups,
-                favorite_rows,
-                favorite_count: view.view.favorites_len().unwrap_or(0) as u64,
+                sections,
                 home: view.home_sections(),
                 view,
                 reading,
@@ -654,14 +675,14 @@ impl AndroidLibrary {
     }
 
     /// Plays `row` at `placement` as core's row rule decides (decisions.md, "What a row plays
-    /// is one rule"): shown at `index` on `view`'s page, among its artist's favorite tracks
-    /// when `favorite`, or outside a page when `view` is None. A play of the page is captioned
+    /// is one rule"): shown at `index` on `view`'s page, in its artist's track `section` when
+    /// one is given, or outside a page when `view` is None. A play of the page is captioned
     /// `page_title`.
     pub async fn play(
         &self,
         row: AndroidBrowseRow,
         view: Option<Arc<AndroidView>>,
-        favorite: bool,
+        section: Option<ArtistTrackSection>,
         index: u64,
         placement: QueuePlacement,
         shuffled: bool,
@@ -687,18 +708,21 @@ impl AndroidLibrary {
         let request = run_read(&self.runtime, move |cancel| async move {
             let selected = selected.as_ref();
             match (&view, PlayTarget::of_row(&row.row)) {
-                (Some(view), _) if favorite => Ok(match &row.row {
-                    Row::Track(track) => {
+                (Some(view), _) => match (section, &row.row) {
+                    (Some(section), Row::Track(track)) => Ok(view.view.play_section_track(
+                        section,
+                        track.track_key,
+                        index,
+                        placement,
+                        shuffled,
+                    )),
+                    (Some(_), _) => Ok(None),
+                    (None, row) => {
                         view.view
-                            .play_favorite(track.track_key, index, placement, shuffled)
+                            .play(row, index, placement, shuffled, &cancel)
+                            .await
                     }
-                    _ => None,
-                }),
-                (Some(view), _) => {
-                    view.view
-                        .play(&row.row, index, placement, shuffled, &cancel)
-                        .await
-                }
+                },
                 (None, Some(target)) => source
                     .play_target(&target, selected, placement, shuffled, &cancel)
                     .await

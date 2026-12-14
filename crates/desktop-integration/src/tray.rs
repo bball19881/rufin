@@ -359,21 +359,24 @@ mod freedesktop {
     }
 }
 
-#[cfg(target_os = "windows")]
-mod windows {
+/// The Windows notification area's icon and the macOS menu bar's.
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+mod native {
+    use parking_lot::Mutex;
     use std::sync::mpsc::{Receiver, Sender, channel};
-    use std::sync::{Mutex, Once, OnceLock};
+    use std::sync::{Once, OnceLock};
 
-    use app_identity::DISPLAY_NAME;
+    use app_identity::{APP_ID, DISPLAY_NAME};
     use localization::tr;
     use tray_icon::TrayIconEvent;
     use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+    #[cfg(target_os = "windows")]
     use tray_icon::{MouseButton, MouseButtonState};
     use tray_icon::{TrayIcon, TrayIconBuilder};
 
     use super::TrayIntent;
-    use crate::APP_ID;
 
+    #[cfg(target_os = "windows")]
     const APP_ICON_BYTES: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../resources/icons/hicolor/512x512/apps/app.rufin.rufin.png"
@@ -437,6 +440,12 @@ mod windows {
                 .with_tooltip(DISPLAY_NAME)
                 .with_menu(Box::new(menu))
                 .with_icon(build_tray_icon(symbolic)?);
+            // A menu bar item opens its menu on a click; the notification area's shows Rufin.
+            #[cfg(target_os = "macos")]
+            let builder = builder
+                .with_icon_as_template(true)
+                .with_menu_on_left_click(true);
+            #[cfg(target_os = "windows")]
             let builder = builder.with_menu_on_left_click(false);
             let icon = builder
                 .build()
@@ -456,6 +465,9 @@ mod windows {
                 .set_text(private_mode_label(private_mode));
             match build_tray_icon(symbolic) {
                 Ok(icon) => {
+                    #[cfg(target_os = "macos")]
+                    let _ = self.icon.set_icon_with_as_template(Some(icon), true);
+                    #[cfg(target_os = "windows")]
                     let _ = self.icon.set_icon(Some(icon));
                 }
                 Err(error) => tracing::warn!(%error),
@@ -489,6 +501,11 @@ mod windows {
                     send_event(intent);
                 }
             }));
+            #[cfg(target_os = "macos")]
+            TrayIconEvent::set_event_handler(Some(|_: TrayIconEvent| {
+                // The menu answers clicks; the events would otherwise pile up unread.
+            }));
+            #[cfg(target_os = "windows")]
             TrayIconEvent::set_event_handler(Some(|event: TrayIconEvent| {
                 if matches!(
                     event,
@@ -509,15 +526,11 @@ mod windows {
     }
 
     fn set_event_sender(sender: Option<Sender<TrayIntent>>) {
-        if let Ok(mut current) = event_sender().lock() {
-            *current = sender;
-        }
+        *event_sender().lock() = sender;
     }
 
     fn send_event(intent: TrayIntent) {
-        if let Ok(current) = event_sender().lock()
-            && let Some(sender) = current.as_ref()
-        {
+        if let Some(sender) = event_sender().lock().as_ref() {
             let _ = sender.send(intent);
         }
     }
@@ -534,6 +547,16 @@ mod windows {
         })
     }
 
+    /// The menu bar draws its items as templates, in its own color, so there it is always the
+    /// symbolic glyph.
+    #[cfg(target_os = "macos")]
+    fn build_tray_icon(_symbolic: bool) -> Result<tray_icon::Icon, String> {
+        let rgba = crate::render_symbolic(SYMBOLIC_ICON_SVG, "#000000", 36)?;
+        tray_icon::Icon::from_rgba(rgba, 36, 36)
+            .map_err(|error| format!("failed to create the menu bar icon: {error}"))
+    }
+
+    #[cfg(target_os = "windows")]
     fn build_tray_icon(symbolic: bool) -> Result<tray_icon::Icon, String> {
         if symbolic {
             return build_symbolic_tray_icon();
@@ -561,36 +584,14 @@ mod windows {
     }
 
     /// Windows draws tray icons as given, so the glyph takes the taskbar's contrast color.
+    #[cfg(target_os = "windows")]
     fn build_symbolic_tray_icon() -> Result<tray_icon::Icon, String> {
-        use resvg::{tiny_skia, usvg};
-
-        let light_taskbar = matches!(
-            winsafe::HKEY::CURRENT_USER.RegGetValue(
-                Some(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"),
-                Some("SystemUsesLightTheme"),
-                winsafe::co::RRF::RT_REG_DWORD,
-            ),
-            Ok(winsafe::RegistryValue::Dword(1))
-        );
-        let color = if light_taskbar { "#000000" } else { "#ffffff" };
-        let svg = SYMBOLIC_ICON_SVG.replacen("<svg ", &format!("<svg color=\"{color}\" "), 1);
-        let tree = usvg::Tree::from_str(&svg, &usvg::Options::default())
-            .map_err(|error| format!("failed to parse the symbolic tray icon: {error}"))?;
-        let mut pixmap = tiny_skia::Pixmap::new(32, 32)
-            .ok_or_else(|| "failed to allocate the symbolic tray icon".to_string())?;
-        resvg::render(
-            &tree,
-            tiny_skia::Transform::from_scale(2.0, 2.0),
-            &mut pixmap.as_mut(),
-        );
-        let rgba = pixmap
-            .pixels()
-            .iter()
-            .flat_map(|pixel| {
-                let pixel = pixel.demultiply();
-                [pixel.red(), pixel.green(), pixel.blue(), pixel.alpha()]
-            })
-            .collect();
+        let color = if crate::light_taskbar() {
+            "#000000"
+        } else {
+            "#ffffff"
+        };
+        let rgba = crate::render_symbolic(SYMBOLIC_ICON_SVG, color, 32)?;
         tray_icon::Icon::from_rgba(rgba, 32, 32)
             .map_err(|error| format!("failed to create the symbolic tray icon: {error}"))
     }
@@ -630,6 +631,7 @@ mod windows {
 
 #[cfg(not(any(
     target_os = "windows",
+    target_os = "macos",
     all(unix, not(any(target_os = "android", target_vendor = "apple")))
 )))]
 mod unsupported {
@@ -655,10 +657,11 @@ mod unsupported {
 
 #[cfg(all(unix, not(any(target_os = "android", target_vendor = "apple"))))]
 pub use freedesktop::Tray;
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+pub use native::Tray;
 #[cfg(not(any(
     target_os = "windows",
+    target_os = "macos",
     all(unix, not(any(target_os = "android", target_vendor = "apple")))
 )))]
 pub use unsupported::Tray;
-#[cfg(target_os = "windows")]
-pub use windows::Tray;

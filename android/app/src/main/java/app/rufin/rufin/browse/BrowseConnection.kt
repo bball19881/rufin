@@ -2,9 +2,11 @@ package app.rufin.rufin.browse
 
 import app.rufin.rufin.shared.library.QueuePlacement
 import app.rufin.rufin.shared.library.SidebarPin
+import app.rufin.rufin.shared.rufin_core.ArtistTrackSection
 import app.rufin.rufin.shared.rufin_core.Changed
 import app.rufin.rufin.shared.rufin_core.Refresh
 import app.rufin.rufin.shared.rufin_core.Route
+import app.rufin.rufin.shared.rufin_core.TrackClick
 import app.rufin.rufin.shared.rufin_core.SidebarRouteItem
 import app.rufin.rufin.shared.library.SearchMode
 import app.rufin.rufin.shared.library.FavoriteTarget
@@ -64,7 +66,9 @@ internal fun BrowseItem.tile(): Any = Triple(row.key, index, contextTitle)
 internal data class BrowseItem(val row: AndroidBrowseRow, val index: ULong, val view: AndroidView?,
     val displaySettings: AndroidBrowseDisplay? = null,
     val searchResult: Boolean = false, val contextTitle: String? = null,
-    val downloads: Int = 0, val favorite: Boolean = false,
+    val downloads: Int = 0,
+    /** The artist page's track section it shows in, when it does. */
+    val section: ArtistTrackSection? = null,
     /** A Quick mix entry's menu, which its menu offers instead of the row's. */
     val quickMix: QuickMixMenu? = null)
 /** What a search found of one category: its first rows, how many it found so far, and whether its server may
@@ -357,7 +361,7 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     fun open(item: BrowseItem) {
         item.row.saved?.let { return openSaved(it.list) }
         openedFrom = item.tile()
-        val route = item.row.route ?: return play(item)
+        val route = item.row.route ?: return click(item, connection.preferences?.shortcuts?.trackActivation ?: TrackClick.PLAY)
         arrival = app.rufin.rufin.ui.CoverPlaces.of(item.tile())?.takeIf { section != AppSection.Browse }
             ?.let { app.rufin.rufin.ui.CoverArrival(route, it, item.row.artworkIdentity) }
         openRoute(route, item.row.title, from = item.row)
@@ -416,9 +420,32 @@ internal class BrowseConnection(private val connection: RufinConnection, private
         val library = library ?: return@runAction
         // Core decides what the row plays from where it shows.
         connection.connectedService().playRequest {
-            library.play(item.row, item.view, item.favorite, item.index, placement, shuffled, item.contextTitle)
+            library.play(item.row, item.view, item.section, item.index, placement, shuffled, item.contextTitle)
         }
         rememberSearchResult(item)
+    }
+    /** A tap on a row that plays: a track plays, plays next or is queued as Controls sets the tap; a station plays. */
+    fun click(item: BrowseItem, click: TrackClick) {
+        if (item.row.station != null) return play(item)
+        placement(click)?.let { play(item, it) }
+    }
+    /** A middle-click: anything whose menu plays it plays, plays next or is queued as Controls sets; the rest does
+     *  nothing. */
+    fun middleClick(item: BrowseItem) {
+        val placement = middlePlacement() ?: return
+        if (library?.swipes(item.row)?.play == true) play(item, placement)
+    }
+    /** A middle-click on a Quick mix, which plays as its menu's Play group does. */
+    fun middleClickQuickMix(entry: UInt) {
+        val placement = middlePlacement() ?: return
+        if (library?.quickMixSwipes(null, null)?.play == true) playQuickMix(entry, placement)
+    }
+    private fun middlePlacement() = placement(connection.preferences?.shortcuts?.trackMiddleClick ?: TrackClick.NOTHING)
+    private fun placement(click: TrackClick) = when (click) {
+        TrackClick.PLAY -> QueuePlacement.Replace(0UL)
+        TrackClick.PLAY_NEXT -> QueuePlacement.AfterCurrent
+        TrackClick.PLAY_LATER -> QueuePlacement.End
+        TrackClick.NOTHING -> null
     }
     fun favorite(item: BrowseItem) {
         val value = !item.row.favorite

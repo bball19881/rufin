@@ -5,8 +5,8 @@ use super::super::{
 use super::*;
 use crate::playback::{PlayRequest, QueuePlacement, RadioPlayRequest};
 use playback::{
-    BackendEvent, BackendFailure, PlaybackNotice, PlaybackSubscription, QueueProvenance,
-    TrackReference,
+    BackendEvent, BackendFailure, PlaybackNotice, PlaybackProjection, PlaybackSubscription,
+    QueueProvenance, TrackReference,
 };
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -81,12 +81,17 @@ async fn worker_starts_the_backend_on_the_runtime() {
         )
         .unwrap();
     let mut updates = owner.updates.subscribe();
-    playback
-        .downgrade()
-        .post(|player, _| player.start_backend());
-    playback
-        .command(Command::OperationFailed("after start".into()))
-        .unwrap();
+    playback.post(|player, _| player.start_backend());
+    playback.command(Command::OperationFailed("after start".into()));
+    assert_eq!(
+        with_notices(&mut updates).await.notices,
+        [PlaybackNotice::OperationFailed("after start".into())]
+    );
+    playback.shutdown().unwrap();
+}
+
+/// The next publication that carries notices.
+async fn with_notices(updates: &mut PlaybackSubscription) -> PlaybackProjection {
     loop {
         let projection = tokio::time::timeout(Duration::from_secs(5), updates.recv())
             .await
@@ -94,14 +99,9 @@ async fn worker_starts_the_backend_on_the_runtime() {
             .unwrap()
             .unwrap();
         if !projection.notices.is_empty() {
-            assert_eq!(
-                projection.notices,
-                [PlaybackNotice::OperationFailed("after start".into())]
-            );
-            break;
+            return projection;
         }
     }
-    playback.shutdown().unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -129,10 +129,8 @@ async fn repeated_operation_failures_publish_notices_without_a_current_track() {
         .unwrap();
     let mut updates = owner.updates.subscribe();
     for _ in 0..2 {
-        playback
-            .command(Command::OperationFailed("Unavailable".into()))
-            .unwrap();
-        let projection = updates.recv().await.unwrap().unwrap();
+        playback.command(Command::OperationFailed("Unavailable".into()));
+        let projection = with_notices(&mut updates).await;
         assert!(projection.view.transport.current.is_none());
         assert_eq!(
             projection.notices,
@@ -175,7 +173,7 @@ async fn stream_and_backend_failures_publish_notices_and_keep_diagnostics() {
                 Arc::downgrade(&owner),
             )
             .unwrap();
-        playback.command(Command::Play).unwrap();
+        playback.command(Command::Play);
         let message = if backend_failure {
             "Resource not found."
         } else {
@@ -282,7 +280,7 @@ async fn runtime_queue_edits_publish_restorable_bounded_snapshots() {
             Arc::downgrade(&owner),
         )
         .unwrap();
-    *owner.active.lock().unwrap() = Some(playback.clone());
+    *owner.active.lock() = Some(playback.clone());
     let (started, blocked) = mpsc::sync_channel(1);
     let (release, resume) = mpsc::sync_channel(1);
     playback.downgrade().post(move |_, _| {

@@ -326,7 +326,7 @@ fn playlist_entry_table(
         .row_fields;
     let column_shell = Rc::clone(shell);
     let activate_model = model.clone();
-    let products = shell.products.clone();
+    let activate_shell = Rc::clone(shell);
     let activate_selection = selection.clone();
     let table = dynamic_collection_table(
         shell,
@@ -341,12 +341,16 @@ fn playlist_entry_table(
             if activate_selection.is_editing() {
                 return;
             }
-            activate_model.play(
-                &products,
-                position as usize,
-                rufin_core::playback::QueuePlacement::Now,
-                false,
-            );
+            if let Some(placement) =
+                crate::shell::shell::shortcuts::track_placement(&activate_shell)
+            {
+                activate_model.play(
+                    &activate_shell.products,
+                    position as usize,
+                    placement,
+                    false,
+                );
+            }
         })),
         Some(selection.selection_model()),
         shell.table_initial_width(crate::library::route_layout::PRIMARY_ROUTE_HORIZONTAL_INSET),
@@ -1123,8 +1127,8 @@ fn playlist_entry_grid(
         .grid_fields;
     let cell_shell = Rc::clone(shell);
     let activate_model = model.clone();
-    let products = shell.products.clone();
-    collection_grid(
+    let products = Rc::clone(shell);
+    let grid = collection_grid(
         model.list_model(),
         Some(selection.selection_model()),
         &fields,
@@ -1132,14 +1136,13 @@ fn playlist_entry_grid(
             PlaylistEntryGridCell::new(Rc::clone(&cell_shell), fields, playlist, playing.clone())
         },
         move |position, _: TrackRow| {
-            activate_model.play(
-                &products,
-                position as usize,
-                rufin_core::playback::QueuePlacement::Now,
-                false,
-            )
+            if let Some(placement) = crate::shell::shell::shortcuts::track_placement(&products) {
+                activate_model.play(&products.products, position as usize, placement, false);
+            }
         },
-    )
+    );
+    crate::shell::shell::shortcuts::install_middle_click(&grid.widget(), shell);
+    grid
 }
 
 /// Whether the open playlist page edits its tracks.

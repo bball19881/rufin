@@ -222,11 +222,7 @@ pub fn output_verdict(media: Option<&playback::CurrentMedia>) -> Option<VerdictL
             } else {
                 VerdictTone::Plain
             },
-            detail: stream.held_format.map(|format| {
-                localization::tr("{bits} bit {rate} kHz")
-                    .replace("{bits}", &format.valid_bits.to_string())
-                    .replace("{rate}", &kilohertz(format.rate))
-            }),
+            detail: stream.held_format.as_ref().map(held_format_text),
         },
     })
 }
@@ -281,8 +277,47 @@ pub fn verdict_text(verdict: &playback::OutputVerdict) -> String {
     }
 }
 
-/// What a held output plays unchanged: "16 and 24 bit at 44.1, 48 and 96 kHz".
-pub fn output_offers(tuples: &[playback::OutputTuple]) -> String {
+/// What a held output plays a stream as: "24 bit 96 kHz", "DSD64", or "DSD64 as DoP" where it
+/// carries the DSD packed into PCM samples.
+fn held_format_text(format: &playback::HeldFormat) -> String {
+    match format {
+        playback::HeldFormat::Pcm { tuple } => localization::tr("{bits} bit {rate} kHz")
+            .replace("{bits}", &tuple.valid_bits.to_string())
+            .replace("{rate}", &kilohertz(tuple.rate)),
+        playback::HeldFormat::Dsd { tuple } => dsd_name(tuple.rate),
+        playback::HeldFormat::Dop { tuple } => {
+            localization::tr("{dsd} as DoP").replace("{dsd}", &dsd_name(tuple.rate * 16))
+        }
+    }
+}
+
+/// A DSD rate by its multiple of the CD's: "DSD64". The 48 kHz family's rates read the same.
+fn dsd_name(rate: u32) -> String {
+    let base = if rate % 44_100 == 0 { 44_100 } else { 48_000 };
+    format!("DSD{}", rate / base)
+}
+
+/// What a held output plays unchanged: "16 and 24 bit at 44.1, 48 and 96 kHz", then the DSD it
+/// takes as DSD itself: "DSD64 and DSD128".
+pub fn output_offers(held: &playback::HeldOutput) -> String {
+    let tuples = &held.tuples;
+    let pcm = pcm_offers(tuples);
+    let mut dsd = held
+        .dsd
+        .iter()
+        .map(|tuple| tuple.rate)
+        .filter(|rate| rate % 44_100 == 0)
+        .collect::<Vec<_>>();
+    dsd.sort_unstable();
+    dsd.dedup();
+    if dsd.is_empty() {
+        pcm
+    } else {
+        format!("{pcm}, {}", spoken_list(dsd.into_iter().map(dsd_name)))
+    }
+}
+
+fn pcm_offers(tuples: &[playback::OutputTuple]) -> String {
     let mut bits = tuples
         .iter()
         .map(|tuple| tuple.valid_bits)
@@ -436,6 +471,7 @@ fn output_alterations_text(changes: &[playback::Alteration]) -> String {
                     .replace("{to}", &to.to_string())
             }
             playback::Alteration::CoreOnly => localization::tr("Core stream only"),
+            playback::Alteration::Mixed => localization::tr("Mixed with another track"),
         })
         .collect::<Vec<_>>()
         .join(" · ")
@@ -526,6 +562,14 @@ pub const ARTIST_RELEASE_TITLES: [&str; library::ARTIST_RELEASE_GROUPS] = [
     msgid("Appears On"),
 ];
 
+/// The title of an artist page's track section, over it and on the page that lists it.
+pub fn artist_track_section_title(section: crate::view::ArtistTrackSection) -> &'static str {
+    match section {
+        crate::view::ArtistTrackSection::Favorites => msgid("Favorite tracks"),
+        crate::view::ArtistTrackSection::Other => msgid("Other tracks"),
+    }
+}
+
 /// The title a list's sort choice shows for `field`.
 pub fn library_sort_title(key: LibraryListKey, field: LibraryField) -> &'static str {
     if key == LibraryListKey::PlaylistTracks && field == LibraryField::RowIndex {
@@ -587,6 +631,9 @@ pub fn library_field_title(value: LibraryField) -> &'static str {
         LibraryField::AlbumCount => msgid("Albums"),
         LibraryField::Duration => msgid("Duration"),
         LibraryField::Favorite => msgid("Favorite"),
+        LibraryField::LoudnessRange => msgid("Loudness range"),
+        LibraryField::Integrity => msgid("Integrity"),
+        LibraryField::DecodedLength => msgid("Decoded length"),
         LibraryField::Tools => msgid("Tools"),
     }
 }
@@ -784,8 +831,40 @@ pub fn track_row_field(row: &TrackRow, field: LibraryField) -> String {
         LibraryField::Duration => format_duration((row.duration_millis.max(0) / 1_000) as u32),
         LibraryField::Favorite => favorite_text(row.state.favorite),
         LibraryField::DateFavorited => display_unix_date(row.state.favorited_at),
+        LibraryField::LoudnessRange => (row.measured.loudness_range)
+            .map(|range| format!("{range:.1} LU"))
+            .unwrap_or_default(),
+        LibraryField::Integrity => row
+            .measured
+            .integrity
+            .map(integrity_text)
+            .unwrap_or_default(),
+        LibraryField::DecodedLength => (row.measured.decoded_micros)
+            .map(format_exact_duration)
+            .unwrap_or_default(),
         _ => String::new(),
     }
+}
+
+/// How the decode of a track's audio ended, as its row says it.
+pub fn integrity_text(outcome: library::DecodeOutcome) -> String {
+    use library::DecodeOutcome as Outcome;
+    match outcome {
+        Outcome::Complete => localization::tr("OK"),
+        Outcome::CutShort => localization::tr("Cut short"),
+        Outcome::Damaged => localization::tr("Damaged"),
+    }
+}
+
+/// A length to the millisecond: `3:25.040`.
+pub fn format_exact_duration(micros: u64) -> String {
+    let millis = micros / 1_000;
+    format!(
+        "{}:{:02}.{:03}",
+        millis / 60_000,
+        millis / 1_000 % 60,
+        millis % 1_000
+    )
 }
 
 /// A list row's text for one field: what its card label or column shows.
@@ -979,7 +1058,7 @@ pub fn optional_year(year: Option<i64>) -> String {
 
 pub fn display_unix_date(value: Option<i64>) -> String {
     value
-        .and_then(|value| glib::DateTime::from_unix_local(value).ok())
+        .and_then(crate::local_time::at)
         .and_then(|value| value.format("%Y-%m-%d %H:%M").ok())
         .map(|value| value.to_string())
         .unwrap_or_default()

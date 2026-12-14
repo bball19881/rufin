@@ -20,6 +20,7 @@ mod playlists;
 mod preferences;
 mod scrobbling;
 mod search;
+mod shortcuts;
 mod smart_playlists;
 mod source;
 mod stations;
@@ -42,13 +43,14 @@ use futures_util::StreamExt;
 use http_body_util::{BodyExt, StreamBody};
 use hyper::{Request, Response, StatusCode, body::Frame};
 use hyper_util::{rt::TokioIo, service::TowerToHyperService};
+use parking_lot::Mutex;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
 use tokio::task::JoinSet;
@@ -239,6 +241,7 @@ fn routes() -> Router<ProductHandles> {
         .merge(equalizer::routes())
         .merge(logs::routes())
         .merge(preferences::routes())
+        .merge(shortcuts::routes())
         .merge(scrobbling::routes())
         .merge(activity::routes())
         .merge(metadata::routes())
@@ -845,7 +848,7 @@ fn boolean(parameters: &HashMap<String, String>, key: &str) -> Result<bool, Erro
 }
 
 /// The `sort` names help.json documents, and the field each one names.
-const SORTS: [(&str, LibraryField); 27] = [
+const SORTS: [(&str, LibraryField); 30] = [
     ("position", LibraryField::RowIndex),
     ("title", LibraryField::Title),
     ("track_number", LibraryField::TrackNumber),
@@ -871,6 +874,9 @@ const SORTS: [(&str, LibraryField); 27] = [
     ("disc_number", LibraryField::DiscNumber),
     ("duration", LibraryField::Duration),
     ("favorite", LibraryField::Favorite),
+    ("loudness_range", LibraryField::LoudnessRange),
+    ("integrity", LibraryField::Integrity),
+    ("decoded_length", LibraryField::DecodedLength),
     ("track_count", LibraryField::SongCount),
     ("album_count", LibraryField::AlbumCount),
 ];
@@ -1248,7 +1254,7 @@ impl Pages {
         token: &page::PageToken,
     ) -> Option<(u64, u64, bool)> {
         let stream = headers.get("x-rufin-events")?.to_str().ok()?.parse().ok()?;
-        let mut pages = self.0.lock().expect("event pages");
+        let mut pages = self.0.lock();
         let (reads, shown) = pages.get_mut(&stream)?;
         *reads += 1;
         Some((
@@ -1261,7 +1267,7 @@ impl Pages {
     }
 
     fn show(&self, (stream, place, _): (u64, u64, bool), token: page::PageToken, page: Reads) {
-        let mut pages = self.0.lock().expect("event pages");
+        let mut pages = self.0.lock();
         if let Some((reads, shown)) = pages.get_mut(&stream)
             && *reads == place
         {
@@ -1270,7 +1276,7 @@ impl Pages {
     }
 
     fn page(&self, stream: u64) -> Option<Reads> {
-        let pages = self.0.lock().expect("event pages");
+        let pages = self.0.lock();
         pages
             .get(&stream)
             .and_then(|(_, shown)| Some(shown.as_ref()?.1.clone()))
@@ -1285,7 +1291,7 @@ struct Stream {
 
 impl Drop for Stream {
     fn drop(&mut self) {
-        self.pages.0.lock().expect("event pages").remove(&self.id);
+        self.pages.0.lock().remove(&self.id);
     }
 }
 
@@ -1311,7 +1317,7 @@ async fn events(
             .map(|opened| (opened.token, Reads::View(opened.view))),
         Err(_) => None,
     };
-    pages.0.lock().expect("event pages").insert(id, (0, page));
+    pages.0.lock().insert(id, (0, page));
     let stream = Stream { id, pages };
     let receivers = (
         products.playback.updates.subscribe(),

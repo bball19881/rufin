@@ -3,7 +3,7 @@
 // middle.
 import { $, cover, el, icon, run, tr } from "./ui.js";
 import { api, state } from "./connection.js";
-import { cardCover, navigate, playUris, rowMenu, setFavorite } from "./library.js";
+import { bindMiddleClick, cardCover, navigate, playUris, rowMenu, setFavorite } from "./library.js";
 import { mediaSelection, playlistMedia, queueMedia } from "./drag.js";
 import { goToMenu, playRadio } from "./menus.js";
 import { openPreferences } from "./preferences.js";
@@ -259,6 +259,13 @@ function mediaRow(kind, item, text) {
     },
   });
   node.classList.add("command-result");
+  if (item.row && (kind === "track" || item.page)) {
+    const media = kind === "track" ? { uris: [item.uri] } : mediaSelection(kind, item.row);
+    bindMiddleClick(node, (mode) => {
+      void remember();
+      return mode === "replace" && kind === "track" ? playUris([item.uri]) : queueMedia(media, mode);
+    });
+  }
   return node;
 }
 
@@ -491,13 +498,10 @@ function init() {
     event.preventDefault();
     event.stopPropagation();
   });
-  // Ctrl+K opens it in the middle, as in GTK; under a dialog it takes no keys.
-  document.addEventListener("keydown", (event) => {
-    if (!event.ctrlKey || event.altKey || event.shiftKey || event.key.toLowerCase() !== "k" || document.querySelector("dialog[open]")) return;
-    event.preventDefault();
-    show("middle");
-  });
   showQuery();
 }
 
-export { init };
+// Search everything's key opens it in the middle, as in GTK.
+const openCommandCenter = () => show("middle");
+
+export { init, openCommandCenter };

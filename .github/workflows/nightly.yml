@@ -35,6 +35,7 @@ jobs:
       released: ${{ steps.state.outputs.released }}
       site_stale: ${{ steps.state.outputs.site_stale }}
       aur_stale: ${{ steps.state.outputs.aur_stale }}
+      changes: ${{ steps.changes.outputs.changes }}
 
     steps:
       - name: Check out repository
@@ -106,6 +107,33 @@ jobs:
             echo "aur_stale=$(stale "$aur" "$VERSION-1")"
           } | tee -a "$GITHUB_OUTPUT"
 
+      # The release notes and the Linux packages' metadata list the same changes.
+      - name: List the changes
+        id: changes
+        if: steps.state.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.version.outputs.sha }}
+          RELEASE: ${{ steps.version.outputs.release }}
+        run: |
+          set -euo pipefail
+          previous="$(
+            gh release view --repo "$NIGHTLY_REPOSITORY" --json body --jq .body 2>/dev/null |
+              grep -oE '[0-9a-f]{40}' | head -n 1 || true
+          )"
+          if [[ -n "$previous" ]] && git merge-base --is-ancestor "$previous" "$SHA" 2>/dev/null; then
+            range="$previous..$SHA"
+          else
+            range="v$RELEASE..$SHA"
+          fi
+          delimiter="changes-$(openssl rand -hex 16)"
+          {
+            echo "changes<<$delimiter"
+            git log --first-parent --max-count=1000 --format=%s "$range" |
+              sed -E "s|\(#([0-9]+)\)|($GITHUB_REPOSITORY#\1)|"
+            echo "$delimiter"
+          } | tee -a "$GITHUB_OUTPUT"
+
   android:
     name: Android
     needs: prepare
@@ -128,6 +156,7 @@ jobs:
     with:
       ref: ${{ needs.prepare.outputs.sha }}
       nightly_version: ${{ needs.prepare.outputs.version }}
+      nightly_changes: ${{ needs.prepare.outputs.changes }}
 
   macos:
     name: macOS
@@ -159,6 +188,7 @@ jobs:
       ref: ${{ needs.prepare.outputs.sha }}
       package: rufin-nightly-bin
       nightly_version: ${{ needs.prepare.outputs.version }}
+      nightly_changes: ${{ needs.prepare.outputs.changes }}
 
   nix:
     name: Nix
@@ -227,24 +257,14 @@ jobs:
       # The notes are the commits since the previous Nightly, whose release names its commit.
       - name: Write the release notes
         env:
-          GH_TOKEN: ${{ github.token }}
+          CHANGES: ${{ needs.prepare.outputs.changes }}
         run: |
           set -euo pipefail
-          previous="$(
-            gh release view --repo "$NIGHTLY_REPOSITORY" --json body --jq .body 2>/dev/null |
-              grep -oE '[0-9a-f]{40}' | head -n 1 || true
-          )"
-          if [[ -n "$previous" ]] && git merge-base --is-ancestor "$previous" "$SHA" 2>/dev/null; then
-            range="$previous..$SHA"
-          else
-            range="v${VERSION%.*}..$SHA"
-          fi
           {
             echo "Built from $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$SHA"
             echo
-            git log --first-parent --format='- %s' "$range" |
-              sed -E "s|\(#([0-9]+)\)|($GITHUB_REPOSITORY#\1)|"
-          } | head -c 100000 > notes.md
+            echo "- ${CHANGES//$'\n'/$'\n'- }"
+          } > notes.md
           cat notes.md
 
       - name: Install Nix

@@ -18,6 +18,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -240,21 +241,9 @@ class RufinService : MediaLibraryService() {
         runtimeJob = scope.launch { runRuntime() }
     }
 
-    /** The device and how the app came onto it, for the log's system information. */
-    private fun androidSystem(): AndroidSystem {
-        val installer = try {
-            if (Build.VERSION.SDK_INT >= 30) packageManager.getInstallSourceInfo(packageName).installingPackageName
-            else @Suppress("DEPRECATION") packageManager.getInstallerPackageName(packageName)
-        } catch (_: Exception) { null }
-        val store = when (installer) {
-            null, "com.google.android.packageinstaller", "com.android.packageinstaller" -> null
-            "org.fdroid.fdroid", "org.fdroid.basic" -> "F-Droid"
-            "com.android.vending" -> "Google Play"
-            else -> installer
-        }
-        return AndroidSystem("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
-            "${Build.MANUFACTURER} ${Build.MODEL}", if (store == null) "APK" else "APK ($store)")
-    }
+    /** The device, for the log's system information. */
+    private fun androidSystem() = AndroidSystem("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+        "${Build.MANUFACTURER} ${Build.MODEL}")
 
     // Playback holds the wake lock for as long as it plays and releases it when it stops.
     @SuppressLint("WakelockTimeout")
@@ -327,6 +316,21 @@ class RufinService : MediaLibraryService() {
                         catch (error: Exception) { AppLog.warn("service", "Could not release the old sync folder", error) }
                     }
                 } finally { status.destroy(); connect.destroy() }
+            }
+            launch {
+                // The whole-library analysis may wait for the charger: Android says when it is
+                // plugged in, and the battery's sticky broadcast says so now.
+                callbackFlow {
+                    val receiver = object : BroadcastReceiver() {
+                        override fun onReceive(context: Context, intent: Intent) { trySend(intent.action == Intent.ACTION_POWER_DISCONNECTED) }
+                    }
+                    val plugged = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                        ?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+                    trySend(plugged == 0)
+                    val power = IntentFilter(Intent.ACTION_POWER_CONNECTED).apply { addAction(Intent.ACTION_POWER_DISCONNECTED) }
+                    ContextCompat.registerReceiver(this@RufinService, receiver, power, ContextCompat.RECEIVER_NOT_EXPORTED)
+                    awaitClose { unregisterReceiver(receiver) }
+                }.distinctUntilChanged().collect { onBattery -> playbackOwner?.setOnBattery(onBattery) }
             }
             launch {
                 // Each server checks its local address again on another network, and none answers
@@ -486,6 +490,21 @@ class RufinService : MediaLibraryService() {
         replaced.forEach { runCatching { releaseGrant(started, it) } }
     }
 
+    /** Takes the folder [path], as the Local folder list names it, out of the Local source; a document
+     *  folder's grant goes with it. */
+    suspend fun removeFolder(path: String) {
+        val started = runtime.filterNotNull().first().getOrThrow()
+        started.removeLocalFolder(path)
+        runCatching { releaseGrant(started, path) }
+    }
+
+    /** Forgets the source [sourceId]; the grants of [folders], the document folders it read, go with it. */
+    suspend fun forgetSource(sourceId: String, folders: List<String>) {
+        val started = runtime.filterNotNull().first().getOrThrow()
+        started.source().use { it.forgetSource(sourceId) }
+        folders.forEach { runCatching { releaseGrant(started, it) } }
+    }
+
     /** Gives the grant of the document tree [document] back once no setting uses it. */
     private fun releaseGrant(started: AndroidRuntime, document: String) {
         val uri = android.net.Uri.parse(document)
@@ -528,7 +547,6 @@ class RufinService : MediaLibraryService() {
             check(deleteSharedPreferences("appearance")) { "Could not clear appearance settings" }
             if (kind == StorageReset.ALL_DATA) {
                 AndroidKeyring(this@RufinService).clear()
-                AndroidDocuments.clearStoredIdentity(this@RufinService)
                 contentResolver.persistedUriPermissions.forEach { permission ->
                     val flags = (if (permission.isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or
                         (if (permission.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
@@ -822,6 +840,12 @@ class RufinService : MediaLibraryService() {
     fun setMuted(muted: Boolean) = transport().setMuted(muted)
     fun setShuffle(enabled: Boolean) = transport().setShuffle(enabled)
     fun setRepeat(mode: QueueRepeatMode) = transport().setRepeat(mode)
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // Pages order again when they reopen; playback keeps running while the screens are hidden.
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) runtime.value?.getOrNull()?.library()?.forgetOrders()
+    }
 
     override fun onDestroy() {
         running = null

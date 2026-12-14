@@ -152,7 +152,7 @@ internal fun PinRow(model: RufinConnection, browse: BrowseConnection, player: Pl
             leadingContent = { PinCover(item, player, 50.dp) },
             colors = if (clear) ListItemDefaults.colors(containerColor = Color.Transparent) else ListItemDefaults.colors(),
             modifier = Modifier.combinedClickable(onClick = { browse.open(item) },
-                onLongClick = { if (saved != null) editing = true else onMenu(item) }),
+                onLongClick = { if (saved != null) editing = true else onMenu(item) }).middleClick(item, LocalMiddleClick.current),
         ) { BrowseTitle(page.shown(item), player = player) }
     }
 }

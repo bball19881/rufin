@@ -18,6 +18,7 @@ mod customization;
 pub mod dialogs;
 mod general;
 mod integrations;
+mod keyboard;
 mod library;
 pub mod persistence;
 mod privacy;
@@ -142,11 +143,12 @@ enum PreferencesPageKind {
     Connect,
     Backups,
     Privacy,
+    Keyboard,
     Advanced,
 }
 
 impl PreferencesPageKind {
-    const ALL: [Self; 14] = [
+    const ALL: [Self; 15] = [
         Self::General,
         Self::Customization,
         Self::Theme,
@@ -160,6 +162,7 @@ impl PreferencesPageKind {
         Self::Storage,
         Self::Backups,
         Self::Privacy,
+        Self::Keyboard,
         Self::Advanced,
     ];
 
@@ -178,6 +181,7 @@ impl PreferencesPageKind {
             Self::Connect => "connect",
             Self::Backups => "backups",
             Self::Privacy => "privacy",
+            Self::Keyboard => "keyboard",
             Self::Advanced => "advanced",
         }
     }
@@ -197,6 +201,7 @@ impl PreferencesPageKind {
             Self::Connect => tr("Connect"),
             Self::Backups => tr("Backups"),
             Self::Privacy => tr("Privacy & Security"),
+            Self::Keyboard => tr("Controls"),
             Self::Advanced => tr("Advanced"),
         }
     }
@@ -216,6 +221,7 @@ impl PreferencesPageKind {
             Self::Connect => "rufin-network-hotspot-symbolic",
             Self::Backups => "rufin-drawer-symbolic",
             Self::Privacy => "rufin-system-lock-screen-symbolic",
+            Self::Keyboard => "rufin-input-keyboard-symbolic",
             Self::Advanced => "rufin-preferences-other-symbolic",
         }
     }
@@ -1046,6 +1052,7 @@ fn build_preferences_page(
         PreferencesPageKind::Theme => themes::page(shell, false).upcast(),
         PreferencesPageKind::Backups => backup::page(shell).upcast(),
         PreferencesPageKind::Privacy => privacy::page(shell).upcast(),
+        PreferencesPageKind::Keyboard => keyboard::page(shell),
         PreferencesPageKind::Advanced => advanced::page(shell, dialog, navigation_controls),
         PreferencesPageKind::Equalizer => equalizer_page(shell).upcast(),
         PreferencesPageKind::Downloads => library::downloads_page(shell, dialog).upcast(),
@@ -1116,7 +1123,6 @@ fn general_page(shell: &Rc<Shell>) -> gtk::Widget {
         tray_icon_row: adw::ComboRow,
         keep_running_row: adw::SwitchRow,
         start_minimized_row: adw::SwitchRow,
-        type_to_search_row: adw::SwitchRow,
         automatic_updates_row: adw::SwitchRow,
         release_check_interval_row: adw::ComboRow,
         behavior_group: adw::PreferencesGroup,
@@ -1232,21 +1238,13 @@ fn general_page(shell: &Rc<Shell>) -> gtk::Widget {
     });
 
     {
-        #[cfg(not(target_os = "macos"))]
         tray_row.set_active(settings.tray_enabled);
-        #[cfg(not(target_os = "macos"))]
         tray_row.set_sensitive(!settings.keep_running_after_close);
-        #[cfg(not(target_os = "macos"))]
         keep_running_row.set_active(settings.keep_running_after_close);
-        #[cfg(not(target_os = "macos"))]
         start_minimized_row.set_active(settings.tray_enabled && settings.start_minimized);
+        // The menu bar draws its items in its own color.
         #[cfg(target_os = "macos")]
         window_group.remove(&tray_icon_row);
-        #[cfg(target_os = "macos")]
-        for row in [&tray_row, &keep_running_row, &start_minimized_row] {
-            window_group.remove(row);
-        }
-        #[cfg(not(target_os = "macos"))]
         start_minimized_row.set_visible(settings.tray_enabled);
         #[cfg(not(target_os = "macos"))]
         tray_icon_row.set_visible(settings.tray_enabled);
@@ -1258,27 +1256,22 @@ fn general_page(shell: &Rc<Shell>) -> gtk::Widget {
         tray_icon_row.connect_selected_notify(move |row| {
             tray_icon_shell.set_symbolic_tray_icon(row.selected() == 1);
         });
-        #[cfg(not(target_os = "macos"))]
         let tray_shell = Rc::clone(shell);
-        #[cfg(not(target_os = "macos"))]
         let start_minimized_row_for_tray = start_minimized_row.clone();
         #[cfg(not(target_os = "macos"))]
         let tray_icon_row_for_tray = tray_icon_row.clone();
-        #[cfg(not(target_os = "macos"))]
         tray_row.connect_active_notify(move |row| {
             let enabled = row.is_active();
             start_minimized_row_for_tray.set_visible(enabled);
+            #[cfg(not(target_os = "macos"))]
             tray_icon_row_for_tray.set_visible(enabled);
             if !enabled {
                 start_minimized_row_for_tray.set_active(false);
             }
             tray_shell.set_tray_enabled(enabled);
         });
-        #[cfg(not(target_os = "macos"))]
         let keep_running_shell = Rc::clone(shell);
-        #[cfg(not(target_os = "macos"))]
         let tray_row_for_keep_running = tray_row.clone();
-        #[cfg(not(target_os = "macos"))]
         keep_running_row.connect_active_notify(move |row| {
             let enabled = row.is_active();
             keep_running_shell.set_keep_running_after_close(enabled);
@@ -1287,18 +1280,10 @@ fn general_page(shell: &Rc<Shell>) -> gtk::Widget {
             }
             tray_row_for_keep_running.set_sensitive(!enabled);
         });
-        #[cfg(not(target_os = "macos"))]
         let start_minimized_shell = Rc::clone(shell);
-        #[cfg(not(target_os = "macos"))]
         start_minimized_row.connect_active_notify(move |row| {
             start_minimized_shell.set_start_minimized_enabled(row.is_active());
         });
-        shell.settings.bind_switch(
-            &type_to_search_row,
-            "type to search setting",
-            |settings| &mut settings.type_to_search_enabled,
-            |_| {},
-        );
         if shell
             .preferences
             .release_history

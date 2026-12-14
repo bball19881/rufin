@@ -104,7 +104,7 @@ internal class MediaLibraryTree(private val service: RufinService, private val c
         val rows = buildList {
             addAll(opened.rows.drop(offset.toInt()).take((end - offset).toInt().coerceAtLeast(0)))
             while (offset + size < end) {
-                val read = opened.view.rows((offset + size).toULong(), (end - offset - size).toUInt(), false).rows
+                val read = opened.view.rows((offset + size).toULong(), (end - offset - size).toUInt(), null).rows
                 if (read.isEmpty()) break
                 addAll(read)
             }
@@ -186,7 +186,7 @@ internal class MediaLibraryTree(private val service: RufinService, private val c
             id.isEmpty() && !query.isNullOrBlank() -> {
                 val found = library.search(query, SearchMode.TITLE)
                 val row = found.kinds.firstOrNull { it.rows.isNotEmpty() }?.rows?.first() ?: return@withContext false
-                library.play(row, found.view, false, 0UL, placement, false, query)
+                library.play(row, found.view, null, 0UL, placement, false, query)
             }
             id.startsWith(QUICK_MIX) -> if (library.playQuickMix(id.removePrefix(QUICK_MIX).toUInt(), placement))
                 throw IllegalStateException(translate("No matching tracks found"))
@@ -199,21 +199,21 @@ internal class MediaLibraryTree(private val service: RufinService, private val c
                 val (section, index) = id.removePrefix(HOME).split(':').map { it.toInt() }
                 val (view, sections, titles) = home ?: return@withContext false
                 val shown = sections.getOrNull(section) ?: return@withContext false
-                library.play(shown.rows.getOrNull(index) ?: return@withContext false, view, false, index.toULong(), placement,
+                library.play(shown.rows.getOrNull(index) ?: return@withContext false, view, null, index.toULong(), placement,
                     false, titles.getOrNull(section) ?: shown.title)
             }
             id.startsWith(SEARCH) -> {
                 val (kind, index, text) = id.removePrefix(SEARCH).split(':', limit = 3)
                 val found = searched?.takeIf { it.first == text }?.second ?: return@withContext false
                 val row = found.kinds.getOrNull(kind.toInt())?.rows?.getOrNull(index.toInt()) ?: return@withContext false
-                library.play(row, found.view, false, index.toULong(), placement, false, text)
+                library.play(row, found.view, null, index.toULong(), placement, false, text)
             }
             id.startsWith(ROW) -> {
                 val (index, key) = id.removePrefix(ROW).split(':', limit = 2)
                 val route = mediaIdRoute(key) ?: return@withContext false
                 val view = view(route)
-                val row = view.rows(index.toULong(), 1u, false).rows.firstOrNull() ?: return@withContext false
-                library.play(row, view, false, index.toULong(), placement, false, null)
+                val row = view.rows(index.toULong(), 1u, null).rows.firstOrNull() ?: return@withContext false
+                library.play(row, view, null, index.toULong(), placement, false, null)
             }
             else -> return@withContext false
         }

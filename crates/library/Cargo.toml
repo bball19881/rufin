@@ -37,6 +37,7 @@ tracing.workspace = true
 tokio = { workspace = true, features = ["macros", "sync", "time"] }
 url.workspace = true
 zip.workspace = true
+parking_lot.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rustix.workspace = true

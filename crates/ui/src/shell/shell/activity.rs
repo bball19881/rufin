@@ -1073,15 +1073,18 @@ impl ActivityCollections {
             let Some(shell) = weak.upgrade() else {
                 return;
             };
-            if let Some(row) = crate::widgets::view_model::item_at::<TrackRow>(&rows, position) {
+            if let Some(row) = crate::widgets::view_model::item_at::<TrackRow>(&rows, position)
+                && let Some(placement) = super::shortcuts::track_placement(&shell)
+            {
                 crate::menus::media_menus::play_target(
                     &shell.products,
                     &PlayTarget::of_track(&row),
-                    rufin_core::playback::QueuePlacement::Now,
+                    placement,
                     false,
                 );
             }
         });
+        super::shortcuts::install_middle_click(&table, &catalog);
         let tracks = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Automatic)
             .vscrollbar_policy(gtk::PolicyType::Never)

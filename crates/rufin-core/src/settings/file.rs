@@ -27,6 +27,11 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ("general.language", "/language"),
     ("general.starting_page", "/starting_page"),
     ("general.type_to_search", "/type_to_search_enabled"),
+    ("keyboard.shortcuts", "/input/shortcuts"),
+    ("keyboard.global_shortcuts", "/input/global_shortcuts"),
+    ("keyboard.digits", "/input/digits"),
+    ("mouse.track_activation", "/input/track_activation"),
+    ("mouse.track_middle_click", "/input/track_middle_click"),
     ("general.allow_permanent_delete", "/allow_permanent_delete"),
     ("general.new_playlist_current", "/new_playlist_current"),
     (
@@ -110,7 +115,15 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ("library.fit_covers", "/fit_covers"),
     ("library.split_featured_artists", "/split_featured_artists"),
     ("library.half_stars", "/half_stars"),
+    ("library.write_tags", "/write_tags"),
+    // Read once from before one switch wrote every tag; the next save drops them.
     ("library.write_ratings", "/write_ratings"),
+    (
+        "playback.write_ebu_r128_tags",
+        "/playback/write_ebu_r128_tags",
+    ),
+    ("analysis.form", "/analysis_form"),
+    ("analysis.while_charging", "/analysis_while_charging"),
     (
         "library.prefer_distinct_track_covers",
         "/prefer_distinct_track_covers",
@@ -120,6 +133,10 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     (
         "playback.skip_same_album_crossfade",
         "/playback/skip_same_album_crossfade",
+    ),
+    (
+        "playback.skip_silence_between_tracks",
+        "/playback/skip_silence_between_tracks",
     ),
     ("playback.playback_rate", "/playback/playback_rate"),
     ("playback.preserve_pitch", "/playback/preserve_pitch"),
@@ -152,10 +169,6 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
         "playback.ebu_r128_target_lufs",
         "/playback/ebu_r128_target_lufs",
     ),
-    (
-        "playback.write_ebu_r128_tags",
-        "/playback/write_ebu_r128_tags",
-    ),
     ("playback.volume_scale", "/playback/volume_scale"),
     ("playback.volume_step", "/volume_step"),
     ("playback.stream_quality", "/playback/stream_quality"),
@@ -181,6 +194,8 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ),
     ("auto_dj.refill_threshold", "/auto_dj_refill_threshold"),
     ("auto_dj.refill_count", "/auto_dj_refill_count"),
+    ("auto_dj.server_share", "/server_recommendation_share"),
+    // Read once from before the share replaced the switch; the next save drops it.
     (
         "auto_dj.override_server_recommendations",
         "/override_server_recommendations",
@@ -188,6 +203,7 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ("auto_dj.similar_artists", "/auto_dj_similar_artists"),
     ("auto_dj.same_artist", "/auto_dj_same_artist"),
     ("auto_dj.skip_low_rated", "/auto_dj_skip_low_rated"),
+    ("auto_dj.steady_tempo", "/auto_dj_steady_tempo"),
     ("mix.albums", "/mix/albums"),
     ("mix.limit", "/mix/limit"),
     ("mix.album_limit", "/mix/album_limit"),
@@ -350,6 +366,7 @@ const STATE: &[&str] = &[
     "/equalizer",
     "/fullscreen_pane",
     "/home_blocks_known",
+    "/input/portal_shortcuts_bound",
     "/jellyfin_device_id",
     "/kept_room",
     "/layout/preferred_left_sidebar_width",

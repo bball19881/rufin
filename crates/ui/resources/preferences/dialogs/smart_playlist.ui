@@ -95,7 +95,7 @@
                             </object>
                           </child>
                           <child>
-                            <object class="GtkBox">
+                            <object class="GtkBox" id="add_buttons">
                               <property name="spacing">4</property>
                               <child>
                                 <object class="GtkButton" id="add_rule">
@@ -125,11 +125,11 @@
                             </object>
                           </child>
                           <child>
-                            <object class="GtkListBox">
+                            <object class="GtkListBox" id="options">
                               <property name="selection-mode">none</property>
                               <style><class name="boxed-list"/></style>
                               <child>
-                                <object class="AdwActionRow">
+                                <object class="AdwActionRow" id="sort_row">
                                   <property name="title" translatable="yes">Sort by</property>
                                   <property name="activatable">false</property>
                                   <child type="suffix"><object class="GtkDropDown" id="sort"><property name="valign">center</property></object></child>
@@ -142,7 +142,7 @@
                                 </object>
                               </child>
                               <child>
-                                <object class="AdwActionRow">
+                                <object class="AdwActionRow" id="limit_row">
                                   <property name="title" translatable="yes">Limit</property>
                                   <property name="activatable">false</property>
                                   <child type="suffix">

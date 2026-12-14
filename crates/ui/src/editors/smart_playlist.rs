@@ -31,7 +31,8 @@ const SMART_PLAYLIST_ARTWORK_MIN_WIDTH: i32 = 200;
 /// How long edits settle before the header counts the tracks again.
 const RECOUNT_DELAY: Duration = Duration::from_millis(250);
 /// The match dropdowns' choices, in order.
-const MATCHES: [SmartPlaylistMatch; 2] = [SmartPlaylistMatch::All, SmartPlaylistMatch::Any];
+pub(super) const MATCHES: [SmartPlaylistMatch; 2] =
+    [SmartPlaylistMatch::All, SmartPlaylistMatch::Any];
 
 /// Where a rule is: its condition, and its place in that condition's group.
 #[derive(Clone, Copy)]
@@ -41,18 +42,18 @@ struct RulePath {
 }
 
 /// The parts of a rule row that move when the list is too narrow for the row on one line.
-struct RuleRow {
-    row: gtk::ListBoxRow,
-    grid: gtk::Grid,
-    field: gtk::DropDown,
-    operator: gtk::DropDown,
-    value: gtk::Box,
-    remove: gtk::Button,
-    /// The group's row and box, for a rule in a group.
-    group: Option<(gtk::ListBoxRow, gtk::Box)>,
+pub(super) struct RuleRow {
+    pub(super) row: gtk::ListBoxRow,
+    pub(super) grid: gtk::Grid,
+    pub(super) field: gtk::DropDown,
+    pub(super) operator: gtk::DropDown,
+    pub(super) value: gtk::Box,
+    pub(super) remove: gtk::Button,
+    /// The row and box of each group the rule is in, outermost first.
+    pub(super) groups: Vec<(gtk::ListBoxRow, gtk::Box)>,
 }
 
-fn minimum_width(widget: &impl IsA<gtk::Widget>) -> i32 {
+pub(super) fn minimum_width(widget: &impl IsA<gtk::Widget>) -> i32 {
     widget.measure(gtk::Orientation::Horizontal, -1).0
 }
 
@@ -63,9 +64,15 @@ fn natural_width(widget: &impl IsA<gtk::Widget>) -> i32 {
 impl RuleRow {
     /// The width around the grid: its margins, the rows' padding, and the group's margins.
     fn chrome(&self) -> i32 {
-        let group = self.group.as_ref().map_or(0, |(row, group)| {
-            minimum_width(row) - minimum_width(group) + group.margin_start() + group.margin_end()
-        });
+        let group = self
+            .groups
+            .iter()
+            .map(|(row, group)| {
+                minimum_width(row) - minimum_width(group)
+                    + group.margin_start()
+                    + group.margin_end()
+            })
+            .sum::<i32>();
         self.grid.margin_start() + self.grid.margin_end() + minimum_width(&self.row)
             - minimum_width(&self.grid)
             + group
@@ -77,7 +84,7 @@ impl RuleRow {
     }
 
     /// The list width the row needs on one line.
-    fn line_width(&self) -> i32 {
+    pub(super) fn line_width(&self) -> i32 {
         natural_width(&self.field)
             + natural_width(&self.operator)
             + natural_width(&self.value)
@@ -87,7 +94,7 @@ impl RuleRow {
     }
 
     /// The list width the row needs with the value on its own line.
-    fn wrapped_width(&self) -> i32 {
+    pub(super) fn wrapped_width(&self) -> i32 {
         (minimum_width(&self.field)
             + minimum_width(&self.operator)
             + minimum_width(&self.remove)
@@ -97,7 +104,7 @@ impl RuleRow {
     }
 
     /// Puts the value between the operator and the remove button, or on its own line under them.
-    fn place(&self, narrow: bool) {
+    pub(super) fn place(&self, narrow: bool) {
         let value = self
             .grid
             .layout_manager()
@@ -454,7 +461,10 @@ impl Editor {
             operator,
             value,
             remove,
-            group: group.map(|(row, group)| (row.clone(), group.clone())),
+            groups: group
+                .map(|(row, group)| (row.clone(), group.clone()))
+                .into_iter()
+                .collect(),
         };
         parts.place(self.narrow.get());
         self.rows.borrow_mut().push(parts);
@@ -797,19 +807,19 @@ fn configure_field_dropdown(dropdown: &gtk::DropDown, selected: SmartPlaylistRul
     );
 }
 
-fn dropdown_from_labels(labels: &[String], selected: usize) -> gtk::DropDown {
+pub(super) fn dropdown_from_labels(labels: &[String], selected: usize) -> gtk::DropDown {
     let dropdown = gtk::DropDown::new(None::<gtk::StringList>, None::<gtk::Expression>);
     set_dropdown_labels(&dropdown, labels, selected);
     dropdown
 }
 
-fn set_dropdown_labels(dropdown: &gtk::DropDown, labels: &[String], selected: usize) {
+pub(super) fn set_dropdown_labels(dropdown: &gtk::DropDown, labels: &[String], selected: usize) {
     let refs = labels.iter().map(String::as_str).collect::<Vec<_>>();
     dropdown.set_model(Some(&gtk::StringList::new(&refs)));
     dropdown.set_selected(selected as u32);
 }
 
-fn date_entry() -> gtk::Entry {
+pub(super) fn date_entry() -> gtk::Entry {
     gtk::Entry::builder()
         .hexpand(true)
         .placeholder_text("YYYY-MM-DD")
@@ -869,13 +879,13 @@ fn spin_value(spin: &gtk::SpinButton, scale: i64) -> i64 {
     (spin.value() * scale as f64).round() as i64
 }
 
-fn playlist_name(value: &str) -> Option<String> {
+pub(super) fn playlist_name(value: &str) -> Option<String> {
     let name = value.trim();
     (!name.is_empty()).then(|| name.to_string())
 }
 
 /// The limit `value` sets, none when blank; a value that is not a positive number does not save.
-fn playlist_limit(value: &str) -> Option<Option<usize>> {
+pub(super) fn playlist_limit(value: &str) -> Option<Option<usize>> {
     let value = value.trim();
     let limit = value.parse::<usize>().ok().filter(|limit| *limit > 0);
     (value.is_empty() || limit.is_some()).then_some(limit)
@@ -1111,61 +1121,19 @@ fn build_dialog(
                 rufin_core::playlists::regenerate_smart_playlist_artwork(owner, key)
             })),
         );
-        artwork.overlay.set_size_request(1, 1);
-        artwork.overlay.set_halign(gtk::Align::Fill);
-        artwork.overlay.set_valign(gtk::Align::Fill);
-        artwork.frame.set_hexpand(true);
-        artwork_host.append(&artwork.frame);
-        artwork_host.append(&artwork.status);
-        artwork_host.set_visible(true);
-        editor_content.remove(&editor_layout);
-        let layout = editor_layout.downgrade();
-        let cover = artwork.frame.downgrade();
-        let cover_host = artwork_host.downgrade();
-        let rules = rules_column.downgrade();
         let rules_editor = Rc::downgrade(&editor);
-        let owner = width_allocation_owner(&editor_layout, move |width| {
-            let (Some(layout), Some(cover), Some(cover_host), Some(rules), Some(editor)) = (
-                layout.upgrade(),
-                cover.upgrade(),
-                cover_host.upgrade(),
-                rules.upgrade(),
-                rules_editor.upgrade(),
-            ) else {
-                return;
-            };
-            // Beside the rules, the artwork takes what the rules leave on one line.
-            let rules_width = minimum_width(&rules)
-                .max(editor.line_width() + rules.margin_start() + rules.margin_end());
-            let artwork_width =
-                (width - rules_width - layout.spacing()).min(SMART_PLAYLIST_ARTWORK_WIDTH);
-            let stacked = artwork_width < SMART_PLAYLIST_ARTWORK_MIN_WIDTH;
-            let orientation = if stacked {
-                gtk::Orientation::Vertical
-            } else {
-                gtk::Orientation::Horizontal
-            };
-            if layout.orientation() != orientation {
-                layout.set_orientation(orientation);
-            }
-            if cover_host.hexpands() != stacked {
-                cover_host.set_hexpand(stacked);
-            }
-            let cover_width = if stacked { width } else { artwork_width };
-            let width_request = if stacked { -1 } else { artwork_width };
-            if cover.width_request() != width_request {
-                cover.set_width_request(width_request);
-            }
-            if cover.height_request() != cover_width {
-                cover.set_height_request(cover_width);
-            }
-        });
-        // Stacked, the artwork shrinks with the dialog and the rules do not.
-        let rules = rules_column.downgrade();
-        owner.set_minimum_width_callback(move || {
-            rules.upgrade().map_or(0, |rules| minimum_width(&rules))
-        });
-        editor_content.append(&owner);
+        place_artwork(
+            &artwork,
+            &editor_content,
+            &editor_layout,
+            &artwork_host,
+            &rules_column,
+            move || {
+                rules_editor
+                    .upgrade()
+                    .map_or(0, |editor| editor.line_width())
+            },
+        );
         artwork
     });
     let artwork_weak = artwork.as_ref().map(Rc::downgrade);
@@ -1231,6 +1199,71 @@ fn build_dialog(
         );
     });
     dialog
+}
+
+/// Puts the artwork beside the rules, at what they leave on one line, or above them when that is
+/// too narrow.
+pub(super) fn place_artwork(
+    artwork: &crate::editors::playlist_artwork::ArtworkEditor,
+    content: &gtk::Box,
+    layout_box: &gtk::Box,
+    host: &gtk::Box,
+    rules_box: &gtk::Box,
+    line_width: impl Fn() -> i32 + 'static,
+) {
+    artwork.overlay.set_size_request(1, 1);
+    artwork.overlay.set_halign(gtk::Align::Fill);
+    artwork.overlay.set_valign(gtk::Align::Fill);
+    artwork.frame.set_hexpand(true);
+    host.append(&artwork.frame);
+    host.append(&artwork.status);
+    host.set_visible(true);
+    content.remove(layout_box);
+    let layout = layout_box.downgrade();
+    let cover = artwork.frame.downgrade();
+    let cover_host = host.downgrade();
+    let rules = rules_box.downgrade();
+    let owner = width_allocation_owner(layout_box, move |width| {
+        let (Some(layout), Some(cover), Some(cover_host), Some(rules)) = (
+            layout.upgrade(),
+            cover.upgrade(),
+            cover_host.upgrade(),
+            rules.upgrade(),
+        ) else {
+            return;
+        };
+        // Beside the rules, the artwork takes what the rules leave on one line.
+        let rules_width =
+            minimum_width(&rules).max(line_width() + rules.margin_start() + rules.margin_end());
+        let artwork_width =
+            (width - rules_width - layout.spacing()).min(SMART_PLAYLIST_ARTWORK_WIDTH);
+        let stacked = artwork_width < SMART_PLAYLIST_ARTWORK_MIN_WIDTH;
+        let orientation = if stacked {
+            gtk::Orientation::Vertical
+        } else {
+            gtk::Orientation::Horizontal
+        };
+        if layout.orientation() != orientation {
+            layout.set_orientation(orientation);
+        }
+        if cover_host.hexpands() != stacked {
+            cover_host.set_hexpand(stacked);
+        }
+        let cover_width = if stacked { width } else { artwork_width };
+        let width_request = if stacked { -1 } else { artwork_width };
+        if cover.width_request() != width_request {
+            cover.set_width_request(width_request);
+        }
+        if cover.height_request() != cover_width {
+            cover.set_height_request(cover_width);
+        }
+    });
+    // Stacked, the artwork shrinks with the dialog and the rules do not.
+    let rules = rules_box.downgrade();
+    owner.set_minimum_width_callback(move || {
+        rules.upgrade().map_or(0, |rules| minimum_width(&rules))
+    });
+    content.append(&owner);
 }
 
 fn connect_editor_validation(button: &gtk::Button, editor: &Editor) {

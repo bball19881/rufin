@@ -250,14 +250,14 @@ pub(super) fn read_items<'a>(
                     tracks.push(input);
                 }
                 "playlist" => {
-                    let smart = smart(item);
+                    // A smart playlist's filters, not its tracks, are edited.
                     playlists.push(library::PlaylistObservation {
                         object_id: object,
                         name: title.to_owned(),
                         sort_text: sort,
                         artwork_binding: artwork,
-                        writable: Some(!smart),
-                        metadata_writable: Some(!smart),
+                        writable: Some(!smart(item)),
+                        metadata_writable: Some(true),
                         ..Default::default()
                     });
                 }

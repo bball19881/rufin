@@ -169,15 +169,17 @@
         "track URI"
       ]
     },
-    "Playlist ownership": "POST /api/playlists accepts source (owner, null for Rufin), uris or a page to start with (see playlist_selection), and public (optional visibility for supported server playlists). Omit public to keep the existing creation default. Newly created playlists are pinned like in the desktop app.",
+    "Playlist ownership": "POST /api/playlists accepts source (owner, null for Rufin), uris or a page to start with (see playlist_selection), and public (optional visibility for supported server playlists). With rules (as GET /api/playlists/smart/new gives them, edited) and a server source, it makes a smart playlist the server fills. Omit public to keep the existing creation default. Newly created playlists are pinned like in the desktop app.",
     "PATCH /api/playlists": {
       "id": 1,
       "name": "New name",
       "public": false
     },
-    "Playlist updates": "name, public and picture are optional; omitted fields are unchanged. public applies to supported server playlists. picture sets the picture chosen for it with {operation:\"upload\", data}, a base64 image, or takes it away with {operation:\"remove\"}.",
+    "Playlist updates": "name, public and picture are optional; omitted fields are unchanged. public applies to supported server playlists. picture sets the picture chosen for it with {operation:\"upload\", data}, a base64 image, or takes it away with {operation:\"remove\"}. rules saves a server smart playlist's rules, as GET /api/playlists/smart gives them, edited.",
     "DELETE /api/playlists": "Delete the playlist {id} through its owner. Rufin-owned linked playlists are removed from Rufin and their files remain on disk.",
     "GET /api/playlists/public?id=...": "Read playlist visibility. public is a boolean, or null when unavailable.",
+    "GET /api/playlists/smart?id=...": "A server's smart playlist as its Edit shows it: {smart:{server,catalog,rules,editable}}, or {smart:null} for a playlist of tracks. catalog lists the server's fields [{key,title,section,operators:[{key,meaning,title,value}],choices:[{key,title}],star_units}], its sorts [{key,title}] and limits_by_percent. rules is {root,sort,limit,server}: root a group {any,members}, each member {Rule:{field,operator,value}} or {Group:{...}}; sort [{field,descending}]; limit {Tracks:n}, {Percent:n} or null; server what else the server keeps, sent back as it came. editable is false when the server reads the rules from a file.",
+    "GET /api/playlists/smart/new?source=...": "What a new smart playlist on the server source offers its editor, as GET /api/playlists/smart answers, with no rules yet.",
     "GET /api/playlists/picture?id=...": "The pictures Edit shows for a playlist: {chosen, automatic, writable}, the one chosen for it and the one it has without, each {picture} or null, and whether its picture can change.",
     "POST /api/playlists/picture?id=...": "Make a picture anew from the playlist's tracks, as Regenerate does. Answers the image, which PATCH /api/playlists sets as an upload, or 204 when there is nothing to make it from.",
     "GET /api/playlists/file?id=...": "Read the linked file, path display, saved error, refresh, save, and path options.",

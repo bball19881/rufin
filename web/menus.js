@@ -1,4 +1,5 @@
 import { tr } from "./ui.js";
+import { openServerSmart } from "./server-smart-playlists.js";
 import { api, state } from "./connection.js";
 
 import { bindRatingChip, loadView, navigate, showRating, starValue } from "./library.js";
@@ -574,6 +575,9 @@ async function openName(uris = [], name = "") {
   $("playlist-name").value = name;
   $("playlist-public-row").hidden = true;
   $("playlist-public").checked = false;
+  $("playlist-smart-row").hidden = true;
+  $("playlist-smart").checked = false;
+  showSmartChoice();
   const configured = await api("/sources");
   // A playlist made for a source that cannot own one is a Rufin playlist, with no choice.
   playlistSource =
@@ -594,6 +598,10 @@ function showPlaylistOwner() {
   const owner = $("playlist-owner");
   const current = owner.getAttribute("aria-pressed") === "true";
   $("playlist-public-row").hidden = !(current && playlistSource?.supports_playlist_public);
+  // A smart playlist's server picks its tracks, so one is made with none.
+  const empty = Array.isArray(newPlaylistUris?.uris) && !newPlaylistUris.uris.length;
+  $("playlist-smart-row").hidden = !(current && empty && playlistSource?.smart_playlists);
+  showSmartChoice();
   const image = current
     ? sourceIcon(playlistSource.kind)
     : el("img", "source-icon");
@@ -610,7 +618,14 @@ function showPlaylistOwner() {
   owner.setAttribute("aria-label", owner.title);
 }
 
+// A smart playlist goes on to its rules before it is made.
+function showSmartChoice() {
+  const smart = !$("playlist-smart-row").hidden && $("playlist-smart").checked;
+  $("playlist-create").textContent = smart ? tr("Next") : tr("Save");
+}
+
 function init() {
+  $("playlist-smart").addEventListener("change", showSmartChoice);
   $("share-form").addEventListener("submit", (event) => {
     event.preventDefault();
     $("share-dialog").close();
@@ -683,6 +698,14 @@ function init() {
     run(async () => {
       const name = $("playlist-name").value.trim();
       if (!name) return;
+      const visible = $("playlist-public-row").hidden ? null : $("playlist-public").checked;
+      if (!$("playlist-smart-row").hidden && $("playlist-smart").checked) {
+        const source = playlistSource.id;
+        const { smart } = await api(`/playlists/smart/new?source=${encodeURIComponent(source)}`);
+        $("name-dialog").close();
+        await openServerSmart({ source, name, visible, smart });
+        return;
+      }
       const result = await api("/playlists", "POST", {
         name,
         ...newPlaylistUris,

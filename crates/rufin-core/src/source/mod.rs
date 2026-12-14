@@ -3616,6 +3616,9 @@ fn source_summary(
         half_stars_enabled: half_stars_enabled(application, configured),
         owns_playlists: configuration.is(library::SourceKind::owns_playlists),
         supports_playlist_public: configuration.is(library::SourceKind::playlist_public),
+        smart_playlists: configuration
+            .source_kind()
+            .is_some_and(library::SourceKind::smart_playlists),
         file_library: configuration.is(library::SourceKind::file_library),
         stores_lyrics_locally: configuration.is(|kind| {
             kind == library::SourceKind::Local

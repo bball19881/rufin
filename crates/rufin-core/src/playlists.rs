@@ -580,6 +580,7 @@ pub async fn create_playlist(
     name: String,
     songs: Arc<library::MemberSelection>,
     public: Option<bool>,
+    rules: Option<sources::smart_rules::ServerSmartRules>,
 ) -> sources::SourceResult<Option<PlaylistCreation>> {
     crate::playlist_files::run(owner, move |owner| async move {
         let catalog = &owner.shared.catalog;
@@ -599,6 +600,9 @@ pub async fn create_playlist(
             PlaylistOwner::Server(source, _) => Some(source.source_id().clone()),
         };
         let (playlist, object_id) = match target {
+            PlaylistOwner::Local if rules.is_some() => {
+                return Err("Only a server makes a smart playlist from its rules".into());
+            }
             PlaylistOwner::Local => {
                 let Some((playlist, object)) = catalog
                     .create_playlist(&name, &songs)
@@ -610,17 +614,26 @@ pub async fn create_playlist(
                 (Some(playlist), object)
             }
             PlaylistOwner::Server(source, key) => {
-                let tracks = catalog
-                    .source_playlist_track_ids(key, None, &songs, false)
-                    .await
-                    .map_err(string_error)?
-                    .into_iter()
-                    .map(|(_, id)| id)
-                    .collect::<Vec<_>>();
-                let object = source
-                    .create_playlist(catalog, &name, &tracks, public)
-                    .await
-                    .map_err(string_error)?;
+                let object = match &rules {
+                    Some(rules) => {
+                        source
+                            .create_smart_playlist(catalog, &name, public, rules)
+                            .await
+                    }
+                    None => {
+                        let tracks = catalog
+                            .source_playlist_track_ids(key, None, &songs, false)
+                            .await
+                            .map_err(string_error)?
+                            .into_iter()
+                            .map(|(_, id)| id)
+                            .collect::<Vec<_>>();
+                        source
+                            .create_playlist(catalog, &name, &tracks, public)
+                            .await
+                    }
+                }
+                .map_err(string_error)?;
                 let playlist = match catalog
                     .catalog_keys(
                         library::CatalogKind::Playlist,
@@ -819,6 +832,57 @@ async fn generate_artwork(
     })))
 }
 
+/// The rules of `playlist` where its server keeps it as a smart playlist Rufin edits; none for
+/// any other playlist.
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub async fn server_smart_playlist(
+    owner: &SourceOwner,
+    playlist: PlaylistKey,
+) -> sources::SourceResult<Option<sources::smart_rules::ServerSmartPlaylist>> {
+    owner
+        .reply(move |owner, _catalog| async move {
+            match playlist_source(&owner, playlist, None).await? {
+                (PlaylistOwner::Local, _) => Ok(None),
+                (PlaylistOwner::Server(source, _), id) => {
+                    source.smart_playlist(&id).await.map_err(string_error)
+                }
+            }
+        })
+        .recv()
+        .await
+        .map_err(|error| SourceError::Other(error.to_string()))?
+        .map_err(SourceError::Other)
+}
+
+/// What a new smart playlist on the server `source_id` offers its editor, with no rules yet.
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub async fn new_server_smart_playlist(
+    owner: &SourceOwner,
+    source_id: SourceId,
+) -> sources::SourceResult<sources::smart_rules::ServerSmartPlaylist> {
+    owner
+        .reply(move |owner, catalog| async move {
+            catalog.loaded().await;
+            let cached = catalog
+                .cached_source(source_id.as_str())
+                .ok_or("Source access is unavailable")?;
+            match configured_playlist_owner(&owner, &source_id, cached.source)? {
+                PlaylistOwner::Local => {
+                    Err("Only a server makes a smart playlist from its rules".into())
+                }
+                PlaylistOwner::Server(source, _) => {
+                    source.new_smart_playlist().await.map_err(string_error)
+                }
+            }
+        })
+        .recv()
+        .await
+        .map_err(|error| SourceError::Other(error.to_string()))?
+        .map_err(SourceError::Other)
+}
+
+/// Saves what changed of the playlist: its name, whether it is public, its picture, and the
+/// rules of a server's smart playlist.
 #[cfg_attr(feature = "bindings", uniffi::export)]
 pub async fn update_playlist(
     owner: &SourceOwner,
@@ -826,9 +890,18 @@ pub async fn update_playlist(
     name: Option<String>,
     public: Option<bool>,
     artwork: Option<sources::ArtworkChange>,
+    rules: Option<sources::smart_rules::ServerSmartRules>,
 ) -> sources::SourceResult<bool> {
     crate::playlist_files::run(owner, move |owner| async move {
-        update_playlist_on(&owner, playlist, name.as_deref(), public, artwork.as_ref()).await
+        update_playlist_on(
+            &owner,
+            playlist,
+            name.as_deref(),
+            public,
+            artwork.as_ref(),
+            rules.as_ref(),
+        )
+        .await
     })
     .recv()
     .await
@@ -842,12 +915,13 @@ pub(crate) async fn update_playlist_on(
     name: Option<&str>,
     public: Option<bool>,
     artwork: Option<&sources::ArtworkChange>,
+    rules: Option<&sources::smart_rules::ServerSmartRules>,
 ) -> Result<bool, String> {
     let _edit = owner.edit_playlist(playlist).await;
     let (target, id) = playlist_source(
         owner,
         playlist,
-        (name.is_some() || artwork.is_some()).then_some(false),
+        (name.is_some() || artwork.is_some() || rules.is_some()).then_some(false),
     )
     .await?;
     let native_source = match &target {
@@ -892,6 +966,9 @@ pub(crate) async fn update_playlist_on(
                         .await
                         .map_err(error)?;
                 }
+                if let Some(rules) = rules {
+                    source.save_smart_rules(&id, rules).await.map_err(error)?;
+                }
                 let result = if let Some(artwork) = artwork {
                     source
                         .change_playlist_artwork(&id, artwork)
@@ -900,7 +977,7 @@ pub(crate) async fn update_playlist_on(
                 } else {
                     Ok(())
                 };
-                if name.is_none() && artwork.is_none() {
+                if name.is_none() && artwork.is_none() && rules.is_none() {
                     return result.map(|()| false);
                 }
                 let refresh = source
@@ -909,8 +986,12 @@ pub(crate) async fn update_playlist_on(
                     .map_err(|error| {
                         sources::SourceMetadataError::SavedRefreshFailed(error.to_string())
                     });
-                sources::finish_metadata_save(result, refresh, name.is_some() || public.is_some())
-                    .map(|()| true)
+                sources::finish_metadata_save(
+                    result,
+                    refresh,
+                    name.is_some() || public.is_some() || rules.is_some(),
+                )
+                .map(|()| true)
             }
             .await
         }

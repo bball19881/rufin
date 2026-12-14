@@ -313,9 +313,23 @@ internal class BrowseConnection(private val connection: RufinConnection, private
             ?: arrival?.takeIf { it.route == route }?.let { PageOpening(title, it.identity, route is Route.AlbumDetail) }
         details = details + BrowseLocation(route, title, options, playbackTitle, opening)
     }
-    /** Turns the open playlist page editable, or else opens the playlist's page so. */
+    /** The editor of a server's smart playlist that is open, if any. */
+    var serverSmart by mutableStateOf<ServerSmartOpening?>(null)
+
+    /** Turns the open playlist page editable, or else opens the playlist's page so. A server's smart playlist
+     *  opens its rules' editor instead, as its rules pick its tracks. */
     fun editPlaylist(route: Route.PlaylistDetail, title: String) {
         val library = library ?: return
+        connection.runAction {
+            val owner = connection.sourceOwner ?: return@runAction
+            val smart = app.rufin.rufin.shared.rufin_core.serverSmartPlaylist(owner, route.v1)
+            if (smart != null) serverSmart = ServerSmartOpening(
+                ServerSmartTarget.Edit(route.v1, title, library.playlistPublic(route.v1)), smart)
+            else editPlaylistPage(library, route, title)
+        }
+    }
+
+    private fun editPlaylistPage(library: AndroidLibrary, route: Route.PlaylistDetail, title: String) {
         if (details.lastOrNull()?.route != route) openRoute(route, title)
         val options = details.last().options
         // A page that lists the playlist in its order already keeps its rows; any other reads them in it.

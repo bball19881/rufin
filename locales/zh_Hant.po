@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-13 13:02+0000\n"
+"PO-Revision-Date: 2026-12-14 10:52+0000\n"
 "Last-Translator: ByronJY <byronjy@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hant/>\n"
@@ -661,10 +661,8 @@ msgstr "已在您的媒體庫中"
 msgid "Also album types and tag suggestions"
 msgstr "同時獲取專輯類型和標籤建議"
 
-#, fuzzy
-#| msgid "All"
 msgid "Alt"
-msgstr "全部"
+msgstr "Alt"
 
 msgid "Altered"
 msgstr "改變"
@@ -708,10 +706,8 @@ msgstr "應用程式設定"
 msgid "App theme"
 msgstr "應用程式主題"
 
-#, fuzzy
-#| msgid "Apply"
 msgid "App"
-msgstr "套用"
+msgstr "應用程式"
 
 msgid "Appearance"
 msgstr "外觀"
@@ -896,10 +892,8 @@ msgstr "背景模糊"
 msgid "Background"
 msgstr "背景"
 
-#, fuzzy
-#| msgid "Backups"
 msgid "Backspace"
-msgstr "備份"
+msgstr "Backspace"
 
 msgid "Backup Folder"
 msgstr "備份資料夾"
@@ -1453,10 +1447,8 @@ msgstr "控制端狀態"
 msgid "Controller"
 msgstr "控制端"
 
-#, fuzzy
-#| msgid "Controller"
 msgid "Controls"
-msgstr "控制端"
+msgstr "控制"
 
 msgid "Copied"
 msgstr "已複製"
@@ -1479,10 +1471,8 @@ msgstr "複製"
 msgid "Copyright"
 msgstr "版權"
 
-#, fuzzy
-#| msgid "Continue"
 msgid "Core stream only"
-msgstr "繼續"
+msgstr ""
 
 msgid "Could not load listening overview"
 msgstr "無法載入收聽概覽"
@@ -1557,7 +1547,7 @@ msgid "Country"
 msgstr "國家"
 
 msgid "Cover"
-msgstr ""
+msgstr "封面"
 
 msgid "Covers and artist images your library doesn't have"
 msgstr "媒體庫中缺失的封面和藝人圖片"
@@ -2085,10 +2075,8 @@ msgstr "請輸入用戶令牌"
 msgid "Enter your username and password."
 msgstr "請輸入您的使用者名稱和密碼。"
 
-#, fuzzy
-#| msgid "Center"
 msgid "Enter"
-msgstr "中間"
+msgstr "Enter"
 
 msgid "Entire Library"
 msgstr "整個媒體庫"
@@ -2102,10 +2090,8 @@ msgstr "等化器"
 msgid "Errors"
 msgstr "錯誤"
 
-#, fuzzy
-#| msgid "EPs"
 msgid "Esc"
-msgstr "EP"
+msgstr "Esc"
 
 msgid "Ever played"
 msgstr "曾經播放"
@@ -2451,10 +2437,8 @@ msgstr "曲風"
 msgid "Get a personal key"
 msgstr "取得個人金鑰"
 
-#, fuzzy
-#| msgid "Keyboard shortcuts"
 msgid "Global shortcuts"
-msgstr "快捷鍵"
+msgstr "全域快捷鍵"
 
 msgid "Go to Album"
 msgstr "前往專輯"
@@ -2565,13 +2549,13 @@ msgid "Home Profile"
 msgstr ""
 
 msgid "Home shows the first six that have tracks"
-msgstr ""
+msgstr "顯示前六項有曲目的"
 
 msgid "Home"
 msgstr "首頁"
 
 msgid "Home's mixes, one tap each"
-msgstr ""
+msgstr "首頁的動態合輯，一點即播"
 
 msgid "Homepage"
 msgstr "首頁"
@@ -2865,10 +2849,8 @@ msgstr "法律資訊"
 msgid "Let other apps control Rufin"
 msgstr ""
 
-#, fuzzy
-#| msgid "Library items"
 msgid "Libraries 1–10"
-msgstr "媒體庫項目"
+msgstr "媒體庫 1–10"
 
 msgid "Library items"
 msgstr "媒體庫項目"
@@ -3160,7 +3142,7 @@ msgid "Metadata"
 msgstr "元資料"
 
 msgid "Middle-click an item"
-msgstr ""
+msgstr "滑鼠中鍵點擊項目"
 
 msgid "Minimize overview"
 msgstr "收起概覽"
@@ -3263,7 +3245,7 @@ msgid "Move up"
 msgstr "上移"
 
 msgid "Moves playback between them"
-msgstr ""
+msgstr "在裝置間切換播放"
 
 msgid "Multi-selection"
 msgstr "多選"
@@ -3601,10 +3583,8 @@ msgstr "未儲存任何內容"
 msgid "Nothing to play here"
 msgstr "無內容可播放"
 
-#, fuzzy
-#| msgid "Nothing saved"
 msgid "Nothing"
-msgstr "未儲存任何內容"
+msgstr "無"
 
 msgid "Notifications"
 msgstr "通知"
@@ -3616,7 +3596,7 @@ msgid "Now Playing"
 msgstr "正在播放"
 
 msgid "Now playing notifications"
-msgstr "正在播放通知"
+msgstr "「正在播放」通知"
 
 msgid "Now playing updates"
 msgstr "正在播放更新"
@@ -3816,10 +3796,8 @@ msgstr "輸出"
 msgid "Overview"
 msgstr "總覽"
 
-#, fuzzy
-#| msgid "Page links"
 msgid "Page Down"
-msgstr "網頁連結"
+msgstr "Page Down"
 
 msgid "Page Up"
 msgstr ""
@@ -4076,10 +4054,8 @@ msgstr "預設集"
 msgid "Presets"
 msgstr "預設集"
 
-#, fuzzy
-#| msgid "Presets"
 msgid "Press keys"
-msgstr "預設集"
+msgstr "按鍵"
 
 msgid "Prevent automatic metadata refreshes from replacing these values"
 msgstr ""
@@ -4147,10 +4123,8 @@ msgstr "Q"
 msgid "Quality"
 msgstr "品質"
 
-#, fuzzy
-#| msgid "Clear selection"
 msgid "Queue and selection"
-msgstr "清除選擇"
+msgstr "佇列和選擇"
 
 msgid "Queue history"
 msgstr "佇列歷史紀錄"
@@ -4347,10 +4321,8 @@ msgstr "移除規則與下載內容"
 msgid "Remove Rule, Keep Downloads"
 msgstr "移除規則，保留下載內容"
 
-#, fuzzy
-#| msgid "Remove rule"
 msgid "Remove Shortcut"
-msgstr "移除規則"
+msgstr "移除快捷鍵"
 
 msgid "Remove all downloads"
 msgstr "刪除所有下載內容"
@@ -4485,7 +4457,7 @@ msgid "Reset"
 msgstr "重設"
 
 msgid "Resizes from a bar to the queue"
-msgstr ""
+msgstr "調整尺寸以切換控制欄與佇列"
 
 msgid "Response"
 msgstr "響應"
@@ -4688,7 +4660,7 @@ msgid "Saved"
 msgstr "珍藏"
 
 msgid "Saved, a Home section or stations"
-msgstr ""
+msgstr "珍藏、首頁項目和電台"
 
 msgid "Saved..."
 msgstr "已儲存…"
@@ -5055,7 +5027,7 @@ msgid "Showcase"
 msgstr "展示櫃"
 
 msgid "Shown when you hold the app icon"
-msgstr ""
+msgstr "長按應用程式圖示時顯示"
 
 msgid "Shows what you are playing on your Discord profile"
 msgstr "在 Discord 個人資料中顯示當前曲目"
@@ -5075,10 +5047,8 @@ msgstr "側邊欄項目"
 msgid "Sidebar item {position}"
 msgstr "側邊欄項目 {position}"
 
-#, fuzzy
-#| msgid "Sidebar items"
 msgid "Sidebar items 1–10"
-msgstr "側邊欄項目"
+msgstr "側邊欄項目 1–10"
 
 msgid "Sidebar items"
 msgstr "側邊欄項目"
@@ -5248,10 +5218,8 @@ msgstr "來源"
 msgid "Sources, sign-ins, playlists, favorites, history and preferences"
 msgstr "來源、登入資訊、播放清單、最愛、歷史記錄和偏好設定"
 
-#, fuzzy
-#| msgid "Spacing"
 msgid "Space"
-msgstr "間距"
+msgstr "空白鍵"
 
 msgid "Spacing"
 msgstr "間距"
@@ -5374,7 +5342,7 @@ msgid "Switch Search/Favorites tabs"
 msgstr "切換 搜尋/最愛 標籤頁"
 
 msgid "Switch between layouts"
-msgstr ""
+msgstr "切換布局"
 
 msgid "Switch pane"
 msgstr "切換面板"
@@ -5421,10 +5389,8 @@ msgstr ""
 msgid "Tap a rate to leave it out; tracks at it are converted"
 msgstr ""
 
-#, fuzzy
-#| msgid "Top tracks"
 msgid "Tap a track"
-msgstr "最愛曲目"
+msgstr "點擊曲目"
 
 msgid "Tap where they go"
 msgstr ""
@@ -5466,13 +5432,13 @@ msgid "The files are deleted where they are stored. This cannot be undone."
 msgstr ""
 
 msgid "The first entries Home shows"
-msgstr ""
+msgstr "首頁顯示的第一個項目"
 
 msgid "The host controls playback"
 msgstr "房主控制播放"
 
 msgid "The line being sung"
-msgstr ""
+msgstr "正在演唱的歌詞"
 
 msgid "The old invite no longer lets anyone in"
 msgstr "舊的邀請已失效，任何人都無法進入"
@@ -5499,7 +5465,7 @@ msgid "The settings in this section go back to their defaults."
 msgstr "這些設定將恢復預設值。"
 
 msgid "The sheet a long press opens. Tap an entry to show or hide it."
-msgstr ""
+msgstr "長按開啟的選單。點擊項目以顯示或隱藏。"
 
 msgid "The system's limit on watched folders is reached"
 msgstr ""
@@ -5861,10 +5827,8 @@ msgstr "使用現有"
 msgid "Use for this output"
 msgstr "用於此輸出"
 
-#, fuzzy
-#| msgid "Keyboard shortcuts"
 msgid "Use global shortcuts"
-msgstr "快捷鍵"
+msgstr "使用全域快捷鍵"
 
 msgid "Use listening activity"
 msgstr ""
@@ -5939,10 +5903,10 @@ msgid "Visualizer"
 msgstr "頻譜"
 
 msgid "Volume Down"
-msgstr ""
+msgstr "音量減"
 
 msgid "Volume Up"
-msgstr ""
+msgstr "音量加"
 
 msgid "Volume scale"
 msgstr "音量曲線"
@@ -5951,10 +5915,10 @@ msgid "Volume step"
 msgstr "音量步幅"
 
 msgid "Volume {}"
-msgstr ""
+msgstr "音量 {}"
 
 msgid "Volume"
-msgstr ""
+msgstr "音量"
 
 msgid "Vote to skip · {votes} of {needed}"
 msgstr "投票跳過 · {votes}/{needed}"
@@ -5972,7 +5936,7 @@ msgid "Waiting for the other device to approve"
 msgstr ""
 
 msgid "Wallpaper"
-msgstr ""
+msgstr "桌布"
 
 msgid "Warnings"
 msgstr ""
@@ -6011,7 +5975,7 @@ msgid "What Auto DJ and radio pick"
 msgstr "自動 DJ 與電台選取"
 
 msgid "What plays and what comes next"
-msgstr ""
+msgstr "正在播放與後續曲目"
 
 msgid "Where are your devices?"
 msgstr "裝置位於何處？"

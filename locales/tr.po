@@ -521,6 +521,9 @@ msgstr "API anahtarı (Subsonic)"
 msgid "API key"
 msgstr "API anahtarı"
 
+msgid "ASIN"
+msgstr ""
+
 msgid "About Rufin"
 msgstr "Rufin Hakkında"
 
@@ -633,6 +636,11 @@ msgstr "Kural ekle"
 msgid "Add server"
 msgstr "Sunucu ekle"
 
+#, fuzzy
+#| msgid "Add server"
+msgid "Add sort"
+msgstr "Sunucu ekle"
+
 msgid "Add them from your launcher's widget list"
 msgstr ""
 
@@ -699,20 +707,80 @@ msgstr "Albüm sanatçısı"
 msgid "Album artists"
 msgstr "Albüm sanatçıları"
 
+#, fuzzy
+#| msgid "Album covers"
+msgid "Album comment"
+msgstr "Albüm kapakları"
+
 msgid "Album covers"
 msgstr "Albüm kapakları"
+
+#, fuzzy
+#| msgid "Date added"
+msgid "Album date added"
+msgstr "Eklenme tarihi"
+
+#, fuzzy
+#| msgid "Forgotten favorites"
+msgid "Album date favorited"
+msgstr "Unutulmuş gözdeler"
+
+#, fuzzy
+#| msgid "Date modified"
+msgid "Album date modified"
+msgstr "Değiştirilme tarihi"
+
+#, fuzzy
+#| msgid "Album artist sort"
+msgid "Album date rated"
+msgstr "Albüm sanatçısı sıralaması"
 
 msgid "Album details"
 msgstr "Albüm ayrıntıları"
 
+#, fuzzy
+#| msgid "Album radio"
+msgid "Album duration"
+msgstr "Albüm radyosu"
+
 msgid "Album gain"
 msgstr "Albüm kazancı"
+
+#, fuzzy
+#| msgid "Album sort"
+msgid "Album is favorite"
+msgstr "Albüm sıralaması"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Album last played"
+msgstr "Son çalınan"
 
 msgid "Album peak"
 msgstr "Albüm tepe değeri"
 
+#, fuzzy
+#| msgid "Play count"
+msgid "Album play count"
+msgstr "Çalma sayısı"
+
 msgid "Album radio"
 msgstr "Albüm radyosu"
+
+#, fuzzy
+#| msgid "Album gain"
+msgid "Album rating"
+msgstr "Albüm kazancı"
+
+#, fuzzy
+#| msgid "Album title"
+msgid "Album size"
+msgstr "Albüm başlığı"
+
+#, fuzzy
+#| msgid "Album sort"
+msgid "Album song count"
+msgstr "Albüm sıralaması"
 
 msgid "Album sort"
 msgstr "Albüm sıralaması"
@@ -723,8 +791,18 @@ msgstr "Albüm başlığı"
 msgid "Album tracks"
 msgstr "Albüm parçaları"
 
+#, fuzzy
+#| msgid "Album peak"
+msgid "Album type"
+msgstr "Albüm tepe değeri"
+
 msgid "Album unavailable"
 msgstr "Albüm kullanılamıyor"
+
+#, fuzzy
+#| msgid "Album covers"
+msgid "Album version"
+msgstr "Albüm kapakları"
 
 msgid "Album"
 msgstr "Albüm"
@@ -857,14 +935,39 @@ msgstr "Onayla"
 msgid "April {year}"
 msgstr "Nisan {year}"
 
+#, fuzzy
+#| msgid "range"
+msgid "Arranger"
+msgstr "aralık"
+
 msgid "Artist albums"
 msgstr "Sanatçı albümleri"
+
+#, fuzzy
+#| msgid "Forgotten favorites"
+msgid "Artist date favorited"
+msgstr "Unutulmuş gözdeler"
+
+#, fuzzy
+#| msgid "Artist radio"
+msgid "Artist date rated"
+msgstr "Sanatçı radyosu"
 
 msgid "Artist details"
 msgstr "Sanatçı ayrıntıları"
 
 msgid "Artist images"
 msgstr "Sanatçı görselleri"
+
+#, fuzzy
+#| msgid "Artist sort"
+msgid "Artist is favorite"
+msgstr "Sanatçı sıralaması"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Artist last played"
+msgstr "Son çalınan"
 
 msgid "Artist name"
 msgstr "Sanatçı adı"
@@ -873,7 +976,17 @@ msgid "Artist pictures, covers and tags from MusicBrainz, Last.fm and Wikidata"
 msgstr ""
 "MusicBrainz, Last.fm ve Wikidata'dan sanatçı resimleri, kapaklar ve etiketler"
 
+#, fuzzy
+#| msgid "Play count"
+msgid "Artist play count"
+msgstr "Çalma sayısı"
+
 msgid "Artist radio"
+msgstr "Sanatçı radyosu"
+
+#, fuzzy
+#| msgid "Artist radio"
+msgid "Artist rating"
 msgstr "Sanatçı radyosu"
 
 msgid "Artist sort"
@@ -1000,6 +1113,11 @@ msgstr "Otomatik"
 msgid "Avatars"
 msgstr ""
 
+#, fuzzy
+#| msgid "above {rating}"
+msgid "Average rating"
+msgstr "{rating} üstü"
+
 msgid "BPM"
 msgstr "BPM"
 
@@ -1070,6 +1188,9 @@ msgstr "Çubuk sayısı"
 
 msgid "Bar spacing (px)"
 msgstr "Çubuk aralığı (px)"
+
+msgid "Barcode"
+msgstr ""
 
 msgid "Bass"
 msgstr "Bas"
@@ -1199,6 +1320,11 @@ msgstr "Yayınlama ağı"
 
 msgid "Casting"
 msgstr "Yayınlama"
+
+#, fuzzy
+#| msgid "Track number"
+msgid "Catalog number"
+msgstr "Parça numarası"
 
 msgid "Center"
 msgstr "Orta"
@@ -1458,6 +1584,9 @@ msgstr "Kapat"
 msgid "Club"
 msgstr "Kulüp"
 
+msgid "Codec"
+msgstr ""
+
 msgid "Collapse sidebar"
 msgstr "Kenar çubuğunu daralt"
 
@@ -1527,6 +1656,11 @@ msgid "Composer"
 msgstr "Besteci"
 
 msgid "Condition"
+msgstr "Koşul"
+
+#, fuzzy
+#| msgid "Condition"
+msgid "Conductor"
 msgstr "Koşul"
 
 msgid "Configure another"
@@ -1819,6 +1953,9 @@ msgstr ""
 msgid "Cut"
 msgstr "Kes"
 
+msgid "DJ mixer"
+msgstr ""
+
 msgid "DSD over PCM (DoP)"
 msgstr ""
 
@@ -1979,6 +2116,11 @@ msgstr "Tanılama günlüğü"
 msgid "Direct"
 msgstr "Doğrudan"
 
+#, fuzzy
+#| msgid "Direct"
+msgid "Director"
+msgstr "Doğrudan"
+
 msgid "Disable battery optimization"
 msgstr "Pil optimizasyonunu devre dışı bırak"
 
@@ -1992,6 +2134,11 @@ msgid "Disc number"
 msgstr "Disk numarası"
 
 msgid "Disc subtitle"
+msgstr "Disk alt başlığı"
+
+#, fuzzy
+#| msgid "Disc subtitle"
+msgid "Disc total"
 msgstr "Disk alt başlığı"
 
 msgid "Disc {number}"
@@ -2218,6 +2365,16 @@ msgstr "Kısmi yıldız puanlamalarını etkinleştir"
 msgid "Enable private mode"
 msgstr "Gizli modu etkinleştir"
 
+#, fuzzy
+#| msgid "Transcoded"
+msgid "Encoded by"
+msgstr "Dönüştürülmüş"
+
+#, fuzzy
+#| msgid "Open settings"
+msgid "Encoder settings"
+msgstr "Ayarları aç"
+
 msgid "Encoding peak"
 msgstr "Kodlama tepe değeri"
 
@@ -2249,6 +2406,9 @@ msgstr "Yaklaşık {time} civarında biter"
 #| msgid "Ends around {time}"
 msgid "Ends at {time}"
 msgstr "Yaklaşık {time} civarında biter"
+
+msgid "Engineer"
+msgstr ""
 
 msgid "Enter a name and URL."
 msgstr "Bir ad ve URL girin."
@@ -2326,6 +2486,9 @@ msgstr "Kenar çubuğunu genişlet"
 
 msgid "Expires"
 msgstr "Sona erer"
+
+msgid "Explicit status"
+msgstr ""
 
 msgid "Explore"
 msgstr "Keşfet"
@@ -2455,6 +2618,11 @@ msgstr "Dosya yolu"
 
 msgid "File size"
 msgstr "Dosya boyutu"
+
+#, fuzzy
+#| msgid "Filter type"
+msgid "File type"
+msgstr "Filtre türü"
 
 msgid "Filename"
 msgstr "Dosya adı"
@@ -2704,6 +2872,9 @@ msgstr "Misafir / herkese açık erişim"
 msgid "Halo"
 msgstr "Hale"
 
+msgid "Has cover art"
+msgstr ""
+
 msgid "Headphone model"
 msgstr ""
 
@@ -2802,6 +2973,9 @@ msgstr ""
 
 msgid "Hz"
 msgstr "Hz"
+
+msgid "ISRC"
+msgstr ""
 
 msgid "If the page doesn't load, then Libre.fm blocks your IP range/VPN"
 msgstr "Sayfa yüklenmiyorsa Libre.fm IP aralığınızı/VPN'nizi engelliyordur"
@@ -2974,6 +3148,9 @@ msgstr "Arka planda çalışmaya devam et"
 msgid "Keeps your devices in sync"
 msgstr "Cihazlarınızı eşitler"
 
+msgid "Key"
+msgstr ""
+
 msgid "Keyboard Shortcuts"
 msgstr "Klavye Kısayolları"
 
@@ -3096,11 +3273,19 @@ msgstr ""
 msgid "Libraries 1–10"
 msgstr "Kitaplık öğeleri"
 
+#, fuzzy
+#| msgid "Library"
+msgid "Library ID"
+msgstr "Kitaplık"
+
 msgid "Library items"
 msgstr "Kitaplık öğeleri"
 
 msgid "Library"
 msgstr "Kitaplık"
+
+msgid "License"
+msgstr ""
 
 msgid "Light"
 msgstr "Açık"
@@ -3282,6 +3467,11 @@ msgstr "Düşük raf"
 msgid "Lower preamp"
 msgstr ""
 
+#, fuzzy
+#| msgid "Lyrics"
+msgid "Lyricist"
+msgstr "Şarkı sözleri"
+
 msgid "Lyrics and visualizer under the cover"
 msgstr "Kapağın altında şarkı sözleri ve görselleştirici"
 
@@ -3363,6 +3553,9 @@ msgstr "Mayıs {year}"
 msgid "Measures the playing track and the next few"
 msgstr ""
 
+msgid "Media"
+msgstr ""
+
 msgid "Members can control playback"
 msgstr ""
 
@@ -3425,6 +3618,9 @@ msgstr "Yansıtılmış çubuklar"
 msgid "Mirrored"
 msgstr "Yansıtılmış"
 
+msgid "Missing"
+msgstr ""
+
 msgid "Mix"
 msgstr "Karışım"
 
@@ -3435,6 +3631,11 @@ msgstr ""
 #| msgid "Finish the last track"
 msgid "Mixed with another track"
 msgstr "Son parçayı bitir"
+
+#, fuzzy
+#| msgid "Mixes"
+msgid "Mixer"
+msgstr "Karışımlar"
 
 msgid "Mixes"
 msgstr "Karışımlar"
@@ -3503,6 +3704,21 @@ msgstr "Şuraya taşı..."
 msgid "Move up"
 msgstr "Yukarı taşı"
 
+#, fuzzy
+#| msgid "Preset name"
+msgid "Movement name"
+msgstr "Ön ayar adı"
+
+#, fuzzy
+#| msgid "Move to top"
+msgid "Movement total"
+msgstr "En üste taşı"
+
+#, fuzzy
+#| msgid "Comment"
+msgid "Movement"
+msgstr "Yorum"
+
 msgid "Moves playback between them"
 msgstr "Çalmayı cihazlar arasında taşır"
 
@@ -3527,14 +3743,74 @@ msgstr "Rufin makinesindeki müzik klasörleri"
 msgid "Music on this device"
 msgstr "Bu cihazdaki müzik"
 
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz DJ mixer ID"
+msgstr "MusicBrainz sanatçı kimliği"
+
+#, fuzzy
+#| msgid "MusicBrainz album artist ID"
+msgid "MusicBrainz album ID"
+msgstr "MusicBrainz albüm sanatçısı kimliği"
+
 msgid "MusicBrainz album artist ID"
 msgstr "MusicBrainz albüm sanatçısı kimliği"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz arranger ID"
+msgstr "MusicBrainz kayıt kimliği"
 
 msgid "MusicBrainz artist ID"
 msgstr "MusicBrainz sanatçı kimliği"
 
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz composer ID"
+msgstr "MusicBrainz kayıt kimliği"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz conductor ID"
+msgstr "MusicBrainz kayıt kimliği"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz director ID"
+msgstr "MusicBrainz kayıt kimliği"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz disc ID"
+msgstr "MusicBrainz sanatçı kimliği"
+
+#, fuzzy
+#| msgid "MusicBrainz release ID"
+msgid "MusicBrainz engineer ID"
+msgstr "MusicBrainz sürüm kimliği"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz lyricist ID"
+msgstr "MusicBrainz sanatçı kimliği"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz mixer ID"
+msgstr "MusicBrainz sanatçı kimliği"
+
 msgid "MusicBrainz or Last.fm"
 msgstr "MusicBrainz veya Last.fm"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz performer ID"
+msgstr "MusicBrainz kayıt kimliği"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz producer ID"
+msgstr "MusicBrainz kayıt kimliği"
 
 msgid "MusicBrainz recording ID"
 msgstr "MusicBrainz kayıt kimliği"
@@ -3547,6 +3823,21 @@ msgstr "MusicBrainz sürüm grubu kimliği"
 
 msgid "MusicBrainz release track ID"
 msgstr "MusicBrainz sürüm parça kimliği"
+
+#, fuzzy
+#| msgid "MusicBrainz release ID"
+msgid "MusicBrainz remixer ID"
+msgstr "MusicBrainz sürüm kimliği"
+
+#, fuzzy
+#| msgid "MusicBrainz release track ID"
+msgid "MusicBrainz track ID"
+msgstr "MusicBrainz sürüm parça kimliği"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz work ID"
+msgstr "MusicBrainz sanatçı kimliği"
 
 msgid "MusicBrainz"
 msgstr "MusicBrainz"
@@ -4046,8 +4337,18 @@ msgstr "Sıra"
 msgid "Original audio"
 msgstr "Özgün ses"
 
+#, fuzzy
+#| msgid "Original release date"
+msgid "Original date"
+msgstr "Özgün sürüm tarihi"
+
 msgid "Original release date"
 msgstr "Özgün sürüm tarihi"
+
+#, fuzzy
+#| msgid "Original"
+msgid "Original year"
+msgstr "Özgün"
 
 msgid "Original"
 msgstr "Özgün"
@@ -4403,6 +4704,9 @@ msgstr "Japonca sözlük indirilemedi"
 msgid "Private mode"
 msgstr "Gizli mod"
 
+msgid "Producer"
+msgstr ""
+
 msgid "Profile PIN"
 msgstr "Profil PIN'i"
 
@@ -4526,6 +4830,11 @@ msgstr "Yeniden bağlan"
 msgid "Record label"
 msgstr "Plak şirketi"
 
+#, fuzzy
+#| msgid "Recording"
+msgid "Recording date"
+msgstr "Kayıt"
+
 msgid "Recording"
 msgstr "Kayıt"
 
@@ -4565,6 +4874,11 @@ msgstr "Aktarma adresi"
 msgid "Relay"
 msgstr "Aktarma"
 
+#, fuzzy
+#| msgid "Release type"
+msgid "Release country"
+msgstr "Sürüm türü"
+
 msgid "Release date"
 msgstr "Sürüm tarihi"
 
@@ -4573,6 +4887,11 @@ msgstr "Sürüm grubu"
 
 msgid "Release notifications"
 msgstr "Sürüm bildirimleri"
+
+#, fuzzy
+#| msgid "Release date"
+msgid "Release status"
+msgstr "Sürüm tarihi"
 
 msgid "Release type"
 msgstr "Sürüm türü"
@@ -4600,6 +4919,11 @@ msgstr "Yeniden yükle"
 
 msgid "Remix"
 msgstr "Remiks"
+
+#, fuzzy
+#| msgid "Remixes"
+msgid "Remixer"
+msgstr "Remiksler"
 
 msgid "Remixes"
 msgstr "Remiksler"
@@ -4693,6 +5017,11 @@ msgstr "Aramayı kaldır"
 msgid "Remove server"
 msgstr "Sunucuyu kaldır"
 
+#, fuzzy
+#| msgid "Remove rule"
+msgid "Remove sort"
+msgstr "Kuralı kaldır"
+
 msgid "Remove unavailable tracks"
 msgstr "Kullanılamayan parçaları kaldır"
 
@@ -4742,7 +5071,27 @@ msgstr "Kaydedilmiş özel başlıkları değiştir"
 msgid "Replaces the visualizer"
 msgstr "Şarkı sözleri ve görselleştirici"
 
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain album gain"
+msgstr "ReplayGain etiketleri"
+
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain album peak"
+msgstr "ReplayGain etiketleri"
+
 msgid "ReplayGain tags"
+msgstr "ReplayGain etiketleri"
+
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain track gain"
+msgstr "ReplayGain etiketleri"
+
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain track peak"
 msgstr "ReplayGain etiketleri"
 
 msgid "ReplayGain"
@@ -5014,6 +5363,9 @@ msgstr "Zamanlanmış Yedek Parolası"
 
 msgid "Scheduled backup password saved"
 msgstr "Zamanlanmış yedek parolası kaydedildi"
+
+msgid "Script"
+msgstr ""
 
 msgid "Scrobble plays"
 msgstr "Çalmaları scrobble et"
@@ -5513,6 +5865,11 @@ msgstr "Akıllı Çalma Listeleri"
 msgid "Smart playlist tracks"
 msgstr "Akıllı çalma listesi parçaları"
 
+#, fuzzy
+#| msgid "Smart playlists"
+msgid "Smart playlist"
+msgstr "Akıllı çalma listeleri"
+
 msgid "Smart playlists"
 msgstr "Akıllı çalma listeleri"
 
@@ -5537,12 +5894,47 @@ msgstr "Şarkı başlığı"
 msgid "Song"
 msgstr "Şarkı"
 
+#, fuzzy
+#| msgid "Album artist"
+msgid "Sort album artist"
+msgstr "Albüm sanatçısı"
+
+#, fuzzy
+#| msgid "Album artists"
+msgid "Sort album artists"
+msgstr "Albüm sanatçıları"
+
+#, fuzzy
+#| msgid "Sort name"
+msgid "Sort album"
+msgstr "Sıralama adı"
+
+#, fuzzy
+#| msgid "Top artists"
+msgid "Sort artist"
+msgstr "En iyi sanatçılar"
+
 msgid "Sort artists and albums by their sort tags instead of their names"
 msgstr ""
 "Sanatçıları ve albümleri adları yerine sıralama etiketlerine göre sırala"
 
+#, fuzzy
+#| msgid "Top artists"
+msgid "Sort artists"
+msgstr "En iyi sanatçılar"
+
 msgid "Sort by"
 msgstr "Sıralama ölçütü"
+
+#, fuzzy
+#| msgid "Sort order"
+msgid "Sort composer"
+msgstr "Sıralama düzeni"
+
+#, fuzzy
+#| msgid "Show lyrics"
+msgid "Sort lyricist"
+msgstr "Şarkı sözlerini göster"
 
 msgid "Sort name"
 msgstr "Sıralama adı"
@@ -5678,6 +6070,11 @@ msgstr "Stüdyolar"
 
 msgid "Style"
 msgstr "Stil"
+
+#, fuzzy
+#| msgid "Disc subtitle"
+msgid "Subtitle"
+msgstr "Disk alt başlığı"
 
 msgid "Subtitles and audio"
 msgstr ""
@@ -5841,6 +6238,9 @@ msgstr ""
 msgid "The same Wi-Fi or wired network"
 msgstr "Aynı Wi-Fi veya kablolu ağ"
 
+msgid "The server reads these rules from a file"
+msgstr ""
+
 msgid "The settings in this section go back to their defaults."
 msgstr "Bu bölümdeki ayarlar varsayılan değerlerine döner."
 
@@ -5862,6 +6262,9 @@ msgstr "TheAudioDB sanatçı kimliği"
 
 msgid "Theme"
 msgstr "Tema"
+
+msgid "Then by"
+msgstr ""
 
 msgid "There is no playback to continue"
 msgstr ""
@@ -6024,6 +6427,11 @@ msgstr "Parça tepe değeri"
 msgid "Track radio"
 msgstr "Parça radyosu"
 
+#, fuzzy
+#| msgid "Track details"
+msgid "Track total"
+msgstr "Parça ayrıntıları"
+
 msgid "Track unavailable"
 msgstr "Parça kullanılamıyor"
 
@@ -6141,6 +6549,9 @@ msgstr "Kapağın altında"
 
 msgid "Undo"
 msgstr "Geri al"
+
+msgid "Unit"
+msgstr ""
 
 msgid "Unknown browser"
 msgstr "Bilinmeyen tarayıcı"
@@ -6430,6 +6841,9 @@ msgstr "Türler ve açıklamalar olmadan"
 msgid "Words"
 msgstr ""
 
+msgid "Work"
+msgstr ""
+
 #, fuzzy
 #| msgid "Write Ratings to Files?"
 msgid "Write Stored Values to Files?"
@@ -6573,6 +6987,9 @@ msgstr "içermez"
 msgid "does not equal"
 msgstr "eşit değildir"
 
+msgid "ends with"
+msgstr ""
+
 msgid "equals"
 msgstr "eşittir"
 
@@ -6588,14 +7005,25 @@ msgstr "son"
 msgid "is empty"
 msgstr "boş"
 
+msgid "is false"
+msgstr ""
+
 msgid "is not empty"
 msgstr "boş değil"
 
 msgid "is not"
 msgstr "eşit değildir"
 
+msgid "is true"
+msgstr ""
+
 msgid "is"
 msgstr "şudur"
+
+#, fuzzy
+#| msgid "1 month"
+msgid "months"
+msgstr "1 ay"
 
 msgid "not in the last"
 msgstr "son ... içinde değil"
@@ -6611,14 +7039,37 @@ msgstr "bu kurallardan"
 msgid "of these"
 msgstr "bunlardan"
 
+msgid "percent"
+msgstr ""
+
 msgid "range"
 msgstr "aralık"
+
+#, fuzzy
+#| msgid "Restart now"
+msgid "starts with"
+msgstr "Şimdi yeniden başlat"
 
 msgid "to"
 msgstr "ile"
 
 msgid "today"
 msgstr "bugün"
+
+#, fuzzy
+#| msgid "Tracks"
+msgid "tracks"
+msgstr "Parçalar"
+
+#, fuzzy
+#| msgid "1 week"
+msgid "weeks"
+msgstr "1 hafta"
+
+#, fuzzy
+#| msgid "{year}s"
+msgid "years"
+msgstr "{year}'ler"
 
 msgid "yesterday"
 msgstr "dün"
@@ -7128,9 +7579,6 @@ msgstr "Rufin Kurulumuna Hoş Geldiniz"
 
 #~ msgid "Enabled"
 #~ msgstr "Etkin"
-
-#~ msgid "Preset name"
-#~ msgstr "Ön ayar adı"
 
 #~ msgid "Tone and channels"
 #~ msgstr "Ton ve kanallar"

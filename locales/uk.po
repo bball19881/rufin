@@ -459,6 +459,9 @@ msgstr ""
 msgid "API key"
 msgstr ""
 
+msgid "ASIN"
+msgstr ""
+
 msgid "About Rufin"
 msgstr ""
 
@@ -567,6 +570,9 @@ msgstr ""
 msgid "Add server"
 msgstr ""
 
+msgid "Add sort"
+msgstr ""
+
 msgid "Add them from your launcher's widget list"
 msgstr ""
 
@@ -627,19 +633,55 @@ msgstr ""
 msgid "Album artists"
 msgstr ""
 
+msgid "Album comment"
+msgstr ""
+
 msgid "Album covers"
+msgstr ""
+
+msgid "Album date added"
+msgstr ""
+
+msgid "Album date favorited"
+msgstr ""
+
+msgid "Album date modified"
+msgstr ""
+
+msgid "Album date rated"
 msgstr ""
 
 msgid "Album details"
 msgstr ""
 
+msgid "Album duration"
+msgstr ""
+
 msgid "Album gain"
+msgstr ""
+
+msgid "Album is favorite"
+msgstr ""
+
+msgid "Album last played"
 msgstr ""
 
 msgid "Album peak"
 msgstr ""
 
+msgid "Album play count"
+msgstr ""
+
 msgid "Album radio"
+msgstr ""
+
+msgid "Album rating"
+msgstr ""
+
+msgid "Album size"
+msgstr ""
+
+msgid "Album song count"
 msgstr ""
 
 msgid "Album sort"
@@ -651,7 +693,13 @@ msgstr ""
 msgid "Album tracks"
 msgstr ""
 
+msgid "Album type"
+msgstr ""
+
 msgid "Album unavailable"
+msgstr ""
+
+msgid "Album version"
 msgstr ""
 
 msgid "Album"
@@ -771,7 +819,16 @@ msgstr ""
 msgid "April {year}"
 msgstr ""
 
+msgid "Arranger"
+msgstr ""
+
 msgid "Artist albums"
+msgstr ""
+
+msgid "Artist date favorited"
+msgstr ""
+
+msgid "Artist date rated"
 msgstr ""
 
 msgid "Artist details"
@@ -780,13 +837,25 @@ msgstr ""
 msgid "Artist images"
 msgstr ""
 
+msgid "Artist is favorite"
+msgstr ""
+
+msgid "Artist last played"
+msgstr ""
+
 msgid "Artist name"
 msgstr ""
 
 msgid "Artist pictures, covers and tags from MusicBrainz, Last.fm and Wikidata"
 msgstr ""
 
+msgid "Artist play count"
+msgstr ""
+
 msgid "Artist radio"
+msgstr ""
+
+msgid "Artist rating"
 msgstr ""
 
 msgid "Artist sort"
@@ -906,6 +975,9 @@ msgstr ""
 msgid "Avatars"
 msgstr ""
 
+msgid "Average rating"
+msgstr ""
+
 msgid "BPM"
 msgstr ""
 
@@ -967,6 +1039,9 @@ msgid "Bar count"
 msgstr ""
 
 msgid "Bar spacing (px)"
+msgstr ""
+
+msgid "Barcode"
 msgstr ""
 
 msgid "Bass"
@@ -1090,6 +1165,9 @@ msgid "Casting network"
 msgstr ""
 
 msgid "Casting"
+msgstr ""
+
+msgid "Catalog number"
 msgstr ""
 
 msgid "Center"
@@ -1323,6 +1401,9 @@ msgstr ""
 msgid "Club"
 msgstr ""
 
+msgid "Codec"
+msgstr ""
+
 msgid "Collapse sidebar"
 msgstr ""
 
@@ -1390,6 +1471,9 @@ msgid "Composer"
 msgstr ""
 
 msgid "Condition"
+msgstr ""
+
+msgid "Conductor"
 msgstr ""
 
 msgid "Configure another"
@@ -1669,6 +1753,9 @@ msgstr ""
 msgid "Cut"
 msgstr ""
 
+msgid "DJ mixer"
+msgstr ""
+
 msgid "DSD over PCM (DoP)"
 msgstr ""
 
@@ -1822,6 +1909,9 @@ msgstr ""
 msgid "Direct"
 msgstr ""
 
+msgid "Director"
+msgstr ""
+
 msgid "Disable battery optimization"
 msgstr ""
 
@@ -1835,6 +1925,9 @@ msgid "Disc number"
 msgstr ""
 
 msgid "Disc subtitle"
+msgstr ""
+
+msgid "Disc total"
 msgstr ""
 
 msgid "Disc {number}"
@@ -2061,6 +2154,12 @@ msgstr ""
 msgid "Enable private mode"
 msgstr ""
 
+msgid "Encoded by"
+msgstr ""
+
+msgid "Encoder settings"
+msgstr ""
+
 msgid "Encoding peak"
 msgstr ""
 
@@ -2089,6 +2188,9 @@ msgid "Ends around {time}"
 msgstr ""
 
 msgid "Ends at {time}"
+msgstr ""
+
+msgid "Engineer"
 msgstr ""
 
 msgid "Enter a name and URL."
@@ -2161,6 +2263,9 @@ msgid "Expand sidebar"
 msgstr ""
 
 msgid "Expires"
+msgstr ""
+
+msgid "Explicit status"
 msgstr ""
 
 msgid "Explore"
@@ -2290,6 +2395,9 @@ msgid "File path"
 msgstr ""
 
 msgid "File size"
+msgstr ""
+
+msgid "File type"
 msgstr ""
 
 msgid "Filename"
@@ -2523,6 +2631,9 @@ msgstr ""
 msgid "Halo"
 msgstr ""
 
+msgid "Has cover art"
+msgstr ""
+
 msgid "Headphone model"
 msgstr ""
 
@@ -2614,6 +2725,9 @@ msgid "How bit-perfect playback works"
 msgstr ""
 
 msgid "Hz"
+msgstr ""
+
+msgid "ISRC"
 msgstr ""
 
 msgid "If the page doesn't load, then Libre.fm blocks your IP range/VPN"
@@ -2777,6 +2891,9 @@ msgstr ""
 msgid "Keeps your devices in sync"
 msgstr ""
 
+msgid "Key"
+msgstr ""
+
 msgid "Keyboard Shortcuts"
 msgstr ""
 
@@ -2894,10 +3011,16 @@ msgstr ""
 msgid "Libraries 1–10"
 msgstr ""
 
+msgid "Library ID"
+msgstr ""
+
 msgid "Library items"
 msgstr ""
 
 msgid "Library"
+msgstr ""
+
+msgid "License"
 msgstr ""
 
 msgid "Light"
@@ -3067,6 +3190,9 @@ msgstr ""
 msgid "Lower preamp"
 msgstr ""
 
+msgid "Lyricist"
+msgstr ""
+
 msgid "Lyrics and visualizer under the cover"
 msgstr ""
 
@@ -3145,6 +3271,9 @@ msgstr ""
 msgid "Measures the playing track and the next few"
 msgstr ""
 
+msgid "Media"
+msgstr ""
+
 msgid "Members can control playback"
 msgstr ""
 
@@ -3205,6 +3334,9 @@ msgstr ""
 msgid "Mirrored"
 msgstr ""
 
+msgid "Missing"
+msgstr ""
+
 msgid "Mix"
 msgstr ""
 
@@ -3212,6 +3344,9 @@ msgid "Mixed from {from} to {to} channels"
 msgstr ""
 
 msgid "Mixed with another track"
+msgstr ""
+
+msgid "Mixer"
 msgstr ""
 
 msgid "Mixes"
@@ -3281,6 +3416,15 @@ msgstr ""
 msgid "Move up"
 msgstr ""
 
+msgid "Movement name"
+msgstr ""
+
+msgid "Movement total"
+msgstr ""
+
+msgid "Movement"
+msgstr ""
+
 msgid "Moves playback between them"
 msgstr ""
 
@@ -3305,13 +3449,49 @@ msgstr ""
 msgid "Music on this device"
 msgstr ""
 
+msgid "MusicBrainz DJ mixer ID"
+msgstr ""
+
+msgid "MusicBrainz album ID"
+msgstr ""
+
 msgid "MusicBrainz album artist ID"
+msgstr ""
+
+msgid "MusicBrainz arranger ID"
 msgstr ""
 
 msgid "MusicBrainz artist ID"
 msgstr ""
 
+msgid "MusicBrainz composer ID"
+msgstr ""
+
+msgid "MusicBrainz conductor ID"
+msgstr ""
+
+msgid "MusicBrainz director ID"
+msgstr ""
+
+msgid "MusicBrainz disc ID"
+msgstr ""
+
+msgid "MusicBrainz engineer ID"
+msgstr ""
+
+msgid "MusicBrainz lyricist ID"
+msgstr ""
+
+msgid "MusicBrainz mixer ID"
+msgstr ""
+
 msgid "MusicBrainz or Last.fm"
+msgstr ""
+
+msgid "MusicBrainz performer ID"
+msgstr ""
+
+msgid "MusicBrainz producer ID"
 msgstr ""
 
 msgid "MusicBrainz recording ID"
@@ -3324,6 +3504,15 @@ msgid "MusicBrainz release group ID"
 msgstr ""
 
 msgid "MusicBrainz release track ID"
+msgstr ""
+
+msgid "MusicBrainz remixer ID"
+msgstr ""
+
+msgid "MusicBrainz track ID"
+msgstr ""
+
+msgid "MusicBrainz work ID"
 msgstr ""
 
 msgid "MusicBrainz"
@@ -3797,7 +3986,13 @@ msgstr ""
 msgid "Original audio"
 msgstr ""
 
+msgid "Original date"
+msgstr ""
+
 msgid "Original release date"
+msgstr ""
+
+msgid "Original year"
 msgstr ""
 
 msgid "Original"
@@ -4133,6 +4328,9 @@ msgstr ""
 msgid "Private mode"
 msgstr ""
 
+msgid "Producer"
+msgstr ""
+
 msgid "Profile PIN"
 msgstr ""
 
@@ -4250,6 +4448,9 @@ msgstr ""
 msgid "Record label"
 msgstr ""
 
+msgid "Recording date"
+msgstr ""
+
 msgid "Recording"
 msgstr ""
 
@@ -4289,6 +4490,9 @@ msgstr ""
 msgid "Relay"
 msgstr ""
 
+msgid "Release country"
+msgstr ""
+
 msgid "Release date"
 msgstr ""
 
@@ -4296,6 +4500,9 @@ msgid "Release group"
 msgstr ""
 
 msgid "Release notifications"
+msgstr ""
+
+msgid "Release status"
 msgstr ""
 
 msgid "Release type"
@@ -4323,6 +4530,9 @@ msgid "Reload"
 msgstr ""
 
 msgid "Remix"
+msgstr ""
+
+msgid "Remixer"
 msgstr ""
 
 msgid "Remixes"
@@ -4415,6 +4625,9 @@ msgstr ""
 msgid "Remove server"
 msgstr ""
 
+msgid "Remove sort"
+msgstr ""
+
 msgid "Remove unavailable tracks"
 msgstr ""
 
@@ -4460,7 +4673,19 @@ msgstr ""
 msgid "Replaces the visualizer"
 msgstr ""
 
+msgid "ReplayGain album gain"
+msgstr ""
+
+msgid "ReplayGain album peak"
+msgstr ""
+
 msgid "ReplayGain tags"
+msgstr ""
+
+msgid "ReplayGain track gain"
+msgstr ""
+
+msgid "ReplayGain track peak"
 msgstr ""
 
 msgid "ReplayGain"
@@ -4716,6 +4941,9 @@ msgid "Scheduled Backup Password"
 msgstr ""
 
 msgid "Scheduled backup password saved"
+msgstr ""
+
+msgid "Script"
 msgstr ""
 
 msgid "Scrobble plays"
@@ -5194,6 +5422,9 @@ msgstr ""
 msgid "Smart playlist tracks"
 msgstr ""
 
+msgid "Smart playlist"
+msgstr ""
+
 msgid "Smart playlists"
 msgstr ""
 
@@ -5218,10 +5449,31 @@ msgstr ""
 msgid "Song"
 msgstr ""
 
+msgid "Sort album artist"
+msgstr ""
+
+msgid "Sort album artists"
+msgstr ""
+
+msgid "Sort album"
+msgstr ""
+
+msgid "Sort artist"
+msgstr ""
+
 msgid "Sort artists and albums by their sort tags instead of their names"
 msgstr ""
 
+msgid "Sort artists"
+msgstr ""
+
 msgid "Sort by"
+msgstr ""
+
+msgid "Sort composer"
+msgstr ""
+
+msgid "Sort lyricist"
 msgstr ""
 
 msgid "Sort name"
@@ -5354,6 +5606,9 @@ msgid "Studios"
 msgstr ""
 
 msgid "Style"
+msgstr ""
+
+msgid "Subtitle"
 msgstr ""
 
 msgid "Subtitles and audio"
@@ -5506,6 +5761,9 @@ msgstr ""
 msgid "The same Wi-Fi or wired network"
 msgstr ""
 
+msgid "The server reads these rules from a file"
+msgstr ""
+
 msgid "The settings in this section go back to their defaults."
 msgstr ""
 
@@ -5525,6 +5783,9 @@ msgid "TheAudioDB artist ID"
 msgstr ""
 
 msgid "Theme"
+msgstr ""
+
+msgid "Then by"
 msgstr ""
 
 msgid "There is no playback to continue"
@@ -5677,6 +5938,9 @@ msgstr ""
 msgid "Track radio"
 msgstr ""
 
+msgid "Track total"
+msgstr ""
+
 msgid "Track unavailable"
 msgstr ""
 
@@ -5783,6 +6047,9 @@ msgid "Under the cover"
 msgstr ""
 
 msgid "Undo"
+msgstr ""
+
+msgid "Unit"
 msgstr ""
 
 msgid "Unknown browser"
@@ -6055,6 +6322,9 @@ msgstr ""
 msgid "Words"
 msgstr ""
 
+msgid "Work"
+msgstr ""
+
 msgid "Write Stored Values to Files?"
 msgstr ""
 
@@ -6188,6 +6458,9 @@ msgstr ""
 msgid "does not equal"
 msgstr ""
 
+msgid "ends with"
+msgstr ""
+
 msgid "equals"
 msgstr ""
 
@@ -6203,13 +6476,22 @@ msgstr ""
 msgid "is empty"
 msgstr ""
 
+msgid "is false"
+msgstr ""
+
 msgid "is not empty"
 msgstr ""
 
 msgid "is not"
 msgstr ""
 
+msgid "is true"
+msgstr ""
+
 msgid "is"
+msgstr ""
+
+msgid "months"
 msgstr ""
 
 msgid "not in the last"
@@ -6224,13 +6506,28 @@ msgstr ""
 msgid "of these"
 msgstr ""
 
+msgid "percent"
+msgstr ""
+
 msgid "range"
+msgstr ""
+
+msgid "starts with"
 msgstr ""
 
 msgid "to"
 msgstr ""
 
 msgid "today"
+msgstr ""
+
+msgid "tracks"
+msgstr ""
+
+msgid "weeks"
+msgstr ""
+
+msgid "years"
 msgstr ""
 
 msgid "yesterday"

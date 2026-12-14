@@ -109,6 +109,8 @@ impl ProductHandles {
     /// writes its image once for the next start, or with `close_storage` closes every store
     /// so a reset can remove them. It blocks, so it runs off the async runtime.
     pub fn shutdown(&self, close_storage: bool) -> Result<(), String> {
+        self.runtime
+            .block_on(crate::queue_history::save_on_quit(self));
         self.playback.shutdown();
         self.scrobbling.shutdown();
         if close_storage {

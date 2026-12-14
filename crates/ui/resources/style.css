@@ -164,6 +164,17 @@ popover.control-feedback-toast > contents > box {
   min-width: 0;
 }
 
+/* An offer to take up: its filled action and close button sit at the card's end. */
+popover.control-feedback-toast.offer > contents {
+  min-width: 380px;
+  padding: 8px 8px 8px 8px;
+}
+
+popover.control-feedback-toast.offer button.suggested-action {
+  border-radius: 999px;
+  padding: 4px 14px;
+}
+
 popover.control-feedback-toast button.flat {
   min-height: 0;
   margin: -4px -8px -4px 0;
@@ -4208,6 +4219,24 @@ preferencespage.backup-settings row:not(.entry):not(.spin) > box.header {
 
 
 .connect-device-online .subtitle { color: var(--success-color); }
+
+/* The Controller popover's devices: a dot on the cover of one that plays. */
+.connect-session-cover { border-radius: 6px; }
+.connect-live-dot {
+  min-width: 12px;
+  min-height: 12px;
+  margin: -3px;
+  border-radius: 999px;
+  background: var(--accent-bg-color);
+  box-shadow: 0 0 0 2px var(--popover-bg-color);
+}
+row.connect-session-row .title { font-weight: 700; }
+row.connect-session-row.offline .connect-session-cover,
+row.connect-session-row.offline box.title { opacity: 0.55; }
+button.connect-continue {
+  border-radius: 999px;
+  padding: 4px 12px;
+}
 .bit-perfect-unchanged .subtitle { color: var(--success-color); }
 .bit-perfect-altered .subtitle { color: var(--warning-color); }
 .connect-device-offline .subtitle { color: var(--error-color); }

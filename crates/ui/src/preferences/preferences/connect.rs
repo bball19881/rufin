@@ -1,10 +1,11 @@
 use crate::shell::shell::Shell;
+use crate::widgets::artwork::ArtworkTile;
 use crate::widgets::feedback::Notice;
 use crate::widgets::popup::present_light_dismiss_dialog;
 use adw::prelude::*;
 use rufin_core::connect::{
-    Action, ActionError, CollectionProgress, Confirmation, Continuation, Control, Pairing, Status,
-    SyncFolder,
+    Action, ActionError, CollectionProgress, Confirmation, Continuation, Control, DeviceSession,
+    Pairing, Status, SyncFolder,
 };
 use rufin_core::settings::IrohRelay;
 use std::{
@@ -15,6 +16,16 @@ use std::{
 /// What Connect shows outside its page: the pairing prompt, the profile being received and
 /// the devices being connected, and another device's offer to continue.
 pub fn install(shell: &Rc<Shell>) {
+    // Coming back to the window meets the devices again; core keeps it to once a minute.
+    let weak = Rc::downgrade(shell);
+    shell.chrome.window.connect_is_active_notify(move |window| {
+        if window.is_active()
+            && let Some(shell) = weak.upgrade()
+            && shell.products.connect.status().settings.enabled
+        {
+            run(&shell, Action::Foreground);
+        }
+    });
     let mut updates = shell.products.connect.subscribe();
     let weak = Rc::downgrade(shell);
     let task = gtk::glib::spawn_future_local(async move {
@@ -79,11 +90,8 @@ pub fn install(shell: &Rc<Shell>) {
                     .show_feedback_toast(localization::tr("Connected"));
             }
             completed = state.completed_pairings;
-            // A device's next track or pause is no new offer.
-            let offer = state
-                .continuation
-                .as_ref()
-                .map(|continuation| continuation.device.clone());
+            // Core raises each offer once; a new key is a new offer.
+            let offer = (state.continuation.as_ref()).map(|continuation| continuation.key.clone());
             if let Some(continuation) = &state.continuation
                 && offer != offered
             {
@@ -153,20 +161,132 @@ fn pairing_prompt(shell: &Rc<Shell>, pairing: &Pairing) -> adw::AlertDialog {
     pairing_prompt
 }
 
+/// The square cover of a song another device stopped at.
+fn session_cover(shell: &Shell, track: Option<&library::TrackView>, size: i32) -> ArtworkTile {
+    let tile = ArtworkTile::new(size);
+    let binding = track.and_then(|track| track.artwork_binding.as_deref());
+    shell.artwork.bind_artwork_tile(
+        &tile,
+        crate::widgets::library_fields::opaque_artwork(binding),
+        size,
+    );
+    tile
+}
+
 fn offer_continuation(shell: &Rc<Shell>, continuation: &Continuation) {
     let weak = Rc::downgrade(shell);
-    let peer = continuation.device.clone();
+    let id = continuation.id.clone();
+    let cover = session_cover(shell, continuation.track.as_ref(), 48);
     shell.control_feedback.show(
-        Notice::message(localization::tr_with(
-            "Continue from {device}",
-            &[("device", &continuation.name)],
-        ))
+        Notice::offer(
+            continuation.title.clone(),
+            continuation.subtitle.clone(),
+            cover.widget(),
+        )
         .action(localization::tr("Continue"), move || {
             if let Some(shell) = weak.upgrade() {
-                run(&shell, Action::Continue { peer });
+                crate::player::queue_history::restore(&shell, id);
             }
         }),
     );
+}
+
+/// The Controller popover's devices: what each other device plays or last played, a play or
+/// pause in the accent for one online, and Continue here.
+fn render_sessions(
+    shell: &Rc<Shell>,
+    group: &adw::PreferencesGroup,
+    rows: &RefCell<Vec<adw::ActionRow>>,
+    sessions: &[DeviceSession],
+    popup: &gtk::glib::WeakRef<gtk::Popover>,
+) {
+    for row in rows.borrow_mut().drain(..) {
+        group.remove(&row);
+    }
+    group.set_visible(!sessions.is_empty());
+    for session in sessions {
+        let row = adw::ActionRow::builder()
+            .title(&session.title)
+            .subtitle(&session.subtitle)
+            .title_lines(1)
+            .subtitle_lines(1)
+            .use_markup(false)
+            .css_classes(["connect-session-row"])
+            .build();
+        if !session.reachable {
+            row.add_css_class("offline");
+        }
+        let cover = session_cover(shell, session.track.as_ref(), 40);
+        let overlay = gtk::Overlay::builder()
+            .child(&cover.widget())
+            .valign(gtk::Align::Center)
+            .css_classes(["connect-session-cover"])
+            .build();
+        if session.playing {
+            overlay.add_overlay(
+                &gtk::Box::builder()
+                    .halign(gtk::Align::End)
+                    .valign(gtk::Align::End)
+                    .css_classes(["connect-live-dot"])
+                    .build(),
+            );
+        }
+        row.add_prefix(&overlay);
+        if session.reachable {
+            let (icon, label, command) = if session.playing {
+                (
+                    "rufin-media-playback-pause-symbolic",
+                    "Pause",
+                    Control::Pause,
+                )
+            } else {
+                ("rufin-media-playback-start-symbolic", "Play", Control::Play)
+            };
+            let toggle = gtk::Button::builder()
+                .icon_name(icon)
+                .tooltip_text(localization::tr(label))
+                .valign(gtk::Align::Center)
+                .css_classes(["circular", "suggested-action"])
+                .build();
+            toggle.update_property(&[gtk::accessible::Property::Label(&localization::tr(label))]);
+            let weak = Rc::downgrade(shell);
+            let peer = session.device.clone();
+            toggle.connect_clicked(move |_| {
+                if let Some(shell) = weak.upgrade() {
+                    run(
+                        &shell,
+                        Action::Control {
+                            peer: peer.clone(),
+                            command: command.clone(),
+                        },
+                    );
+                }
+            });
+            row.add_suffix(&toggle);
+        }
+        let continuation = gtk::Button::builder()
+            .label(localization::tr("Continue here"))
+            .valign(gtk::Align::Center)
+            .css_classes(["connect-continue"])
+            .build();
+        let weak = Rc::downgrade(shell);
+        let popup = popup.clone();
+        let peer = session.device.clone();
+        continuation.connect_clicked(move |_| {
+            if let Some(popup) = popup.upgrade() {
+                popup.popdown();
+            }
+            if let Some(shell) = weak.upgrade() {
+                crate::player::queue_history::restore(
+                    &shell,
+                    rufin_core::queue_history::HistoryId::Device { peer: peer.clone() },
+                );
+            }
+        });
+        row.add_suffix(&continuation);
+        group.add(&row);
+        rows.borrow_mut().push(row);
+    }
 }
 
 fn flash_success(button: &gtk::Button, original: &'static str) {
@@ -280,7 +400,7 @@ pub fn bind_controller(
 ) {
     crate::objects!(builder, resource, {
         connect_enabled: adw::SwitchRow, open_connect: gtk::Button,
-        continue_connect: gtk::Button, continue_connect_label: gtk::Label,
+        connect_devices: adw::PreferencesGroup,
     });
     connect_enabled.set_active(shell.products.connect.status().settings.enabled);
     let weak = Rc::downgrade(&shell);
@@ -312,64 +432,35 @@ pub fn bind_controller(
             present(&shell);
         }
     });
-    let offered_continuation = Rc::new(RefCell::new(None::<Continuation>));
-    let offered = offered_continuation.clone();
-    let weak = Rc::downgrade(shell);
-    let popup = popover.downgrade();
-    continue_connect.connect_clicked(move |_| {
-        if let Some(shell) = weak.upgrade()
-            && let Some(continuation) = offered.borrow().as_ref()
-        {
-            if let Some(popup) = popup.upgrade() {
-                popup.popdown();
-            }
-            run(
-                &shell,
-                Action::Continue {
-                    peer: continuation.device.clone(),
-                },
-            );
-        }
-    });
     let updates = shell.products.connect.subscribe();
     let row = connect_enabled.downgrade();
+    let group = connect_devices.downgrade();
     let task = Rc::new(RefCell::new(None::<gtk::glib::JoinHandle<()>>));
     let running = task.clone();
-    let continue_button = continue_connect.downgrade();
-    let continue_label = continue_connect_label.downgrade();
+    let weak = Rc::downgrade(shell);
+    let popup = popover.downgrade();
     popover.connect_map(move |_| {
         let mut updates = updates.clone();
-        let row = row.clone();
+        let (row, group, weak, popup) = (row.clone(), group.clone(), weak.clone(), popup.clone());
         if let Some(row) = row.upgrade() {
             row.set_active(updates.borrow().settings.enabled);
         }
-        let button = continue_button.clone();
-        let offered = offered_continuation.clone();
-        let label = continue_label.clone();
-        if let Some(button) = button.upgrade() {
-            button.set_visible(false);
-        }
+        let rows = Rc::new(RefCell::new(Vec::<adw::ActionRow>::new()));
         *running.borrow_mut() = Some(gtk::glib::spawn_future_local(async move {
+            let mut shown = None::<Vec<DeviceSession>>;
             loop {
                 let state = updates.borrow_and_update().clone();
-                let continuation = state.continuation.clone();
-                let Some(row) = row.upgrade() else { return };
+                let (Some(row), Some(group), Some(shell)) =
+                    (row.upgrade(), group.upgrade(), weak.upgrade())
+                else {
+                    return;
+                };
                 row.set_active(state.settings.enabled);
-                if let Some(button) = button.upgrade() {
-                    button.set_visible(continuation.is_some());
-                    if let Some(continuation) = &continuation {
-                        let title = localization::tr_with(
-                            "Continue from {device}",
-                            &[("device", &continuation.name)],
-                        );
-                        if let Some(label) = label.upgrade() {
-                            label.set_label(&title);
-                        }
-                        button.update_property(&[gtk::accessible::Property::Label(&title)]);
-                    }
+                if shown.as_ref() != Some(&state.sessions) {
+                    render_sessions(&shell, &group, &rows, &state.sessions, &popup);
+                    shown = Some(state.sessions);
                 }
-                *offered.borrow_mut() = continuation;
-                drop(row);
+                drop((row, group, shell));
                 if updates.changed().await.is_err() {
                     return;
                 }
@@ -1110,7 +1201,7 @@ fn render_devices(
     for device in &state.devices {
         let resource = "preferences/connect-components.ui";
         let builder = crate::ui_resource::builder(resource);
-        crate::objects!(builder,resource,{device_row:adw::ActionRow,play:gtk::Button,pause:gtk::Button,remove:gtk::Button,join_device:gtk::Button,invite_device:gtk::Button,test_connection:gtk::Button});
+        crate::objects!(builder,resource,{device_row:adw::ActionRow,remove:gtk::Button,join_device:gtk::Button,invite_device:gtk::Button,test_connection:gtk::Button});
         device_row.set_title(&device.name);
         device_row.set_subtitle(&device.connection);
         if device.enrolled {
@@ -1120,8 +1211,6 @@ fn render_devices(
                 "connect-device-offline"
             });
         }
-        play.set_visible(device.enrolled);
-        pause.set_visible(device.enrolled);
         remove.set_visible(device.enrolled);
         test_connection.set_visible(device.enrolled);
         join_device.set_visible(!device.enrolled);
@@ -1139,20 +1228,6 @@ fn render_devices(
                 invite_device,
                 Action::Invite {
                     peer: device.id.clone(),
-                },
-            ),
-            (
-                play,
-                Action::Control {
-                    peer: device.id.clone(),
-                    command: Control::Play,
-                },
-            ),
-            (
-                pause,
-                Action::Control {
-                    peer: device.id.clone(),
-                    command: Control::Pause,
                 },
             ),
             (

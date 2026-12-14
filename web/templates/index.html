@@ -79,10 +79,9 @@
           <button class="icon-button" id="forward" type="button" title="{{ localization::tr("Forward") }}" aria-label="{{ localization::tr("Forward") }}" disabled>
             {% call m::icon("rufin-go-next-symbolic") %}{% endcall %}
           </button>
-          <button id="open-connect" class="icon-button" type="button" title="{{ localization::tr("Rufin Connect") }}" aria-label="{{ localization::tr("Rufin Connect") }}">
+          <button id="open-connect" popovertarget="connect-popover" class="icon-button" type="button" title="{{ localization::tr("Rufin Connect") }}" aria-label="{{ localization::tr("Rufin Connect") }}" aria-haspopup="dialog">
             {% call m::icon("rufin-phonelink-symbolic") %}{% endcall %}
           </button>
-          <button id="connect-continue" class="text-button" hidden></button>
           <button id="rooms-button" popovertarget="rooms-popover" class="icon-button" type="button" title="{{ localization::tr("Rooms") }}" aria-label="{{ localization::tr("Rooms") }}" aria-haspopup="dialog">
             {% call m::icon("rufin-people-symbolic") %}{% endcall %}<span id="rooms-count" hidden></span>
           </button>
@@ -139,6 +138,20 @@
           <span id="command-commands-hint"><kbd>&gt;</kbd>{{ localization::tr("Commands") }}</span>
           <span class="command-hints-end"><kbd>Esc</kbd>{{ localization::tr("Close") }}</span>
         </div>
+      </div>
+      <!-- Connect, and what the other devices play: as GTK's Controller popover. -->
+      <div id="connect-popover" popover="auto" aria-label="{{ localization::tr("Rufin Connect") }}">
+        <div class="pref-group">
+          <div class="pref-row">
+            <span class="pref-label"><span>{{ localization::tr("Rufin Connect") }}</span></span>
+            <button id="connect-open" class="icon-button" type="button" title="{{ localization::tr("Open Rufin Connect") }}" aria-label="{{ localization::tr("Open Rufin Connect") }}">{% call m::icon("rufin-external-link-symbolic") %}{% endcall %}</button>
+            <input id="connect-switch" type="checkbox" role="switch" aria-label="{{ localization::tr("Rufin Connect") }}" />
+          </div>
+        </div>
+        <section id="connect-sessions-group" hidden>
+          <h3>{{ localization::tr("Devices") }}</h3>
+          <div id="connect-sessions" class="pref-group"></div>
+        </section>
       </div>
       <div id="rooms-popover" popover="auto" aria-label="{{ localization::tr("Rooms") }}">
         <div id="rooms-start">

@@ -2543,6 +2543,8 @@ impl Player {
         };
 
         self.send_backend(command);
+        // Where it paused, and that it plays or not, is saved as it changes.
+        self.sequence.persist_state();
         self.dirty = true;
     }
 

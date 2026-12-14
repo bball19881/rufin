@@ -17,6 +17,8 @@ pub struct Notice {
     action: Option<(String, Box<dyn FnOnce()>)>,
     open: Option<Box<dyn Fn()>>,
     progress: Option<f64>,
+    /// An offer: its action is filled, and a close button sends it away.
+    offer: bool,
 }
 
 impl Notice {
@@ -28,6 +30,7 @@ impl Notice {
             action: None,
             open: None,
             progress: None,
+            offer: false,
         }
     }
 
@@ -47,6 +50,20 @@ impl Notice {
             subtitle: Some(feedback.subtitle.clone()),
             artwork: Some(artwork),
             ..Self::message(feedback.title.clone())
+        }
+    }
+
+    /// Something to take up: its cover and what it is, a filled action and a close button.
+    pub fn offer(
+        title: impl Into<String>,
+        subtitle: impl Into<String>,
+        artwork: gtk::Widget,
+    ) -> Self {
+        Self {
+            subtitle: Some(subtitle.into()),
+            artwork: Some(artwork),
+            offer: true,
+            ..Self::message(title)
         }
     }
 
@@ -78,6 +95,7 @@ pub struct ControlFeedbackState {
     title: glib::WeakRef<gtk::Label>,
     subtitle: glib::WeakRef<gtk::Label>,
     button: glib::WeakRef<gtk::Button>,
+    close: glib::WeakRef<gtk::Button>,
     progress: glib::WeakRef<gtk::ProgressBar>,
     /// The notice box's distance from the overlay's bottom edge.
     bottom: i32,
@@ -90,6 +108,7 @@ pub struct NoticeWidgets<'a> {
     pub title: &'a gtk::Label,
     pub subtitle: &'a gtk::Label,
     pub button: &'a gtk::Button,
+    pub close: &'a gtk::Button,
     pub progress: &'a gtk::ProgressBar,
 }
 
@@ -126,6 +145,7 @@ impl ControlFeedbackState {
             title: widgets.title.downgrade(),
             subtitle: widgets.subtitle.downgrade(),
             button: widgets.button.downgrade(),
+            close: widgets.close.downgrade(),
             progress: widgets.progress.downgrade(),
             bottom,
             settings,
@@ -137,6 +157,12 @@ impl ControlFeedbackState {
                 && let Some((_, run)) = notice.action
             {
                 run();
+            }
+        });
+        let weak = Rc::downgrade(&state);
+        widgets.close.connect_clicked(move |_| {
+            if let Some(state) = weak.upgrade() {
+                state.take_shown();
             }
         });
         let click = gtk::GestureClick::new();
@@ -153,8 +179,26 @@ impl ControlFeedbackState {
         state
     }
 
-    /// Shows `notice` in place of the message shown, until its timeout.
+    /// Shows `notice` in place of the message shown, until its timeout. One raised before the
+    /// window has its size, such as an offer at start, waits for its first frame, where it is
+    /// placed, and then has its whole time.
     pub fn show(self: &Rc<Self>, notice: Notice) {
+        if let Some(parent) = self.popover.upgrade().and_then(|popover| popover.parent())
+            && (!parent.is_mapped() || parent.width() == 0)
+        {
+            let state = Rc::downgrade(self);
+            let pending = RefCell::new(Some(notice));
+            parent.add_tick_callback(move |parent, _| {
+                if parent.width() == 0 {
+                    return glib::ControlFlow::Continue;
+                }
+                if let (Some(state), Some(notice)) = (state.upgrade(), pending.take()) {
+                    state.show(notice);
+                }
+                glib::ControlFlow::Break
+            });
+            return;
+        }
         let timeout = if notice.action.is_some() || notice.artwork.is_some() {
             ACTION_TIMEOUT
         } else {
@@ -216,6 +260,7 @@ impl ControlFeedbackState {
             Some(title),
             Some(subtitle),
             Some(button),
+            Some(close),
             Some(progress),
         ) = (
             self.popover.upgrade(),
@@ -224,6 +269,7 @@ impl ControlFeedbackState {
             self.title.upgrade(),
             self.subtitle.upgrade(),
             self.button.upgrade(),
+            self.close.upgrade(),
             self.progress.upgrade(),
         )
         else {
@@ -245,10 +291,10 @@ impl ControlFeedbackState {
             artwork.append(cover);
         }
         artwork.set_visible(notice.artwork.is_some());
-        popover.set_css_classes(if notice.artwork.is_some() {
-            &["control-feedback-toast", "operation"]
-        } else {
-            &["control-feedback-toast"]
+        popover.set_css_classes(match (notice.offer, notice.artwork.is_some()) {
+            (true, _) => &["control-feedback-toast", "operation", "offer"],
+            (false, true) => &["control-feedback-toast", "operation"],
+            (false, false) => &["control-feedback-toast"],
         });
         title.set_text(&notice.title);
         subtitle.set_text(notice.subtitle.as_deref().unwrap_or_default());
@@ -257,6 +303,12 @@ impl ControlFeedbackState {
             button.set_label(label);
         }
         button.set_visible(notice.action.is_some());
+        button.set_css_classes(if notice.offer {
+            &["suggested-action"]
+        } else {
+            &["flat"]
+        });
+        close.set_visible(notice.offer);
         if let Some(fraction) = notice.progress {
             progress.set_fraction(fraction);
         }

@@ -122,6 +122,7 @@
         {% call m::theme_picker() %}{% endcall %}
         <div id="theme-accent-menu" class="media-menu" popover="auto" role="menu" aria-label="{{ localization::tr("Accent color") }}"></div>
         <div id="theme-panes-menu" class="media-menu" popover="auto" role="menu" aria-label="{{ localization::tr("Raised panes") }}"></div>
+        <div id="pref-start-menu" class="media-menu" popover="auto" role="menu" aria-label="{{ localization::tr("Queue source") }}"></div>
       </section>
       <section id="pref-integrations" role="tabpanel" hidden>
         <div class="integrations">
@@ -309,6 +310,10 @@
           {% call m::skip_silence("pref-row") %}{% endcall %}
           {% call m::switch("/playback/skip_unplayable_tracks", localization::tr("Skip unplayable tracks"), "") %}{% endcall %}
           {% call m::switch("/clear_queue_includes_current", localization::tr("Clearing queue also clears the current song"), "") %}{% endcall %}
+        </div>
+        <div data-tabs="playback-tab" data-tab="queue">
+          <h4 id="pref-start-title"></h4>
+          <div class="pref-group" id="pref-start"></div>
         </div>
         <div data-tabs="playback-tab" data-tab="queue">
           <h4>{{ localization::tr("Stream quality") }}</h4>

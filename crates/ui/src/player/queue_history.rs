@@ -173,7 +173,7 @@ fn ask_servers(shell: &Rc<Shell>) {
 }
 
 /// Brings a queue back and returns to Up next, which then shows it.
-fn restore(shell: &Rc<Shell>, id: HistoryId) {
+pub(crate) fn restore(shell: &Rc<Shell>, id: HistoryId) {
     if page(shell).busy.replace(true) {
         return;
     }

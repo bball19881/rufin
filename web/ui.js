@@ -155,7 +155,7 @@ function renderToast() {
   if (shown.subtitle) text.append(el("small", "toast-subtitle", shown.subtitle));
   parts.push(text);
   if (shown.action) {
-    const offer = el("button", "text-button", shown.action.label);
+    const offer = el("button", shown.offer ? "primary pill" : "text-button", shown.action.label);
     offer.type = "button";
     offer.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -163,6 +163,12 @@ function renderToast() {
       run(shown.action.run);
     });
     parts.push(offer);
+  }
+  // An offer goes away by its close button too.
+  if (shown.offer) {
+    const close = button(tr("Close"), () => takeShown(), "rufin-window-close-symbolic", "icon-button circular");
+    close.addEventListener("click", (event) => event.stopPropagation());
+    parts.push(close);
   }
   if (shown.progress !== undefined) {
     const bar = el("progress", "toast-progress");

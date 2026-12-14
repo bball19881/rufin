@@ -1328,6 +1328,9 @@ msgstr ""
 msgid "Clicks"
 msgstr ""
 
+msgid "Clipped by {amount} dB"
+msgstr ""
+
 msgid "Clipping"
 msgstr "削波"
 
@@ -3170,6 +3173,9 @@ msgstr ""
 
 msgid "Low shelf"
 msgstr "低频搁架"
+
+msgid "Lower preamp"
+msgstr ""
 
 msgid "Lyrics and visualizer under the cover"
 msgstr "歌词和频谱显示在封面下方"

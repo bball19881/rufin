@@ -1462,6 +1462,9 @@ msgstr "Klicke auf die gewünschte Position"
 msgid "Clicks"
 msgstr "Klicks"
 
+msgid "Clipped by {amount} dB"
+msgstr ""
+
 msgid "Clipping"
 msgstr "Übersteuerung"
 
@@ -3304,6 +3307,9 @@ msgstr "Tiefpass"
 
 msgid "Low shelf"
 msgstr "Low Shelf"
+
+msgid "Lower preamp"
+msgstr ""
 
 msgid "Lyrics and visualizer under the cover"
 msgstr "Liedtext und Visualisierung unter dem Cover"

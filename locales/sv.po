@@ -1397,6 +1397,9 @@ msgstr "Klicka där de ska hamna"
 msgid "Clicks"
 msgstr ""
 
+msgid "Clipped by {amount} dB"
+msgstr ""
+
 msgid "Clipping"
 msgstr "Klippning"
 
@@ -3204,6 +3207,9 @@ msgstr "Lågpassfilter"
 
 msgid "Low shelf"
 msgstr "Låg hylla"
+
+msgid "Lower preamp"
+msgstr ""
 
 msgid "Lyrics and visualizer under the cover"
 msgstr "Låttext och visualisering under omslaget"

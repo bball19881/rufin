@@ -1386,6 +1386,9 @@ msgstr "Da click donde deben de ir"
 msgid "Clicks"
 msgstr ""
 
+msgid "Clipped by {amount} dB"
+msgstr ""
+
 msgid "Clipping"
 msgstr "Clipping"
 
@@ -3194,6 +3197,9 @@ msgstr ""
 
 msgid "Low shelf"
 msgstr "Segmento bajo"
+
+msgid "Lower preamp"
+msgstr ""
 
 msgid "Lyrics and visualizer under the cover"
 msgstr "Letras y visualizador bajo la portada"

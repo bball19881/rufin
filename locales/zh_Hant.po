@@ -1264,6 +1264,9 @@ msgstr "點擊它們去的地方"
 msgid "Clicks"
 msgstr ""
 
+msgid "Clipped by {amount} dB"
+msgstr ""
+
 msgid "Clipping"
 msgstr "削波"
 
@@ -3022,6 +3025,9 @@ msgid "Low pass"
 msgstr "低通"
 
 msgid "Low shelf"
+msgstr ""
+
+msgid "Lower preamp"
 msgstr ""
 
 msgid "Lyrics and visualizer under the cover"

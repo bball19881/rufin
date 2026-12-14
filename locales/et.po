@@ -1378,6 +1378,9 @@ msgstr ""
 msgid "Clicks"
 msgstr "Klikke"
 
+msgid "Clipped by {amount} dB"
+msgstr ""
+
 msgid "Clipping"
 msgstr "Ülemoonutus"
 
@@ -3244,6 +3247,9 @@ msgstr ""
 
 msgid "Low shelf"
 msgstr "Madalate sageduste filter"
+
+msgid "Lower preamp"
+msgstr ""
 
 #, fuzzy
 #| msgid "Expand lyrics and visualizer"

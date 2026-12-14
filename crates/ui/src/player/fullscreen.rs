@@ -708,6 +708,18 @@ pub fn build_fullscreen_player(
     let body_owner = crate::widgets::layout::allocation_owner(&body, |_, _| {});
     root.add_overlay(&body_owner);
     root.set_measure_overlay(&body_owner, false);
+    // The stage is exactly the player's size. GtkOverlay would give it no less than the sizes
+    // its last layout asked for, so a window that shrinks, as leaving fullscreen does, kept the
+    // larger window's layout.
+    let filled = body_owner.downgrade();
+    root.connect_get_child_position(move |root, child| {
+        let body = filled
+            .upgrade()
+            .filter(|body| body.upcast_ref::<gtk::Widget>() == child)?;
+        // GTK measures a widget before it allocates it.
+        body.preferred_size();
+        Some(gtk::gdk::Rectangle::new(0, 0, root.width(), root.height()))
+    });
     background.set_visible(false);
     cover.area.add_css_class("fullscreen-player-cover");
     cover_host.append(&cover.widget());

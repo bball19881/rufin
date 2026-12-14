@@ -3906,21 +3906,21 @@ overlay:hover > .video-osd,
   opacity: 1;
 }
 
-/* The Video switch over a picture: a pill naming what it switches to while the video shows, the
-   icon alone over a cover. The sidebar's is a plain icon button like the lyrics' tools. */
-button.video-switch.osd {
-  min-height: 34px;
-  padding: 0 12px;
-  border-radius: 999px;
-  font-weight: 600;
-}
-
+/* The Video switch's icon says what it switches to, so on or off it is filled like the
+   Fullscreen button beside it. The sidebar's is a plain icon button like the lyrics' tools. */
 button.video-switch.osd:checked {
-  background: color-mix(in srgb, white 22%, rgba(0, 0, 0, 0.55));
-  color: white;
+  background-color: RGB(0 0 0 / 65%);
 }
 
-/* The bar cover's switch is small: it overrides the pill above, so it is as specific. */
+button.video-switch.osd:checked:hover {
+  background-color: color-mix(in srgb, black calc(0.85 * 65%), currentColor calc(0.15 * 65%));
+}
+
+button.video-switch.osd:checked:active {
+  background-color: color-mix(in srgb, black calc(0.75 * 65%), currentColor calc(0.25 * 65%));
+}
+
+/* The bar cover's switch is small: it overrides the circular button's size. */
 button.video-switch.bar-video-switch {
   min-height: 22px;
   min-width: 22px;

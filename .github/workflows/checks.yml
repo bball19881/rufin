@@ -25,6 +25,7 @@ on:
       - '!**/resources/**'
       - xtask/**
       - android/**
+      - '!android/app/fastlane/**'
       - .github/workflows/android-build.yml
   workflow_dispatch:
 
@@ -78,7 +79,7 @@ jobs:
 
           select_android() {
             case "$1" in
-              *.md|*.css|*.ui|locales/*|resources/*|*/resources/*)
+              *.md|*.css|*.ui|locales/*|resources/*|*/resources/*|android/app/fastlane/*)
                 ;;
               android/*|*.kt|*.kts|Cargo.toml|Cargo.lock|justfile|.cargo/*|xtask/src/android.rs|xtask/src/main.rs|xtask/src/process.rs|xtask/Cargo.toml|.github/workflows/checks.yml|.github/workflows/android-build.yml)
                 add_jobs android

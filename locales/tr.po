@@ -1025,6 +1025,9 @@ msgstr "{count} çalma"
 msgid "Ascending"
 msgstr "Artan"
 
+msgid "Ask"
+msgstr ""
+
 msgid "Asked in this order."
 msgstr "Bu sırayla sorulur."
 
@@ -1101,6 +1104,11 @@ msgstr "Otomatik"
 #| msgid "Write ratings to files"
 msgid "Automatically write tags to files"
 msgstr "Puanları dosyalara yaz"
+
+#, fuzzy
+#| msgid "Automatic"
+msgid "Automatically"
+msgstr "Otomatik"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1744,6 +1752,11 @@ msgstr "İçerik"
 msgid "Continue from {device}"
 msgstr "{device} cihazından devam et"
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "Devam"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr ""
 "Başka bir cihazın kaldığı yerden devam edin ya da çaldıklarını denetleyin"
@@ -2105,6 +2118,11 @@ msgid "Device name"
 msgstr "Cihaz adı"
 
 msgid "Device"
+msgstr "Cihaz"
+
+#, fuzzy
+#| msgid "Device"
+msgid "Devices"
 msgstr "Cihaz"
 
 msgid "Diagnostic log saved"
@@ -3939,6 +3957,11 @@ msgstr "Davet bağlantısı"
 msgid "New playlist"
 msgstr "Yeni çalma listesi"
 
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Newest from any device"
+msgstr "Sonraki ses cihazı"
+
 msgid "Newly added"
 msgstr "Yeni eklenen"
 
@@ -4194,6 +4217,9 @@ msgstr ""
 
 msgid "Offline"
 msgstr "Çevrimdışı"
+
+msgid "On each track change and on quit, for other players to resume"
+msgstr ""
 
 #, fuzzy
 #| msgid "Connected devices"
@@ -4742,6 +4768,11 @@ msgstr "Kalite"
 msgid "Queue and selection"
 msgstr "Kuyruk ve geçişler"
 
+#, fuzzy
+#| msgid "History"
+msgid "Queue source"
+msgstr "Geçmiş"
+
 msgid "Queue tracks to show"
 msgstr "Gösterilecek parçaları kuyruğa al"
 
@@ -5142,12 +5173,20 @@ msgstr "Kaydedilmiş ön ayarları silmeden varsayılanları geri yükle"
 msgid "Restore queue from server"
 msgstr ""
 
+#, fuzzy
+#| msgid "Restore"
+msgid "Restore queue"
+msgstr "Geri yükle"
+
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 "Okunuşları, karaokeyi, yazı tiplerini ve düzeni geri yükle; depolama korunur"
 
 msgid "Restore"
 msgstr "Geri yükle"
+
+msgid "Restoring by itself always loads it paused"
+msgstr ""
 
 msgid "Results from radio-browser.info."
 msgstr "Radio-browser.info sonuçları."
@@ -5297,6 +5336,9 @@ msgid "Save preset"
 msgstr "Ön ayarı kaydet"
 
 msgid "Save queue to server"
+msgstr ""
+
+msgid "Save the queue to {server}"
 msgstr ""
 
 msgid "Save"
@@ -5584,6 +5626,11 @@ msgid "Server recommendations"
 msgstr "Sunucu önerilerini geçersiz kıl"
 
 msgid "Server"
+msgstr "Sunucu"
+
+#, fuzzy
+#| msgid "Server"
+msgid "Servers"
 msgstr "Sunucu"
 
 msgid "Service icons on album and artist pages"
@@ -6293,6 +6340,11 @@ msgstr "Bu cihaz profilden kaldırıldı"
 msgid "This device"
 msgstr "Bu cihaz"
 
+#, fuzzy
+#| msgid "This device"
+msgid "This device's queue"
+msgstr "Bu cihaz"
+
 msgid "This invite is no longer valid"
 msgstr "Bu davet artık geçerli değil"
 
@@ -6803,6 +6855,9 @@ msgstr "Auto DJ ve radyo seçimi nedir"
 msgid "What plays and what comes next"
 msgstr ""
 
+msgid "When Rufin starts"
+msgstr ""
+
 msgid "Where are your devices?"
 msgstr "Cihazlarınız nerede?"
 
@@ -7099,6 +7154,14 @@ msgid_plural "{count} days ago"
 msgstr[0] "{count} gün önce"
 msgstr[1] "{count} günler önce"
 
+#, fuzzy
+#| msgid "{count} filter"
+#| msgid_plural "{count} filters"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "{count} filtre"
+msgstr[1] "{count} filtre"
+
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
 msgstr[0] "{count} giriş kitaplıkta hiçbir parçayla eşleşmiyor."
@@ -7209,6 +7272,9 @@ msgid_plural "{count} years ago"
 msgstr[0] "{count} yıl önce"
 msgstr[1] "{count} yıllar önce"
 
+msgid "{device} · {state}"
+msgstr ""
+
 msgid "{dsd} as DoP"
 msgstr ""
 
@@ -7290,6 +7356,11 @@ msgstr "{total} içinden {shown} gösteriliyor"
 msgid "{room} can't be reached right now"
 msgstr ""
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "{song} · at {time}"
+msgstr "Yaklaşık {time} civarında biter"
+
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({total} içinden {completed}, {cached} önbellekte)"
 
@@ -7301,6 +7372,11 @@ msgstr "{stage}: {completed} / {total}"
 
 msgid "{stage}: {completed}"
 msgstr "{stage}: {completed}"
+
+#, fuzzy
+#| msgid "Go to {artist}"
+msgid "{title} · {artist}"
+msgstr "{artist} sanatçısına git"
 
 #, fuzzy
 #| msgid "{title} and {count} more"
@@ -7415,11 +7491,6 @@ msgstr "Rufin Kurulumuna Hoş Geldiniz"
 #~ msgid "No related tracks found"
 #~ msgstr "İlgili parça bulunamadı"
 
-#, fuzzy
-#~| msgid "History"
-#~ msgid "Queue history"
-#~ msgstr "Geçmiş"
-
 #~ msgid "Related"
 #~ msgstr "İlgili"
 
@@ -7443,9 +7514,6 @@ msgstr "Rufin Kurulumuna Hoş Geldiniz"
 
 #~ msgid "Mix (play next)"
 #~ msgstr "Karışım (sıradaki çal)"
-
-#~ msgid "Next audio device"
-#~ msgstr "Sonraki ses cihazı"
 
 #~ msgid "Next source"
 #~ msgstr "Sonraki kaynak"

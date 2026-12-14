@@ -1026,6 +1026,9 @@ msgstr "{count} reprodução"
 msgid "Ascending"
 msgstr "Decrescente"
 
+msgid "Ask"
+msgstr ""
+
 msgid "Asked in this order."
 msgstr "Nada nesta pasta"
 
@@ -1102,6 +1105,11 @@ msgstr "Automático"
 #| msgid "Write ratings to files"
 msgid "Automatically write tags to files"
 msgstr "Gravar avaliações nos arquivos"
+
+#, fuzzy
+#| msgid "Automatic"
+msgid "Automatically"
+msgstr "Automático"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1754,6 +1762,11 @@ msgstr "Conteúdos"
 msgid "Continue from {device}"
 msgstr "Continuar de {device}"
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "Continuar"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr ""
 
@@ -2135,6 +2148,11 @@ msgid "Device name"
 msgstr "Nome do dispositivo"
 
 msgid "Device"
+msgstr "Dispositivo"
+
+#, fuzzy
+#| msgid "Device"
+msgid "Devices"
 msgstr "Dispositivo"
 
 msgid "Diagnostic log saved"
@@ -4033,6 +4051,11 @@ msgstr "Convidar"
 msgid "New playlist"
 msgstr "Nova playlist"
 
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Newest from any device"
+msgstr "Próximo dispositivo de áudio"
+
 msgid "Newly added"
 msgstr "Adicionadas recentemente"
 
@@ -4290,6 +4313,9 @@ msgstr ""
 
 msgid "Offline"
 msgstr "Offline"
+
+msgid "On each track change and on quit, for other players to resume"
+msgstr ""
 
 #, fuzzy
 #| msgid "Connected devices"
@@ -4851,6 +4877,11 @@ msgstr ""
 msgid "Queue and selection"
 msgstr "Fila e transições"
 
+#, fuzzy
+#| msgid "History"
+msgid "Queue source"
+msgstr "Histórico"
+
 msgid "Queue tracks to show"
 msgstr "Faixas da fila para mostrar"
 
@@ -5263,11 +5294,19 @@ msgstr "Restaurar padrões sem excluir predefinições salvas"
 msgid "Restore queue from server"
 msgstr ""
 
+#, fuzzy
+#| msgid "Restore"
+msgid "Restore queue"
+msgstr "Restaurar"
+
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
 msgstr "Restaurar"
+
+msgid "Restoring by itself always loads it paused"
+msgstr ""
 
 msgid "Results from radio-browser.info."
 msgstr "Resultados de radio-browser.info."
@@ -5419,6 +5458,9 @@ msgid "Save preset"
 msgstr "Salvar predefinição"
 
 msgid "Save queue to server"
+msgstr ""
+
+msgid "Save the queue to {server}"
 msgstr ""
 
 msgid "Save"
@@ -5711,6 +5753,11 @@ msgid "Server recommendations"
 msgstr "Usar Instant Mix para recomendações"
 
 msgid "Server"
+msgstr "Servidor"
+
+#, fuzzy
+#| msgid "Server"
+msgid "Servers"
 msgstr "Servidor"
 
 msgid "Service icons on album and artist pages"
@@ -6440,6 +6487,11 @@ msgid "This device"
 msgstr "Este dispositivo"
 
 #, fuzzy
+#| msgid "This device"
+msgid "This device's queue"
+msgstr "Este dispositivo"
+
+#, fuzzy
 #| msgid "Item is no longer available"
 msgid "This invite is no longer valid"
 msgstr "O item não está mais disponível"
@@ -6970,6 +7022,9 @@ msgstr "O que o DJ automático e o rádio selecionam"
 msgid "What plays and what comes next"
 msgstr ""
 
+msgid "When Rufin starts"
+msgstr ""
+
 #, fuzzy
 #| msgid "Nearby devices"
 msgid "Where are your devices?"
@@ -7279,6 +7334,14 @@ msgid_plural "{count} days ago"
 msgstr[0] "{count} dia atrás"
 msgstr[1] "{count} dias atrás"
 
+#, fuzzy
+#| msgid "{count} folder"
+#| msgid_plural "{count} folders"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "{count} pasta"
+msgstr[1] "{count} pastas"
+
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
 msgstr[0] "{count} entradas não correspondem a nenhuma faixa da biblioteca."
@@ -7400,6 +7463,9 @@ msgid_plural "{count} years ago"
 msgstr[0] "{count} ano atrás"
 msgstr[1] "{count} anos atrás"
 
+msgid "{device} · {state}"
+msgstr ""
+
 msgid "{dsd} as DoP"
 msgstr ""
 
@@ -7477,6 +7543,11 @@ msgstr "{stage} ({count} de {total} faixas)"
 msgid "{room} can't be reached right now"
 msgstr ""
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "{song} · at {time}"
+msgstr "Ativar imagem de fundo"
+
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({completed} de {total}, {cached} em cache)"
 
@@ -7488,6 +7559,11 @@ msgstr "{stage}: {completed} / {total}"
 
 msgid "{stage}: {completed}"
 msgstr "{stage}: {completed}"
+
+#, fuzzy
+#| msgid "Go to {artist}"
+msgid "{title} · {artist}"
+msgstr "Ir para {artist}"
 
 #, fuzzy
 #| msgid "{count} folder"
@@ -7606,11 +7682,6 @@ msgstr "Bem-vindo à configuração do Rufin"
 #~ msgid "No related tracks found"
 #~ msgstr "Nenhuma faixa relacionada encontrada"
 
-#, fuzzy
-#~| msgid "History"
-#~ msgid "Queue history"
-#~ msgstr "Histórico"
-
 #~ msgid "Related"
 #~ msgstr "Relacionado"
 
@@ -7634,9 +7705,6 @@ msgstr "Bem-vindo à configuração do Rufin"
 
 #~ msgid "Mix (play next)"
 #~ msgstr "Reproduzir aleatório (reproduzir em seguida)"
-
-#~ msgid "Next audio device"
-#~ msgstr "Próximo dispositivo de áudio"
 
 #~ msgid "Next source"
 #~ msgstr "Próxima fonte"

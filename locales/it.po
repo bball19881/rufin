@@ -1028,6 +1028,9 @@ msgstr ""
 msgid "Ascending"
 msgstr "Discendente"
 
+msgid "Ask"
+msgstr ""
+
 msgid "Asked in this order."
 msgstr ""
 
@@ -1108,6 +1111,11 @@ msgstr "Automatico"
 
 msgid "Automatically write tags to files"
 msgstr ""
+
+#, fuzzy
+#| msgid "Automatic"
+msgid "Automatically"
+msgstr "Automatico"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1823,6 +1831,11 @@ msgstr "Contenuti"
 msgid "Continue from {device}"
 msgstr "Connettendo a {device}..."
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "Continua"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr ""
 
@@ -2248,6 +2261,9 @@ msgid "Device name"
 msgstr ""
 
 msgid "Device"
+msgstr ""
+
+msgid "Devices"
 msgstr ""
 
 msgid "Diagnostic log saved"
@@ -4116,6 +4132,9 @@ msgstr ""
 msgid "New playlist"
 msgstr "Cancella Playlist"
 
+msgid "Newest from any device"
+msgstr ""
+
 msgid "Newly added"
 msgstr ""
 
@@ -4372,6 +4391,9 @@ msgid "Off: they add up to 50 songs and vote to skip"
 msgstr ""
 
 msgid "Offline"
+msgstr ""
+
+msgid "On each track change and on quit, for other players to resume"
 msgstr ""
 
 #, fuzzy
@@ -4915,6 +4937,9 @@ msgstr ""
 msgid "Queue and selection"
 msgstr "Collezione"
 
+msgid "Queue source"
+msgstr ""
+
 msgid "Queue tracks to show"
 msgstr ""
 
@@ -5337,10 +5362,18 @@ msgstr ""
 msgid "Restore queue from server"
 msgstr ""
 
+#, fuzzy
+#| msgid "Clear queue"
+msgid "Restore queue"
+msgstr "Rimuovi coda"
+
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
+msgstr ""
+
+msgid "Restoring by itself always loads it paused"
 msgstr ""
 
 msgid "Results from radio-browser.info."
@@ -5501,6 +5534,9 @@ msgid "Save preset"
 msgstr ""
 
 msgid "Save queue to server"
+msgstr ""
+
+msgid "Save the queue to {server}"
 msgstr ""
 
 msgid "Save"
@@ -5785,6 +5821,11 @@ msgstr ""
 
 msgid "Server"
 msgstr ""
+
+#, fuzzy
+#| msgid "Add Rule"
+msgid "Servers"
+msgstr "Aggiungi Regola"
 
 msgid "Service icons on album and artist pages"
 msgstr ""
@@ -6536,6 +6577,9 @@ msgstr ""
 msgid "This device"
 msgstr ""
 
+msgid "This device's queue"
+msgstr ""
+
 #, fuzzy
 #| msgid "Artist unavailable"
 msgid "This invite is no longer valid"
@@ -7061,6 +7105,9 @@ msgstr ""
 msgid "What plays and what comes next"
 msgstr ""
 
+msgid "When Rufin starts"
+msgstr ""
+
 msgid "Where are your devices?"
 msgstr ""
 
@@ -7353,6 +7400,13 @@ msgid_plural "{count} days ago"
 msgstr[0] ""
 msgstr[1] ""
 
+#, fuzzy
+#| msgid "Connection failed"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "Connessione fallita"
+msgstr[1] "Connessione fallita"
+
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
 msgstr[0] ""
@@ -7469,6 +7523,9 @@ msgid_plural "{count} years ago"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{device} · {state}"
+msgstr ""
+
 msgid "{dsd} as DoP"
 msgstr ""
 
@@ -7538,6 +7595,9 @@ msgstr "Copertina"
 msgid "{room} can't be reached right now"
 msgstr ""
 
+msgid "{song} · at {time}"
+msgstr ""
+
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr ""
 
@@ -7548,6 +7608,9 @@ msgid "{stage}: {completed} / {total}"
 msgstr ""
 
 msgid "{stage}: {completed}"
+msgstr ""
+
+msgid "{title} · {artist}"
 msgstr ""
 
 #, fuzzy

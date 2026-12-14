@@ -987,6 +987,9 @@ msgstr "{count} esitamine"
 msgid "Ascending"
 msgstr "Kahanev"
 
+msgid "Ask"
+msgstr ""
+
 msgid "Asked in this order."
 msgstr "Küsitud selles järjestuses."
 
@@ -1063,6 +1066,11 @@ msgstr "Automaatne"
 #| msgid "Write ratings to files"
 msgid "Automatically write tags to files"
 msgstr "Salvesta hinnangud failidesse"
+
+#, fuzzy
+#| msgid "Automatic"
+msgid "Automatically"
+msgstr "Automaatne"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1701,6 +1709,11 @@ msgstr "Sisu"
 msgid "Continue from {device}"
 msgstr "Jätka seadmest „{device}“"
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "Jätka"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr ""
 
@@ -2074,6 +2087,11 @@ msgid "Device name"
 msgstr "Seadme nimi"
 
 msgid "Device"
+msgstr "Seade"
+
+#, fuzzy
+#| msgid "Device"
+msgid "Devices"
 msgstr "Seade"
 
 msgid "Diagnostic log saved"
@@ -3931,6 +3949,11 @@ msgstr "Kutsu"
 msgid "New playlist"
 msgstr "Uus esitusloend"
 
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Newest from any device"
+msgstr "Järgmine heliseade"
+
 msgid "Newly added"
 msgstr "Äsjalisatud"
 
@@ -4174,6 +4197,9 @@ msgstr ""
 
 msgid "Offline"
 msgstr "Pole võrgus"
+
+msgid "On each track change and on quit, for other players to resume"
+msgstr ""
 
 #, fuzzy
 #| msgid "Connected devices"
@@ -4728,6 +4754,11 @@ msgstr "Kvaliteet"
 msgid "Queue and selection"
 msgstr "Esitusjärjekord ja üleminekud"
 
+#, fuzzy
+#| msgid "Queue history"
+msgid "Queue source"
+msgstr "Esitusloendi ajalugu"
+
 msgid "Queue tracks to show"
 msgstr "Lisa näidatavad lood esitusjärjekorda"
 
@@ -5136,11 +5167,19 @@ msgstr "Lähtesta vaikimisi väärtused ilma eelseadistusi kustutamata"
 msgid "Restore queue from server"
 msgstr "Taasta esitusloend serverist"
 
+#, fuzzy
+#| msgid "Restore"
+msgid "Restore queue"
+msgstr "Taasta"
+
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
 msgstr "Taasta"
+
+msgid "Restoring by itself always loads it paused"
+msgstr ""
 
 msgid "Results from radio-browser.info."
 msgstr "Tulemused saidist radio-browser.info."
@@ -5292,6 +5331,11 @@ msgid "Save preset"
 msgstr "Salvesta eelseadistus"
 
 msgid "Save queue to server"
+msgstr "Salvesta esitusloend serverisse"
+
+#, fuzzy
+#| msgid "Save queue to server"
+msgid "Save the queue to {server}"
 msgstr "Salvesta esitusloend serverisse"
 
 msgid "Save"
@@ -5581,6 +5625,11 @@ msgid "Server recommendations"
 msgstr "Sürjuta/asenda serveri soovutused"
 
 msgid "Server"
+msgstr "Server"
+
+#, fuzzy
+#| msgid "Server"
+msgid "Servers"
 msgstr "Server"
 
 msgid "Service icons on album and artist pages"
@@ -6313,6 +6362,11 @@ msgid "This device"
 msgstr "See seade"
 
 #, fuzzy
+#| msgid "This device"
+msgid "This device's queue"
+msgstr "See seade"
+
+#, fuzzy
 #| msgid "Item is no longer available"
 msgid "This invite is no longer valid"
 msgstr "Objekt pole enam saadaval"
@@ -6835,6 +6889,11 @@ msgstr "Mida automaatne diskor ja raadio peaks valima"
 msgid "What plays and what comes next"
 msgstr ""
 
+#, fuzzy
+#| msgid "Open room when Rufin starts"
+msgid "When Rufin starts"
+msgstr "Rufini käivitamisel ava jututuba"
+
 msgid "Where are your devices?"
 msgstr "Kus on sinu seadmed?"
 
@@ -7136,6 +7195,14 @@ msgid_plural "{count} days ago"
 msgstr[0] "{count} päev tagasi"
 msgstr[1] "{count} päeva tagasi"
 
+#, fuzzy
+#| msgid "{count} folder"
+#| msgid_plural "{count} folders"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "{count} kaust"
+msgstr[1] "{count} kausta"
+
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
 msgstr[0] "{count} kirje ei vasta ühelegi meediumikogu loole."
@@ -7255,6 +7322,9 @@ msgid_plural "{count} years ago"
 msgstr[0] "{count} aasta tagasi"
 msgstr[1] "{count} aastat tagasi"
 
+msgid "{device} · {state}"
+msgstr ""
+
 msgid "{dsd} as DoP"
 msgstr ""
 
@@ -7330,6 +7400,11 @@ msgstr "{stage} ({count} / {total} tracks)"
 msgid "{room} can't be reached right now"
 msgstr "Jututuba „{room}“ pole hetkel leitav"
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "{song} · at {time}"
+msgstr "Lõppeb umbes {time}"
+
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({completed} / {total}, {cached} cached)"
 
@@ -7341,6 +7416,11 @@ msgstr "{stage}: {completed} / {total}"
 
 msgid "{stage}: {completed}"
 msgstr "{stage}: {completed}"
+
+#, fuzzy
+#| msgid "Go to {artist}"
+msgid "{title} · {artist}"
+msgstr "Suundu esitaja juurde: {artist}"
 
 msgid "{title} and {count} more song"
 msgid_plural "{title} and {count} more songs"
@@ -7457,9 +7537,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 #~ msgid "No related tracks found"
 #~ msgstr "Ühtegi seotud lugu ei leidu"
 
-#~ msgid "Queue history"
-#~ msgstr "Esitusloendi ajalugu"
-
 #~ msgid "Related"
 #~ msgstr "Seotud"
 
@@ -7487,9 +7564,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 #~| msgid "Play next"
 #~ msgid "Mix (play next)"
 #~ msgstr "Esita järgmisena"
-
-#~ msgid "Next audio device"
-#~ msgstr "Järgmine heliseade"
 
 #~ msgid "Next source"
 #~ msgstr "Järgmine allikas"

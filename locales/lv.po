@@ -1060,6 +1060,9 @@ msgstr "pirms {count} dienām"
 msgid "Ascending"
 msgstr "Dilstošā secībā"
 
+msgid "Ask"
+msgstr ""
+
 #, fuzzy
 #| msgid "Nothing in this folder"
 msgid "Asked in this order."
@@ -1144,6 +1147,11 @@ msgstr "Automātisks"
 #| msgid "Write EBU R128 tags to files"
 msgid "Automatically write tags to files"
 msgstr "Ierakstīt EBU R128 tagus failos"
+
+#, fuzzy
+#| msgid "Automatic"
+msgid "Automatically"
+msgstr "Automātisks"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1894,6 +1902,11 @@ msgstr "Saturs"
 msgid "Continue from {device}"
 msgstr "Izveido savienojumu ar {device}..."
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "Turpināt"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr ""
 
@@ -2334,6 +2347,11 @@ msgstr "Faila nosaukums"
 #, fuzzy
 #| msgid "Filename"
 msgid "Device"
+msgstr "Faila nosaukums"
+
+#, fuzzy
+#| msgid "Filename"
+msgid "Devices"
 msgstr "Faila nosaukums"
 
 msgid "Diagnostic log saved"
@@ -4441,6 +4459,11 @@ msgstr "Ārējās saites"
 msgid "New playlist"
 msgstr "Jauns atskaņošanas saraksts"
 
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Newest from any device"
+msgstr "Nākamā skaņas ierīce"
+
 msgid "Newly added"
 msgstr "Nesen pievienotie"
 
@@ -4723,6 +4746,9 @@ msgid "Off: they add up to 50 songs and vote to skip"
 msgstr ""
 
 msgid "Offline"
+msgstr ""
+
+msgid "On each track change and on quit, for other players to resume"
 msgstr ""
 
 #, fuzzy
@@ -5332,6 +5358,11 @@ msgstr ""
 msgid "Queue and selection"
 msgstr "Rinda un pārejas"
 
+#, fuzzy
+#| msgid "History"
+msgid "Queue source"
+msgstr "Vēsture"
+
 msgid "Queue tracks to show"
 msgstr "Pievienojiet dziesmas rindai, lai tās tiktu rādītas"
 
@@ -5802,11 +5833,19 @@ msgstr ""
 msgid "Restore queue from server"
 msgstr ""
 
+#, fuzzy
+#| msgid "Restore"
+msgid "Restore queue"
+msgstr "Atjaunot"
+
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
 msgstr "Atjaunot"
+
+msgid "Restoring by itself always loads it paused"
+msgstr ""
 
 msgid "Results from radio-browser.info."
 msgstr ""
@@ -5974,6 +6013,9 @@ msgid "Save preset"
 msgstr "Saglabāts iepriekš iestatījums"
 
 msgid "Save queue to server"
+msgstr ""
+
+msgid "Save the queue to {server}"
 msgstr ""
 
 msgid "Save"
@@ -6302,6 +6344,11 @@ msgid "Server recommendations"
 msgstr "Izmantot funkciju Instant Mix”, lai saņemtu ieteikumus"
 
 msgid "Server"
+msgstr "Serveris"
+
+#, fuzzy
+#| msgid "Server"
+msgid "Servers"
 msgstr "Serveris"
 
 #, fuzzy
@@ -7140,6 +7187,11 @@ msgid "This device"
 msgstr "Šī ierīce"
 
 #, fuzzy
+#| msgid "This device"
+msgid "This device's queue"
+msgstr "Šī ierīce"
+
+#, fuzzy
 #| msgid "Metadata editing is no longer available"
 msgid "This invite is no longer valid"
 msgstr "Metadatu rediģēšana vairs nav pieejama"
@@ -7722,6 +7774,9 @@ msgstr ""
 msgid "What plays and what comes next"
 msgstr ""
 
+msgid "When Rufin starts"
+msgstr ""
+
 #, fuzzy
 #| msgid "Next audio device"
 msgid "Where are your devices?"
@@ -8047,6 +8102,15 @@ msgstr[0] "pirms {count} dienām"
 msgstr[1] "{count} albums"
 msgstr[2] "pirms {count} dienām"
 
+#, fuzzy
+#| msgid "{count} folder selected"
+#| msgid_plural "{count} folders selected"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "izvēlētas {count} mapes"
+msgstr[1] "izvēlētā {count} mape"
+msgstr[2] "izvēlētas {count} mapes"
+
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
 msgstr[0] ""
@@ -8195,6 +8259,9 @@ msgstr[0] "pirms {count} gadiem"
 msgstr[1] "pirms {count} gada"
 msgstr[2] "pirms {count} gadiem"
 
+msgid "{device} · {state}"
+msgstr ""
+
 msgid "{dsd} as DoP"
 msgstr ""
 
@@ -8275,6 +8342,11 @@ msgid "{room} can't be reached right now"
 msgstr ""
 
 #, fuzzy
+#| msgid "Enable background image"
+msgid "{song} · at {time}"
+msgstr "Ieslēgt fona attēlu"
+
+#, fuzzy
 #| msgid "{status} · {stage} {completed}{total}"
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{statuss} · {posms} {pabeigts}{kopā}"
@@ -8293,6 +8365,11 @@ msgstr "{statuss} · {posms} {pabeigts}{kopā}"
 #| msgid "{status} · {stage} {completed}{total}"
 msgid "{stage}: {completed}"
 msgstr "{statuss} · {posms} {pabeigts}{kopā}"
+
+#, fuzzy
+#| msgid "Go to {artist}"
+msgid "{title} · {artist}"
+msgstr "Pāriet uz {name}"
 
 #, fuzzy
 #| msgid "{count} folder selected"
@@ -8414,11 +8491,6 @@ msgstr "Laipni lūdzam Rufin instalācijas programmā"
 #~ msgid "No related tracks found"
 #~ msgstr "Nav atrasts neviens saistīts celiņš"
 
-#, fuzzy
-#~| msgid "History"
-#~ msgid "Queue history"
-#~ msgstr "Vēsture"
-
 #~ msgid "Related"
 #~ msgstr "Saistīts"
 
@@ -8446,9 +8518,6 @@ msgstr "Laipni lūdzam Rufin instalācijas programmā"
 #~| msgid "Play next"
 #~ msgid "Mix (play next)"
 #~ msgstr "Atskaņot nākamo"
-
-#~ msgid "Next audio device"
-#~ msgstr "Nākamā skaņas ierīce"
 
 #~ msgid "Next source"
 #~ msgstr "Nākamais avots"

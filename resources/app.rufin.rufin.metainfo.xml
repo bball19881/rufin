@@ -111,7 +111,9 @@
   <replaces>
     <id>io.github.screwys.Rufin</id>
   </replaces>
-  <content_rating type="oars-1.1" />
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">moderate</content_attribute>
+  </content_rating>
   <supports>
     <control>keyboard</control>
     <control>pointing</control>

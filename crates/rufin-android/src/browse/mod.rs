@@ -463,8 +463,13 @@ impl AndroidView {
         AndroidFilters {
             support: rufin_core::filters::filter_support(route, options.category),
             chips: set.chips(),
+            name: set.name(),
             set,
-            saved: rufin_core::saved::SavedList::of(route, options),
+            saved: rufin_core::saved::SavedList::of(
+                self.view.selected().map(|selected| &selected.source_id),
+                route,
+                options,
+            ),
         }
     }
 
@@ -785,6 +790,8 @@ pub struct AndroidFilters {
     pub chips: Vec<rufin_core::filters::FilterChip>,
     /// The list the page is saved as, where it is one a pin can keep.
     pub saved: Option<rufin_core::saved::SavedList>,
+    /// The name it is saved under unless another is typed.
+    pub name: String,
 }
 
 /// The filters with one turned off.

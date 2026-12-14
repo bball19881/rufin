@@ -353,9 +353,10 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     /** How many saved filters were opened: the screen shows the list each opens, over its library page. */
     var savedOpens by mutableIntStateOf(0)
         private set
-    /** Opens a saved filter's list, in the library selected, with its filters on. */
-    fun openSaved(list: app.rufin.rufin.shared.rufin_core.SavedList) {
-        val root = routes.firstOrNull { it.route == list.route } ?: return
+    /** Opens a saved filter's list with its filters on, in the library it was saved in. */
+    fun openSaved(list: app.rufin.rufin.shared.rufin_core.SavedList) = connection.runAction {
+        connection.sourceOwner?.selectSaved(list)
+        val root = routes.firstOrNull { it.route == list.route } ?: return@runAction
         Snapshot.withMutableSnapshot {
             optionsFor(root.id).category = list.category
             openRoot(root.id, list.filters)

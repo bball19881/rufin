@@ -35,6 +35,7 @@ function openSaved({ id = null, name = "", page, title, chips, picture: kept = n
   $("saved-save").disabled = false;
   $("saved-dialog").showModal();
   $("saved-name").focus();
+  $("saved-name").select();
   // A new one starts with a picture made from what its list shows, and saves once it has it.
   if (!id) {
     const made = picture;

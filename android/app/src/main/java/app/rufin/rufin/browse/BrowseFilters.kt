@@ -78,7 +78,7 @@ internal fun FilterTab(browse: BrowseConnection, page: BrowsePage, options: Brow
                 leading = { RufinIcon("rufin-bookmark-symbolic", null, Modifier.size(24.dp)) },
                 modifier = Modifier.clickable { saving = true })
         }
-        if (saving) SavedFilterSheet(browse, null, null, list, page.filters?.chips.orEmpty()) { saving = false }
+        if (saving) SavedFilterSheet(browse, null, null, list, page.filters?.chips.orEmpty(), page.filters?.name.orEmpty()) { saving = false }
     }
     picking?.let { FilterPicker(browse, it, options) { picking = null } }
 }

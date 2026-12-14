@@ -356,8 +356,25 @@ impl Shell {
         request_sidebar_pins(self);
     }
 
-    /// Opens a saved filter's list with its filters on.
+    /// Opens a saved filter's list with its filters on, in the library it was saved in.
     pub(crate) fn open_saved(self: &Rc<Self>, list: &rufin_core::saved::SavedList) {
+        let shell = Rc::clone(self);
+        let list = list.clone();
+        glib::spawn_future_local(async move {
+            if shell
+                .products
+                .source
+                .select_saved(list.clone())
+                .await
+                .is_ok()
+            {
+                shell.open_list(&list);
+            }
+        });
+    }
+
+    /// Opens a list of the selected library with its filters on.
+    pub(crate) fn open_list(self: &Rc<Self>, list: &rufin_core::saved::SavedList) {
         if list.route == Route::Favorites {
             self.navigation.favorite_category.set(list.category);
         }

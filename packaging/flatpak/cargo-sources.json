@@ -3915,27 +3915,27 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/gstreamer-video/gstreamer-video-0.25.3.crate",
-        "sha256": "7907cb8a73edc98cf279e5de7370bb2c245b7bedf623ba8c7e59648cd4739133",
-        "dest": "cargo/vendor/gstreamer-video-0.25.3"
+        "url": "https://static.crates.io/crates/gstreamer-video/gstreamer-video-0.25.4.crate",
+        "sha256": "ffe4d77b2a5e679973d9c6b6c052da8cda86b83f5c268872f8691fde693fde84",
+        "dest": "cargo/vendor/gstreamer-video-0.25.4"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"7907cb8a73edc98cf279e5de7370bb2c245b7bedf623ba8c7e59648cd4739133\", \"files\": {}}",
-        "dest": "cargo/vendor/gstreamer-video-0.25.3",
+        "contents": "{\"package\": \"ffe4d77b2a5e679973d9c6b6c052da8cda86b83f5c268872f8691fde693fde84\", \"files\": {}}",
+        "dest": "cargo/vendor/gstreamer-video-0.25.4",
         "dest-filename": ".cargo-checksum.json"
     },
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/gstreamer-video-sys/gstreamer-video-sys-0.25.3.crate",
-        "sha256": "94f6753d53c9a5e274f33441bee2c7dabef82edefb39605b75c834d24af89e7e",
-        "dest": "cargo/vendor/gstreamer-video-sys-0.25.3"
+        "url": "https://static.crates.io/crates/gstreamer-video-sys/gstreamer-video-sys-0.25.4.crate",
+        "sha256": "ef455da22edca97ac9299d682b868227f3d9217b303748ce0161b31ae82dc106",
+        "dest": "cargo/vendor/gstreamer-video-sys-0.25.4"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"94f6753d53c9a5e274f33441bee2c7dabef82edefb39605b75c834d24af89e7e\", \"files\": {}}",
-        "dest": "cargo/vendor/gstreamer-video-sys-0.25.3",
+        "contents": "{\"package\": \"ef455da22edca97ac9299d682b868227f3d9217b303748ce0161b31ae82dc106\", \"files\": {}}",
+        "dest": "cargo/vendor/gstreamer-video-sys-0.25.4",
         "dest-filename": ".cargo-checksum.json"
     },
     {

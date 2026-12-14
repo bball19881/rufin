@@ -426,29 +426,16 @@ jobs:
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
           cmd-format: bash scripts/container run none {0}
 
-      - name: Check Rust lints
-        if: github.event_name != 'push'
-        run: >-
-          scripts/container run none
-          cargo clippy --workspace --all-targets --locked
-          --features app-identity/development
-
-      - name: Run Rust tests
-        if: github.event_name != 'push'
-        run: >-
-          scripts/container run none
-          cargo test --workspace --all-targets --no-fail-fast --locked
-          --features app-identity/development
-
-      - name: Warm Rust build cache
-        if: github.event_name == 'push'
+      # clippy-driver compiles the workspace's crates for the tests and lints them in the same pass.
+      - name: Lint and test Rust or warm the build cache
         run: |
-          scripts/container run none \
-            cargo check --workspace --all-targets --locked \
-              --features app-identity/development
-          scripts/container run none \
-            cargo test --workspace --all-targets --locked --no-run \
-              --features app-identity/development
+          args=(--workspace --all-targets --locked --features app-identity/development)
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            args+=(--no-run)
+          else
+            args+=(--no-fail-fast)
+          fi
+          scripts/container run none env RUSTC_WORKSPACE_WRAPPER=clippy-driver cargo test "${args[@]}"
 
   workspace_macos:
     name: Workspace (macOS)
@@ -510,19 +497,19 @@ jobs:
           shared-key: macos-arm64-${{ steps.packages.outputs.versions }}
           workspaces: ". -> .local/target"
 
-      # Code built only on this platform is linted only here; on push it warms the cache.
-      - name: Check Rust lints
-        run: cargo clippy --workspace --all-targets --locked --features app-identity/development
-
-      - name: Test platform packages or warm their cache
+      # clippy-driver compiles the workspace's crates for the tests and lints them in the same pass,
+      # which covers code built only on this platform.
+      - name: Lint and test Rust or warm the build cache
+        env:
+          RUSTC_WORKSPACE_WRAPPER: clippy-driver
         run: |
-          args=(--locked --all-targets
-            -p library -p sources -p secrets -p desktop-integration
-            -p audio-processing -p playback-gstreamer)
+          args=(--workspace --all-targets --locked --features app-identity/development)
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             args+=(--no-run)
+          else
+            args+=(--no-fail-fast)
           fi
-          cargo test --no-fail-fast "${args[@]}"
+          cargo test "${args[@]}"
 
   workspace_windows:
     name: Workspace (Windows)
@@ -597,21 +584,20 @@ jobs:
           shared-key: windows-ucrt64
           workspaces: ". -> .local/target"
 
-      # Code built only on this platform is linted only here; on push it warms the cache.
-      - name: Check Rust lints
+      # clippy-driver compiles the workspace's crates for the tests and lints them in the same pass,
+      # which covers code built only on this platform.
+      - name: Lint and test Rust or warm the build cache
         shell: msys2 {0}
-        run: cargo clippy --workspace --all-targets --locked --features app-identity/development
-
-      - name: Test platform packages or warm their cache
-        shell: msys2 {0}
+        env:
+          RUSTC_WORKSPACE_WRAPPER: clippy-driver
         run: |
-          args=(--locked --all-targets
-            -p library -p sources -p secrets -p desktop-integration
-            -p audio-processing -p playback-gstreamer -p windows-updater)
+          args=(--workspace --all-targets --locked --features app-identity/development)
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             args+=(--no-run)
+          else
+            args+=(--no-fail-fast)
           fi
-          cargo test --no-fail-fast "${args[@]}"
+          cargo test "${args[@]}"
 
   cargo-deny:
     name: cargo-deny

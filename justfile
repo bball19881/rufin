@@ -297,8 +297,7 @@ _ci:
     else \
         echo "ast-grep is unavailable; skipping RefCell checks."; \
     fi
-    @just _lint
-    @just _test --locked
+    @RUSTC_WORKSPACE_WRAPPER=clippy-driver just _test --locked
 
 _check-cmake:
     @preset=development; \
@@ -350,16 +349,25 @@ setup-macos-signing:
         | grep -F "$signing_identity" >/dev/null
     echo "Created $signing_identity."
 
-# Build and run the development app. A checkout with a .local/profile folder runs on the config,
-# data, cache and state folders in it instead of the user's.
-debug *args:
+# A checkout with a .local/profile folder runs on the config, data, cache and state folders in it
+# instead of the user's.
+# Build and start the development app, or with flatpak, install or update its Flatpak and start that.
+run *args:
     @if [[ "${RUFIN_CONTAINER:-0}" == "1" ]]; then \
-        echo "Run 'just debug' on the host." >&2; \
+        echo "Run 'just run' on the host." >&2; \
         exit 1; \
     fi; \
     set -- {{ args }}; \
     if [[ "${1:-}" == "--" ]]; then \
         shift; \
+    fi; \
+    if [[ "${1:-}" == "flatpak" ]]; then \
+        shift; \
+        if [[ "${1:-}" == "--" ]]; then \
+            shift; \
+        fi; \
+        just install flatpak; \
+        exec flatpak run --user --env=RUST_LOG="${RUST_LOG:-debug}" app.rufin.rufin.Devel "$@"; \
     fi; \
     executable_name=rufin; \
     if [[ "${1:-}" == "headless" ]]; then \
@@ -468,12 +476,6 @@ container action="status":
 _ast-grep:
     @ast-grep test --skip-snapshot-tests
     @ast-grep scan --error crates
-
-_lint:
-    @if [[ "$(uname -s)" == Darwin ]]; then \
-        export GETTEXT_DIR="$(brew --prefix gettext)"; \
-    fi; \
-    cargo clippy --workspace --all-targets --locked --features app-identity/development
 
 _build-native-package identity:
     @build_identity="{{ identity }}"; \

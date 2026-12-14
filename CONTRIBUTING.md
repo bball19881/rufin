@@ -76,7 +76,7 @@ Android app, but it cannot start Rufin or build the native macOS and Windows pac
 just container setup
 ```
 
-Linux builds and checks then run in the container, while `just debug` and macOS and Windows
+Linux builds and checks then run in the container, while `just run` and macOS and Windows
 builds stay on the host. Flatpak builds use a privileged container for nested sandboxing, and RPM
 builds mount the host's container engine socket, which can control the engine, only during their
 command. Finished artifacts go to `.local/artifacts`. `just container shell` opens a shell in it,
@@ -148,18 +148,19 @@ just build arch # builds the Arch package
 just build flatpak # builds the development Flatpak; flatpak-release builds the release one
 just build rpm [arm] # builds Fedora RPMs for x86_64, or AArch64
 just clean # clears Rufin build state while keeping finished artifacts
-just debug # runs the development app on the host
-just debug headless # runs the headless development executable on the host
-just debug headless --listen # also enables browser and HTTP API access; requires RUFIN_API_TOKEN
 just generate # formats Rust code and regenerates the translation template and Flatpak Cargo sources
 just lint # checks the commits since origin/master, not uncommitted changes: whitespace, dependency policy, formatting, the translation template and Clippy
+just run # runs the development app on the host
+just run headless # runs the headless development executable on the host
+just run headless --listen # also enables browser and HTTP API access; requires RUFIN_API_TOKEN
+just run flatpak # installs or updates the development Flatpak for your user and starts it
 just test # runs the test suite
 just test android # runs Android development unit tests, lint and Clippy without an emulator
 ```
 
 The packaged executable also supports `rufin --headless [--listen]`.
 On Windows, use `start /wait "" rufin.exe --headless` in Command Prompt to wait
-for it to exit. `just debug headless` runs the separate GTK-free executable.
+for it to exit. `just run headless` runs the separate GTK-free executable.
 
 To run the full check suite:
 

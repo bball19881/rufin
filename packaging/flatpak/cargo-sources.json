@@ -5319,14 +5319,14 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/lindera/lindera-7.4.1.crate",
-        "sha256": "11f085ca54c5ffa256a6660c63652f95087f27d55ff6e212265df58bec98f753",
-        "dest": "cargo/vendor/lindera-7.4.1"
+        "url": "https://static.crates.io/crates/lindera/lindera-7.4.2.crate",
+        "sha256": "d28e6cc679d21e4a8e8d36bad1f8c361f1fa65d96dec01ae89b482572abbdb3f",
+        "dest": "cargo/vendor/lindera-7.4.2"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"11f085ca54c5ffa256a6660c63652f95087f27d55ff6e212265df58bec98f753\", \"files\": {}}",
-        "dest": "cargo/vendor/lindera-7.4.1",
+        "contents": "{\"package\": \"d28e6cc679d21e4a8e8d36bad1f8c361f1fa65d96dec01ae89b482572abbdb3f\", \"files\": {}}",
+        "dest": "cargo/vendor/lindera-7.4.2",
         "dest-filename": ".cargo-checksum.json"
     },
     {

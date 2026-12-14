@@ -4659,9 +4659,9 @@ dependencies = [
 
 [[package]]
 name = "lindera"
-version = "7.4.1"
+version = "7.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "11f085ca54c5ffa256a6660c63652f95087f27d55ff6e212265df58bec98f753"
+checksum = "d28e6cc679d21e4a8e8d36bad1f8c361f1fa65d96dec01ae89b482572abbdb3f"
 dependencies = [
  "lindera-analysis",
  "lindera-segmenter",

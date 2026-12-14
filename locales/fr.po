@@ -1422,6 +1422,9 @@ msgstr "Cliquez à l’endroit voulu"
 msgid "Clicks"
 msgstr ""
 
+msgid "Clipped by {amount} dB"
+msgstr ""
+
 msgid "Clipping"
 msgstr "Écrêtage"
 
@@ -3256,6 +3259,9 @@ msgstr "Passe-bas"
 
 msgid "Low shelf"
 msgstr "Filtre en plateau bas"
+
+msgid "Lower preamp"
+msgstr ""
 
 msgid "Lyrics and visualizer under the cover"
 msgstr "Paroles et visualiseur sous la pochette"

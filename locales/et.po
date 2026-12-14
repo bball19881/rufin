@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin 0.3.13\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-09 19:09+0000\n"
+"PO-Revision-Date: 2026-12-14 10:52+0000\n"
 "Last-Translator: Priit Jõerüüt <jrthwlate@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Estonian <https://hosted.weblate.org/projects/rufin/app/et/>\n"
 "Language: et\n"
@@ -15,7 +15,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.2.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 msgid ""
 "A Japanese dictionary is downloaded for furigana and romaji readings. This "
@@ -154,18 +154,12 @@ msgid ""
 "Loudness, tempo and the seekbar waveform are measured from each track's audio"
 msgstr ""
 
-#, fuzzy
-#| msgid ""
-#| "Rufin will calculate the missing EBU R128 metadata for the whole library. "
-#| "This can use significant CPU, battery, and network bandwidth for a long "
-#| "time."
 msgid ""
 "Measures every track in the background. This can use significant CPU, "
 "battery, and network bandwidth for a long time"
 msgstr ""
-"Rufin arvutab terve meediumikogu jaoks puuduvad EBU R128 metaandmed. See "
-"võib pikka aega märkimisväärselt koormata protsessorit, akut ja võrgu "
-"ribalaiust."
+"Arvutab iga loo andmed taustal. See võib pikka aega märkimisväärselt "
+"koormata protsessorit, akut ja võrgu ribalaiust"
 
 msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
@@ -493,7 +487,7 @@ msgid "About Rufin"
 msgstr "Rakenduse teave: Rufin"
 
 msgid "About bit-perfect playback"
-msgstr ""
+msgstr "Bititäpse taasesituse teave"
 
 msgid "About crossfade behavior"
 msgstr ""
@@ -637,7 +631,7 @@ msgid "Add"
 msgstr "Lisa"
 
 msgid "Added by {name}"
-msgstr ""
+msgstr "Lisaja: {name}"
 
 msgid "Added to"
 msgstr "Lisatud asukohta"
@@ -696,7 +690,7 @@ msgid "Albums"
 msgstr "Albumid"
 
 msgid "Alignment"
-msgstr ""
+msgstr "Joondumine"
 
 msgid "All Music"
 msgstr "Kogu muusika"
@@ -733,10 +727,8 @@ msgstr "Juba sinu meediumikogus olemas"
 msgid "Also album types and tag suggestions"
 msgstr "Samuti albumite tüübid ja siltide soovitused"
 
-#, fuzzy
-#| msgid "All"
 msgid "Alt"
-msgstr "Kõik"
+msgstr "Alt"
 
 #, fuzzy
 #| msgid "Filter type"
@@ -781,15 +773,11 @@ msgstr "Rakenduse ikoon"
 msgid "App settings"
 msgstr "Rakenduse seadistused"
 
-#, fuzzy
-#| msgid "Import theme"
 msgid "App theme"
-msgstr "Impordi kujundus"
+msgstr "Rakenduse kujundus"
 
-#, fuzzy
-#| msgid "Apply"
 msgid "App"
-msgstr "Rakenda"
+msgstr "Rakendus"
 
 msgid "Appearance"
 msgstr "Välimus"
@@ -878,7 +866,7 @@ msgid "Asked in this order."
 msgstr "Küsitud selles järjestuses."
 
 msgid "Audio analysis"
-msgstr ""
+msgstr "Helianalüüs"
 
 msgid "Audio effects"
 msgstr "Heliefektid"
@@ -929,7 +917,7 @@ msgid "AutoEQ headphone profiles"
 msgstr ""
 
 msgid "AutoEQ, import, rename, delete"
-msgstr ""
+msgstr "AutoEQ, import, nime muutmine, kustutamine"
 
 msgid "Automatic Backups"
 msgstr "Automaatsed varundused"
@@ -954,13 +942,11 @@ msgstr "Salvesta hinnangud failidesse"
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
 
-#, fuzzy
-#| msgid "Automatic"
 msgid "Automation"
-msgstr "Automaatne"
+msgstr "Automatiseerimine"
 
 msgid "Avatars"
-msgstr ""
+msgstr "Tunnuspildid"
 
 msgid "BPM"
 msgstr "BPM (lööki minutis)"
@@ -974,7 +960,7 @@ msgid "Back 2 s"
 msgstr "Keri tagasi 2 sek"
 
 msgid "Back in the room"
-msgstr ""
+msgstr "Tagasi jututoas"
 
 msgid "Back"
 msgstr "Tagasi"
@@ -1041,13 +1027,13 @@ msgid "Bearer token"
 msgstr "Esitaja tunnusluba (Bearer token)"
 
 msgid "Behavior"
-msgstr ""
+msgstr "Käitumine"
 
 msgid "Below each line"
-msgstr ""
+msgstr "Iga rea all"
 
 msgid "Beside the cover"
-msgstr ""
+msgstr "Kaanepildi kõrval"
 
 msgid "Bit depth"
 msgstr "Bitisügavus"
@@ -1062,7 +1048,7 @@ msgid "Bit-perfect settings"
 msgstr "Bititäpne taasesituse seadistused"
 
 msgid "Bit-perfect"
-msgstr ""
+msgstr "Bititäpne"
 
 msgid "Bitrate"
 msgstr "Bitikiirus"
@@ -1071,16 +1057,16 @@ msgid "Bitstream"
 msgstr "Bitivoog"
 
 msgid "Blocks"
-msgstr ""
+msgstr "Plokid"
 
 msgid "Blue"
 msgstr "Sinine"
 
 msgid "Bottom bar"
-msgstr ""
+msgstr "Alumine riba"
 
 msgid "Box opacity"
-msgstr ""
+msgstr "Kasti läbipaistamatus"
 
 #, fuzzy
 #| msgid "Ends around {time}"
@@ -1209,7 +1195,7 @@ msgid "Chapter {number}"
 msgstr "Loo number"
 
 msgid "Chapters"
-msgstr ""
+msgstr "Peatükid"
 
 #, fuzzy
 #| msgid "{count} play"
@@ -1218,10 +1204,10 @@ msgid "Chat ({count})"
 msgstr "{count} esitamine"
 
 msgid "Chat on Matrix"
-msgstr ""
+msgstr "Vestle Matrixi võrgus"
 
 msgid "Chat"
-msgstr ""
+msgstr "Vestlus"
 
 msgid "Check for updates"
 msgstr "Kontrolli uuendusi"
@@ -1369,7 +1355,7 @@ msgid "Clear title"
 msgstr "Eemalda pealkiri"
 
 msgid "Clear video previews"
-msgstr ""
+msgstr "Eemalda videote eelvaated"
 
 msgid "Clear"
 msgstr "Tühjenda"
@@ -1390,6 +1376,9 @@ msgid "Click where they go"
 msgstr ""
 
 msgid "Clicks"
+msgstr "Klikke"
+
+msgid "Clipped by {amount} dB"
 msgstr ""
 
 msgid "Clipping"
@@ -1425,10 +1414,8 @@ msgstr "Taasesituse ajal värvi aktiivsed sõnad"
 msgid "Colored"
 msgstr "Värvitud"
 
-#, fuzzy
-#| msgid "Colored"
 msgid "Colors"
-msgstr "Värvitud"
+msgstr "Värvid"
 
 msgid "Column borders"
 msgstr "Veergude piirjooned"
@@ -1442,10 +1429,8 @@ msgstr "Kombineeri laulusõnad visualiseerijaga"
 msgid "Comfortable"
 msgstr "Mugav"
 
-#, fuzzy
-#| msgid "Custom bands"
 msgid "Commands"
-msgstr "Sinu lisatud sagedusribad"
+msgstr "Käsud"
 
 msgid "Comment text"
 msgstr "Kommentaari tekst"
@@ -1587,13 +1572,11 @@ msgstr "Kontrolleri olek"
 msgid "Controller"
 msgstr "Kontroller"
 
-#, fuzzy
-#| msgid "Controller"
 msgid "Controls"
-msgstr "Kontroller"
+msgstr "Juhtnupud"
 
 msgid "Copied"
-msgstr ""
+msgstr "Kopeeritud"
 
 msgid "Copy access token"
 msgstr "Kopeeri ligipääsu tunnusluba"
@@ -1661,10 +1644,8 @@ msgstr "Diagnostikalogi salvestamine ei õnnestunud"
 msgid "Could not share: {error}"
 msgstr "Jagamine ei õnnestunud: {error}"
 
-#, fuzzy
-#| msgid "Could not open folder: {error}"
 msgid "Could not take over the room"
-msgstr "Kausta avamine ei õnnestunud: {error}"
+msgstr "Jututoa ülevõtmine ei õnnestunud"
 
 msgid "Could not update Rufin to {version}"
 msgstr "Rufini uuendamine versioonini {version} ei õnnestunud"
@@ -1697,7 +1678,7 @@ msgid "Country"
 msgstr "Riik"
 
 msgid "Cover"
-msgstr ""
+msgstr "Kaanepilt"
 
 msgid "Covers and artist images your library doesn't have"
 msgstr ""
@@ -1717,10 +1698,8 @@ msgstr "Koosta esitusloend esitusjärjekorrast"
 msgid "Create a playlist"
 msgstr "Koosta esitusloend"
 
-#, fuzzy
-#| msgid "Create"
 msgid "Create a room"
-msgstr "Loo"
+msgstr "Loo jututuba"
 
 msgid "Create playlist"
 msgstr "Koosta esitusloend"
@@ -1736,7 +1715,7 @@ msgid ""
 msgstr ""
 
 msgid "Credits"
-msgstr ""
+msgstr "Tänuavaldused"
 
 #, fuzzy
 #| msgid "Crossfade duration"
@@ -1750,7 +1729,7 @@ msgid "Crossfeed"
 msgstr "Kanalite ristsegamine"
 
 msgid "Ctrl"
-msgstr ""
+msgstr "Ctrl"
 
 msgid "Current artwork"
 msgstr "Praegune kaanepilt"
@@ -1788,15 +1767,13 @@ msgid "DSD over PCM (DoP)"
 msgstr ""
 
 msgid "DTS"
-msgstr ""
+msgstr "DTS"
 
 msgid "Daily"
 msgstr "Kord päevas"
 
-#, fuzzy
-#| msgid "Image"
 msgid "Damaged"
-msgstr "Pilt"
+msgstr "Kahjustatud"
 
 msgid "Dance"
 msgstr "Tantsumuusika"
@@ -1857,7 +1834,7 @@ msgid "Decline"
 msgstr "Spektrijoon"
 
 msgid "Decoded length"
-msgstr ""
+msgstr "Dekodeeritud kestus"
 
 msgid "Decrease"
 msgstr "Vähenda"
@@ -1934,7 +1911,7 @@ msgid "Details"
 msgstr "Üksikasjad"
 
 msgid "Developers"
-msgstr ""
+msgstr "Arendajad"
 
 #, fuzzy
 #| msgid "Device name"
@@ -1985,10 +1962,8 @@ msgstr "Plaat"
 msgid "Discard changes?"
 msgstr "Kas loobud muudatustest?"
 
-#, fuzzy
-#| msgid "Discord"
 msgid "Discard"
-msgstr "Discord"
+msgstr "Loobu"
 
 msgid "Discography"
 msgstr "Diskograafia"
@@ -2012,7 +1987,7 @@ msgid "Discord access in Flatpak"
 msgstr "Ligipääs Discordile Flatpaki paigalduse puhul"
 
 msgid "Dismiss"
-msgstr ""
+msgstr "Loobu"
 
 msgid "Display"
 msgstr "Ekraan"
@@ -2029,10 +2004,10 @@ msgid "Do you want to use the existing configuration?"
 msgstr "Kas soovid kasutada olemasolevat seadistust?"
 
 msgid "Dolby Digital Plus"
-msgstr ""
+msgstr "Dolby Digital Plus"
 
 msgid "Dolby Digital"
-msgstr ""
+msgstr "Dolby Digital"
 
 msgid "Don't duplicate"
 msgstr "Ära tee koopiat"
@@ -2215,12 +2190,10 @@ msgid "End of this track"
 msgstr "Selle loo lõpp"
 
 msgid "End room"
-msgstr ""
+msgstr "Lõpeta jututoa töö"
 
-#, fuzzy
-#| msgid "Edit theme"
 msgid "End the room?"
-msgstr "Muuda kujundust"
+msgstr "Kas lõpetad jututoa töö?"
 
 #, fuzzy
 #| msgid "Enabled"
@@ -2282,13 +2255,11 @@ msgstr "Ekvalaiser"
 msgid "Errors"
 msgstr "Vead"
 
-#, fuzzy
-#| msgid "EPs"
 msgid "Esc"
-msgstr "EP-plaadid"
+msgstr "Esc"
 
 msgid "Ever played"
-msgstr "Esitatud"
+msgstr "Läbi aegade esitatud"
 
 msgid "Every track of your favorite albums"
 msgstr "Iga lugu sinu lemmikalbumitelt"
@@ -2306,7 +2277,7 @@ msgid "Excluded folders"
 msgstr "Välistatud kaustad"
 
 msgid "Exclusive"
-msgstr ""
+msgstr "Välistav"
 
 msgid "Expand lyrics and visualizer"
 msgstr "Laienda laulusõnu ja visualiseerijat"
@@ -2468,10 +2439,8 @@ msgstr "Täidetud spekter"
 msgid "Filter type"
 msgstr "Filtri tüüp"
 
-#, fuzzy
-#| msgid "Filter type"
 msgid "Filter"
-msgstr "Filtri tüüp"
+msgstr "Filter"
 
 msgid "Find in {name}"
 msgstr ""
@@ -2504,7 +2473,7 @@ msgid "Fixed position"
 msgstr "Fikseeritud asukoht"
 
 msgid "Fixed"
-msgstr ""
+msgstr "Parandatud"
 
 msgid "Flat"
 msgstr "Ühetasane"
@@ -2725,16 +2694,16 @@ msgid "Hide after"
 msgstr "pärast"
 
 msgid "Hide controls when idle"
-msgstr ""
+msgstr "Jõudeolekus peida juhtnupud"
 
 msgid "Hide sidebar"
 msgstr "Peida külgriba"
 
 msgid "High Contrast Dark"
-msgstr ""
+msgstr "Väga kontrastne tume kujundus"
 
 msgid "High Contrast Light"
-msgstr ""
+msgstr "Väga kontrastne hele kujundus"
 
 #, fuzzy
 #| msgid "High shelf"
@@ -2777,7 +2746,7 @@ msgid "Homepage"
 msgstr "Avaleht"
 
 msgid "Host"
-msgstr ""
+msgstr "Host"
 
 msgid "Hour"
 msgstr "Tund"
@@ -2855,7 +2824,7 @@ msgid "Increase"
 msgstr "Suurenda"
 
 msgid "Initials"
-msgstr ""
+msgstr "Initsiaalid"
 
 msgid "Insert"
 msgstr ""
@@ -2872,10 +2841,8 @@ msgstr "Instrumentaallugu"
 msgid "Integrations"
 msgstr "Lõimingud"
 
-#, fuzzy
-#| msgid "Integrations"
 msgid "Integrity"
-msgstr "Lõimingud"
+msgstr "Terviklus"
 
 msgid "Invite link"
 msgstr "Kutselink"
@@ -2897,10 +2864,8 @@ msgstr "Objekt pole enam saadaval"
 msgid "Item menus"
 msgstr "Kontekstimenüüd"
 
-#, fuzzy
-#| msgid "Item ID"
 msgid "Items"
-msgstr "Objekti tunnus"
+msgstr "Objektid"
 
 msgid "Its level is fixed: set the volume on your amplifier or headphones."
 msgstr ""
@@ -2914,10 +2879,8 @@ msgstr "Jaapani keele sõnastik"
 msgid "Jellyfin"
 msgstr "Jellyfin"
 
-#, fuzzy
-#| msgid "Join profile"
 msgid "Join a room"
-msgstr "Liitumisprofiil"
+msgstr "Liitu jututoaga"
 
 msgid "Join profile"
 msgstr "Liitumisprofiil"
@@ -2926,7 +2889,7 @@ msgid "Join to copy its sources and sign-ins"
 msgstr ""
 
 msgid "Join {room}?"
-msgstr ""
+msgstr "Join {room}?"
 
 msgid "Join"
 msgstr "Liitu"
@@ -2961,7 +2924,7 @@ msgstr ""
 "mõjutavad vaid uusi allalaadimisi"
 
 msgid "Keep room link persistent"
-msgstr ""
+msgstr "Hoia jututoa link muutumatuna"
 
 #, fuzzy
 #| msgid "Keep Rufin running after closing the window"
@@ -3043,10 +3006,8 @@ msgstr[1] "{count} esitamist"
 msgid "Last.fm"
 msgstr "Last.fm"
 
-#, fuzzy
-#| msgid "Play Later"
 msgid "Later"
-msgstr "Esita hiljem"
+msgstr "Hiljem"
 
 msgid "Layout"
 msgstr "Paigutus"
@@ -3061,13 +3022,13 @@ msgid "Leave out tracks rated two stars or lower"
 msgstr "Jäta välja kahe või vähema tärniga lood"
 
 msgid "Leave room"
-msgstr ""
+msgstr "Lahku jututoast"
 
 msgid "Leave the password empty to keep the saved credential"
 msgstr "Salvestatud salasõna säilitamiseks jäta väli tühjaks"
 
 msgid "Leave this room first"
-msgstr ""
+msgstr "Esmalt lahku sellest jututoast"
 
 msgid "Leaving the app during a video keeps its picture in a small window"
 msgstr ""
@@ -3268,12 +3229,10 @@ msgid "Lookups"
 msgstr "Tuvastused"
 
 msgid "Lossless"
-msgstr ""
+msgstr "Kadudeta"
 
-#, fuzzy
-#| msgid "Connection lost. Reconnecting..."
 msgid "Lost the room. Reconnecting..."
-msgstr "Ühendus on katkenud. Proovin uuesti ühendada..."
+msgstr "Jututuba on kadunud. Proovin uuesti ühendada..."
 
 msgid "Loudness normalization"
 msgstr "Helivaljuse normaliseerimine"
@@ -3288,6 +3247,9 @@ msgstr ""
 
 msgid "Low shelf"
 msgstr "Madalate sageduste filter"
+
+msgid "Lower preamp"
+msgstr ""
 
 #, fuzzy
 #| msgid "Expand lyrics and visualizer"
@@ -3391,7 +3353,7 @@ msgid "Menus"
 msgstr "Menüüd"
 
 msgid "Message"
-msgstr ""
+msgstr "Sõnum"
 
 msgid "Metadata changed before it was saved. Reload it before trying again."
 msgstr ""
@@ -3456,7 +3418,7 @@ msgid "Mixed with another track"
 msgstr "Lõpeta viimane lugu"
 
 msgid "Mixes"
-msgstr ""
+msgstr "Miksid"
 
 msgid "Mode"
 msgstr "Režiim"
@@ -3655,10 +3617,8 @@ msgstr "Uus nutikas esitusloend"
 msgid "New and unplayed"
 msgstr "Uus ja esitamata"
 
-#, fuzzy
-#| msgid "Seek to {time}"
 msgid "New code in {time}"
-msgstr "Keri {time} ajapunkti"
+msgstr "Uus kood ajapunktis {time}"
 
 msgid "New download rule"
 msgstr "Uus allalaadimisreegel"
@@ -3824,7 +3784,7 @@ msgid "Not available while listening together"
 msgstr "Üheskoos kuulamisel pole saadaval"
 
 msgid "Not bit-perfect: {changes}"
-msgstr ""
+msgstr "Pole bititäpne: {changes}"
 
 msgid "Not checked yet"
 msgstr "Pole veel kontrollitud"
@@ -3879,10 +3839,8 @@ msgstr "Mitte midagi pole salvestatud"
 msgid "Nothing to play here"
 msgstr "Mitte midagi pole siin esitada"
 
-#, fuzzy
-#| msgid "Nothing saved"
 msgid "Nothing"
-msgstr "Mitte midagi pole salvestatud"
+msgstr "Mitte midagi"
 
 msgid "Notifications"
 msgstr "Teavitused"
@@ -3906,7 +3864,7 @@ msgid "Number of songs"
 msgstr "Lugude arv"
 
 msgid "OK"
-msgstr ""
+msgstr "Sobib"
 
 msgid "October {year}"
 msgstr "Oktoober {year}"
@@ -4034,7 +3992,7 @@ msgid "Open release notes"
 msgstr "Vaata versiooniteavet"
 
 msgid "Open room when Rufin starts"
-msgstr ""
+msgstr "Rufini käivitamisel ava jututuba"
 
 msgid "Open settings"
 msgstr "Ava seadistused"
@@ -4102,10 +4060,8 @@ msgstr "Kontuuriga ribad"
 msgid "Output gain"
 msgstr "Väljundi võimendustegur"
 
-#, fuzzy
-#| msgid "Output gain"
 msgid "Output"
-msgstr "Väljundi võimendustegur"
+msgstr "Väljund"
 
 msgid "Overview"
 msgstr "Ülevaade"
@@ -4272,10 +4228,8 @@ msgstr "Taasesitus"
 msgid "Played"
 msgstr "Esitatud"
 
-#, fuzzy
-#| msgid "Played"
 msgid "Player"
-msgstr "Esitatud"
+msgstr "Pleier"
 
 msgid "Playing from {}"
 msgstr "Esitamisel seadmest {}"
@@ -4325,8 +4279,6 @@ msgstr "Esitusloendid"
 msgid "Plays a quiet tone through it, pausing what plays"
 msgstr ""
 
-#, fuzzy
-#| msgid "Playing from"
 msgid "Plays from"
 msgstr "Esitamisel seadmest"
 
@@ -4361,15 +4313,13 @@ msgid "Preferences"
 msgstr "Eelistused"
 
 msgid "Preferred subtitle language"
-msgstr ""
+msgstr "Subtiitrite eelistatud keel"
 
 msgid "Preparing library..."
 msgstr "Valmistan meediumikogu ette…"
 
-#, fuzzy
-#| msgid "Preserve channels"
 msgid "Presence and links"
-msgstr "Säilita kanalid"
+msgstr "Olek ja lingid"
 
 msgid "Preserve channels"
 msgstr "Säilita kanalid"
@@ -4397,10 +4347,8 @@ msgstr "Takista, et automaatne metaandmete uuendamine neid väärtusi asendaks"
 msgid "Previous Track"
 msgstr "Eelmine lugu"
 
-#, fuzzy
-#| msgid "Previous page"
 msgid "Previous album"
-msgstr "Eelmine leht"
+msgstr "Eelmine album"
 
 msgid "Previous page"
 msgstr "Eelmine leht"
@@ -4414,10 +4362,8 @@ msgstr "Eelmine"
 msgid "Privacy & Security"
 msgstr "Privaatsus ja turvalisus"
 
-#, fuzzy
-#| msgid "Privacy"
 msgid "Privacy policy"
-msgstr "Privaatsus"
+msgstr "Andmekaitsepõhimõtted"
 
 msgid "Private mode is off"
 msgstr "Privaatne režiim on lülitatud välja"
@@ -4440,20 +4386,16 @@ msgid "Profile up to date"
 msgstr "Profiil on ajakohane"
 
 msgid "Protocol"
-msgstr ""
+msgstr "Protokoll"
 
-#, fuzzy
-#| msgid "Provider"
 msgid "Providers"
-msgstr "Teenusepakkuja"
+msgstr "Teenusepakkujad"
 
 msgid "Proxy casting through Rufin"
 msgstr "Puhverda meediumilevi läbi Rufini"
 
-#, fuzzy
-#| msgid "Use a public relay"
 msgid "Public relays"
-msgstr "Kasuta avalikku edastusserverit"
+msgstr "Avalikud edastusserverid"
 
 msgid "Public"
 msgstr "Avalik"
@@ -4465,17 +4407,15 @@ msgid "Q"
 msgstr "Q"
 
 msgid "Quality"
-msgstr ""
+msgstr "Kvaliteet"
 
 #, fuzzy
 #| msgid "Queue and transitions"
 msgid "Queue and selection"
 msgstr "Esitusjärjekord ja üleminekud"
 
-#, fuzzy
-#| msgid "History"
 msgid "Queue history"
-msgstr "Ajalugu"
+msgstr "Esitusloendi ajalugu"
 
 msgid "Queue tracks to show"
 msgstr "Lisa näidatavad lood esitusjärjekorda"
@@ -4495,7 +4435,7 @@ msgid "Quick Connect"
 msgstr "Kiirühendus"
 
 msgid "Quick Mix"
-msgstr ""
+msgstr "Kiirmiks"
 
 msgid "Quit"
 msgstr "Välju"
@@ -4513,7 +4453,7 @@ msgid "Raised panes"
 msgstr ""
 
 msgid "Random"
-msgstr ""
+msgstr "Juhuslik"
 
 msgid "Range selection"
 msgstr "Vahemiku valik"
@@ -4524,10 +4464,8 @@ msgstr ""
 msgid "Rating"
 msgstr "Hinnang"
 
-#, fuzzy
-#| msgid "Rating"
 msgid "Ratings"
-msgstr "Hinnang"
+msgstr "Hinnangud"
 
 msgid "Reading tags..."
 msgstr "Loen silte…"
@@ -4541,10 +4479,8 @@ msgstr "Vastuvõttev profiil"
 msgid "Recent searches"
 msgstr "Hiljutised otsingus"
 
-#, fuzzy
-#| msgid "Recently played"
 msgid "Recently added"
-msgstr "Hiljuti esitatud"
+msgstr "Hiljuti lisatud"
 
 #, fuzzy
 #| msgid "Recently released"
@@ -4572,10 +4508,8 @@ msgstr "Salvestis"
 msgid "Red"
 msgstr "Punane"
 
-#, fuzzy
-#| msgid "Nearby discovery"
 msgid "Rediscover"
-msgstr "Tuvastamine lähedusest"
+msgstr "Tuvasta uuesti"
 
 msgid "Redo"
 msgstr "Korda tegevust"
@@ -4646,23 +4580,19 @@ msgid "Reload"
 msgstr "Laadi uuesti"
 
 msgid "Remix"
-msgstr ""
+msgstr "Remiks"
 
 msgid "Remixes"
-msgstr ""
+msgstr "Remiksid"
 
 msgid "Remote folders on a Windows share or NAS"
-msgstr ""
+msgstr "Kaugkaustad Windowsi võrgukaustast või NAS-seadmest"
 
-#, fuzzy
-#| msgid "Remove folder"
 msgid "Remote folders over WebDAV"
-msgstr "Eemalda kaust"
+msgstr "Kaugkaustad WebDAV-i protokolli vahendusel"
 
-#, fuzzy
-#| msgid "Remove folder"
 msgid "Remote folders"
-msgstr "Eemalda kaust"
+msgstr "Kaugkaustad"
 
 msgid "Remote lyrics"
 msgstr "Laulusõnad kaugserverist"
@@ -4702,10 +4632,8 @@ msgstr "Eemalda sagedusriba"
 msgid "Remove device"
 msgstr "Eemalda seade"
 
-#, fuzzy
-#| msgid "Remove device"
 msgid "Remove device?"
-msgstr "Eemalda seade"
+msgstr "Kas eemaldad seadme?"
 
 msgid "Remove folder"
 msgstr "Eemalda kaust"
@@ -4719,33 +4647,25 @@ msgstr "Eemalda esitusloendist"
 msgid "Remove from Queue"
 msgstr "Eemalda esitusjärjekorrast"
 
-#, fuzzy
-#| msgid "Remove from Favorites"
 msgid "Remove from Saved"
-msgstr "Eemalda lemmikute hulgast"
+msgstr "Eemalda salvestatute hulgast"
 
 msgid "Remove from folder"
 msgstr "Eemalda kaustast"
 
-#, fuzzy
-#| msgid "Removed from"
 msgid "Remove from room"
-msgstr "Eemaldatud asukohast"
+msgstr "Eemaldatud jututoast"
 
 #, fuzzy
 #| msgid "Remove from playlist"
 msgid "Remove from {playlist}"
 msgstr "Eemalda esitusloendist"
 
-#, fuzzy
-#| msgid "Remove rule"
 msgid "Remove group"
-msgstr "Eemalda reegel"
+msgstr "Eemalda grupp"
 
-#, fuzzy
-#| msgid "Remove device"
 msgid "Remove image"
-msgstr "Eemalda seade"
+msgstr "Eemalda pilt"
 
 msgid "Remove rule"
 msgstr "Eemalda reegel"
@@ -4753,10 +4673,8 @@ msgstr "Eemalda reegel"
 msgid "Remove search"
 msgstr "Eemalda otsing"
 
-#, fuzzy
-#| msgid "Remove search"
 msgid "Remove server"
-msgstr "Eemalda otsing"
+msgstr "Eemalda server"
 
 msgid "Remove unavailable tracks"
 msgstr "Eemalda lood, mis pole saadaval"
@@ -4814,7 +4732,7 @@ msgid "ReplayGain"
 msgstr "Esitusvaljuse tundlikkus"
 
 msgid "Report an Issue"
-msgstr ""
+msgstr "Teata veast või probleemist"
 
 msgid "Request failed ({status})"
 msgstr "Päring ei õnnestunud ({status})"
@@ -4836,10 +4754,8 @@ msgstr "Hiljuti esitatud"
 msgid "Reset to defaults"
 msgstr "Taasta vaikimisi väärtus"
 
-#, fuzzy
-#| msgid "Reset to defaults"
 msgid "Reset to defaults?"
-msgstr "Taasta vaikimisi väärtus"
+msgstr "Kas lähtestad vaikimisi väärtusteks?"
 
 msgid "Reset"
 msgstr "Lähtesta"
@@ -4863,7 +4779,7 @@ msgid "Restore player layout"
 msgstr "Taasta pleieri paigutus"
 
 msgid "Restore queue from server"
-msgstr ""
+msgstr "Taasta esitusloend serverist"
 
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
@@ -4872,7 +4788,7 @@ msgid "Restore"
 msgstr "Taasta"
 
 msgid "Results from radio-browser.info."
-msgstr ""
+msgstr "Tulemused saidist radio-browser.info."
 
 msgid "Results per section"
 msgstr "Tulemusi alajaotuse kohta"
@@ -4894,10 +4810,8 @@ msgstr "Riba"
 msgid "Rich Presence on"
 msgstr "Andmerikas olekuteave Discordis"
 
-#, fuzzy
-#| msgid "Narrow right sidebar"
 msgid "Right sidebar"
-msgstr "Kitsas parem külgpaan"
+msgstr "Parem külgpaan"
 
 msgid "Rise speed (%)"
 msgstr "Tõusu kiirus (%)"
@@ -4911,10 +4825,10 @@ msgid "Romanization"
 msgstr "Kohendamine"
 
 msgid "Room"
-msgstr ""
+msgstr "Jututuba"
 
 msgid "Rooms"
-msgstr ""
+msgstr "Jututoad"
 
 msgid "Rounded bars"
 msgstr "Ümarad ribad"
@@ -4959,7 +4873,7 @@ msgid "Rufin lets go of it after 10 seconds paused."
 msgstr ""
 
 msgid "Rufin needs local access to {path}"
-msgstr ""
+msgstr "Rufin vajab õigust kohaliku asukoha „{path}“ kasutamiseks"
 
 msgid "Rufin's volume sets this device's own level."
 msgstr ""
@@ -4968,7 +4882,7 @@ msgid "Rule actions"
 msgstr "Toiminguid reeglite alusel"
 
 msgid "Run"
-msgstr ""
+msgstr "Käivita"
 
 #, fuzzy
 #| msgid "Dynamic background"
@@ -4981,10 +4895,8 @@ msgstr "SMB / Samba"
 msgid "SMB Domain"
 msgstr "SMB domeen"
 
-#, fuzzy
-#| msgid "Play artist"
 msgid "Same artist"
-msgstr "Esita esitajat"
+msgstr "Sama esitaja"
 
 msgid "Sample peak"
 msgstr "Valimi signaalitipp"
@@ -5025,7 +4937,7 @@ msgid "Save preset"
 msgstr "Salvesta eelseadistus"
 
 msgid "Save queue to server"
-msgstr ""
+msgstr "Salvesta esitusloend serverisse"
 
 msgid "Save"
 msgstr "Salvesta"
@@ -5091,7 +5003,7 @@ msgid "Scheduled backup password saved"
 msgstr "Ajastatud varunduse salasõna on salvestatud"
 
 msgid "Scrobble plays"
-msgstr ""
+msgstr "Kraasi esitamised"
 
 msgid "Scrobbling"
 msgstr "Kraasimine"
@@ -5142,15 +5054,11 @@ msgstr "Otsingu eelistused"
 msgid "Search queue"
 msgstr "Otsi esitusjärjekorrast"
 
-#, fuzzy
-#| msgid "Search Again"
 msgid "Search stations"
-msgstr "Otsi uuesti"
+msgstr "Otsi jaamu"
 
-#, fuzzy
-#| msgid "Search artwork"
 msgid "Search this network"
-msgstr "Otsi kaanepilte"
+msgstr "Otsi sellest võrgust"
 
 msgid "Search unavailable"
 msgstr "Otsing pole saadaval"
@@ -5182,18 +5090,14 @@ msgstr "Otsing algab automaatselt"
 msgid "Searching..."
 msgstr "Otsin…"
 
-#, fuzzy
-#| msgid "Open release notes"
 msgid "Secondary release types"
-msgstr "Vaata versiooniteavet"
+msgstr "Sekundaarsed väljaandetüübid"
 
 msgid "Secret storage"
 msgstr "Salajane salvestusruum"
 
-#, fuzzy
-#| msgid "Privacy & Security"
 msgid "Security"
-msgstr "Privaatsus ja turvalisus"
+msgstr "Turvalisus"
 
 msgid "Seek Backward"
 msgstr "Keri tagasi"
@@ -5235,7 +5139,7 @@ msgid "Select all"
 msgstr "Vali kõik"
 
 msgid "Select an entry to show or hide it."
-msgstr ""
+msgstr "Vali peidetav või kuvatav kirje."
 
 msgid "Select {title}"
 msgstr "Vali {title}"
@@ -5251,10 +5155,8 @@ msgstr "Valitud muusikakaustad"
 msgid "Selected items: {count}"
 msgstr "Valitud objekte: {count}"
 
-#, fuzzy
-#| msgid "Selection"
 msgid "Selected"
-msgstr "Valik"
+msgstr "Valitud"
 
 msgid "Selection"
 msgstr "Valik"
@@ -5262,13 +5164,11 @@ msgstr "Valik"
 msgid "Self-host an Iroh Relay"
 msgstr "Sinu enda hallatud Irohi edastusserver"
 
-#, fuzzy
-#| msgid "Last.fm scrobbling"
 msgid "Self-hosted scrobbling"
-msgstr "Kraasimine Last.fm-i teenusesse"
+msgstr "Kraasimine oma teenusesse"
 
 msgid "Send"
-msgstr ""
+msgstr "Saada"
 
 msgid "September {year}"
 msgstr "September {year}"
@@ -5276,10 +5176,8 @@ msgstr "September {year}"
 msgid "Server Actions"
 msgstr "Serveri tegevused"
 
-#, fuzzy
-#| msgid "Server Address Override (optional)"
 msgid "Server Address Override"
-msgstr "Serveri aadressi asendus (kui soovid)"
+msgstr "Serveri aadressi asendus"
 
 msgid "Server Address"
 msgstr "Serveri aadress"
@@ -5296,15 +5194,11 @@ msgstr "Serveri näidis"
 msgid "Server Settings"
 msgstr "Serveri seadistused"
 
-#, fuzzy
-#| msgid "Server"
 msgid "Server URL"
-msgstr "Server"
+msgstr "Serveri võrguaadress"
 
-#, fuzzy
-#| msgid "Server path"
 msgid "Server default"
-msgstr "Serveri asukoht"
+msgstr "Serveri vaikimisi väärtus"
 
 msgid "Server discovery failed: {error}"
 msgstr "Serveri leidmine ei õnnestunud: {error}"
@@ -5323,15 +5217,11 @@ msgstr "Sürjuta/asenda serveri soovutused"
 msgid "Server"
 msgstr "Server"
 
-#, fuzzy
-#| msgid "Show external service icons on album and artist pages"
 msgid "Service icons on album and artist pages"
-msgstr "Kuva väliste teenuste ikoonid albumi ja esitaja lehtedel"
+msgstr "Teenuste ikoonid albumi ja esitaja lehtedel"
 
-#, fuzzy
-#| msgid "Servers"
 msgid "Services"
-msgstr "Serverid"
+msgstr "Teenused"
 
 msgid "Set Up"
 msgstr ""
@@ -5382,7 +5272,7 @@ msgid "Shelf"
 msgstr ""
 
 msgid "Shift"
-msgstr ""
+msgstr "Shift"
 
 msgid "Shortened from {from} to {to} bits"
 msgstr ""
@@ -5442,10 +5332,8 @@ msgstr "Näita alumisel ribal hinnanguid"
 msgid "Show sidebar"
 msgstr "Näita külgriba"
 
-#, fuzzy
-#| msgid "Show tray icon"
 msgid "Show star ratings"
-msgstr "Näita süsteemisalve ikooni"
+msgstr "Näita hinnangutärne"
 
 msgid "Show tray icon"
 msgstr "Näita süsteemisalve ikooni"
@@ -5508,8 +5396,6 @@ msgstr "Külgriba objekt {position}"
 msgid "Sidebar items 1–10"
 msgstr "Külgpaani objektid"
 
-#, fuzzy
-#| msgid "Sidebar Items"
 msgid "Sidebar items"
 msgstr "Külgpaani objektid"
 
@@ -5548,10 +5434,8 @@ msgstr "Login sisse…"
 msgid "Silence before playback, for receivers slow to lock"
 msgstr ""
 
-#, fuzzy
-#| msgid "Similar artists"
 msgid "Similar artists from ListenBrainz"
-msgstr "Sarnased esitajad"
+msgstr "Sarnased esitajad ListenBrainzi saidist"
 
 msgid "Similar artists"
 msgstr "Sarnased esitajad"
@@ -5571,7 +5455,7 @@ msgid "Sitting this one out"
 msgstr "Seadistused ja allikad"
 
 msgid "Size in gigabytes"
-msgstr ""
+msgstr "Maht gigabaitides"
 
 msgid "Size"
 msgstr "Suurus"
@@ -5579,10 +5463,8 @@ msgstr "Suurus"
 msgid "Skip count"
 msgstr "Vahelejätmiste arv"
 
-#, fuzzy
-#| msgid "Skip unplayable tracks"
 msgid "Skip low-rated tracks"
-msgstr "Jäta esitamatud lood vahele"
+msgstr "Jäta kehva hinnanguga lood vahele"
 
 #, fuzzy
 #| msgid "Local network"
@@ -5601,7 +5483,7 @@ msgid "Skip unplayable tracks"
 msgstr "Jäta esitamatud lood vahele"
 
 msgid "Skip"
-msgstr ""
+msgstr "Jäta vahele"
 
 msgid "Skipped by vote"
 msgstr ""
@@ -5609,10 +5491,8 @@ msgstr ""
 msgid "Slate"
 msgstr "Paekarva"
 
-#, fuzzy
-#| msgid "Seek to {time}"
 msgid "Sleep timer"
-msgstr "Keri {time} ajapunkti"
+msgstr "Unetaimer"
 
 msgid "Small"
 msgstr "Väike"
@@ -5639,10 +5519,10 @@ msgid "Some playlist entries could not be imported"
 msgstr "Mõne esitusloendi kirje importimine ei õnnestunud"
 
 msgid "Some"
-msgstr ""
+msgstr "Mõned"
 
 msgid "Song and artist links"
-msgstr ""
+msgstr "Loo ja esitaja lingid"
 
 msgid "Song title"
 msgstr "Loo pealkiri"
@@ -5652,6 +5532,7 @@ msgstr "Lugu"
 
 msgid "Sort artists and albums by their sort tags instead of their names"
 msgstr ""
+"Järjesta esitajaid ja albumeid nende järjestussiltide, mitte nimede alusel"
 
 msgid "Sort by"
 msgstr "Järjestus"
@@ -5667,16 +5548,11 @@ msgstr "Muuda järjestust"
 msgid "Sort title"
 msgstr "Järjesta pealkirja alusel"
 
-#, fuzzy
-#| msgid "{count} track"
-#| msgid_plural "{count} tracks"
 msgid "Soundtrack"
-msgstr "{count} lugu"
+msgstr "Heliriba"
 
-#, fuzzy
-#| msgid "Mood tracks"
 msgid "Soundtracks"
-msgstr "Meeleolu sättivad lood"
+msgstr "Heliribad"
 
 msgid "Source is no longer available"
 msgstr "Allikas pole enam saadaval"
@@ -5704,10 +5580,8 @@ msgstr ""
 msgid "Space"
 msgstr "Ruumikas"
 
-#, fuzzy
-#| msgid "Spacious"
 msgid "Spacing"
-msgstr "Ruumikas"
+msgstr "Vahekaugus"
 
 msgid "Spectrum · dBFS"
 msgstr "Spekter · dBFS"
@@ -5719,17 +5593,15 @@ msgid "Spectrum"
 msgstr "Spekter"
 
 msgid "Speed"
-msgstr ""
+msgstr "Kiirus"
 
 #, fuzzy
 #| msgid "Similar artists"
 msgid "Split featured artists"
 msgstr "Sarnased esitajad"
 
-#, fuzzy
-#| msgid "Listening"
 msgid "Start Listening"
-msgstr "Kuulan"
+msgstr "Alusta kuulamist"
 
 msgid "Start from"
 msgstr "Alusta siit"
@@ -5749,26 +5621,20 @@ msgstr "Avaleht"
 msgid "Starting..."
 msgstr "Käivitan…"
 
-#, fuzzy
-#| msgid "Automatic"
 msgid "Static"
-msgstr "Automaatne"
+msgstr "Staatiline"
 
 msgid "Stations are saved on {saved_on}."
-msgstr ""
+msgstr "Jaamad salvestatud asukohta {saved_on}."
 
-#, fuzzy
-#| msgid "Automatic"
 msgid "Stations"
-msgstr "Automaatne"
+msgstr "Jaamad"
 
 msgid "Status display"
 msgstr "Oleku kuvamine"
 
-#, fuzzy
-#| msgid "Sync Status"
 msgid "Status"
-msgstr "Sünkroonimise olek"
+msgstr "Olek"
 
 msgid "Stereo for lossy formats"
 msgstr "Stereo kadudega vormingute jaoks"
@@ -5785,20 +5651,16 @@ msgstr "Lõpeta"
 msgid "Storage"
 msgstr "Andmeruum"
 
-#, fuzzy
-#| msgid "Relay address"
 msgid "Stream address"
-msgstr "Edastuse aadress"
+msgstr "Voogedastuse aadress"
 
 #, fuzzy
 #| msgid "Relay address"
 msgid "Stream cache"
 msgstr "Edastuse aadress"
 
-#, fuzzy
-#| msgid "Stream quality"
 msgid "Stream quality on mobile data"
-msgstr "Voogedastuse kvaliteet"
+msgstr "Voogedastuse kvaliteet mobiilse andmeside puhul"
 
 msgid "Stream quality"
 msgstr "Voogedastuse kvaliteet"
@@ -5816,12 +5678,10 @@ msgid "Style"
 msgstr "Stiil"
 
 msgid "Subtitles and audio"
-msgstr ""
+msgstr "Subtiitrid ja heli"
 
-#, fuzzy
-#| msgid "Disc number"
 msgid "Subtitles"
-msgstr "Plaadi number"
+msgstr "Subtiitrid"
 
 #, fuzzy
 #| msgid "Search Again"
@@ -5858,21 +5718,17 @@ msgstr "Vahetan meediumikogu…"
 msgid "Symbolic"
 msgstr ""
 
-#, fuzzy
-#| msgid "Save in folder"
 msgid "Sync folder"
-msgstr "Salvesta kausta"
+msgstr "Sünkrooni kaust"
 
-#, fuzzy
-#| msgid "Synced lyrics"
 msgid "Synced and plain lyrics"
-msgstr "Sünkroonitud laulusõnad"
+msgstr "Sünkroonitud ja tavalised laulusõnad"
 
 msgid "Synced lyrics"
 msgstr "Sünkroonitud laulusõnad"
 
 msgid "Synced lyrics, some word by word"
-msgstr ""
+msgstr "Sünkroonitud laulusõnad, mõned sõnahaaval"
 
 msgid "System default"
 msgstr "Süsteemi vaikeseadistus"
@@ -5930,7 +5786,7 @@ msgid "The API token was not accepted. Please connect again."
 msgstr "API tunnusluba polnud õige. Palun ühenda uuesti."
 
 msgid "The anchored track is gone"
-msgstr ""
+msgstr "Ankrulugu on kadunud"
 
 msgid "The changes to this playlist have not been saved."
 msgstr ""
@@ -5962,18 +5818,16 @@ msgid "The queue has songs that are not on {server}"
 msgstr ""
 
 msgid "The room ended"
-msgstr ""
+msgstr "Jututoa töö on lõppenud"
 
 msgid "The room is full"
-msgstr ""
+msgstr "See jututuba on täis"
 
-#, fuzzy
-#| msgid "Server is unreachable"
 msgid "The room is unreachable"
-msgstr "Server pole leitav"
+msgstr "See jututuba pole leitav"
 
 msgid "The room stays yours: nobody took it over"
-msgstr ""
+msgstr "See jututuba jääb sinu omaks: keegi pole seda üle võtnud"
 
 msgid "The same Wi-Fi or wired network"
 msgstr ""
@@ -6009,7 +5863,7 @@ msgid "They go at the end of the queue."
 msgstr ""
 
 msgid "This browser"
-msgstr ""
+msgstr "See veebibrauser"
 
 msgid "This can be turned off after pairing if you want"
 msgstr "Peale paardumist võid selle soovi korral välja lülitada"
@@ -6024,10 +5878,8 @@ msgstr "Esitamisel selles seadmes"
 msgid "This device is not signed in"
 msgstr "Objekt pole enam saadaval"
 
-#, fuzzy
-#| msgid "This removes the folder from the Local source"
 msgid "This device was removed from the profile"
-msgstr "Järgnevaga eemaldad selle kausta kohalike allikate seast"
+msgstr "See seade on profiilist eemaldatud"
 
 msgid "This device"
 msgstr "See seade"
@@ -6037,10 +5889,8 @@ msgstr "See seade"
 msgid "This invite is no longer valid"
 msgstr "Objekt pole enam saadaval"
 
-#, fuzzy
-#| msgid "This isn't available"
 msgid "This is not a room invite"
-msgstr "See pole saadaval"
+msgstr "See pole jututoa kutse"
 
 msgid "This is not meant to be used as an always-on setting."
 msgstr ""
@@ -6050,19 +5900,14 @@ msgstr ""
 msgid "This is not one of Rufin's avatars"
 msgstr "See pole saadaval"
 
-#, fuzzy
-#| msgid ""
-#| "This is owned by {source}. Regular playlists are synced to your remote."
 msgid "This is owned by {source} and synced to it."
-msgstr ""
-"Selle omanik on {source}. Tavalised esitusloendi sünkroonitakse sinu "
-"kaugseadmesse."
+msgstr "Selle omanik on {source} ja sinna ka sünkroonitud."
 
 msgid "This isn't available"
 msgstr "See pole saadaval"
 
 msgid "This item has no link to share"
-msgstr ""
+msgstr "Sellel kirjel pole linki, mida jagada"
 
 msgid "This output doesn't allow exclusive mode."
 msgstr ""
@@ -6076,7 +5921,7 @@ msgid "This queue is no longer kept"
 msgstr "Objekt pole enam saadaval"
 
 msgid "This replaces the room's queue."
-msgstr ""
+msgstr "Sellega asendad jututoa esitusjärjekorra."
 
 msgid "This room is open on this device already"
 msgstr ""
@@ -6088,7 +5933,7 @@ msgid "This source cannot edit this field"
 msgstr "Sellest allikast ei saa antud välja muuta"
 
 msgid "This time last year"
-msgstr ""
+msgstr "Sel ajal eelmisel aastal"
 
 msgid "This will remove all configured state. Do you want to continue?"
 msgstr "Järgnevaga eemaldad seadistatud oleku. Kas soovid jätkata?"
@@ -6118,10 +5963,10 @@ msgid "Time word"
 msgstr ""
 
 msgid "Time"
-msgstr ""
+msgstr "Aeg"
 
 msgid "Timing"
-msgstr ""
+msgstr "Ajastamine"
 
 msgid "Title (merged)"
 msgstr "Pealkiri (mestitud)"
@@ -6149,10 +5994,8 @@ msgstr "Populaarsemad esitajad"
 msgid "Top genres"
 msgstr "Populaarsemad žanrid"
 
-#, fuzzy
-#| msgid "Top genres"
 msgid "Top rated"
-msgstr "Populaarsemad žanrid"
+msgstr "Parima hinnanguga"
 
 msgid "Top tracks"
 msgstr "Populaarsemad lood"
@@ -6200,10 +6043,8 @@ msgstr "Lood igast esitusloendist"
 msgid "Tracks from your five latest albums"
 msgstr "Lood sinu viimaselt viielt albumilt"
 
-#, fuzzy
-#| msgid "Track details"
 msgid "Tracks per refill"
-msgstr "Raja üksikasjad"
+msgstr "Lugusid uue täitmise kohta"
 
 msgid "Tracks you marked as favorite"
 msgstr ""
@@ -6214,33 +6055,25 @@ msgstr "Lugusid"
 msgid "Transcoded"
 msgstr "Kodeeritud"
 
-#, fuzzy
-#| msgid "Transcoded"
 msgid "Translate"
-msgstr "Kodeeritud"
+msgstr "Tõlgi"
 
 msgid "Translation language"
 msgstr "Tõlke keel"
 
-#, fuzzy
-#| msgid "Prefer translations"
 msgid "Translations"
-msgstr "Eelista tõlkeid"
+msgstr "Tõlked"
 
-#, fuzzy
-#| msgid "Prefer translations"
 msgid "Translators"
-msgstr "Eelista tõlkeid"
+msgstr "Tõlkijad"
 
 #, fuzzy
 #| msgid "Dynamic background"
 msgid "Transparent background"
 msgstr "Dünaamiline taust"
 
-#, fuzzy
-#| msgid "Show tray icon"
 msgid "Tray icon"
-msgstr "Näita süsteemisalve ikooni"
+msgstr "Süsteemisalve ikoon"
 
 msgid "Treble"
 msgstr "Kõrged"
@@ -6252,10 +6085,10 @@ msgid "Tuesday"
 msgstr "Teisipäev"
 
 msgid "Turn On Audio Analysis?"
-msgstr ""
+msgstr "Kas lülitad helianalüüsi sisse?"
 
 msgid "Turn On"
-msgstr ""
+msgstr "Lülita sisse"
 
 msgid "Turn off only for a server you control"
 msgstr "Lülita välja vaid enda kontrollitava serveri jaoks"
@@ -6264,13 +6097,15 @@ msgid "Turn off private mode"
 msgstr "Lülita privaatne režiim välja"
 
 msgid "Turn off"
-msgstr ""
+msgstr "Lülita välja"
 
 msgid "Turn on private mode"
 msgstr "Lülita privaatne režiim sisse"
 
 msgid "Turns off lookups, scrobbling, play reporting and update checks"
 msgstr ""
+"Lülita otsingud, kraasimine, esituste teavitused ja uuenduste kontrollimine "
+"välja"
 
 #, fuzzy
 #| msgid "All time"
@@ -6326,10 +6161,8 @@ msgstr "Lõpeta summutamine"
 msgid "Unmuted"
 msgstr "Summutamine on lõpetatud"
 
-#, fuzzy
-#| msgid "Ever played"
 msgid "Unplayed"
-msgstr "Esitatud"
+msgstr "Pole esitatud"
 
 #, fuzzy
 #| msgid "April {year}"
@@ -6415,10 +6248,8 @@ msgstr ""
 "Kasuta kohalikke faile taasesituseks, laulusõnade jaoks ning toetatud "
 "metateabe muutmiseks"
 
-#, fuzzy
-#| msgid "Use source setting"
 msgid "Use sort tags"
-msgstr "Kasuta allika seadistust"
+msgstr "Kasuta järjestuse silte"
 
 msgid "Use source setting"
 msgstr "Kasuta allika seadistust"
@@ -6448,10 +6279,8 @@ msgstr ""
 msgid "Values are written as they change"
 msgstr ""
 
-#, fuzzy
-#| msgid "Verification Code (optional)"
 msgid "Verification Code"
-msgstr "Kinnituskood (kui soovid lisada)"
+msgstr "Kinnituskood"
 
 msgid "Verify server certificate"
 msgstr "Kontrolli serveri sertifikaati"
@@ -6473,10 +6302,10 @@ msgid "Video previews"
 msgstr "Eeldab ülevaatamist"
 
 msgid "Video"
-msgstr ""
+msgstr "Video"
 
 msgid "Videos"
-msgstr ""
+msgstr "Videod"
 
 msgid "View all"
 msgstr "Vaata lugusid"
@@ -6530,18 +6359,16 @@ msgid "Waiting for the other device to approve"
 msgstr "Ootan teise seadme kinnitust"
 
 msgid "Wallpaper"
-msgstr ""
+msgstr "Taustapilt"
 
 msgid "Warnings"
-msgstr ""
+msgstr "Hoiatused"
 
 msgid "Waveform seekbar"
 msgstr "Helilainega kerimisriba"
 
-#, fuzzy
-#| msgid "Waveforms"
 msgid "Waveform"
-msgstr "Helilained"
+msgstr "Helilaine"
 
 msgid "WebDAV / Nextcloud"
 msgstr "WebDAV / Nextcloud"
@@ -6564,22 +6391,17 @@ msgstr "Iganädalaselt"
 msgid "Weighting"
 msgstr "Osakaalud"
 
-#, fuzzy
-#| msgctxt "Windows installer"
-#| msgid "Welcome to Rufin Setup"
 msgid "Welcome to Rufin"
-msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
+msgstr "Tere tulemast, see on Rufin"
 
 msgid "What Auto DJ and radio pick"
-msgstr ""
+msgstr "Mida automaatne diskor ja raadio peaks valima"
 
 msgid "What plays and what comes next"
 msgstr ""
 
-#, fuzzy
-#| msgid "Nearby devices"
 msgid "Where are your devices?"
-msgstr "Seadmed läheduses"
+msgstr "Kus on sinu seadmed?"
 
 msgid "While Rufin plays, other apps aren't heard on this output."
 msgstr ""
@@ -6593,13 +6415,13 @@ msgid "Wide"
 msgstr "Lai"
 
 msgid "Widget style"
-msgstr ""
+msgstr "Vidina stiil"
 
 msgid "Widgets & Shortcuts"
 msgstr ""
 
 msgid "Widgets"
-msgstr ""
+msgstr "Vidinad"
 
 msgid "Width unit"
 msgstr "Laiuse ühik"
@@ -6611,10 +6433,10 @@ msgid "Window"
 msgstr "Aken"
 
 msgid "Without genres and descriptions"
-msgstr ""
+msgstr "Ilma žanrite ja kirjeldusteta"
 
 msgid "Words"
-msgstr ""
+msgstr "Sõnu"
 
 #, fuzzy
 #| msgid "Write Ratings to Files?"
@@ -6644,10 +6466,8 @@ msgstr "Aasta"
 msgid "Yearly"
 msgstr "Igaaastaselt"
 
-#, fuzzy
-#| msgid "Year"
 msgid "Years"
-msgstr "Aasta"
+msgstr "Aastad"
 
 msgid "Yellow"
 msgstr "Kollane"
@@ -6659,25 +6479,21 @@ msgid "You have {have} of {songs} songs"
 msgstr ""
 
 msgid "You host the room now"
-msgstr ""
+msgstr "Sa oled nüüd seda jututuba hostimas"
 
 #, fuzzy
 #| msgid "Configure local folder access"
 msgid "You need to configure a local address"
 msgstr "Seadista ligipääs kohalikele kaustadele"
 
-#, fuzzy
-#| msgid "This removes the folder from the Local source"
 msgid "You were removed from the room"
-msgstr "Järgnevaga eemaldad selle kausta kohalike allikate seast"
+msgstr "Sa oled eemaldatud jututoast"
 
-#, fuzzy
-#| msgid "Removed from"
 msgid "You were removed from this room"
-msgstr "Eemaldatud asukohast"
+msgstr "Sa oled eemaldatud sellest jututoast"
 
 msgid "You"
-msgstr ""
+msgstr "Sina"
 
 #, fuzzy
 #| msgid "API key"
@@ -6685,15 +6501,13 @@ msgid "Your API key"
 msgstr "API võti"
 
 msgid "Your DAC decodes"
-msgstr ""
+msgstr "Sinu DAC-koodid"
 
 msgid "Your desktop asks which keys to use"
 msgstr ""
 
-#, fuzzy
-#| msgid "Cached library ready"
 msgid "Your library is ready"
-msgstr "Puhverdatud meediakogu on valmis"
+msgstr "Sinu meediumikogu on valmis"
 
 msgid "Your music belongs here"
 msgstr "Sinu muusika kuulub siia"
@@ -6727,10 +6541,10 @@ msgid "Your {period}"
 msgstr "Sinu {period}"
 
 msgid "Zoom in"
-msgstr ""
+msgstr "Suumi sisse"
 
 msgid "Zoom out"
-msgstr ""
+msgstr "Suumi välja"
 
 msgid "above {rating}"
 msgstr ""
@@ -6741,10 +6555,8 @@ msgstr "suurem, kui"
 msgid "after"
 msgstr "pärast"
 
-#, fuzzy
-#| msgid "Small"
 msgid "all"
-msgstr "Väike"
+msgstr "kõik"
 
 #, fuzzy
 #| msgid "{count} folder"
@@ -6752,10 +6564,8 @@ msgstr "Väike"
 msgid "and {count} more"
 msgstr "{count} kaust"
 
-#, fuzzy
-#| msgid "Any"
 msgid "any"
-msgstr "Ükspuha milline"
+msgstr "ükspuha milline"
 
 msgid "before"
 msgstr "enne"
@@ -6770,7 +6580,7 @@ msgid "contains"
 msgstr "sisaldab"
 
 msgid "days"
-msgstr ""
+msgstr "päeva"
 
 msgid "does not contain"
 msgstr "ei sisalda"
@@ -6785,10 +6595,10 @@ msgid "excludes"
 msgstr "välistab"
 
 msgid "fanart.tv key"
-msgstr ""
+msgstr "fanart.tv võti"
 
 msgid "in the last"
-msgstr ""
+msgstr "viimasena"
 
 msgid "is empty"
 msgstr "on tühi"
@@ -6803,20 +6613,16 @@ msgid "is"
 msgstr "on"
 
 msgid "not in the last"
-msgstr ""
+msgstr "pole viimasena"
 
-#, fuzzy
-#| msgid "Window"
 msgid "now"
-msgstr "Aken"
+msgstr "praegu"
 
 msgid "of these rules"
-msgstr ""
+msgstr "neist reeglitest"
 
-#, fuzzy
-#| msgid "Import theme"
 msgid "of these"
-msgstr "Impordi kujundus"
+msgstr "neist"
 
 msgid "range"
 msgstr "vahemik on"
@@ -6840,7 +6646,7 @@ msgid "{bits} bit {rate} kHz"
 msgstr ""
 
 msgid "{browser} on {system}"
-msgstr ""
+msgstr "{browser} seadmes {system}"
 
 msgid "{completed} of {total} ({cached} cached)"
 msgstr "{completed} / {total} ({cached} puhveratud)"
@@ -6857,8 +6663,8 @@ msgstr[1] "{count} päeva tagasi"
 
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{count} kirje ei vasta ühelegi meediumikogu loole."
+msgstr[1] "{count} kirjet ei vasta ühelegi meediumikogu loole."
 
 msgid "{count} entry"
 msgid_plural "{count} entries"
@@ -6896,8 +6702,8 @@ msgstr[1] "{count} rea lugemine ei õnnestunud."
 
 msgid "{count} listen was already in Rufin."
 msgid_plural "{count} listens were already in Rufin."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{count} kuulamine on juba Rufinis olemas."
+msgstr[1] "{count} kuulamist on juba Rufinis olemas."
 
 msgid "{count} listening"
 msgstr "{count} on kuulamas"
@@ -6994,10 +6800,10 @@ msgid "{key} moved here from “{action}”"
 msgstr ""
 
 msgid "{low}–{high}"
-msgstr ""
+msgstr "{low}-{high}"
 
 msgid "{minutes} min"
-msgstr ""
+msgstr "{minutes} min"
 
 msgid "{name} added {count} songs"
 msgstr ""
@@ -7006,7 +6812,7 @@ msgid "{name} added {title}"
 msgstr ""
 
 msgid "{name} joined"
-msgstr ""
+msgstr "{name} liitus"
 
 #, fuzzy
 #| msgid "Rename file"
@@ -7031,14 +6837,12 @@ msgid "{name}'s menu"
 msgstr ""
 
 msgid "{name}'s room"
-msgstr ""
+msgstr "Kasutaja „{name}“ jututuba"
 
-#, fuzzy
-#| msgid "Number of songs"
 msgid "{number} of {count}"
 msgid_plural "{number} of {count}"
-msgstr[0] "Lugude arv"
-msgstr[1] "Lugude arv"
+msgstr[0] "{number} / {count}"
+msgstr[1] "{number} / {count}"
 
 msgid "{n} lines have no time yet"
 msgstr ""
@@ -7049,7 +6853,7 @@ msgid "{position} of {total}"
 msgstr "{stage} ({count} / {total} tracks)"
 
 msgid "{room} can't be reached right now"
-msgstr ""
+msgstr "Jututuba „{room}“ pole hetkel leitav"
 
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({completed} / {total}, {cached} cached)"
@@ -7069,12 +6873,10 @@ msgstr[0] "„{title}“ ja veel {count} lugu"
 msgstr[1] "„{title}“ ja veel {count} lugu"
 
 msgid "{title} and {count} more"
-msgstr ""
+msgstr "„{title}“ ja veel {count}"
 
-#, fuzzy
-#| msgid "May {year}"
 msgid "{year}s"
-msgstr "Mai {year}"
+msgstr "{year}-ndad"
 
 #. Windows installer: FinishText.
 msgctxt "Windows installer"

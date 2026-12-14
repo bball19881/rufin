@@ -1423,6 +1423,9 @@ msgstr "Gidecekleri yere tıklayın"
 msgid "Clicks"
 msgstr ""
 
+msgid "Clipped by {amount} dB"
+msgstr ""
+
 msgid "Clipping"
 msgstr "Kırpılma"
 
@@ -3262,6 +3265,9 @@ msgstr ""
 
 msgid "Low shelf"
 msgstr "Düşük raf"
+
+msgid "Lower preamp"
+msgstr ""
 
 msgid "Lyrics and visualizer under the cover"
 msgstr "Kapağın altında şarkı sözleri ve görselleştirici"

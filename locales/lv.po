@@ -1534,6 +1534,9 @@ msgstr ""
 msgid "Clicks"
 msgstr ""
 
+msgid "Clipped by {amount} dB"
+msgstr ""
+
 #, fuzzy
 #| msgid "Clear Mapping"
 msgid "Clipping"
@@ -3704,6 +3707,9 @@ msgid "Low pass"
 msgstr ""
 
 msgid "Low shelf"
+msgstr ""
+
+msgid "Lower preamp"
 msgstr ""
 
 #, fuzzy

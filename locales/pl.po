@@ -1372,6 +1372,9 @@ msgstr ""
 msgid "Clicks"
 msgstr ""
 
+msgid "Clipped by {amount} dB"
+msgstr ""
+
 msgid "Clipping"
 msgstr ""
 
@@ -3145,6 +3148,9 @@ msgid "Low pass"
 msgstr ""
 
 msgid "Low shelf"
+msgstr ""
+
+msgid "Lower preamp"
 msgstr ""
 
 msgid "Lyrics and visualizer under the cover"

@@ -164,7 +164,7 @@ jobs:
             for path in "${changed_paths[@]}"; do
               select_android "$path"
               case "$path" in
-                *.rs|*.ui|web/*.html|web/*.js|locales/*.pot|ast-grep/*|sgconfig.yml|Cargo.toml|*/Cargo.toml|Cargo.lock|.cargo/*|.github/workflows/checks.yml)
+                *.rs|*.ui|web/*.html|web/*.js|locales/*.pot|ast-grep/*|sgconfig.yml|Cargo.toml|*/Cargo.toml|Cargo.lock|clippy.toml|.cargo/*|.github/workflows/checks.yml)
                   add_jobs source_checks
                   ;;
               esac
@@ -193,6 +193,9 @@ jobs:
                   ;;
                 Cargo.lock|Cargo.toml|*/Cargo.toml)
                   add_jobs "${workspace_jobs[@]}" cargo-deny
+                  ;;
+                clippy.toml)
+                  add_jobs "${workspace_jobs[@]}"
                   ;;
                 crates/rufin/*|crates/ui/*.rs)
                   add_jobs workspace
@@ -506,6 +509,10 @@ jobs:
           shared-key: macos-arm64-${{ steps.packages.outputs.versions }}
           workspaces: ". -> .local/target"
 
+      # Code built only on this platform is linted only here; on push it warms the cache.
+      - name: Check Rust lints
+        run: cargo clippy --workspace --all-targets --locked --features app-identity/development
+
       - name: Test platform packages or warm their cache
         run: |
           args=(--locked --all-targets
@@ -588,6 +595,11 @@ jobs:
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
           shared-key: windows-ucrt64
           workspaces: ". -> .local/target"
+
+      # Code built only on this platform is linted only here; on push it warms the cache.
+      - name: Check Rust lints
+        shell: msys2 {0}
+        run: cargo clippy --workspace --all-targets --locked --features app-identity/development
 
       - name: Test platform packages or warm their cache
         shell: msys2 {0}

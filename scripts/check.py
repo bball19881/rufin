@@ -6,7 +6,7 @@ compositor and XDG folders), so it never meets the desktop, a running Rufin or a
 Playback is silent. Coordinates are screenshot pixels; the window fills the screen.
 
 A run plays on its own copy of the development app's profile (rufin.devel, or the checkout's
-.local/profile as `just debug` uses it): the library, settings and covers, with sources still
+.local/profile as `just run` uses it): the library, settings and covers, with sources still
 signed in. The copy is silent and sends nothing out: no notifications, scrobbling, online lookups,
 rooms or keyring. The first start makes it and later starts and stops keep it, with what a check
 set up; `start --fresh` makes a new one. Without a development profile a run starts empty.
@@ -132,7 +132,7 @@ def build(project):
 
 def devel(kind):
     """One of the development app's own folders: the checkout's .local/profile when it has one, as for
-    `just debug`."""
+    `just run`."""
     if (CHECKOUT / ".local/profile").is_dir():
         return CHECKOUT / ".local/profile" / kind / DEVEL
     variable, fallback = XDG[kind]

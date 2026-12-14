@@ -31,6 +31,7 @@ pub use jellyfin_emby::ServerKind;
 pub use listen_moe::{ListenMoeSong, listen_moe_feed, listen_moe_songs};
 mod remote_http;
 mod remote_json;
+pub mod smart_rules;
 mod subsonic;
 
 /// What a test's Catalog committed since the last call, merged as the one publication clients

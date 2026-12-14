@@ -1101,10 +1101,16 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     }
     playlist?.let { item -> PlaylistPickerSheet(model, browse, item, player) { playlist = null } }
     sharing?.let { (item, share) -> BrowseShareSheet(player, item, share) { sharing = null } }
-    if (createPlaylist) PlaylistCreateSheet(model, { createPlaylist = false }) { name, sourceId, public ->
+    if (createPlaylist) PlaylistCreateSheet(model, { createPlaylist = false }, smart = { name, sourceId, public ->
+        val source = model.sourceOwner ?: return@PlaylistCreateSheet
+        browse.serverSmart = app.rufin.rufin.browse.ServerSmartOpening(
+            app.rufin.rufin.browse.ServerSmartTarget.Create(sourceId, name, public, playlistFolder?.key),
+            app.rufin.rufin.shared.rufin_core.newServerSmartPlaylist(source, sourceId))
+        createPlaylist = false
+    }) { name, sourceId, public ->
         app.rufin.rufin.shared.library.MemberSelection.fromUris(emptyList()).use { selection ->
             val source = model.sourceOwner ?: return@PlaylistCreateSheet
-            app.rufin.rufin.shared.rufin_core.createPlaylist(source, sourceId, name, selection, public)?.let { created ->
+            app.rufin.rufin.shared.rufin_core.createPlaylist(source, sourceId, name, selection, public, null)?.let { created ->
                 playlistFolder?.let { folder ->
                     created.playlistKey?.let { key -> addToPlaylistFolder(source,
                         listOf(app.rufin.rufin.shared.library.PlaylistFolderMember.Playlist(key)), folder.key) }
@@ -1116,6 +1122,9 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     }
     if (createFolder) PlaylistFolderNameDialog(model, { createFolder = false })
     if (createSmartPlaylist) SmartPlaylistEditor(model, browse, { createSmartPlaylist = false }, folder = playlistFolder?.key)
+    browse.serverSmart?.let { opening ->
+        app.rufin.rufin.browse.ServerSmartPlaylistEditor(model, browse, player, opening) { browse.serverSmart = null }
+    }
     metadata?.row?.metadataItem?.let { item -> MetadataEditorScreen(model, item) { metadata = null } }
     if (metadata == null && menu == null && playlist == null && !createPlaylist && !createFolder && !createSmartPlaylist && !sources && !outputs && !sort && !mix) {
         ConnectPairingPrompt(model) { openMore(MoreDestination.Connect) }

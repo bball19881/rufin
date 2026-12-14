@@ -83,6 +83,11 @@ impl SourceKind {
         matches!(self, Self::Jellyfin | Self::Emby | Self::Plex) || self.subsonic()
     }
 
+    /// Whether its server keeps smart playlists whose rules Rufin edits.
+    pub fn smart_playlists(self) -> bool {
+        matches!(self, Self::Plex | Self::Navidrome)
+    }
+
     pub fn playlist_public(self) -> bool {
         matches!(self, Self::Jellyfin | Self::Emby) || self.subsonic()
     }

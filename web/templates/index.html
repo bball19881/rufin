@@ -22,6 +22,7 @@
     {% include "preferences.html" %}
     {% include "metadata.html" %}
     {% include "smart_playlist.html" %}
+    {% include "server_smart_playlist.html" %}
     {% include "saved.html" %}
     {% include "stations.html" %}
     <dialog id="login-dialog" aria-labelledby="login-title" {% if !page.connected %}open{% endif %}>
@@ -1134,7 +1135,8 @@
         </div>
         <div class="dialog-actions">
           <label id="playlist-public-row" hidden><input type="checkbox" role="switch" id="playlist-public" />{{ localization::tr("Public") }}</label>
-          <button class="primary">{{ localization::tr("Save") }}</button>
+          <label id="playlist-smart-row" hidden><input type="checkbox" role="switch" id="playlist-smart" />{{ localization::tr("Smart playlist") }}</label>
+          <button class="primary" id="playlist-create">{{ localization::tr("Save") }}</button>
         </div>
       </form>
     </dialog>

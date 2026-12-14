@@ -10,6 +10,7 @@ mod item;
 mod lyrics;
 mod metadata;
 mod operations;
+mod smart_rules;
 mod stream;
 
 use crate::remote_http::{self, BodyLimit, RemoteHttpPolicy, RemoteTimeouts};

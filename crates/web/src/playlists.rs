@@ -67,6 +67,8 @@ pub(super) fn routes() -> Router<ProductHandles> {
             post(remove_unavailable),
         )
         .route("/api/playlists/public", get(public))
+        .route("/api/playlists/smart", get(server_smart))
+        .route("/api/playlists/smart/new", get(new_server_smart))
         .route("/api/playlists/entries/restore", post(restore_entries))
         .route(
             "/api/playlists/draft",
@@ -287,6 +289,36 @@ async fn source_file_update(
     Ok(json_response(StatusCode::OK, json!({"changed":true})))
 }
 
+/// The rules of a server's smart playlist and what its editor offers, or null for any other.
+async fn server_smart(
+    State(products): State<ProductHandles>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response<Body>, Error> {
+    let smart =
+        rufin_core::playlists::server_smart_playlist(&products.source, key(&parameters, "id")?)
+            .await
+            .map_err(bad_request)?;
+    Ok(json_response(StatusCode::OK, json!({ "smart": smart })))
+}
+
+/// What a new smart playlist on the server `source` offers its editor.
+async fn new_server_smart(
+    State(products): State<ProductHandles>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response<Body>, Error> {
+    let source = parameters
+        .get("source")
+        .filter(|source| !source.is_empty())
+        .ok_or_else(|| bad_request("source is required"))?;
+    let smart = rufin_core::playlists::new_server_smart_playlist(
+        &products.source,
+        sources::SourceId::new(source.clone()),
+    )
+    .await
+    .map_err(bad_request)?;
+    Ok(json_response(StatusCode::OK, json!({ "smart": smart })))
+}
+
 async fn public(
     State(products): State<ProductHandles>,
     Query(parameters): Query<HashMap<String, String>>,
@@ -411,6 +443,7 @@ async fn file_update(
         &products.source,
         input.id,
         Some(input.name),
+        None,
         None,
         None,
     )
@@ -550,6 +583,7 @@ pub(super) async fn create(
         source: Option<sources::SourceId>,
         public: Option<bool>,
         name: String,
+        rules: Option<sources::smart_rules::ServerSmartRules>,
         #[serde(default)]
         uris: Vec<String>,
         page: Option<page::PageToken>,
@@ -567,6 +601,7 @@ pub(super) async fn create(
         input.name,
         selection.into(),
         input.public,
+        input.rules,
     )
     .await
     .map_err(bad_request)?;
@@ -593,6 +628,7 @@ pub(super) async fn rename(
         name: Option<String>,
         public: Option<bool>,
         picture: Option<media::PictureEdit>,
+        rules: Option<sources::smart_rules::ServerSmartRules>,
     }
     let input: Input = body(request).await?;
     let picture = match input.picture {
@@ -605,6 +641,7 @@ pub(super) async fn rename(
         input.name,
         input.public,
         picture,
+        input.rules,
     )
     .await
     .map_err(bad_request)?;

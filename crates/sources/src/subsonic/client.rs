@@ -611,7 +611,9 @@ impl SubsonicSource {
             .iter()
             .find(|item| json::id(&item["id"]).as_deref() == Some(raw_item_id(playlist_id)))
             .ok_or(SourceError::NotFound)?;
-        Ok(json::boolean(&playlist["public"]))
+        // Navidrome leaves out public for a private playlist.
+        Ok(json::boolean(&playlist["public"])
+            .or((self.flavor == SubsonicFlavor::Navidrome).then_some(false)))
     }
 
     /// A public link to the item. Without a description Navidrome names the share after what it

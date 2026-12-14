@@ -416,7 +416,7 @@ internal class PlayerConnection(private val connection: RufinConnection) {
     suspend fun createQueuePlaylist(name: String, sourceId: String?, public: Boolean?) {
         val source = sourceOwner ?: return
         val selection = playbackOwner?.selection() ?: return
-        try { createPlaylist(source, sourceId, name, selection, public)?.settingsError?.let { error(it) } }
+        try { createPlaylist(source, sourceId, name, selection, public, null)?.settingsError?.let { error(it) } }
         finally { selection.destroy() }
         connection.showFeedback(translate("Saved"))
     }

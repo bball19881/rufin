@@ -48,10 +48,23 @@
           </object>
         </child>
         <child>
-          <object class="GtkButton" id="add_rule">
+          <object class="GtkBox">
+            <property name="spacing">4</property>
             <property name="halign">start</property>
-            <style><class name="flat"/></style>
-            <property name="child"><object class="AdwButtonContent"><property name="icon-name">rufin-list-add-symbolic</property><property name="label" translatable="yes">Add rule</property></object></property>
+            <child>
+              <object class="GtkButton" id="add_rule">
+                <style><class name="flat"/></style>
+                <property name="child"><object class="AdwButtonContent"><property name="icon-name">rufin-list-add-symbolic</property><property name="label" translatable="yes">Add rule</property></object></property>
+              </object>
+            </child>
+            <!-- Shown where groups nest, as a server's rules do. -->
+            <child>
+              <object class="GtkButton" id="add_group">
+                <property name="visible">false</property>
+                <style><class name="flat"/></style>
+                <property name="child"><object class="AdwButtonContent"><property name="icon-name">rufin-list-add-symbolic</property><property name="label" translatable="yes">Add group</property></object></property>
+              </object>
+            </child>
           </object>
         </child>
       </object>

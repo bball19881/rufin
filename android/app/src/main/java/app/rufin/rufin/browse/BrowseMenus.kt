@@ -466,7 +466,7 @@ internal fun BrowseMenuSheet(
     // Create a playlist makes one, named as the Quick mix entry, of what it lists.
     if (creating && quickMix != null) PlaylistCreateSheet(model, { creating = false; onDismiss() }, item.row.title) { name, sourceId, public ->
         val source = model.sourceOwner ?: return@PlaylistCreateSheet
-        quickMix.tracks()?.use { selection -> createPlaylist(source, sourceId, name, selection, public)?.settingsError?.let { error(it) } }
+        quickMix.tracks()?.use { selection -> createPlaylist(source, sourceId, name, selection, public, null)?.settingsError?.let { error(it) } }
         creating = false
         onDismiss()
     }
@@ -838,7 +838,7 @@ internal fun PlaylistPickerSheet(
         browse.library?.let { library ->
             (selectionOf?.invoke() ?: playlistSelection(library, item!!)).use { selection ->
                 model.connectedService().runtime.value!!.getOrThrow().source().use { source ->
-                    createPlaylist(source, sourceId, name, selection, public)?.settingsError?.let { error(it) }
+                    createPlaylist(source, sourceId, name, selection, public, null)?.settingsError?.let { error(it) }
                 }
             }
         }
@@ -857,6 +857,9 @@ internal fun PlaylistCreateSheet(
     onDismiss: () -> Unit,
     /** The name it starts with. */
     initialName: String = "",
+    /** Where a playlist starts with no tracks: Next with Smart playlist on goes on to its rules, with the name, the
+     *  server and Public. */
+    smart: (suspend (String, String, Boolean?) -> Unit)? = null,
     // Name, owning source and public.
     save: suspend (String, String?, Boolean?) -> Unit,
 ) {
@@ -866,7 +869,10 @@ internal fun PlaylistCreateSheet(
     var name by remember { mutableStateOf(initialName) }
     var currentSource by remember(source?.id) { mutableStateOf(source != null) }
     var public by remember { mutableStateOf(false) }
+    var smartChosen by remember { mutableStateOf(false) }
     val supportsPublic = currentSource && source?.supportsPlaylistPublic == true
+    val offersSmart = smart != null && currentSource && source?.smartPlaylists == true
+    val makesSmart = offersSmart && smartChosen
     AlertDialog(onDismissRequest = onDismiss,
         title = { Text(translate("New Playlist")) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -882,18 +888,28 @@ internal fun PlaylistCreateSheet(
                     }
                 }))
         } },
-        // Public at the start where the owner offers it, Create at the end; Back or a tap outside dismisses it.
+        // Public and Smart playlist at the start where the owner offers them, one above the other so Create keeps
+        // its place on a phone, and Create at the end; Back or a tap outside dismisses it.
         confirmButton = { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (supportsPublic) Row(Modifier.toggleable(public, role = Role.Switch) { public = it },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Switch(public, null)
-                Text(translate("Public"))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (supportsPublic) Row(Modifier.toggleable(public, role = Role.Switch) { public = it },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Switch(public, null)
+                    Text(translate("Public"))
+                }
+                if (offersSmart) Row(Modifier.toggleable(smartChosen, role = Role.Switch) { smartChosen = it },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Switch(smartChosen, null)
+                    Text(translate("Smart playlist"))
+                }
             }
             Spacer(Modifier.weight(1f))
             TextButton({ model.runAction {
-                save(name.trim(), source?.id?.takeIf { currentSource }, public.takeIf { supportsPublic })
-            } }, enabled = name.isNotBlank() && model.pendingActions == 0) { Text(translate("Create")) }
+                if (makesSmart) smart(name.trim(), source.id, public.takeIf { supportsPublic })
+                else save(name.trim(), source?.id?.takeIf { currentSource }, public.takeIf { supportsPublic })
+            } }, enabled = name.isNotBlank() && model.pendingActions == 0) { Text(translate(if (makesSmart) "Next" else "Create")) }
         } })
 }
 

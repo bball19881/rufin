@@ -2395,6 +2395,63 @@ impl Source {
         }
     }
 
+    /// The server's smart playlist `playlist`: its rules and what its editor offers; none for a
+    /// playlist of tracks or a server whose smart playlists Rufin does not edit.
+    pub async fn smart_playlist(
+        &self,
+        playlist: &str,
+    ) -> SourceResult<Option<crate::smart_rules::ServerSmartPlaylist>> {
+        match &self.implementation {
+            Implementation::Plex(provider) => provider.smart_playlist(playlist).await,
+            Implementation::OpenSubsonic(provider) => provider.smart_playlist(playlist).await,
+            _ => Ok(None),
+        }
+    }
+
+    /// What a new smart playlist's editor offers, with no rules yet.
+    pub async fn new_smart_playlist(
+        &self,
+    ) -> SourceResult<crate::smart_rules::ServerSmartPlaylist> {
+        match &self.implementation {
+            Implementation::Plex(provider) => provider.new_smart_playlist().await,
+            Implementation::OpenSubsonic(provider) => provider.new_smart_playlist().await,
+            _ => Err(NO_SERVER_PLAYLISTS),
+        }
+    }
+
+    pub async fn save_smart_rules(
+        &self,
+        playlist: &str,
+        rules: &crate::smart_rules::ServerSmartRules,
+    ) -> SourceResult<()> {
+        match &self.implementation {
+            Implementation::Plex(provider) => provider.save_smart_rules(playlist, rules).await,
+            Implementation::OpenSubsonic(provider) => {
+                provider.save_smart_rules(playlist, rules).await
+            }
+            _ => Err(NO_SERVER_PLAYLISTS),
+        }
+    }
+
+    /// Makes a smart playlist on the server with `rules` and reads it into the Catalog.
+    pub async fn create_smart_playlist(
+        &self,
+        catalog: &Catalog,
+        name: &str,
+        public: Option<bool>,
+        rules: &crate::smart_rules::ServerSmartRules,
+    ) -> SourceResult<String> {
+        let object = match &self.implementation {
+            Implementation::Plex(provider) => provider.create_smart_playlist(name, rules).await?,
+            Implementation::OpenSubsonic(provider) => {
+                provider.create_smart_playlist(name, public, rules).await?
+            }
+            _ => return Err(NO_SERVER_PLAYLISTS),
+        };
+        self.refresh_playlist(catalog, Some(&object), None).await?;
+        Ok(object)
+    }
+
     pub async fn change_playlist_artwork(
         &self,
         playlist: &str,

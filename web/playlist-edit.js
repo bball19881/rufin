@@ -5,6 +5,7 @@
 import { $, calm, el, icon, notice, openPopup, run, tr } from "./ui.js";
 import { api, session } from "./connection.js";
 import { pictureEditor } from "./picture-edit.js";
+import { openServerSmart } from "./server-smart-playlists.js";
 import { loadView, navigate, opened, selection, showTrackMenu, shown } from "./library.js";
 
 // The edit open, or null: the playlist, its header, whether its tracks are edited, the order the
@@ -36,14 +37,23 @@ async function editPlaylist(row) {
   const showcase = $("content").querySelector(":scope > .detail-showcase");
   if (edit || !showcase || opened?.route?.PlaylistDetail !== row.id) return;
   const lifetime = new AbortController();
-  const [visibility, pictures, file] = await Promise.all([
+  const [visibility, pictures, file, server] = await Promise.all([
     api(`/playlists/public?id=${row.id}`).catch((error) => {
       notice(error.message);
       return { public: null };
     }),
     api(`/playlists/picture?id=${row.id}`),
     api(`/playlists/file?id=${row.id}`),
+    api(`/playlists/smart?id=${row.id}`),
   ]);
+  // A server's smart playlist edits its rules, which pick its tracks.
+  if (server.smart)
+    return openServerSmart({
+      id: row.id,
+      name: shown.name || row.name || row.title,
+      visible: visibility.public,
+      smart: server.smart,
+    });
   const tracks = shown.writable === "true";
   edit = {
     id: row.id,

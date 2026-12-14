@@ -338,6 +338,14 @@ msgstr ""
 "Terima kasih sudah mencoba Rufin! jika ada masalah atau saran, silahkan buka "
 "laporan di Github."
 
+#, fuzzy
+#| msgid "Follow the app accent with lighter and darker tones"
+msgid ""
+"The cover's color in the fullscreen player, the app accent elsewhere, with "
+"lighter and darker tones"
+msgstr ""
+"Mengikuti warna aksen aplikasi dengan warna yang lebih terang dan lebih gelap"
+
 msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
 "artwork?"
@@ -658,6 +666,11 @@ msgstr "Tambahkan ke pustaka"
 #| msgid "Add to Saved"
 msgid "Add to {saved_on}"
 msgstr "Tambahkan ke Tersimpan"
+
+#, fuzzy
+#| msgid "Added to"
+msgid "Add to..."
+msgstr "Ditambahkan ke"
 
 msgid "Add tracks when fewer than this many remain"
 msgstr "Tambah lagu jika sisa antrean kurang dari jumlah ini"
@@ -1447,6 +1460,11 @@ msgstr[0] ""
 msgid "Click above or below a track to move the {count} picked tracks there."
 msgstr ""
 
+#, fuzzy
+#| msgid "Play/Pause"
+msgid "Click to play or pause"
+msgstr "Putar/Jeda"
+
 msgid "Click where they go"
 msgstr ""
 
@@ -1689,9 +1707,6 @@ msgstr "Gagal memuat ringkasan mendengarkan"
 
 msgid "Could not load page"
 msgstr "Gagal memuat halaman"
-
-msgid "Could not load related tracks"
-msgstr "Gagal memuat lagu terkait"
 
 msgid "Could not load this page"
 msgstr "Gagal memuat halaman ini"
@@ -2405,9 +2420,6 @@ msgstr "Folder yang dikecualikan"
 msgid "Exclusive"
 msgstr ""
 
-msgid "Expand lyrics and visualizer"
-msgstr "Perluas lirik dan visualisasi"
-
 msgid "Expand sidebar"
 msgstr "Perluas sidebar"
 
@@ -2633,10 +2645,6 @@ msgstr "Folder"
 msgid "Folders"
 msgstr "Folder"
 
-msgid "Follow the app accent with lighter and darker tones"
-msgstr ""
-"Mengikuti warna aksen aplikasi dengan warna yang lebih terang dan lebih gelap"
-
 msgid "Font family"
 msgstr "Jenis font"
 
@@ -2857,6 +2865,11 @@ msgstr "Sembunyikan sidebar"
 msgid "Hide controls when idle"
 msgstr ""
 
+#, fuzzy
+#| msgid "Playback controls"
+msgid "Hide lyrics controls"
+msgstr "Kontrol pemutaran"
+
 msgid "Hide sidebar"
 msgstr "Sembunyikan sidebar"
 
@@ -2916,6 +2929,9 @@ msgstr "Jam"
 
 msgid "Hours"
 msgstr "Jam"
+
+msgid "Hovering the lyrics shows only the scrollbar"
+msgstr ""
 
 msgid "How bit-perfect playback works"
 msgstr ""
@@ -3329,9 +3345,6 @@ msgstr "Muat isi file"
 msgid "Loading cached lookups..."
 msgstr "Memuat cache pencarian..."
 
-msgid "Loading related tracks..."
-msgstr "Memuat lagu terkait..."
-
 msgid "Loading..."
 msgstr "Memuat..."
 
@@ -3457,14 +3470,6 @@ msgstr ""
 #| msgid "Expand lyrics and visualizer"
 msgid "Lyrics and visualizer under the cover"
 msgstr "Perluas lirik dan visualisasi"
-
-#, fuzzy
-#| msgid "Expand lyrics and visualizer"
-msgid "Lyrics and visualizer"
-msgstr "Perluas lirik dan visualisasi"
-
-msgid "Lyrics background opacity"
-msgstr "Opasitas latar belakang lirik"
 
 msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
 msgstr ""
@@ -3965,9 +3970,6 @@ msgstr "Todak ada item yang bisa diputar"
 msgid "No playlists yet"
 msgstr "Belum ada playlist"
 
-msgid "No related tracks found"
-msgstr "Tidak ada lagu terkait"
-
 msgid "No results for \"{query}\""
 msgstr "Tidak ada hasil untuk \"{query}\""
 
@@ -4178,6 +4180,11 @@ msgstr ""
 
 msgid "Opacity (%)"
 msgstr "Opasitas (%)"
+
+#, fuzzy
+#| msgid "Replace file contents"
+msgid "Opacity behind content"
+msgstr "Ganti isi file"
 
 msgid "Open Controller"
 msgstr "Buka Pengendali"
@@ -4463,6 +4470,11 @@ msgstr "Kontrol pemutaran"
 msgid "Playback position"
 msgstr "Posisi pemutaran"
 
+#, fuzzy
+#| msgid "Playback position"
+msgid "Playback settings"
+msgstr "Posisi pemutaran"
+
 msgid "Playback speed"
 msgstr "Kecepatan pemutaran"
 
@@ -4672,11 +4684,6 @@ msgstr ""
 msgid "Queue and selection"
 msgstr "Pilihan rentang"
 
-#, fuzzy
-#| msgid "History"
-msgid "Queue history"
-msgstr "Riwayat"
-
 msgid "Queue tracks to show"
 msgstr "Antrean lagu yang ditampilkan"
 
@@ -4685,6 +4692,11 @@ msgstr "Antrean"
 
 msgid "Queued"
 msgstr "Dalam antrean"
+
+#, fuzzy
+#| msgid "Queue"
+msgid "Queues"
+msgstr "Antrean"
 
 #, fuzzy
 #| msgid "Quick Connect"
@@ -4797,9 +4809,6 @@ msgstr "Buat ulang token akses?"
 
 msgid "Regenerate"
 msgstr "Buat ulang"
-
-msgid "Related"
-msgstr "Terkait"
 
 msgid "Relative"
 msgstr "Relatif"
@@ -5059,9 +5068,6 @@ msgstr "Pulihkan Status Pengguna"
 msgid "Restore defaults without deleting saved presets"
 msgstr "Pulihkan default tanpa menghapus preset tersimpan"
 
-msgid "Restore player layout"
-msgstr "Pulihkan tata letak pemutar"
-
 msgid "Restore queue from server"
 msgstr ""
 
@@ -5302,6 +5308,9 @@ msgstr "Scrobble pemutaran"
 msgid "Scrobbling"
 msgstr "Last.fm scrobbling"
 
+msgid "Scroll to current item"
+msgstr ""
+
 msgid "Search Again"
 msgstr "Cari Lagi"
 
@@ -5439,6 +5448,11 @@ msgstr "Pilih entri untuk ditampilkan atau sembunyikan."
 
 msgid "Select {title}"
 msgstr "Pilih {title}"
+
+#, fuzzy
+#| msgid "Selected"
+msgid "Select"
+msgstr "Terpilih"
 
 #, fuzzy
 #| msgid "Search is unavailable"
@@ -5704,8 +5718,10 @@ msgstr "Item Pustaka"
 msgid "Sidebar items"
 msgstr "Item Pustaka"
 
-msgid "Sidebar"
-msgstr ""
+#, fuzzy
+#| msgid "Search lyrics"
+msgid "Sidebar lyrics"
+msgstr "Cari lirik"
 
 msgid "Sign In in Browser"
 msgstr ""
@@ -6023,9 +6039,6 @@ msgid "Switch Search/Favorites tabs"
 msgstr ""
 
 msgid "Switch between layouts"
-msgstr ""
-
-msgid "Switch pane"
 msgstr ""
 
 msgid "Switching library..."
@@ -6517,9 +6530,6 @@ msgstr ""
 msgid "Use a number above zero"
 msgstr ""
 
-msgid "Use accent color"
-msgstr ""
-
 #, fuzzy
 #| msgid "Copy access token"
 msgid "Use access token instead"
@@ -6561,6 +6571,9 @@ msgid "Use sort tags"
 msgstr ""
 
 msgid "Use source setting"
+msgstr ""
+
+msgid "Use the player's colors"
 msgstr ""
 
 msgid "User flatpak:"
@@ -7261,6 +7274,37 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#~ msgid "Could not load related tracks"
+#~ msgstr "Gagal memuat lagu terkait"
+
+#~ msgid "Expand lyrics and visualizer"
+#~ msgstr "Perluas lirik dan visualisasi"
+
+#~ msgid "Loading related tracks..."
+#~ msgstr "Memuat lagu terkait..."
+
+#, fuzzy
+#~| msgid "Expand lyrics and visualizer"
+#~ msgid "Lyrics and visualizer"
+#~ msgstr "Perluas lirik dan visualisasi"
+
+#~ msgid "Lyrics background opacity"
+#~ msgstr "Opasitas latar belakang lirik"
+
+#~ msgid "No related tracks found"
+#~ msgstr "Tidak ada lagu terkait"
+
+#, fuzzy
+#~| msgid "History"
+#~ msgid "Queue history"
+#~ msgstr "Riwayat"
+
+#~ msgid "Related"
+#~ msgstr "Terkait"
+
+#~ msgid "Restore player layout"
+#~ msgstr "Pulihkan tata letak pemutar"
 
 #~ msgid "Close app window"
 #~ msgstr "Tutup jendela aplikasi"

@@ -377,6 +377,13 @@ msgstr ""
 "Vielen Dank, dass du Rufin ausprobierst! Wenn du Probleme oder Vorschläge "
 "hast, öffne bitte ein Issue auf GitHub."
 
+#, fuzzy
+#| msgid "Follow the app accent with lighter and darker tones"
+msgid ""
+"The cover's color in the fullscreen player, the app accent elsewhere, with "
+"lighter and darker tones"
+msgstr "Hellere und dunklere Abstufungen der Akzentfarbe verwenden"
+
 msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
 "artwork?"
@@ -698,6 +705,11 @@ msgstr "Zur Bibliothek hinzufügen"
 
 msgid "Add to {saved_on}"
 msgstr "Zu {saved_on} hinzufügen"
+
+#, fuzzy
+#| msgid "Added to"
+msgid "Add to..."
+msgstr "Hinzugefügt zu"
 
 msgid "Add tracks when fewer than this many remain"
 msgstr "Neue Titel hinzufügen, wenn weniger als dieser Wert verbleibt"
@@ -1416,6 +1428,11 @@ msgstr ""
 "Klicke über oder unter einen Titel, um die {count} ausgewählten Titel "
 "dorthin zu verschieben."
 
+#, fuzzy
+#| msgid "Play or pause"
+msgid "Click to play or pause"
+msgstr "Wiedergabe starten oder pausieren"
+
 msgid "Click where they go"
 msgstr "Klicke auf die gewünschte Position"
 
@@ -1644,9 +1661,6 @@ msgstr "Höraktivität konnte nicht geladen werden"
 
 msgid "Could not load page"
 msgstr "Die Seite konnte nicht geladen werden"
-
-msgid "Could not load related tracks"
-msgstr "Verwandte Titel konnten nicht geladen werden"
 
 msgid "Could not load this page"
 msgstr "Diese Seite konnte nicht geladen werden"
@@ -2291,9 +2305,6 @@ msgstr "Ausgeschlossene Ordner"
 msgid "Exclusive"
 msgstr "Exklusiv"
 
-msgid "Expand lyrics and visualizer"
-msgstr "Liedtexte und Visualisierung erweitern"
-
 msgid "Expand sidebar"
 msgstr "Seitenleiste ausklappen"
 
@@ -2505,9 +2516,6 @@ msgstr "Ordner"
 msgid "Folders"
 msgstr "Ordner"
 
-msgid "Follow the app accent with lighter and darker tones"
-msgstr "Hellere und dunklere Abstufungen der Akzentfarbe verwenden"
-
 msgid "Font family"
 msgstr "Schriftart"
 
@@ -2699,6 +2707,11 @@ msgstr "Ausblenden nach"
 msgid "Hide controls when idle"
 msgstr "Bedienelemente bei Inaktivität ausblenden"
 
+#, fuzzy
+#| msgid "Playback controls"
+msgid "Hide lyrics controls"
+msgstr "Wiedergabesteuerung"
+
 msgid "Hide sidebar"
 msgstr "Seitenleiste ausblenden"
 
@@ -2752,6 +2765,9 @@ msgstr "Stunde"
 
 msgid "Hours"
 msgstr "Stunden"
+
+msgid "Hovering the lyrics shows only the scrollbar"
+msgstr ""
 
 msgid "How bit-perfect playback works"
 msgstr "Wie bitgenaue Wiedergabe funktioniert"
@@ -3108,9 +3124,6 @@ msgstr "Dateiinhalt laden"
 msgid "Loading cached lookups..."
 msgstr "Zwischengespeicherte Abfragen werden geladen …"
 
-msgid "Loading related tracks..."
-msgstr "Verwandte Titel werden geladen …"
-
 msgid "Loading..."
 msgstr "Wird geladen …"
 
@@ -3230,12 +3243,6 @@ msgstr "Vorverstärkung verringern"
 
 msgid "Lyrics and visualizer under the cover"
 msgstr "Liedtext und Visualisierung unter dem Cover"
-
-msgid "Lyrics and visualizer"
-msgstr "Liedtext und Visualisierung"
-
-msgid "Lyrics background opacity"
-msgstr "Deckkraft des Liedtext-Hintergrunds"
 
 msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
 msgstr ""
@@ -3701,9 +3708,6 @@ msgstr "Keine abspielbaren Einträge gefunden"
 msgid "No playlists yet"
 msgstr "Noch keine Playlists"
 
-msgid "No related tracks found"
-msgstr "Keine verwandten Titel gefunden"
-
 msgid "No results for \"{query}\""
 msgstr "Keine Ergebnisse für „{query}“"
 
@@ -3897,6 +3901,11 @@ msgstr ""
 
 msgid "Opacity (%)"
 msgstr "Deckkraft (%)"
+
+#, fuzzy
+#| msgid "Replace file contents"
+msgid "Opacity behind content"
+msgstr "Dateiinhalt ersetzen"
 
 msgid "Open Controller"
 msgstr "Controller öffnen"
@@ -4164,6 +4173,11 @@ msgstr "Wiedergabesteuerung"
 msgid "Playback position"
 msgstr "Wiedergabeposition"
 
+#, fuzzy
+#| msgid "Playback position"
+msgid "Playback settings"
+msgstr "Wiedergabeposition"
+
 msgid "Playback speed"
 msgstr "Wiedergabegeschwindigkeit"
 
@@ -4359,9 +4373,6 @@ msgstr "Qualität"
 msgid "Queue and selection"
 msgstr "Warteschlange und Auswahl"
 
-msgid "Queue history"
-msgstr "Verlauf der Warteschlangen"
-
 msgid "Queue tracks to show"
 msgstr "Anzuzeigende Titel in der Warteschlange"
 
@@ -4370,6 +4381,11 @@ msgstr "Warteschlange"
 
 msgid "Queued"
 msgstr "In Warteschlange"
+
+#, fuzzy
+#| msgid "Queue"
+msgid "Queues"
+msgstr "Warteschlange"
 
 msgid "Quick Connect code"
 msgstr "Quick-Connect-Code"
@@ -4472,9 +4488,6 @@ msgstr "Zugriffstoken neu generieren?"
 
 msgid "Regenerate"
 msgstr "Neu generieren"
-
-msgid "Related"
-msgstr "Ähnliche"
 
 msgid "Relative"
 msgstr "Relativ"
@@ -4707,9 +4720,6 @@ msgid "Restore defaults without deleting saved presets"
 msgstr ""
 "Standardwerte wiederherstellen, ohne gespeicherte Voreinstellungen zu löschen"
 
-msgid "Restore player layout"
-msgstr "Player-Layout wiederherstellen"
-
 msgid "Restore queue from server"
 msgstr "Warteschlange vom Server wiederherstellen"
 
@@ -4933,6 +4943,9 @@ msgstr "Wiedergaben scrobbeln"
 msgid "Scrobbling"
 msgstr "Scrobbling"
 
+msgid "Scroll to current item"
+msgstr ""
+
 msgid "Search Again"
 msgstr "Erneut suchen"
 
@@ -5064,6 +5077,11 @@ msgstr "Wähle einen Eintrag aus, um ihn ein- oder auszublenden."
 
 msgid "Select {title}"
 msgstr "{title} auswählen"
+
+#, fuzzy
+#| msgid "Selection"
+msgid "Select"
+msgstr "Auswahl"
 
 msgid "Selected audio output is unavailable"
 msgstr "Die ausgewählte Audioausgabe ist nicht verfügbar"
@@ -5299,8 +5317,10 @@ msgstr "Einträge der Seitenleiste 1–10"
 msgid "Sidebar items"
 msgstr "Seitenleistenelemente"
 
-msgid "Sidebar"
-msgstr "Seitenleiste"
+#, fuzzy
+#| msgid "Search lyrics"
+msgid "Sidebar lyrics"
+msgstr "Liedtexte durchsuchen"
 
 msgid "Sign In in Browser"
 msgstr "Im Browser anmelden"
@@ -5593,9 +5613,6 @@ msgstr "Zwischen „Suche“ und „Favoriten“ wechseln"
 
 msgid "Switch between layouts"
 msgstr "Zwischen Layouts wechseln"
-
-msgid "Switch pane"
-msgstr "Bereich wechseln"
 
 msgid "Switching library..."
 msgstr "Bibliothek wird gewechselt …"
@@ -6060,9 +6077,6 @@ msgstr "Diese Quelle verwenden"
 msgid "Use a number above zero"
 msgstr "Verwende eine Zahl größer als null"
 
-msgid "Use accent color"
-msgstr "Akzentfarbe verwenden"
-
 msgid "Use access token instead"
 msgstr "Stattdessen Zugriffstoken verwenden"
 
@@ -6103,6 +6117,11 @@ msgstr "Sortier-Tags verwenden"
 
 msgid "Use source setting"
 msgstr "Quelleneinstellung verwenden"
+
+#, fuzzy
+#| msgid "Use accent color"
+msgid "Use the player's colors"
+msgstr "Akzentfarbe verwenden"
 
 msgid "User flatpak:"
 msgstr "Benutzer-Flatpak:"
@@ -6336,7 +6355,8 @@ msgid "Your DAC decodes"
 msgstr "Dein DAC übernimmt die Dekodierung"
 
 msgid "Your desktop asks which keys to use"
-msgstr "Deine Desktop-Umgebung fragt dich, welche Tasten du verwenden möchtest."
+msgstr ""
+"Deine Desktop-Umgebung fragt dich, welche Tasten du verwenden möchtest."
 
 msgid "Your library is ready"
 msgstr "Deine Bibliothek ist bereit"
@@ -6760,6 +6780,39 @@ msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Willkommen beim Rufin-Setup"
 
+#~ msgid "Could not load related tracks"
+#~ msgstr "Verwandte Titel konnten nicht geladen werden"
+
+#~ msgid "Expand lyrics and visualizer"
+#~ msgstr "Liedtexte und Visualisierung erweitern"
+
+#~ msgid "Loading related tracks..."
+#~ msgstr "Verwandte Titel werden geladen …"
+
+#~ msgid "Lyrics and visualizer"
+#~ msgstr "Liedtext und Visualisierung"
+
+#~ msgid "Lyrics background opacity"
+#~ msgstr "Deckkraft des Liedtext-Hintergrunds"
+
+#~ msgid "No related tracks found"
+#~ msgstr "Keine verwandten Titel gefunden"
+
+#~ msgid "Queue history"
+#~ msgstr "Verlauf der Warteschlangen"
+
+#~ msgid "Related"
+#~ msgstr "Ähnliche"
+
+#~ msgid "Restore player layout"
+#~ msgstr "Player-Layout wiederherstellen"
+
+#~ msgid "Sidebar"
+#~ msgstr "Seitenleiste"
+
+#~ msgid "Switch pane"
+#~ msgstr "Bereich wechseln"
+
 #~ msgid "Unknown artist"
 #~ msgstr "Unbekannter Künstler"
 
@@ -7086,11 +7139,6 @@ msgstr "Willkommen beim Rufin-Setup"
 
 #~ msgid "Source to use for cover images and song/artist links"
 #~ msgstr "Quelle für Coverbilder und Titel-/Künstlerlinks"
-
-#, fuzzy
-#~| msgid "Selection"
-#~ msgid "Select"
-#~ msgstr "Auswahl"
 
 #~ msgid "Apply Template"
 #~ msgstr "Vorlage anwenden"

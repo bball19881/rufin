@@ -325,6 +325,13 @@ msgstr ""
 "Täname, et oled proovinud Rufinit! Kui märkasid probleeme või sul on "
 "soovitusi, palun koosta vastav teade meie GitHubi veahalduses."
 
+#, fuzzy
+#| msgid "Follow the app accent with lighter and darker tones"
+msgid ""
+"The cover's color in the fullscreen player, the app accent elsewhere, with "
+"lighter and darker tones"
+msgstr "Järgi rakenduse aktsentvärve heledamate ja tumedate toonidega"
+
 msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
 "artwork?"
@@ -620,6 +627,11 @@ msgstr "Lisa meediumikogusse"
 
 msgid "Add to {saved_on}"
 msgstr "Lisa asukohta {saved_on}"
+
+#, fuzzy
+#| msgid "Added to"
+msgid "Add to..."
+msgstr "Lisatud asukohta"
 
 msgid "Add tracks when fewer than this many remain"
 msgstr "Kui jäänud alla antud piiri lugusid, siis lisa neid juurde"
@@ -1372,6 +1384,11 @@ msgstr[1] ""
 msgid "Click above or below a track to move the {count} picked tracks there."
 msgstr ""
 
+#, fuzzy
+#| msgid "Play/Pause"
+msgid "Click to play or pause"
+msgstr "Esita/Peata esitus"
+
 msgid "Click where they go"
 msgstr ""
 
@@ -1608,9 +1625,6 @@ msgstr "Kuulamiste ülevaate laadimine ei õnnestunud"
 
 msgid "Could not load page"
 msgstr "Lehe laadimine ei õnnestunud"
-
-msgid "Could not load related tracks"
-msgstr "Seotud lugude laadimine ei õnnestunud"
 
 msgid "Could not load this page"
 msgstr "Selle lehe laadimine ei õnnestunud"
@@ -2279,9 +2293,6 @@ msgstr "Välistatud kaustad"
 msgid "Exclusive"
 msgstr "Välistav"
 
-msgid "Expand lyrics and visualizer"
-msgstr "Laienda laulusõnu ja visualiseerijat"
-
 msgid "Expand sidebar"
 msgstr "Laienda külgriba"
 
@@ -2490,9 +2501,6 @@ msgstr "Kaust"
 msgid "Folders"
 msgstr "Kaustad"
 
-msgid "Follow the app accent with lighter and darker tones"
-msgstr "Järgi rakenduse aktsentvärve heledamate ja tumedate toonidega"
-
 msgid "Font family"
 msgstr "Kirjatüübi perekond"
 
@@ -2696,6 +2704,11 @@ msgstr "pärast"
 msgid "Hide controls when idle"
 msgstr "Jõudeolekus peida juhtnupud"
 
+#, fuzzy
+#| msgid "Playback controls"
+msgid "Hide lyrics controls"
+msgstr "Taasesituse juhtnupud"
+
 msgid "Hide sidebar"
 msgstr "Peida külgriba"
 
@@ -2753,6 +2766,9 @@ msgstr "Tund"
 
 msgid "Hours"
 msgstr "Tunde"
+
+msgid "Hovering the lyrics shows only the scrollbar"
+msgstr ""
 
 msgid "How bit-perfect playback works"
 msgstr "Kuidas bititäpne taasesitus toimib"
@@ -3128,9 +3144,6 @@ msgstr "Laadi faili sisu"
 msgid "Loading cached lookups..."
 msgstr "Laadin puhverdatud otsinguid…"
 
-msgid "Loading related tracks..."
-msgstr "Laadin seotud lugusid…"
-
 msgid "Loading..."
 msgstr "Laadin…"
 
@@ -3255,14 +3268,6 @@ msgstr ""
 #| msgid "Expand lyrics and visualizer"
 msgid "Lyrics and visualizer under the cover"
 msgstr "Laienda laulusõnu ja visualiseerijat"
-
-#, fuzzy
-#| msgid "Expand lyrics and visualizer"
-msgid "Lyrics and visualizer"
-msgstr "Laienda laulusõnu ja visualiseerijat"
-
-msgid "Lyrics background opacity"
-msgstr "Laulusõnade tausta läbipaistmatus"
 
 msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
 msgstr ""
@@ -3741,9 +3746,6 @@ msgstr "Ühtegi esitatavat kirjet ei leidu"
 msgid "No playlists yet"
 msgstr "Esitusloendeid veel pole"
 
-msgid "No related tracks found"
-msgstr "Ühtegi seotud lugu ei leidu"
-
 msgid "No results for \"{query}\""
 msgstr "„{query}“ päringule pole vastuseid"
 
@@ -3937,6 +3939,11 @@ msgstr ""
 
 msgid "Opacity (%)"
 msgstr "Läbipaistmatus (%)"
+
+#, fuzzy
+#| msgid "Replace file contents"
+msgid "Opacity behind content"
+msgstr "Asenda faili sisu"
 
 msgid "Open Controller"
 msgstr "Ava kontroller"
@@ -4219,6 +4226,11 @@ msgstr "Taasesituse juhtnupud"
 msgid "Playback position"
 msgstr "Asukoht esitusloendis"
 
+#, fuzzy
+#| msgid "Playback position"
+msgid "Playback settings"
+msgstr "Asukoht esitusloendis"
+
 msgid "Playback speed"
 msgstr "Taasesituse kiirus"
 
@@ -4414,9 +4426,6 @@ msgstr "Kvaliteet"
 msgid "Queue and selection"
 msgstr "Esitusjärjekord ja üleminekud"
 
-msgid "Queue history"
-msgstr "Esitusloendi ajalugu"
-
 msgid "Queue tracks to show"
 msgstr "Lisa näidatavad lood esitusjärjekorda"
 
@@ -4425,6 +4434,11 @@ msgstr "Esitusjärjekord"
 
 msgid "Queued"
 msgstr "Lisatud esitusjärjekorda"
+
+#, fuzzy
+#| msgid "Queue"
+msgid "Queues"
+msgstr "Esitusjärjekord"
 
 #, fuzzy
 #| msgid "Quick Connect"
@@ -4531,9 +4545,6 @@ msgstr "Kas lood ligipääsu tunnusloa uuesti?"
 
 msgid "Regenerate"
 msgstr "Loo uuesti"
-
-msgid "Related"
-msgstr "Seotud"
 
 msgid "Relative"
 msgstr "Suhteline"
@@ -4775,9 +4786,6 @@ msgstr "Taasta kasutaja olek"
 msgid "Restore defaults without deleting saved presets"
 msgstr "Lähtesta vaikimisi väärtused ilma eelseadistusi kustutamata"
 
-msgid "Restore player layout"
-msgstr "Taasta pleieri paigutus"
-
 msgid "Restore queue from server"
 msgstr "Taasta esitusloend serverist"
 
@@ -5008,6 +5016,9 @@ msgstr "Kraasi esitamised"
 msgid "Scrobbling"
 msgstr "Kraasimine"
 
+msgid "Scroll to current item"
+msgstr ""
+
 msgid "Search Again"
 msgstr "Otsi uuesti"
 
@@ -5143,6 +5154,11 @@ msgstr "Vali peidetav või kuvatav kirje."
 
 msgid "Select {title}"
 msgstr "Vali {title}"
+
+#, fuzzy
+#| msgid "Selection"
+msgid "Select"
+msgstr "Valik"
 
 #, fuzzy
 #| msgid "Source setup is unavailable"
@@ -5399,8 +5415,10 @@ msgstr "Külgpaani objektid"
 msgid "Sidebar items"
 msgstr "Külgpaani objektid"
 
-msgid "Sidebar"
-msgstr "Külgriba"
+#, fuzzy
+#| msgid "Search lyrics"
+msgid "Sidebar lyrics"
+msgstr "Otsi laulusõnu"
 
 msgid "Sign In in Browser"
 msgstr "Logi sisse veebibrauseris"
@@ -5708,9 +5726,6 @@ msgstr "Vaheta otsingute ja lemmikute vahekaardid"
 
 msgid "Switch between layouts"
 msgstr "Vaheta visuaali paigutusi"
-
-msgid "Switch pane"
-msgstr "Vaheta paani"
 
 msgid "Switching library..."
 msgstr "Vahetan meediumikogu…"
@@ -6202,9 +6217,6 @@ msgstr "Kasuta seda allikat"
 msgid "Use a number above zero"
 msgstr "Kasuta nullist suuremat numbrit"
 
-msgid "Use accent color"
-msgstr "Kasuta aktsentvärvi"
-
 #, fuzzy
 #| msgid "Copy access token"
 msgid "Use access token instead"
@@ -6250,6 +6262,11 @@ msgstr "Kasuta järjestuse silte"
 
 msgid "Use source setting"
 msgstr "Kasuta allika seadistust"
+
+#, fuzzy
+#| msgid "Use accent color"
+msgid "Use the player's colors"
+msgstr "Kasuta aktsentvärvi"
 
 msgid "User flatpak:"
 msgstr "Kasutaja flatpak:"
@@ -6959,6 +6976,41 @@ msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 
+#~ msgid "Could not load related tracks"
+#~ msgstr "Seotud lugude laadimine ei õnnestunud"
+
+#~ msgid "Expand lyrics and visualizer"
+#~ msgstr "Laienda laulusõnu ja visualiseerijat"
+
+#~ msgid "Loading related tracks..."
+#~ msgstr "Laadin seotud lugusid…"
+
+#, fuzzy
+#~| msgid "Expand lyrics and visualizer"
+#~ msgid "Lyrics and visualizer"
+#~ msgstr "Laienda laulusõnu ja visualiseerijat"
+
+#~ msgid "Lyrics background opacity"
+#~ msgstr "Laulusõnade tausta läbipaistmatus"
+
+#~ msgid "No related tracks found"
+#~ msgstr "Ühtegi seotud lugu ei leidu"
+
+#~ msgid "Queue history"
+#~ msgstr "Esitusloendi ajalugu"
+
+#~ msgid "Related"
+#~ msgstr "Seotud"
+
+#~ msgid "Restore player layout"
+#~ msgstr "Taasta pleieri paigutus"
+
+#~ msgid "Sidebar"
+#~ msgstr "Külgriba"
+
+#~ msgid "Switch pane"
+#~ msgstr "Vaheta paani"
+
 #~ msgid "Unknown artist"
 #~ msgstr "Tundmatu esitaja"
 
@@ -7263,11 +7315,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 
 #~ msgid "Source to use for cover images and song/artist links"
 #~ msgstr "Allikas kaanepiltide ning lugude ja esitajate linkide jaoks"
-
-#, fuzzy
-#~| msgid "Selection"
-#~ msgid "Select"
-#~ msgstr "Valik"
 
 #~ msgid "Apply Template"
 #~ msgstr "Rakenda mall"

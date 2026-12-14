@@ -348,6 +348,13 @@ msgstr ""
 "Rufin'i denediğiniz için teşekkürler! Sorun yaşarsanız veya öneriniz olursa "
 "lütfen Github'da bir sorun açın."
 
+#, fuzzy
+#| msgid "Follow the app accent with lighter and darker tones"
+msgid ""
+"The cover's color in the fullscreen player, the app accent elsewhere, with "
+"lighter and darker tones"
+msgstr "Uygulama vurgusunu daha açık ve koyu tonlarla takip et"
+
 msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
 "artwork?"
@@ -651,6 +658,11 @@ msgstr "Kitaplığa ekle"
 
 msgid "Add to {saved_on}"
 msgstr "{saved_on} öğesine ekle"
+
+#, fuzzy
+#| msgid "Added to"
+msgid "Add to..."
+msgstr "Şuraya eklendi"
 
 msgid "Add tracks when fewer than this many remain"
 msgstr "Kalan parça bu sayıdan azaldığında parça ekle"
@@ -1417,6 +1429,11 @@ msgstr ""
 "Seçilen {count} parçayı oraya taşımak için bir parçanın üstüne veya altına "
 "tıklayın."
 
+#, fuzzy
+#| msgid "Play/Pause"
+msgid "Click to play or pause"
+msgstr "Çal/Duraklat"
+
 msgid "Click where they go"
 msgstr "Gidecekleri yere tıklayın"
 
@@ -1648,9 +1665,6 @@ msgstr "Dinleme özeti yüklenemedi"
 
 msgid "Could not load page"
 msgstr "Sayfa yüklenemedi"
-
-msgid "Could not load related tracks"
-msgstr "İlgili parçalar yüklenemedi"
 
 msgid "Could not load this page"
 msgstr "Bu sayfa yüklenemedi"
@@ -2307,9 +2321,6 @@ msgstr "Hariç tutulan klasörler"
 msgid "Exclusive"
 msgstr ""
 
-msgid "Expand lyrics and visualizer"
-msgstr "Şarkı sözlerini ve görselleştiriciyi genişlet"
-
 msgid "Expand sidebar"
 msgstr "Kenar çubuğunu genişlet"
 
@@ -2520,9 +2531,6 @@ msgstr "Klasör"
 msgid "Folders"
 msgstr "Klasörler"
 
-msgid "Follow the app accent with lighter and darker tones"
-msgstr "Uygulama vurgusunu daha açık ve koyu tonlarla takip et"
-
 msgid "Font family"
 msgstr "Yazı tipi ailesi"
 
@@ -2725,6 +2733,11 @@ msgstr "Şu süreden sonra gizle"
 msgid "Hide controls when idle"
 msgstr "Boşta kalınca denetimleri gizle"
 
+#, fuzzy
+#| msgid "Playback controls"
+msgid "Hide lyrics controls"
+msgstr "Oynatma kontrolleri"
+
 msgid "Hide sidebar"
 msgstr "Kenar çubuğunu gizle"
 
@@ -2780,6 +2793,9 @@ msgstr "Saat"
 
 msgid "Hours"
 msgstr "Saat"
+
+msgid "Hovering the lyrics shows only the scrollbar"
+msgstr ""
 
 msgid "How bit-perfect playback works"
 msgstr ""
@@ -3145,9 +3161,6 @@ msgstr "Dosya içeriğini yükle"
 msgid "Loading cached lookups..."
 msgstr "Önbelleğe alınmış aramalar yükleniyor..."
 
-msgid "Loading related tracks..."
-msgstr "İlgili parçalar yükleniyor..."
-
 msgid "Loading..."
 msgstr "Yükleniyor..."
 
@@ -3271,12 +3284,6 @@ msgstr ""
 
 msgid "Lyrics and visualizer under the cover"
 msgstr "Kapağın altında şarkı sözleri ve görselleştirici"
-
-msgid "Lyrics and visualizer"
-msgstr "Şarkı sözleri ve görselleştirici"
-
-msgid "Lyrics background opacity"
-msgstr "Şarkı sözü arka planı opaklığı"
 
 msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
 msgstr ""
@@ -3747,9 +3754,6 @@ msgstr "Oynatılabilir giriş bulunamadı"
 msgid "No playlists yet"
 msgstr "Henüz çalma listesi yok"
 
-msgid "No related tracks found"
-msgstr "İlgili parça bulunamadı"
-
 msgid "No results for \"{query}\""
 msgstr "\"{query}\" için sonuç yok"
 
@@ -3952,6 +3956,11 @@ msgstr ""
 
 msgid "Opacity (%)"
 msgstr "Opaklık (%)"
+
+#, fuzzy
+#| msgid "Replace file contents"
+msgid "Opacity behind content"
+msgstr "Dosya içeriğini değiştir"
 
 msgid "Open Controller"
 msgstr "Denetleyiciyi Aç"
@@ -4229,6 +4238,11 @@ msgstr "Oynatma kontrolleri"
 msgid "Playback position"
 msgstr "Oynatma konumu"
 
+#, fuzzy
+#| msgid "Playback position"
+msgid "Playback settings"
+msgstr "Oynatma konumu"
+
 msgid "Playback speed"
 msgstr "Oynatma hızı"
 
@@ -4424,11 +4438,6 @@ msgstr "Kalite"
 msgid "Queue and selection"
 msgstr "Kuyruk ve geçişler"
 
-#, fuzzy
-#| msgid "History"
-msgid "Queue history"
-msgstr "Geçmiş"
-
 msgid "Queue tracks to show"
 msgstr "Gösterilecek parçaları kuyruğa al"
 
@@ -4437,6 +4446,11 @@ msgstr "Kuyruk"
 
 msgid "Queued"
 msgstr "Kuyruğa alındı"
+
+#, fuzzy
+#| msgid "Queue"
+msgid "Queues"
+msgstr "Kuyruk"
 
 msgid "Quick Connect code"
 msgstr "Hızlı Bağlantı kodu"
@@ -4541,9 +4555,6 @@ msgstr "Erişim token'ı yeniden oluşturulsun mu?"
 
 msgid "Regenerate"
 msgstr "Yeniden oluştur"
-
-msgid "Related"
-msgstr "İlgili"
 
 msgid "Relative"
 msgstr "Göreli"
@@ -4779,9 +4790,6 @@ msgstr "Kullanıcı Durumunu Geri Yükle"
 msgid "Restore defaults without deleting saved presets"
 msgstr "Kaydedilmiş ön ayarları silmeden varsayılanları geri yükle"
 
-msgid "Restore player layout"
-msgstr "Oynatıcı düzenini geri yükle"
-
 msgid "Restore queue from server"
 msgstr ""
 
@@ -5013,6 +5021,9 @@ msgstr "Çalmaları scrobble et"
 msgid "Scrobbling"
 msgstr "Scrobbling"
 
+msgid "Scroll to current item"
+msgstr ""
+
 msgid "Search Again"
 msgstr "Tekrar Ara"
 
@@ -5146,6 +5157,11 @@ msgstr "Göstermek veya gizlemek için bir giriş seçin."
 
 msgid "Select {title}"
 msgstr "{title} seç"
+
+#, fuzzy
+#| msgid "Selected"
+msgid "Select"
+msgstr "Seçildi"
 
 msgid "Selected audio output is unavailable"
 msgstr "Seçilen ses çıkışı kullanılamıyor"
@@ -5394,8 +5410,10 @@ msgstr "Kenar çubuğu öğeleri"
 msgid "Sidebar items"
 msgstr "Kenar çubuğu öğeleri"
 
-msgid "Sidebar"
-msgstr "Kenar çubuğu"
+#, fuzzy
+#| msgid "Search lyrics"
+msgid "Sidebar lyrics"
+msgstr "Şarkı sözleri ara"
 
 msgid "Sign In in Browser"
 msgstr "Tarayıcıda Oturum Aç"
@@ -5692,9 +5710,6 @@ msgstr "Arama/Favoriler sekmelerini değiştir"
 
 msgid "Switch between layouts"
 msgstr "Düzenler arasında geçiş yap"
-
-msgid "Switch pane"
-msgstr "Bölmeyi değiştir"
 
 msgid "Switching library..."
 msgstr "Kitaplık değiştiriliyor..."
@@ -6174,9 +6189,6 @@ msgstr "Bu Kaynağı Kullan"
 msgid "Use a number above zero"
 msgstr "Sıfırdan büyük bir sayı kullanın"
 
-msgid "Use accent color"
-msgstr "Vurgu rengini kullan"
-
 msgid "Use access token instead"
 msgstr "Bunun yerine erişim belirteci kullan"
 
@@ -6219,6 +6231,11 @@ msgstr "Sıralama etiketlerini kullan"
 
 msgid "Use source setting"
 msgstr "Kaynak ayarını kullan"
+
+#, fuzzy
+#| msgid "Use accent color"
+msgid "Use the player's colors"
+msgstr "Vurgu rengini kullan"
 
 msgid "User flatpak:"
 msgstr "Kullanıcı flatpak:"
@@ -6918,6 +6935,41 @@ msgstr "{app_name} otomatik güncelleme seçeneği geçersiz."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Rufin Kurulumuna Hoş Geldiniz"
+
+#~ msgid "Could not load related tracks"
+#~ msgstr "İlgili parçalar yüklenemedi"
+
+#~ msgid "Expand lyrics and visualizer"
+#~ msgstr "Şarkı sözlerini ve görselleştiriciyi genişlet"
+
+#~ msgid "Loading related tracks..."
+#~ msgstr "İlgili parçalar yükleniyor..."
+
+#~ msgid "Lyrics and visualizer"
+#~ msgstr "Şarkı sözleri ve görselleştirici"
+
+#~ msgid "Lyrics background opacity"
+#~ msgstr "Şarkı sözü arka planı opaklığı"
+
+#~ msgid "No related tracks found"
+#~ msgstr "İlgili parça bulunamadı"
+
+#, fuzzy
+#~| msgid "History"
+#~ msgid "Queue history"
+#~ msgstr "Geçmiş"
+
+#~ msgid "Related"
+#~ msgstr "İlgili"
+
+#~ msgid "Restore player layout"
+#~ msgstr "Oynatıcı düzenini geri yükle"
+
+#~ msgid "Sidebar"
+#~ msgstr "Kenar çubuğu"
+
+#~ msgid "Switch pane"
+#~ msgstr "Bölmeyi değiştir"
 
 #~ msgid "Unknown artist"
 #~ msgstr "Bilinmeyen sanatçı"

@@ -311,6 +311,11 @@ msgstr ""
 "favore apri una issue su Github."
 
 msgid ""
+"The cover's color in the fullscreen player, the app accent elsewhere, with "
+"lighter and darker tones"
+msgstr ""
+
+msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
 "artwork?"
 msgstr ""
@@ -633,6 +638,11 @@ msgstr "Aggiungi alla Playlist"
 #| msgid "Add to Favorites"
 msgid "Add to {saved_on}"
 msgstr "Aggiungi ai Preferiti"
+
+#, fuzzy
+#| msgid "Added to"
+msgid "Add to..."
+msgstr "Aggiunto a"
 
 #, fuzzy
 msgid "Add tracks when fewer than this many remain"
@@ -1470,6 +1480,9 @@ msgstr[1] ""
 msgid "Click above or below a track to move the {count} picked tracks there."
 msgstr ""
 
+msgid "Click to play or pause"
+msgstr ""
+
 msgid "Click where they go"
 msgstr ""
 
@@ -1744,9 +1757,6 @@ msgstr "Non è stato possibile caricare questa pagina"
 #| msgid "Could not load this page"
 msgid "Could not load page"
 msgstr "Non è stato possibile caricare questa pagina"
-
-msgid "Could not load related tracks"
-msgstr "Non è stato possibile caricare le relative tracce"
 
 msgid "Could not load this page"
 msgstr "Non è stato possibile caricare questa pagina"
@@ -2483,9 +2493,6 @@ msgstr "Aggiungi cartella"
 msgid "Exclusive"
 msgstr ""
 
-msgid "Expand lyrics and visualizer"
-msgstr ""
-
 msgid "Expand sidebar"
 msgstr ""
 
@@ -2714,9 +2721,6 @@ msgstr "Cartella di Backup"
 msgid "Folders"
 msgstr ""
 
-msgid "Follow the app accent with lighter and darker tones"
-msgstr ""
-
 msgid "Font family"
 msgstr ""
 
@@ -2914,6 +2918,9 @@ msgstr ""
 msgid "Hide controls when idle"
 msgstr ""
 
+msgid "Hide lyrics controls"
+msgstr ""
+
 msgid "Hide sidebar"
 msgstr ""
 
@@ -2971,6 +2978,9 @@ msgstr ""
 #| msgid "6 hours"
 msgid "Hours"
 msgstr "6 ore"
+
+msgid "Hovering the lyrics shows only the scrollbar"
+msgstr ""
 
 msgid "How bit-perfect playback works"
 msgstr ""
@@ -3358,9 +3368,6 @@ msgstr ""
 msgid "Loading cached lookups..."
 msgstr ""
 
-msgid "Loading related tracks..."
-msgstr ""
-
 msgid "Loading..."
 msgstr ""
 
@@ -3483,14 +3490,6 @@ msgstr ""
 
 msgid "Lyrics and visualizer under the cover"
 msgstr ""
-
-msgid "Lyrics and visualizer"
-msgstr ""
-
-#, fuzzy
-#| msgid "Dynamic background"
-msgid "Lyrics background opacity"
-msgstr "Sfondo dinamico"
 
 msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
 msgstr ""
@@ -3980,9 +3979,6 @@ msgstr ""
 msgid "No playlists yet"
 msgstr "Tutte le Playlist"
 
-msgid "No related tracks found"
-msgstr ""
-
 msgid "No results for \"{query}\""
 msgstr ""
 
@@ -4183,6 +4179,9 @@ msgid "Only timed lyrics can be saved as a video's subtitles"
 msgstr ""
 
 msgid "Opacity (%)"
+msgstr ""
+
+msgid "Opacity behind content"
 msgstr ""
 
 msgid "Open Controller"
@@ -4456,6 +4455,11 @@ msgstr ""
 msgid "Playback position"
 msgstr ""
 
+#, fuzzy
+#| msgid "Backup Settings"
+msgid "Playback settings"
+msgstr "Impostazioni di Backup"
+
 msgid "Playback speed"
 msgstr ""
 
@@ -4655,9 +4659,6 @@ msgstr ""
 msgid "Queue and selection"
 msgstr "Collezione"
 
-msgid "Queue history"
-msgstr ""
-
 msgid "Queue tracks to show"
 msgstr ""
 
@@ -4665,6 +4666,9 @@ msgid "Queue"
 msgstr ""
 
 msgid "Queued"
+msgstr ""
+
+msgid "Queues"
 msgstr ""
 
 #, fuzzy
@@ -4779,9 +4783,6 @@ msgid "Regenerate access token?"
 msgstr ""
 
 msgid "Regenerate"
-msgstr ""
-
-msgid "Related"
 msgstr ""
 
 msgid "Relative"
@@ -5046,9 +5047,6 @@ msgstr ""
 msgid "Restore defaults without deleting saved presets"
 msgstr ""
 
-msgid "Restore player layout"
-msgstr ""
-
 msgid "Restore queue from server"
 msgstr ""
 
@@ -5285,6 +5283,9 @@ msgstr ""
 msgid "Scrobbling"
 msgstr ""
 
+msgid "Scroll to current item"
+msgstr ""
+
 msgid "Search Again"
 msgstr ""
 
@@ -5419,6 +5420,9 @@ msgid "Select an entry to show or hide it."
 msgstr ""
 
 msgid "Select {title}"
+msgstr ""
+
+msgid "Select"
 msgstr ""
 
 #, fuzzy
@@ -5664,8 +5668,10 @@ msgstr ""
 msgid "Sidebar items"
 msgstr ""
 
-msgid "Sidebar"
-msgstr ""
+#, fuzzy
+#| msgid "Clear artist"
+msgid "Sidebar lyrics"
+msgstr "Rimuovi artista"
 
 msgid "Sign In in Browser"
 msgstr ""
@@ -6003,9 +6009,6 @@ msgid "Switch Search/Favorites tabs"
 msgstr ""
 
 msgid "Switch between layouts"
-msgstr ""
-
-msgid "Switch pane"
 msgstr ""
 
 msgid "Switching library..."
@@ -6505,11 +6508,6 @@ msgid "Use a number above zero"
 msgstr ""
 
 #, fuzzy
-#| msgid "Accent color"
-msgid "Use accent color"
-msgstr "Colore d'accento"
-
-#, fuzzy
 #| msgid "Copy access token"
 msgid "Use access token instead"
 msgstr "Copia token di accesso"
@@ -6559,6 +6557,11 @@ msgstr "Impostazioni dell'app"
 
 msgid "Use source setting"
 msgstr ""
+
+#, fuzzy
+#| msgid "Accent color"
+msgid "Use the player's colors"
+msgstr "Colore d'accento"
 
 msgid "User flatpak:"
 msgstr ""
@@ -7244,6 +7247,14 @@ msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
 
+#~ msgid "Could not load related tracks"
+#~ msgstr "Non è stato possibile caricare le relative tracce"
+
+#, fuzzy
+#~| msgid "Dynamic background"
+#~ msgid "Lyrics background opacity"
+#~ msgstr "Sfondo dinamico"
+
 #~ msgid "Close app window"
 #~ msgstr "Chiudi finestra applicazione"
 
@@ -7281,9 +7292,6 @@ msgstr ""
 #~ msgstr ""
 #~ "Ciò non è supportato nativamente dalla fonte selezionata ma Rufin può "
 #~ "mostrare le stelle parziali e arrotondarle per la fonte"
-
-#~ msgid "Backup Settings"
-#~ msgstr "Impostazioni di Backup"
 
 #, fuzzy
 #~| msgid "Auto DJ"

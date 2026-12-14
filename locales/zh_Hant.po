@@ -281,6 +281,11 @@ msgid ""
 msgstr "感謝您使用 Rufin！如果遇到問題或有任何建議，請在 GitHub 上建立 issue。"
 
 msgid ""
+"The cover's color in the fullscreen player, the app accent elsewhere, with "
+"lighter and darker tones"
+msgstr ""
+
+msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
 "artwork?"
 msgstr ""
@@ -311,8 +316,8 @@ msgid ""
 "into your files. A tempo a file already states is kept. Only values a source "
 "supports are written."
 msgstr ""
-"此操作將把評分、以及 Rufin 測得的音量與節奏寫入您的檔案中。若檔案中已指定節奏"
-"，則會保留該節奏。僅會寫入來源檔案所支援的數值。"
+"此操作將把評分、以及 Rufin 測得的音量與節奏寫入您的檔案中。若檔案中已指定節"
+"奏，則會保留該節奏。僅會寫入來源檔案所支援的數值。"
 
 msgid ""
 "Through public relays, which help devices find each other. They see who "
@@ -562,6 +567,11 @@ msgstr "加入媒體庫"
 
 msgid "Add to {saved_on}"
 msgstr "加入 {saved_on}"
+
+#, fuzzy
+#| msgid "Added to"
+msgid "Add to..."
+msgstr "已加入"
 
 msgid "Add tracks when fewer than this many remain"
 msgstr "當剩餘的曲目數量少於此時新增曲目"
@@ -1264,6 +1274,11 @@ msgstr[0] "點擊曲目上或下方，移動選取的曲目至該位置。"
 msgid "Click above or below a track to move the {count} picked tracks there."
 msgstr "點擊曲目上或下方，移動選取的 {count} 首曲目至該位置。"
 
+#, fuzzy
+#| msgid "Play or pause"
+msgid "Click to play or pause"
+msgstr "播放/暫停"
+
 msgid "Click where they go"
 msgstr "點擊它們去的地方"
 
@@ -1488,9 +1503,6 @@ msgstr "無法載入收聽概覽"
 
 msgid "Could not load page"
 msgstr "無法載入頁面"
-
-msgid "Could not load related tracks"
-msgstr "無法載入相關曲目"
 
 msgid "Could not load this page"
 msgstr "無法載入頁面"
@@ -2123,9 +2135,6 @@ msgstr "排除的資料夾"
 msgid "Exclusive"
 msgstr ""
 
-msgid "Expand lyrics and visualizer"
-msgstr "展開歌詞和頻譜"
-
 msgid "Expand sidebar"
 msgstr "展開側邊欄"
 
@@ -2330,9 +2339,6 @@ msgstr "資料夾"
 msgid "Folders"
 msgstr "資料夾"
 
-msgid "Follow the app accent with lighter and darker tones"
-msgstr ""
-
 msgid "Font family"
 msgstr "字型"
 
@@ -2524,6 +2530,11 @@ msgstr "隱藏"
 msgid "Hide controls when idle"
 msgstr "閒置時隱藏控制欄"
 
+#, fuzzy
+#| msgid "Playback controls"
+msgid "Hide lyrics controls"
+msgstr "播放控制"
+
 msgid "Hide sidebar"
 msgstr "隱藏側邊欄"
 
@@ -2577,6 +2588,9 @@ msgstr "時間"
 
 msgid "Hours"
 msgstr "小時"
+
+msgid "Hovering the lyrics shows only the scrollbar"
+msgstr ""
 
 msgid "How bit-perfect playback works"
 msgstr "Bit-perfect 播放的運作原理"
@@ -2924,9 +2938,6 @@ msgstr "載入檔案內容"
 msgid "Loading cached lookups..."
 msgstr "正在載入快取的查找結果…"
 
-msgid "Loading related tracks..."
-msgstr "正在載入相關曲目…"
-
 msgid "Loading..."
 msgstr "載入中…"
 
@@ -3038,12 +3049,6 @@ msgstr ""
 
 msgid "Lyrics and visualizer under the cover"
 msgstr "歌詞和頻譜顯示在封面下方"
-
-msgid "Lyrics and visualizer"
-msgstr "歌詞和頻譜"
-
-msgid "Lyrics background opacity"
-msgstr "歌詞背景不透明度"
 
 msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
 msgstr ""
@@ -3499,9 +3504,6 @@ msgstr "未找到可播放項目"
 msgid "No playlists yet"
 msgstr "暫無播放清單"
 
-msgid "No related tracks found"
-msgstr "未找到相關曲目"
-
 msgid "No results for \"{query}\""
 msgstr "未找到「{query}」相關結果"
 
@@ -3687,6 +3689,11 @@ msgstr ""
 
 msgid "Opacity (%)"
 msgstr "不透明度 (%)"
+
+#, fuzzy
+#| msgid "Replace file contents"
+msgid "Opacity behind content"
+msgstr "覆蓋檔案內容"
 
 msgid "Open Controller"
 msgstr "打開控制端"
@@ -3949,6 +3956,11 @@ msgstr "播放控制"
 msgid "Playback position"
 msgstr "播放進度"
 
+#, fuzzy
+#| msgid "Playback position"
+msgid "Playback settings"
+msgstr "播放進度"
+
 msgid "Playback speed"
 msgstr "播放速度"
 
@@ -4138,9 +4150,6 @@ msgstr "品質"
 msgid "Queue and selection"
 msgstr "佇列和選擇"
 
-msgid "Queue history"
-msgstr "佇列歷史紀錄"
-
 msgid "Queue tracks to show"
 msgstr "顯示的佇列曲數"
 
@@ -4149,6 +4158,11 @@ msgstr "佇列"
 
 msgid "Queued"
 msgstr "已佇列"
+
+#, fuzzy
+#| msgid "Queue"
+msgid "Queues"
+msgstr "佇列"
 
 msgid "Quick Connect code"
 msgstr "快速連線碼"
@@ -4251,9 +4265,6 @@ msgstr "重新產生存取令牌？"
 
 msgid "Regenerate"
 msgstr "重新產生"
-
-msgid "Related"
-msgstr "相關"
 
 msgid "Relative"
 msgstr "相對"
@@ -4483,9 +4494,6 @@ msgstr "恢復用戶狀態"
 msgid "Restore defaults without deleting saved presets"
 msgstr "恢復預設，並保留已儲存的預設集"
 
-msgid "Restore player layout"
-msgstr "恢復播放器布局"
-
 msgid "Restore queue from server"
 msgstr "從伺服器恢復佇列"
 
@@ -4701,6 +4709,9 @@ msgstr "記錄播放"
 msgid "Scrobbling"
 msgstr "播放紀錄"
 
+msgid "Scroll to current item"
+msgstr ""
+
 msgid "Search Again"
 msgstr "重新搜尋"
 
@@ -4832,6 +4843,11 @@ msgstr ""
 
 msgid "Select {title}"
 msgstr "選擇 {title}"
+
+#, fuzzy
+#| msgid "Selection"
+msgid "Select"
+msgstr "選擇"
 
 msgid "Selected audio output is unavailable"
 msgstr "所選音訊輸出不可用"
@@ -5065,8 +5081,10 @@ msgstr "側邊欄項目 1–10"
 msgid "Sidebar items"
 msgstr "側邊欄項目"
 
-msgid "Sidebar"
-msgstr "側邊欄"
+#, fuzzy
+#| msgid "Search lyrics"
+msgid "Sidebar lyrics"
+msgstr "搜尋歌詞"
 
 msgid "Sign In in Browser"
 msgstr "由瀏覽器登入"
@@ -5355,9 +5373,6 @@ msgstr "切換 搜尋/最愛 標籤頁"
 
 msgid "Switch between layouts"
 msgstr "切換布局"
-
-msgid "Switch pane"
-msgstr "切換面板"
 
 msgid "Switching library..."
 msgstr "正在切換媒體庫..."
@@ -5809,9 +5824,6 @@ msgstr "使用此來源"
 msgid "Use a number above zero"
 msgstr "請輸入大於零的數"
 
-msgid "Use accent color"
-msgstr "使用強調色"
-
 msgid "Use access token instead"
 msgstr "請改用存取令牌"
 
@@ -5850,6 +5862,11 @@ msgstr "使用排序標籤"
 
 msgid "Use source setting"
 msgstr "使用來源設定"
+
+#, fuzzy
+#| msgid "Use accent color"
+msgid "Use the player's colors"
+msgstr "使用強調色"
 
 msgid "User flatpak:"
 msgstr "用戶級 flatpak："
@@ -6476,6 +6493,39 @@ msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "歡迎使用 Rufin 安裝程式"
 
+#~ msgid "Could not load related tracks"
+#~ msgstr "無法載入相關曲目"
+
+#~ msgid "Expand lyrics and visualizer"
+#~ msgstr "展開歌詞和頻譜"
+
+#~ msgid "Loading related tracks..."
+#~ msgstr "正在載入相關曲目…"
+
+#~ msgid "Lyrics and visualizer"
+#~ msgstr "歌詞和頻譜"
+
+#~ msgid "Lyrics background opacity"
+#~ msgstr "歌詞背景不透明度"
+
+#~ msgid "No related tracks found"
+#~ msgstr "未找到相關曲目"
+
+#~ msgid "Queue history"
+#~ msgstr "佇列歷史紀錄"
+
+#~ msgid "Related"
+#~ msgstr "相關"
+
+#~ msgid "Restore player layout"
+#~ msgstr "恢復播放器布局"
+
+#~ msgid "Sidebar"
+#~ msgstr "側邊欄"
+
+#~ msgid "Switch pane"
+#~ msgstr "切換面板"
+
 #~ msgid "Unknown artist"
 #~ msgstr "未知藝人"
 
@@ -6703,11 +6753,6 @@ msgstr "歡迎使用 Rufin 安裝程式"
 
 #~ msgid "Pins"
 #~ msgstr "釘選"
-
-#, fuzzy
-#~| msgid "Selection"
-#~ msgid "Select"
-#~ msgstr "選擇"
 
 #, fuzzy
 #~| msgid "Duration"

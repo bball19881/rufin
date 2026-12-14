@@ -349,6 +349,13 @@ msgstr ""
 "¡Gracias por probar Rufin! Si tiene problemas o sugerencias, por favor abra "
 "un Issue en Github."
 
+#, fuzzy
+#| msgid "Follow the app accent with lighter and darker tones"
+msgid ""
+"The cover's color in the fullscreen player, the app accent elsewhere, with "
+"lighter and darker tones"
+msgstr "Seguir el acento de la aplicación con tonos más claros y oscuros"
+
 msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
 "artwork?"
@@ -652,6 +659,11 @@ msgstr "Añadir a la biblioteca"
 
 msgid "Add to {saved_on}"
 msgstr "Añadir a {saved_on}"
+
+#, fuzzy
+#| msgid "Added to"
+msgid "Add to..."
+msgstr "Añadido a"
 
 msgid "Add tracks when fewer than this many remain"
 msgstr "Agregar pistas cuando menos de esto muchos permanecen"
@@ -1380,6 +1392,11 @@ msgstr ""
 "Da click encima o debajo de una pista para mover las {count} pistas "
 "seleecionadas ahí."
 
+#, fuzzy
+#| msgid "Play or pause"
+msgid "Click to play or pause"
+msgstr "Reproducir o pausar"
+
 msgid "Click where they go"
 msgstr "Da click donde deben de ir"
 
@@ -1608,9 +1625,6 @@ msgstr "No se pudo cargar la vista general de escucha"
 
 msgid "Could not load page"
 msgstr "No se pudo cargar la página"
-
-msgid "Could not load related tracks"
-msgstr "No se pudieron cargar las pistas relacionadas"
 
 msgid "Could not load this page"
 msgstr "No se pudo cargar esta página"
@@ -2261,9 +2275,6 @@ msgstr "Carpetas excluidas"
 msgid "Exclusive"
 msgstr ""
 
-msgid "Expand lyrics and visualizer"
-msgstr "Expandir las letras y el visualizador"
-
 msgid "Expand sidebar"
 msgstr "Abrir barra lateral"
 
@@ -2476,9 +2487,6 @@ msgstr "Carpeta"
 msgid "Folders"
 msgstr "Carpetas"
 
-msgid "Follow the app accent with lighter and darker tones"
-msgstr "Seguir el acento de la aplicación con tonos más claros y oscuros"
-
 msgid "Font family"
 msgstr "Familia de fuentes"
 
@@ -2674,6 +2682,11 @@ msgstr "Ocultar después"
 msgid "Hide controls when idle"
 msgstr "Ocultar los controles cuando no haya actividad"
 
+#, fuzzy
+#| msgid "Playback controls"
+msgid "Hide lyrics controls"
+msgstr "Controles de reproducción"
+
 msgid "Hide sidebar"
 msgstr "Ocultar barra lateral"
 
@@ -2727,6 +2740,9 @@ msgstr "Hora"
 
 msgid "Hours"
 msgstr "Horas"
+
+msgid "Hovering the lyrics shows only the scrollbar"
+msgstr ""
 
 msgid "How bit-perfect playback works"
 msgstr ""
@@ -3079,9 +3095,6 @@ msgstr "Cargar los contenidos del archivo"
 msgid "Loading cached lookups..."
 msgstr "Cargando búsquedas almacenadas en caché.."
 
-msgid "Loading related tracks..."
-msgstr "Cargando pistas relacionadas..."
-
 msgid "Loading..."
 msgstr "Cargando..."
 
@@ -3203,12 +3216,6 @@ msgstr ""
 
 msgid "Lyrics and visualizer under the cover"
 msgstr "Letras y visualizador bajo la portada"
-
-msgid "Lyrics and visualizer"
-msgstr "Letras y el visualizador"
-
-msgid "Lyrics background opacity"
-msgstr "Opacidad del fondo de las letras"
 
 msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
 msgstr ""
@@ -3672,9 +3679,6 @@ msgstr "No se encontraron entradas reproducibles"
 msgid "No playlists yet"
 msgstr "Aún no hay listas de reproducción"
 
-msgid "No related tracks found"
-msgstr "No se encontraron pistas relacionadas"
-
 msgid "No results for \"{query}\""
 msgstr "No hubo resultados para \"{query}\""
 
@@ -3865,6 +3869,11 @@ msgstr ""
 
 msgid "Opacity (%)"
 msgstr "Opacidad (%)"
+
+#, fuzzy
+#| msgid "Replace file contents"
+msgid "Opacity behind content"
+msgstr "Reemplazar los contenidos del archivo"
 
 msgid "Open Controller"
 msgstr "Abrir Controlador"
@@ -4132,6 +4141,11 @@ msgstr "Controles de reproducción"
 msgid "Playback position"
 msgstr "Posición de reproducción"
 
+#, fuzzy
+#| msgid "Playback position"
+msgid "Playback settings"
+msgstr "Posición de reproducción"
+
 msgid "Playback speed"
 msgstr "Velocidad de reproducción"
 
@@ -4327,9 +4341,6 @@ msgstr ""
 msgid "Queue and selection"
 msgstr "Cola y transiciones"
 
-msgid "Queue history"
-msgstr "Historial de cola"
-
 msgid "Queue tracks to show"
 msgstr "Pistas en la cola que mostrar"
 
@@ -4338,6 +4349,11 @@ msgstr "Cola"
 
 msgid "Queued"
 msgstr "Puesto en la cola"
+
+#, fuzzy
+#| msgid "Queue"
+msgid "Queues"
+msgstr "Cola"
 
 msgid "Quick Connect code"
 msgstr "Código de conexión rápida"
@@ -4440,9 +4456,6 @@ msgstr "¿Generar un nuevo token de acceso?"
 
 msgid "Regenerate"
 msgstr "Regenerar"
-
-msgid "Related"
-msgstr "Relacionado"
 
 msgid "Relative"
 msgstr "Relativo"
@@ -4674,9 +4687,6 @@ msgstr "Restaurar Estado de Usuario"
 msgid "Restore defaults without deleting saved presets"
 msgstr "Recuperar predeterminados sin eliminar preajustes guardados"
 
-msgid "Restore player layout"
-msgstr "Restaurar la disposición del reproductor"
-
 msgid "Restore queue from server"
 msgstr ""
 
@@ -4897,6 +4907,9 @@ msgstr "Reproducciones Scrobble"
 msgid "Scrobbling"
 msgstr "Scrobbling"
 
+msgid "Scroll to current item"
+msgstr ""
+
 msgid "Search Again"
 msgstr "Buscar de nuevo"
 
@@ -5028,6 +5041,9 @@ msgstr "Selecciona una entrada para mostrarla u ocultarla."
 
 msgid "Select {title}"
 msgstr "Seleccionar {title}"
+
+msgid "Select"
+msgstr "Seleccionar"
 
 msgid "Selected audio output is unavailable"
 msgstr "La salida de audio no está disponible"
@@ -5264,8 +5280,10 @@ msgstr "Elementos de la barra lateral"
 msgid "Sidebar items"
 msgstr "Elementos de la barra lateral"
 
-msgid "Sidebar"
-msgstr "Barra lateral"
+#, fuzzy
+#| msgid "Search lyrics"
+msgid "Sidebar lyrics"
+msgstr "Buscar letras"
 
 msgid "Sign In in Browser"
 msgstr "Iniciar sesión en el navegador"
@@ -5562,9 +5580,6 @@ msgstr "Intercambiar las pestañas Buscar/Favoritos"
 
 msgid "Switch between layouts"
 msgstr "Intercambiar entre disposiciones"
-
-msgid "Switch pane"
-msgstr "Cambiar panel"
 
 msgid "Switching library..."
 msgstr "Cambiando biblioteca..."
@@ -6030,9 +6045,6 @@ msgstr "Usar esta fuente"
 msgid "Use a number above zero"
 msgstr "Usa un número que sea mayor a cero"
 
-msgid "Use accent color"
-msgstr "Usar un color de acento"
-
 msgid "Use access token instead"
 msgstr "Usar token de acceso"
 
@@ -6075,6 +6087,11 @@ msgstr "Usar etiquetas de orden"
 
 msgid "Use source setting"
 msgstr "Usar la configuración de la fuente"
+
+#, fuzzy
+#| msgid "Use accent color"
+msgid "Use the player's colors"
+msgstr "Usar un color de acento"
 
 msgid "User flatpak:"
 msgstr "flatpak de usuario:"
@@ -6768,6 +6785,39 @@ msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bienvenido al instalador de Rufin"
 
+#~ msgid "Could not load related tracks"
+#~ msgstr "No se pudieron cargar las pistas relacionadas"
+
+#~ msgid "Expand lyrics and visualizer"
+#~ msgstr "Expandir las letras y el visualizador"
+
+#~ msgid "Loading related tracks..."
+#~ msgstr "Cargando pistas relacionadas..."
+
+#~ msgid "Lyrics and visualizer"
+#~ msgstr "Letras y el visualizador"
+
+#~ msgid "Lyrics background opacity"
+#~ msgstr "Opacidad del fondo de las letras"
+
+#~ msgid "No related tracks found"
+#~ msgstr "No se encontraron pistas relacionadas"
+
+#~ msgid "Queue history"
+#~ msgstr "Historial de cola"
+
+#~ msgid "Related"
+#~ msgstr "Relacionado"
+
+#~ msgid "Restore player layout"
+#~ msgstr "Restaurar la disposición del reproductor"
+
+#~ msgid "Sidebar"
+#~ msgstr "Barra lateral"
+
+#~ msgid "Switch pane"
+#~ msgstr "Cambiar panel"
+
 #~ msgid "Unknown artist"
 #~ msgstr "Artista desconocido"
 
@@ -7096,9 +7146,6 @@ msgstr "Bienvenido al instalador de Rufin"
 #~ msgstr ""
 #~ "Fuente a usar para las portadas de las canciones y los enlaces de la "
 #~ "canción/artista"
-
-#~ msgid "Select"
-#~ msgstr "Seleccionar"
 
 #~ msgid "Apply Template"
 #~ msgstr "Aplicar Plantilla"

@@ -163,6 +163,9 @@
           <div class="rooms-join">
             <button id="rooms-avatar" type="button"></button>
             <label class="rooms-field"><span>{{ localization::tr("Your name") }}</span><input id="rooms-name" type="text" autocomplete="off" maxlength="40" /></label>
+          </div>
+          <div class="rooms-join">
+            <label class="rooms-field"><span>{{ localization::tr("Room name") }}</span><input id="rooms-title" type="text" autocomplete="off" maxlength="40" /></label>
             <button id="rooms-create" class="primary" type="button">{{ localization::tr("Create a room") }}</button>
           </div>
           <h3>{{ localization::tr("Join a room") }}</h3>
@@ -174,9 +177,11 @@
         </div>
         <div id="rooms-room" hidden>
           <strong id="rooms-room-name"></strong>
+          <input id="rooms-room-title" type="text" autocomplete="off" maxlength="40" aria-label="{{ localization::tr("Room name") }}" hidden />
           <span id="rooms-room-count" class="rooms-caption"></span>
           <div class="rooms-invite">
             <button id="rooms-copy" type="button">{% call m::icon("rufin-edit-copy-symbolic") %}{% endcall %}{{ localization::tr("Copy invite") }}</button>
+            <button id="rooms-rename" class="icon-button" type="button" title="{{ localization::tr("Rename room") }}" aria-label="{{ localization::tr("Rename room") }}" hidden>{% call m::icon("rufin-document-edit-symbolic") %}{% endcall %}</button>
             <button id="rooms-new-invite" class="icon-button" type="button" title="{{ localization::tr("New invite link") }}" aria-label="{{ localization::tr("New invite link") }}" hidden>{% call m::icon("rufin-view-refresh-symbolic") %}{% endcall %}</button>
           </div>
           <ul id="rooms-members"></ul>

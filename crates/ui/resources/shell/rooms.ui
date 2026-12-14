@@ -65,6 +65,10 @@
                 <accessibility><property name="label" translatable="yes">Choose avatar</property></accessibility>
                 <style><class name="avatar-button"/></style>
               </object></child>
+            </object></child>
+            <!-- Left empty, the room is named after its host, or a kept room keeps its name. -->
+            <child><object class="AdwEntryRow" id="room_name">
+              <property name="title" translatable="yes">Room name</property>
               <child type="suffix"><object class="GtkButton" id="create">
                 <property name="label" translatable="yes">Create a room</property>
                 <property name="valign">center</property>
@@ -101,9 +105,22 @@
           <property name="margin-top">8</property><property name="margin-bottom">8</property>
           <!-- The room, then who listens in it. -->
           <child><object class="AdwPreferencesGroup" id="room_group">
+            <!-- The host renames the room here, in place of its row. -->
+            <child><object class="AdwEntryRow" id="room_title">
+              <property name="title" translatable="yes">Room name</property>
+              <property name="show-apply-button">true</property>
+              <property name="visible">false</property>
+            </object></child>
             <child><object class="AdwActionRow" id="room">
               <property name="use-markup">false</property>
               <property name="title-lines">1</property>
+              <child type="suffix"><object class="GtkButton" id="rename">
+                <property name="icon-name">rufin-document-edit-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Rename room</property>
+                <property name="valign">center</property>
+                <accessibility><property name="label" translatable="yes">Rename room</property></accessibility>
+                <style><class name="flat"/></style>
+              </object></child>
               <child type="suffix"><object class="GtkButton" id="copy_invite">
                 <property name="tooltip-text" translatable="yes">Copy invite</property>
                 <property name="valign">center</property>

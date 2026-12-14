@@ -168,12 +168,15 @@ function feedLine(line) {
   }
   const text = el("span", "room-line-text");
   text.append(...linked(line.text));
+  // Others' messages under who said them and when; the listener's own under when.
+  const heading = line.you ? line.time : [line.name, line.time].filter(Boolean).join(" · ");
+  const name = heading ? [el("span", "room-line-name", heading)] : [];
   if (line.you) {
-    row.append(text);
+    row.append(...name, text);
     return row;
   }
   const body = el("span", "room-line-body");
-  body.append(el("span", "room-line-name", line.name), text);
+  body.append(...name, text);
   row.append(avatar(line.avatar, line.name, 28), body);
   return row;
 }
@@ -246,6 +249,7 @@ function show() {
     $("rooms-join").disabled = !joining && !$("rooms-invite").value.trim();
     $("rooms-invite").disabled = joining;
     $("rooms-create").disabled = joining;
+    $("rooms-title").disabled = joining;
     return;
   }
   $("rooms-invite").value = "";
@@ -255,8 +259,10 @@ function show() {
   $("rooms-room-name").textContent = room.name;
   $("rooms-room-count").textContent = tr("{count} listening", { count: room.members.length });
   $("rooms-new-invite").hidden = !room.hosting;
+  $("rooms-rename").hidden = !room.hosting;
+  if (!room.hosting) renamed();
   $("queue-room-name").textContent = room.name;
-  $("queue-room-songs").textContent = tr("You have {have} of {songs} songs", { have: room.have, songs: room.songs });
+  $("queue-room-songs").textContent = tr("Match: {have}/{songs}", { have: room.have, songs: room.songs });
   // The line ends in an ellipsis where the panel is narrow; its tooltip has the whole of it.
   $("queue-head").querySelector(".queue-lead").title = `${room.name}\n${$("queue-room-songs").textContent}`;
   $("rooms-leave").lastElementChild.textContent = room.hosting ? tr("End room") : tr("Leave room");
@@ -274,6 +280,12 @@ function show() {
     : tr("Creating a room opens it at this link again");
   $("rooms-starts-row").hidden = !(room.hosting && room.kept);
   $("rooms-starts").checked = room.starts;
+}
+
+// The room's name shows again in place of its field.
+function renamed() {
+  $("rooms-room-title").hidden = true;
+  $("rooms-room-name").hidden = false;
 }
 
 function take(value) {
@@ -303,7 +315,9 @@ async function asked(action) {
 }
 
 function init() {
-  $("rooms-create").addEventListener("click", () => asked({ action: "create", name: $("rooms-name").value }));
+  const create = () => asked({ action: "create", name: $("rooms-name").value, room: $("rooms-title").value });
+  $("rooms-create").addEventListener("click", create);
+  $("rooms-title").addEventListener("keydown", (event) => { if (event.key === "Enter") create(); });
   $("rooms-name").addEventListener("input", () => avatarButton($("rooms-avatar"), $("rooms-name").value, 32));
   const invite = $("rooms-invite");
   const join = () => {
@@ -327,6 +341,26 @@ function init() {
     }),
   );
   $("rooms-new-invite").addEventListener("click", () => run(() => act({ action: "new_invite" })));
+  // The room's name becomes a field to edit; Enter renames the room, Escape or leaving it gives up.
+  const title = $("rooms-room-title");
+  $("rooms-rename").addEventListener("click", () => {
+    title.value = status.room?.name ?? "";
+    $("rooms-room-name").hidden = true;
+    title.hidden = false;
+    title.focus();
+    title.select();
+  });
+  title.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      const room = title.value;
+      renamed();
+      run(() => act({ action: "rename", room }));
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      renamed();
+    }
+  });
+  title.addEventListener("blur", renamed);
   // A switch asks for its state only when it differs from the room's.
   for (const [id, action, field] of [["rooms-control", "control", "control"], ["rooms-keep", "keep", "kept"], ["rooms-starts", "start", "starts"]])
     $(id).addEventListener("change", () => {

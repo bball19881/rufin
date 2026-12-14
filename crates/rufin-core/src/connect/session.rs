@@ -850,8 +850,10 @@ impl ConnectOwner {
         let entries = records.entries(cast.items).await?;
         let playback = Arc::clone(&self.playback);
         let Some(placement) = cast.placement else {
+            // A room keeps its own rate and Auto DJ: the queue only goes into it.
+            let in_room = playback.in_room();
             // It plays at the rate the queue played at, which the player reads as committed.
-            if let Some(rate) = cast.rate {
+            if let Some(rate) = cast.rate.filter(|_| !in_room) {
                 self.settings.file().edit(|stored| {
                     stored.ui.playback.playback_rate = rate;
                     Ok(())
@@ -872,6 +874,9 @@ impl ConnectOwner {
                     cast.listen,
                 )
                 .await?;
+            if in_room {
+                return Ok(());
+            }
             return tokio::task::spawn_blocking(move || playback.send_cast_auto_dj(cast.auto_dj))
                 .await
                 .map_err(string_error);

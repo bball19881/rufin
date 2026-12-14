@@ -599,8 +599,10 @@ private fun BoxScope.VideoHeading(player: PlayerConnection, leave: () -> Unit, o
                 PlayerIconButton("rufin-player-more-symbolic", "More actions", onMore, Modifier.padding(start = 4.dp).height(28.dp)
                     .wrapContentHeight(unbounded = true).requiredSize(44.dp), iconSize = 14.dp, glyph = true)
             }
-            Text(player.currentItem?.metadata?.artist.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .75f))
+            player.currentItem?.metadata?.artist?.takeIf(String::isNotEmpty)?.let {
+                Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .75f))
+            }
         }
     }
 }
@@ -728,7 +730,7 @@ private fun VideoQueueSheet(player: PlayerConnection, onDismiss: () -> Unit) {
                 val track = remember(row) { row.track() }
                 val position = remember(row) { row.position() }
                 val length = clockText(track.metadata.durationMillis.coerceAtLeast(0).toULong())
-                VideoSheetRow(track.metadata.title, "${track.metadata.artist} · $length", position == current,
+                VideoSheetRow(track.metadata.title, listOf(track.metadata.artist, length).filter(String::isNotEmpty).joinToString(" · "), position == current,
                     { QueueCover(player, track.artworkBinding) }) { player.activateQueue(position); onDismiss() }
             }
         }

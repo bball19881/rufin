@@ -394,6 +394,11 @@ html.fit-covers :is(.cover, .pin-cover, #fullscreen-cover):not(.cover-wrap .cove
   overflow-wrap: anywhere;
 }
 
+/* A track on no album or artist has no link to show. */
+.metadata-link:empty {
+  display: none;
+}
+
 .metadata-link:hover {
   background: transparent;
   text-decoration: underline;

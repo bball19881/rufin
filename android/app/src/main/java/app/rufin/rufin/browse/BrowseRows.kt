@@ -85,7 +85,7 @@ internal val AndroidBrowseRow.album: String
     get() = track?.album ?: albumRow?.title ?: ""
 
 internal val AndroidBrowseRow.subtitle: String
-    get() = track?.let { "${it.artist} · ${it.album}" }
+    get() = track?.let { listOf(it.artist, it.album).filter(String::isNotEmpty).joinToString(" · ") }
         ?: albumRow?.artist
         ?: playlistFolder?.let { "${app.rufin.rufin.core.trackCountText(trackCount)} · $durationText" } ?: ""
 

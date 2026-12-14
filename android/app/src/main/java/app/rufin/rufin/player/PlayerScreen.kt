@@ -369,7 +369,9 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                         else Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(player.currentItem?.metadata?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text(player.currentItem?.metadata?.artist.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                            player.currentItem?.metadata?.artist?.takeIf(String::isNotEmpty)?.let {
+                                Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                         // The track's menu: its details, favorite, playlists and the rest.
                         if (visible == null) PlayerIconButton("rufin-view-more-symbolic", "More actions", onMore)
@@ -588,8 +590,10 @@ private fun BoxScope.PlayerBar(player: PlayerConnection, artwork: Cover, picture
         Column(Modifier.weight(1f)) {
             Text(player.currentItem?.metadata?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(player.currentItem?.metadata?.artist.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            player.currentItem?.metadata?.artist?.takeIf(String::isNotEmpty)?.let {
+                Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         FilledIconButton(player::togglePlayback, Modifier.size(40.dp).focusRing(CircleShape), shape = CircleShape, colors = play) {
             RufinIcon(if (playing) "rufin-media-playback-pause-symbolic" else "rufin-media-playback-start-symbolic",

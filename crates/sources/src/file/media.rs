@@ -493,18 +493,34 @@ struct Grouped {
     owner: Owner,
 }
 
-/// The credits of a file whose artist shows as `artist`. Without an album artist tag the
-/// album is its first track artist's, or Various Artists' when it is a compilation, as in
-/// Navidrome. It is its folder's instead when the grouping keeps folders together.
+/// The credits of a file whose artist shows as `artist`. A file without an artist tag is its
+/// album artists' track, as in fooyin, and credits and shows no one without either. Without an album
+/// artist tag the album is its first track artist's, or Various Artists' when it is a
+/// compilation, as in Navidrome. It is its folder's instead when the grouping keeps folders
+/// together.
 fn grouped(tags: &Tags, artist: &str, compilation: bool, grouping: FileGrouping) -> Grouped {
-    let mut names = artist_names(tags, "artist", "artists", grouping);
+    let mut credited = [
+        "artist",
+        "artists",
+        "artistsort",
+        "artistssort",
+        "musicbrainz_artistid",
+    ];
+    let mut names = artist_names(tags, credited[0], credited[1], grouping);
     if names.is_empty() {
-        names.push(artist.to_owned());
+        credited = [
+            "albumartist",
+            "albumartists",
+            "albumartistsort",
+            "albumartistssort",
+            "musicbrainz_albumartistid",
+        ];
+        names = artist_names(tags, credited[0], credited[1], grouping);
     }
     let artists = credits(
         &names,
-        tags.all("musicbrainz_artistid").to_vec(),
-        artist_names(tags, "artistsort", "artistssort", grouping),
+        tags.all(credited[4]).to_vec(),
+        artist_names(tags, credited[2], credited[3], grouping),
         &[],
     );
     let (album_artist, album_names, owner) =
@@ -557,9 +573,15 @@ fn tagged_track(
     let title = tags
         .first("title")
         .map_or_else(|| file_title(path), str::to_owned);
-    let album = tags.first("album").unwrap_or("Unknown Album").to_owned();
-    let artist =
-        display_names(tags, "artist", "artists").unwrap_or_else(|| "Unknown Artist".to_string());
+    // A downloader's Unknown Album names no album.
+    let album = tags
+        .first("album")
+        .filter(|album| !album.eq_ignore_ascii_case("unknown album"))
+        .unwrap_or_default()
+        .to_owned();
+    let artist = display_names(tags, "artist", "artists")
+        .or_else(|| display_names(tags, "albumartist", "albumartists"))
+        .unwrap_or_default();
     let release_types = library::normalize_release_types(
         tags.all("releasetype")
             .iter()
@@ -701,12 +723,12 @@ pub(crate) fn regroup(
     metadata.album_artists = grouped.album_artists;
     metadata.album_display_artist = Some(grouped.album_artist);
     let (path, sheet) = album;
-    let album = Some(album_id(
+    let album = album_id(
         &metadata,
         grouped.owner,
         &path,
         sheet.then_some(path.as_path()),
-    ));
+    );
     if metadata == track.metadata && album == track.album_object_id {
         return false;
     }
@@ -818,7 +840,7 @@ pub async fn regroup_file_source(
 fn scanned_track(
     path: &Path,
     metadata: library::TrackMetadata,
-    album_id: String,
+    album_id: Option<String>,
     user_rating: Option<u8>,
     local_artwork: Option<LocalImageRef>,
 ) -> ScannedTrack {
@@ -831,7 +853,7 @@ fn scanned_track(
                 ..Default::default()
             },
             object_id: track_id(path),
-            album_object_id: Some(album_id),
+            album_object_id: album_id,
             source_path: Some(path.to_string_lossy().into_owned()),
             ..Default::default()
         },
@@ -861,13 +883,16 @@ pub(crate) enum Owner {
 
 /// An album is its MusicBrainz release, or else its owner with its title and version, as
 /// Navidrome's default album id is: the tracks of a compilation keep their own dates.
-/// A cue sheet's album is its sheet's.
+/// A cue sheet's album is its sheet's. A track whose file and sheet name no album is on none.
 pub(crate) fn album_id(
     metadata: &library::TrackMetadata,
     owner: Owner,
     path: &Path,
     cue_path: Option<&Path>,
-) -> String {
+) -> Option<String> {
+    if metadata.album.is_empty() {
+        return None;
+    }
     let credits = metadata
         .album_artists
         .iter()
@@ -901,7 +926,7 @@ pub(crate) fn album_id(
     } else {
         format!("{credits}:{name}")
     };
-    local_id("album", &identity)
+    Some(local_id("album", &identity))
 }
 
 /// The rest of `text` after the number it starts with: digits, or a number word.
@@ -1459,7 +1484,11 @@ mod tests {
             featured.track.album_object_id,
             album("/m/a.flac", &one, tags)
         );
-        let several = [("artist", "One feat. Two"), ("artist", "Three; Four")];
+        let several = [
+            ("artist", "One feat. Two"),
+            ("artist", "Three; Four"),
+            ("album", "Album"),
+        ];
         assert_eq!(
             names(
                 &grouped_track("/m/a.flac", &several, tags)
@@ -1514,18 +1543,27 @@ mod tests {
             assert_eq!(compiled, album("/m/b.flac", &dated(dates), tags));
         }
 
-        // A file that names no album is in its artist's Unknown Album, wherever it is.
-        let untitled = [("artist", "One")];
-        let unknown = grouped_track("/m/x/a.flac", &untitled, tags).track;
-        assert_eq!(unknown.metadata.album, "Unknown Album");
-        assert_eq!(
-            unknown.album_object_id,
-            album("/n/y/b.flac", &untitled, tags)
+        // A file that names no album, or a downloader's Unknown Album, is on none. One that
+        // names no artist is its album artists' track, or credits no one without them.
+        for untitled in [&[("artist", "One")][..], &[("album", "unknown album")]] {
+            let track = grouped_track("/m/x/a.flac", untitled, tags).track;
+            assert_eq!(track.metadata.album, "");
+            assert_eq!(track.album_object_id, None);
+        }
+        let owned = grouped_track(
+            "/m/a.flac",
+            &[("album", "Album"), ("albumartist", "One")],
+            tags,
         );
-        assert_ne!(
-            unknown.album_object_id,
-            album("/m/x/b.flac", &[("artist", "Two")], tags)
-        );
+        assert_eq!(names(&owned.track.metadata.artists), ["One"]);
+        assert_eq!(owned.track.metadata.artist, "One");
+        for grouping in [tags, folders] {
+            let nameless = grouped_track("/m/a.flac", &[("title", "Remix")], grouping).track;
+            assert!(nameless.metadata.artists.is_empty());
+            assert!(nameless.metadata.album_artists.is_empty());
+            assert_eq!(nameless.metadata.artist, "");
+            assert_eq!(nameless.album_object_id, None);
+        }
 
         // A stored track regroups to what a read under the other grouping gives.
         for pairs in [&one[..], &flagged("One")[..], &several[..]] {

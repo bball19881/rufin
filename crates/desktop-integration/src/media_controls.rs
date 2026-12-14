@@ -451,8 +451,6 @@ mod freedesktop {
         let mut builder = Metadata::builder()
             .trackid(mpris_track_id(&entry.id))
             .title(entry.row.track.metadata.title.clone())
-            .artist([entry.row.track.metadata.artist.clone()])
-            .album(entry.row.track.metadata.album.clone())
             .genre(details.genres)
             // The length playback found, which a catalog without durations lacks.
             .length(Time::from_micros(
@@ -463,6 +461,14 @@ mod freedesktop {
         }
         if let Some(lyrics) = lyrics {
             builder = builder.lyrics(lyrics);
+        }
+        // A track on no album or by no one names none.
+        let metadata = &entry.row.track.metadata;
+        if !metadata.artist.is_empty() {
+            builder = builder.artist([metadata.artist.clone()]);
+        }
+        if !metadata.album.is_empty() {
+            builder = builder.album(metadata.album.clone());
         }
         if let Some(album_artist) = details.album_artist {
             builder = builder.album_artist([album_artist]);
@@ -1197,8 +1203,12 @@ mod windows {
             let _updated = display.SetType(MediaPlaybackType::Music);
             if let Ok(properties) = display.MusicProperties() {
                 let _updated = properties.SetTitle(&HSTRING::from(&state.title));
-                let _updated = properties.SetArtist(&HSTRING::from(&state.artist));
-                let _updated = properties.SetAlbumTitle(&HSTRING::from(&state.album));
+                if !state.artist.is_empty() {
+                    let _updated = properties.SetArtist(&HSTRING::from(&state.artist));
+                }
+                if !state.album.is_empty() {
+                    let _updated = properties.SetAlbumTitle(&HSTRING::from(&state.album));
+                }
                 if let Some(album_artist) = &state.details.album_artist {
                     let _updated = properties.SetAlbumArtist(&HSTRING::from(album_artist));
                 }
@@ -1441,8 +1451,12 @@ mod macos {
             // key documents.
             unsafe {
                 text(MPMediaItemPropertyTitle, &state.title);
-                text(MPMediaItemPropertyArtist, &state.artist);
-                text(MPMediaItemPropertyAlbumTitle, &state.album);
+                if !state.artist.is_empty() {
+                    text(MPMediaItemPropertyArtist, &state.artist);
+                }
+                if !state.album.is_empty() {
+                    text(MPMediaItemPropertyAlbumTitle, &state.album);
+                }
                 number(
                     MPMediaItemPropertyPlaybackDuration,
                     state.duration_millis as f64 / 1_000.0,

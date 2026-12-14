@@ -379,8 +379,10 @@ impl FullscreenPlayerParts {
         }
         self.under_host.set_visible(under);
         self.lyrics_pane.set_visible(lyrics_beside);
+        // A video wider than tall plays as tall as a cover would stand, so its block is wider.
+        let video = self.cover.video_ratio().filter(|ratio| *ratio > 1.0);
         let lyrics_width = if pair {
-            let block = block_width(rest);
+            let block = block_width(rest, video, pair);
             (FULLSCREEN_PLAYER_LYRICS_WIDTH)
                 .min(rest - 2 * FULLSCREEN_PLAYER_PADDING - FULLSCREEN_PLAYER_GAP - block)
         } else if narrow {
@@ -421,7 +423,7 @@ impl FullscreenPlayerParts {
         let block = if mini {
             (width - 16).max(48)
         } else {
-            block_width(rest)
+            block_width(rest, video, pair)
         };
         self.column.set_size_request(block, -1);
         let start = if mini {
@@ -621,9 +623,20 @@ impl FullscreenPlayerParts {
 }
 
 /// The cover block's width in a rest `rest` wide, beside the lyrics or alone.
-fn block_width(rest: i32) -> i32 {
+/// The cover block's width. A wide `video` takes the cover's height and its own shape, up to
+/// three fifths of the room beside the lyrics, or the whole of it alone.
+fn block_width(rest: i32, video: Option<f32>, pair: bool) -> i32 {
     let room = rest - 2 * FULLSCREEN_PLAYER_PADDING - FULLSCREEN_PLAYER_GAP;
-    (room * 42 / 100).clamp(240, FULLSCREEN_PLAYER_BLOCK_WIDTH)
+    let block = (room * 42 / 100).clamp(240, FULLSCREEN_PLAYER_BLOCK_WIDTH);
+    let Some(ratio) = video else {
+        return block;
+    };
+    let limit = if pair {
+        room * 3 / 5
+    } else {
+        rest - 2 * FULLSCREEN_PLAYER_PADDING
+    };
+    ((block as f32 * ratio) as i32).min(limit).max(block)
 }
 
 fn clear_ghosts(root: &gtk::Overlay, ghosts: &RefCell<Vec<gtk::Picture>>) {
@@ -1550,18 +1563,11 @@ impl crate::player::PlayerUi {
         }
     }
 
-    /// Opens the player; a track whose video shows opens the video's view, which is the player
-    /// for it.
     pub fn open_fullscreen_player(self: &Rc<Self>) {
-        if !self
+        if self
             .selected_playback()
             .is_some_and(|player| player.transport.current.is_some())
         {
-            return;
-        }
-        if self.video_shows() && self.mini.get() == super::MiniPlayer::Off {
-            self.open_video_fullscreen();
-        } else {
             self.show_fullscreen_player(true);
         }
     }
@@ -1573,6 +1579,16 @@ impl crate::player::PlayerUi {
         let from_bar = (animated && self.mini.get() == super::MiniPlayer::Off)
             .then(|| parts.flight.place_of(&bar_cover.area))
             .flatten();
+        // A video travels as it plays, not as its cover, and from where it plays: the bar's
+        // cover or the sidebar.
+        let sidebar = &self.right_panel.picture;
+        let (from_bar, playing) = if sidebar.paintable().is_some() {
+            let from = from_bar.and_then(|_| parts.flight.place_of(sidebar));
+            (from, crate::video::picture())
+        } else {
+            let playing = crate::video::picture().filter(|_| bar_cover.video_ratio().is_some());
+            (from_bar, playing)
+        };
         self.views.fullscreen_player.visible.set(true);
         self.animate_fullscreen_player(true, None, animated);
         self.apply_fullscreen_display_settings();
@@ -1585,14 +1601,17 @@ impl crate::player::PlayerUi {
         self.apply_bottom_player_layout();
         if let (Some(from), Some(cover)) = (from_bar, parts.shown_cover()) {
             let stage_cover = parts.cover.downgrade();
+            let video = playing.is_some();
             parts.flight.fly(
-                bar_cover.drag_paintable_source().paintable(),
+                playing.or_else(|| bar_cover.drag_paintable_source().paintable()),
                 Some(from),
                 &cover,
                 None,
-                Some(Box::new(move || stage_cover.upgrade()?.loaded_paintable())
-                    as Box<dyn Fn() -> Option<gtk::gdk::Paintable>>),
-                false,
+                (!video).then(|| {
+                    Box::new(move || stage_cover.upgrade()?.loaded_paintable())
+                        as Box<dyn Fn() -> Option<gtk::gdk::Paintable>>
+                }),
+                video,
             );
         }
         if animated {
@@ -1621,6 +1640,7 @@ impl crate::player::PlayerUi {
         let from_player = cover
             .as_ref()
             .and_then(|cover| parts.flight.place_of(cover));
+        let playing = crate::video::picture().filter(|_| parts.cover.video_ratio().is_some());
         parts.topbar.set_visible(false);
         if let Some(shell) = self.shell() {
             shell.chrome.topbar.apply_player(false, false);
@@ -1633,17 +1653,25 @@ impl crate::player::PlayerUi {
         self.apply_bottom_player_layout();
         self.wake_fullscreen_player();
         if from_player.is_some() {
+            // A video travels back to where it plays next: the sidebar, or the bar's cover.
+            let sidebar = playing.is_some()
+                && self.right_sidebar_visible()
+                && self
+                    .shell()
+                    .is_some_and(|shell| shell.settings.current.borrow().playback.video_in_sidebar);
+            let to: &gtk::Widget = if sidebar {
+                self.right_panel.picture.upcast_ref()
+            } else {
+                self.views.player_controls.cover.area.upcast_ref()
+            };
+            let video = playing.is_some();
             parts.flight.fly(
-                parts.cover.drag_paintable_source().paintable(),
+                playing.or_else(|| parts.cover.drag_paintable_source().paintable()),
                 from_player,
-                self.views
-                    .player_controls
-                    .cover
-                    .area
-                    .upcast_ref::<gtk::Widget>(),
+                to,
                 cover.as_ref(),
                 None,
-                false,
+                video,
             );
         }
     }

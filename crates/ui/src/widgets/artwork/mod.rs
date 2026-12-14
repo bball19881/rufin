@@ -245,6 +245,7 @@ impl ArtworkState {
                     if let rufin_core::artwork::ArtworkOutcome::Failed(error) = outcome {
                         warn!(%error, "cover request failed");
                     }
+                    tile.keep_preview();
                     return;
                 }
                 let ready = shell.apply_artwork(&tile, generation, outcome, animate);

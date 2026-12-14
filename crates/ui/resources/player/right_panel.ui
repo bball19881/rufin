@@ -14,6 +14,10 @@
     <property name="hexpand">true</property>
     <property name="vexpand">true</property>
     <property name="overflow">hidden</property>
+    <style>
+      <class name="sidebar-pane" />
+      <class name="sidebar-queue" />
+    </style>
   </object>
   <!-- The queues kept before, which the Queues tab of either queue panel shows. -->
   <object class="GtkBox" id="queue_history">
@@ -50,7 +54,7 @@
                   <object class="GtkListBox" id="queue_history_devices">
                     <property name="selection-mode">none</property>
                     <accessibility><relation name="labelled-by">queue_history_devices_label</relation></accessibility>
-                    <style><class name="boxed-list"/><class name="queue-history"/></style>
+                    <style><class name="queue-history"/></style>
                   </object>
                 </child>
               </object>
@@ -74,7 +78,7 @@
                   <object class="GtkListBox" id="queue_history_servers">
                     <property name="selection-mode">none</property>
                     <accessibility><relation name="labelled-by">queue_history_servers_label</relation></accessibility>
-                    <style><class name="boxed-list"/><class name="queue-history"/></style>
+                    <style><class name="queue-history"/></style>
                   </object>
                 </child>
               </object>
@@ -98,7 +102,7 @@
                   <object class="GtkListBox" id="queue_history_queues">
                     <property name="selection-mode">none</property>
                     <accessibility><relation name="labelled-by">queue_history_queues_label</relation></accessibility>
-                    <style><class name="boxed-list"/><class name="queue-history"/></style>
+                    <style><class name="queue-history"/></style>
                   </object>
                 </child>
               </object>
@@ -193,6 +197,7 @@
     <property name="vexpand">true</property>
     <property name="overflow">hidden</property>
     <style>
+      <class name="sidebar-pane" />
       <class name="sidebar-media" />
     </style>
     <property name="child">
@@ -209,6 +214,7 @@
     <property name="vexpand">true</property>
     <property name="overflow">hidden</property>
     <style>
+      <class name="sidebar-pane" />
       <class name="sidebar-media" />
     </style>
     <property name="child">

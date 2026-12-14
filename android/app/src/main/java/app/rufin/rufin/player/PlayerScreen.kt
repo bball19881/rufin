@@ -702,7 +702,7 @@ internal fun VideoSwitch(player: PlayerConnection, modifier: Modifier = Modifier
         shape = RoundedCornerShape(10.dp), color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) {
         Box(contentAlignment = Alignment.Center) {
-            RufinIcon("rufin-video-x-generic-symbolic", translate("Video"), Modifier.size(18.dp), glyph = true)
+            RufinIcon("rufin-video-x-generic-symbolic", translate(if (on) "Switch to track" else "Switch to video"), Modifier.size(18.dp), glyph = true)
         }
     }
 }

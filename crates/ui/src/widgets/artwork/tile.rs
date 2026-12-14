@@ -872,6 +872,16 @@ impl ArtworkTile {
             && self.image.paintable().is_some()
     }
 
+    /// The preview is the cover: the whole one is missing or failed. A picture held over the
+    /// tile then leaves for it.
+    pub(super) fn keep_preview(&self) {
+        self.image_is_preview.set(false);
+        self.request_complete.set(true);
+        if !self.awaited.get() {
+            self.release_held();
+        }
+    }
+
     fn complete_reveal(&self) {
         let animation = self.transition.borrow().as_ref().and_then(|reveal| {
             (reveal.softened.is_visible()

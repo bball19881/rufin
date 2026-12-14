@@ -126,8 +126,10 @@ impl Layout {
     }
 }
 
-/// The buttons on a picture: the Video switch, and Fullscreen, which opens the player.
-pub(super) fn build_osd() -> (gtk::Box, gtk::Button, gtk::ToggleButton) {
+/// The buttons on a picture: the Video switch, and Fullscreen, which opens the video's view.
+/// The sidebar's share the lyrics' bottom row: plain icon buttons at its end, as the lyrics'
+/// tools hold the pane's top.
+pub(super) fn build_osd(sidebar: bool) -> (gtk::Box, gtk::Button, gtk::ToggleButton) {
     let resource = "player/video_osd.ui";
     let builder = crate::ui_resource::builder(resource);
     crate::objects!(builder, resource, {
@@ -135,33 +137,60 @@ pub(super) fn build_osd() -> (gtk::Box, gtk::Button, gtk::ToggleButton) {
         fullscreen: gtk::Button,
         video_switch: gtk::ToggleButton,
     });
-    configure_video_switch(&video_switch, true);
+    configure_video_switch(&video_switch, !sidebar);
+    if sidebar {
+        osd.set_valign(gtk::Align::End);
+        osd.add_css_class("sidebar-video-osd");
+        for button in [
+            fullscreen.upcast_ref::<gtk::Widget>(),
+            video_switch.upcast_ref(),
+        ] {
+            button.remove_css_class("osd");
+            for class in ["icon-button", "flat", "circular"] {
+                button.add_css_class(class);
+            }
+        }
+    }
     (osd, fullscreen, video_switch)
 }
 
-/// The Video switch: the video's icon, and its name while the video shows where there is room.
+/// The Video switch: the video's icon, and what it switches to, named while the video shows
+/// where there is room.
 pub(super) fn configure_video_switch(switch: &gtk::ToggleButton, named: bool) {
     switch.set_icon_name("rufin-video-x-generic-symbolic");
-    if named {
+    let label = named.then(|| {
         let content = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         content.set_halign(gtk::Align::Center);
         content.append(&gtk::Image::from_icon_name(
             "rufin-video-x-generic-symbolic",
         ));
-        let label = gtk::Label::new(Some(&tr("Video")));
+        let label = gtk::Label::new(None);
         label.set_visible(false);
         content.append(&label);
         switch.set_child(Some(&content));
-        switch.connect_active_notify(move |switch| label.set_visible(switch.is_active()));
-    }
-    switch.set_tooltip_text(Some(&tr("Video")));
-    switch.update_property(&[gtk::accessible::Property::Label(&tr("Video"))]);
+        label
+    });
+    let name = move |switch: &gtk::ToggleButton| {
+        let text = if switch.is_active() {
+            tr("Switch to track")
+        } else {
+            tr("Switch to video")
+        };
+        if let Some(label) = &label {
+            label.set_label(&text);
+            label.set_visible(switch.is_active());
+        }
+        switch.set_tooltip_text(Some(&text));
+        switch.update_property(&[gtk::accessible::Property::Label(&text)]);
+    };
+    name(switch);
+    switch.connect_active_notify(name);
     switch.set_focus_on_click(false);
     switch.add_css_class("video-switch");
 }
 
 pub fn build_video_parts(cover: &ArtworkTile, bar_cover: &ArtworkTile) -> VideoParts {
-    let (osd, fullscreen, osd_switch) = build_osd();
+    let (osd, fullscreen, osd_switch) = build_osd(false);
     cover.area.add_overlay(&osd);
     // The bar's cover is small: its switch is the icon alone, in its corner, while the pointer
     // is over the cover.
@@ -194,7 +223,7 @@ pub(crate) fn connect_video_controls(shell: &Rc<super::PlayerUi>) {
         let weak = Rc::downgrade(shell);
         button.connect_clicked(move |_| {
             if let Some(shell) = weak.upgrade() {
-                shell.open_fullscreen_player();
+                shell.open_video_fullscreen();
             }
         });
     }
@@ -232,6 +261,26 @@ pub(crate) fn connect_video_controls(shell: &Rc<super::PlayerUi>) {
     shell.right_panel.video.add_overlay(&side_line);
     shell.right_panel.video.set_clip_overlay(&side_line, true);
     let _ = shell.views.video.lines.set((stage_line, side_line));
+    // A click on the fullscreen player's video opens its view too.
+    let click = gtk::GestureClick::builder()
+        .button(gtk::gdk::BUTTON_PRIMARY)
+        .build();
+    let weak = Rc::downgrade(shell);
+    click.connect_released(move |gesture, presses, _, _| {
+        let Some(shell) = weak.upgrade() else {
+            return;
+        };
+        if presses == 1 && shell.views.fullscreen_player.cover.video_ratio().is_some() {
+            gesture.set_state(gtk::EventSequenceState::Claimed);
+            shell.open_video_fullscreen();
+        }
+    });
+    shell
+        .views
+        .fullscreen_player
+        .cover
+        .area
+        .add_controller(click);
 }
 
 /// A Video switch turns the video on and off, keeping the sound.

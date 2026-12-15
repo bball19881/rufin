@@ -10077,14 +10077,14 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/tokio-websockets/tokio-websockets-0.13.3.crate",
-        "sha256": "d52efb639344a7c6adb8e62c6f3d2c19c001ff1b79a5041ba1c6ed42e19c6aa5",
-        "dest": "cargo/vendor/tokio-websockets-0.13.3"
+        "url": "https://static.crates.io/crates/tokio-websockets/tokio-websockets-0.13.4.crate",
+        "sha256": "9c0b2bf81da5942ea4a3754b29770ad29a37c37b87de363977814d1c8773cee8",
+        "dest": "cargo/vendor/tokio-websockets-0.13.4"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"d52efb639344a7c6adb8e62c6f3d2c19c001ff1b79a5041ba1c6ed42e19c6aa5\", \"files\": {}}",
-        "dest": "cargo/vendor/tokio-websockets-0.13.3",
+        "contents": "{\"package\": \"9c0b2bf81da5942ea4a3754b29770ad29a37c37b87de363977814d1c8773cee8\", \"files\": {}}",
+        "dest": "cargo/vendor/tokio-websockets-0.13.4",
         "dest-filename": ".cargo-checksum.json"
     },
     {

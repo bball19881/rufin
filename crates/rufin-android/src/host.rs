@@ -140,6 +140,7 @@ pub struct AndroidAbout {
     pub avatars: Vec<String>,
     pub copyright: String,
     pub license: String,
+    pub trademarks: String,
 }
 
 #[uniffi::export]
@@ -163,6 +164,7 @@ pub fn about() -> AndroidAbout {
             .collect(),
         copyright: about::COPYRIGHT.into(),
         license: about::LICENSE.into(),
+        trademarks: about::TRADEMARKS.into(),
     }
 }
 

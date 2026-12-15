@@ -242,6 +242,10 @@
             <h3 id="about-avatars">{{ localization::tr("Avatars") }}</h3>
             {% for set in avatars %}<a class="metadata-link" href="{{ set.source }}" target="_blank" rel="noopener">{{ set.credit }}</a>{% endfor %}
           </section>
+          <section class="about-credits" aria-labelledby="about-trademarks">
+            <h3 id="about-trademarks">{{ localization::tr("Trademarks") }}</h3>
+            <p>{{ rufin_core::about::TRADEMARKS }}</p>
+          </section>
           <div class="dialog-actions"><button class="primary">{{ localization::tr("Close") }}</button></div>
         </form>
       </dialog>

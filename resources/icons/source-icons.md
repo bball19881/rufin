@@ -4,7 +4,7 @@ Service logos identify [Jellyfin (CC-BY-SA-4.0)](https://github.com/jellyfin/jel
 
 External service logos come from [Last.fm](https://commons.wikimedia.org/wiki/File:Last.fm_favicon.png) and [MusicBrainz](https://commons.wikimedia.org/wiki/File:MusicBrainz_Logo_Icon_(2016).svg).
 
-Logos may be resized or adapted for display; their inclusion does not imply affiliation.
+Logos are only resized for display. Plex and the Plex Play logo are trademarks of Plex and used under a license; other service names and logos are trademarks of their respective owners. Their inclusion does not imply affiliation or endorsement.
 
 The phonelink icon comes from [Valent (CC0-1.0)](https://github.com/andyholmes/valent/blob/df82168bc37ad1ec700c66b0f0f5dfd7a07be485/src/plugins/gnome/data/icons/scalable/devices/phonelink-symbolic.svg).
 

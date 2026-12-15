@@ -729,6 +729,11 @@ main {
   margin: 0 0 2px;
   font-size: inherit;
 }
+.about-credits p {
+  max-width: 32em;
+  margin: 0;
+  text-align: center;
+}
 
 /* Rooms: the top bar's button and popover, and the room's part of the queue. */
 #rooms-button { width: auto; min-width: 34px; gap: 4px; padding: 0 8px; }

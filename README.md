@@ -149,3 +149,5 @@ If you would like to contribute financially, you can do so on [Github](https://g
 ## License
 
 [GPL-3.0-or-later](LICENSE)
+
+Plex and the Plex Play logo are trademarks of Plex and used under a license. Other service names and logos are trademarks of their respective owners. Rufin is not affiliated with or endorsed by any of them.

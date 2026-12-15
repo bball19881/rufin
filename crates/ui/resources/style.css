@@ -109,11 +109,11 @@ columnview > header {
   border-left: 1px solid transparent;
 }
 
-listview.artist-release-list row:hover .artist-album-table-row {
+listview.artist-release-list > row:hover .artist-album-table-row {
   background: color-mix(in srgb, var(--window-fg-color) 7%, transparent);
 }
 
-listview.artist-release-list row:selected .artist-album-table-row {
+listview.artist-release-list > row:selected .artist-album-table-row {
   background: color-mix(in srgb, var(--accent-bg-color) 25%, transparent);
 }
 
@@ -538,13 +538,13 @@ scrolledwindow.sidebar-scroller overshoot,
 
 columnview.display-striped > listview > row:nth-child(even):not(:selected):not(:hover),
 .display-striped .album-detail-track-row.display-even:not(.album-detail-track-hover),
-listview.artist-release-list row:not(:selected) .display-striped.artist-album-table-row.display-even:not(:hover) {
+listview.artist-release-list > row:not(:selected) .display-striped.artist-album-table-row.display-even:not(:hover) {
   background-color: color-mix(in srgb, currentColor 4%, transparent);
 }
 
 columnview.display-striped:not(.display-no-hover) > listview > row:hover:not(:selected),
 .display-striped:not(.display-no-hover) .album-detail-track-row.album-detail-track-hover,
-listview.artist-release-list row:not(:selected) .display-striped:not(.display-no-hover).artist-album-table-row:hover {
+listview.artist-release-list > row:not(:selected) .display-striped:not(.display-no-hover).artist-album-table-row:hover {
   background-color: color-mix(in srgb, currentColor 8%, transparent);
 }
 
@@ -557,11 +557,11 @@ listview.artist-release-list row:not(:selected) .display-striped:not(.display-no
 
 columnview.display-no-hover > listview > row:hover:not(:selected),
 .display-no-hover .album-detail-track-row.album-detail-track-hover,
-listview.artist-release-list row:not(:selected) .display-no-hover.artist-album-table-row:hover { background-color: transparent; }
+listview.artist-release-list > row:not(:selected) .display-no-hover.artist-album-table-row:hover { background-color: transparent; }
 
 columnview.display-no-hover.display-striped > listview > row:nth-child(even):hover:not(:selected),
 .display-no-hover.display-striped .album-detail-track-row.display-even.album-detail-track-hover,
-listview.artist-release-list row:not(:selected) .display-no-hover.display-striped.artist-album-table-row.display-even:hover {
+listview.artist-release-list > row:not(:selected) .display-no-hover.display-striped.artist-album-table-row.display-even:hover {
   background-color: color-mix(in srgb, currentColor 4%, transparent);
 }
 
@@ -576,13 +576,13 @@ listview.artist-release-list row:not(:selected) .display-no-hover.display-stripe
 }
 
 listview.artist-release-list,
-listview.artist-release-list row,
-listview.artist-release-list row:hover,
-listview.artist-release-list row:selected {
+listview.artist-release-list > row,
+listview.artist-release-list > row:hover,
+listview.artist-release-list > row:selected {
   background: transparent;
 }
 
-listview.artist-release-list row {
+listview.artist-release-list > row {
   padding: 0;
 }
 

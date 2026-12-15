@@ -72,7 +72,7 @@ internal fun AboutPage(version: String, navigate: (MoreDestination) -> Unit) {
                 modifier = Modifier.clickable { details = translate("Credits") to credits })
             SettingsRow(translate("Legal"), leading = { SettingsIcon("rufin-copyright-symbolic") },
                 trailing = { Text(facts.copyright, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant) },
-                modifier = Modifier.clickable { details = translate("Legal") to "${facts.copyright}\n\n${facts.license}" })
+                modifier = Modifier.clickable { details = translate("Legal") to "${facts.copyright}\n\n${facts.license}\n\n${facts.trademarks}" })
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {

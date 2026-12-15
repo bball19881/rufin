@@ -7410,6 +7410,9 @@ msgstr ""
 msgid "Tracks"
 msgstr "Dziesmas"
 
+msgid "Trademarks"
+msgstr ""
+
 #, fuzzy
 #| msgid "Transition mode"
 msgid "Transcoded"

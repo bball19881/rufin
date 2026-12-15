@@ -6508,6 +6508,9 @@ msgstr "Morceaux que vous avez ajoutés à vos favoris"
 msgid "Tracks"
 msgstr "Morceaux"
 
+msgid "Trademarks"
+msgstr ""
+
 msgid "Transcoded"
 msgstr "Transcodé"
 

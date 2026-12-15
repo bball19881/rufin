@@ -1774,21 +1774,24 @@ impl PlayerPipeline {
         self.mode.plays_unaltered()
     }
 
-    /// Whether the stream the player prepared may play over one a held output plays in
-    /// `playing`. A shared output plays any two streams together, converted to one format.
-    /// A held one does where the stream that joins plays in that tuple's rate and channels
-    /// by itself: no stream is converted to make an overlap. A lossy one, which no output
-    /// plays as it is, is converted either way. What is not known yet does not refuse.
-    pub(super) fn may_join(&self, playing: Option<OutputTuple>) -> bool {
+    /// Whether the stream the player prepared may play over one that plays in `playing`'s rate
+    /// and channels. Two streams overlap only in one format, and none is converted to make an
+    /// overlap: a stream in another format follows without one, and plays in its own. A lossy
+    /// one on a held output, which plays no lossy stream as it is, is converted either way.
+    /// What is not known yet does not refuse.
+    pub(super) fn may_join(&self, playing: Option<(u32, u16)>) -> bool {
         if !self.mixes() {
             return false;
         }
-        let Some((own, lossy)) = self.feed.get().and_then(|feed| feed.own_tuple()) else {
+        let Some((own, converts)) = self.feed.get().and_then(|feed| feed.own_layout()) else {
             return true;
         };
-        lossy
-            || playing
-                .is_none_or(|playing| (own.rate, own.channels) == (playing.rate, playing.channels))
+        converts || playing.is_none_or(|playing| own == playing)
+    }
+
+    /// The rate and channels the player hands its stream to the output in, once one started.
+    pub(super) fn played_layout(&self) -> Option<(u32, u16)> {
+        self.feed.get().and_then(|feed| feed.played_layout())
     }
 
     /// Whether a stream queued behind the one that plays waits for the output to reach it.

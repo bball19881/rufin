@@ -1,0 +1,3 @@
+This is the biggest release ever! The leads are bit-perfect playback and video player. There is also more: a new adaptive crossfade mode, a past queues section, CLI for desktop and Tasker intents for Android, editable shortcuts, Android widgets, extended Room controls and chat! Rufin is now also on F-droid! If you want to try changes first and help with the development; you can try the Nightly packages. The documentation is also live on…
+
+https://github.com/rufin-app/rufin/releases/tag/v0.22.0

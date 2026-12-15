@@ -180,6 +180,7 @@ async fn radio_resolves_playlist_ownership_and_filters_native_recommendations() 
         RadioSeed::Track(fixture.track_uris[0].clone()),
         RadioSeed::Album(fixture.albums[0]),
     ] {
+        let own = matches!(seed, RadioSeed::Playlist(_)).then_some(fixture.tracks[0]);
         assert!(
             fixture
                 .catalog
@@ -204,8 +205,152 @@ async fn radio_resolves_playlist_ownership_and_filters_native_recommendations() 
             .await
             .unwrap();
         result.sort();
-        assert_eq!(result, fixture.tracks[2..]);
+        // A playlist's own track comes back only to fill up.
+        assert_eq!(
+            result,
+            own.into_iter()
+                .chain(fixture.tracks[2..].iter().copied())
+                .collect::<Vec<_>>()
+        );
     }
+}
+
+/// A playlist opening on a soundtrack stored as a compilation: its "Various Artists" credit
+/// matches every other compilation, while the rest of the playlist is one band's.
+#[tokio::test]
+async fn playlist_radio_goes_by_the_whole_playlist_and_not_by_various_artists() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("library.sqlite3");
+    let catalog = library::Catalog::open(&path).await.unwrap();
+    let source = catalog
+        .reconcile_source(&library::SourceId::new("plex"), "plex", "Plex")
+        .await
+        .unwrap()
+        .source;
+    let mut observation = catalog.observe("plex").await.unwrap();
+    observation.start_observation().await.unwrap();
+    let mut batch = library::CatalogBatch::default();
+    let credit = |id: &str, name: &str| library::ArtistCredit {
+        object_id: id.into(),
+        name: name.into(),
+        ..Default::default()
+    };
+    let genre = |name: &str| library::TagReference {
+        object_id: name.to_lowercase(),
+        name: name.into(),
+        ..Default::default()
+    };
+    for (id, name) in [("various", "Various Artists"), ("band", "The Band")] {
+        batch.artists.push(library::ArtistObservation {
+            object_id: id.into(),
+            metadata: library::ArtistMetadata {
+                name: name.into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+    }
+    let albums = [
+        ("soundtrack", "Game Soundtrack", "various", "Soundtrack", 1),
+        ("ska-1", "Ska Compilation I", "various", "Ska", 4),
+        ("ska-2", "Ska Compilation II", "various", "Ska", 4),
+        ("band", "Band Album", "band", "Rock", 6),
+    ];
+    for (id, title, artist, tag, _) in albums {
+        let name = if artist == "band" {
+            "The Band"
+        } else {
+            "Various Artists"
+        };
+        batch.albums.push(library::AlbumObservation {
+            object_id: id.into(),
+            metadata: library::AlbumMetadata {
+                title: title.into(),
+                artist: name.into(),
+                album_artists: vec![credit(artist, name)],
+                genres: vec![genre(tag)],
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+    }
+    for (album, title, artist, tag, count) in albums {
+        let name = if artist == "band" {
+            "The Band"
+        } else {
+            "Various Artists"
+        };
+        for index in 0..count {
+            batch.tracks.push(library::TrackObservation {
+                object_id: format!("{album}-{index}"),
+                album_object_id: Some(album.into()),
+                metadata: library::TrackMetadata {
+                    title: format!("{title} {index}"),
+                    album: title.into(),
+                    // Plex credits a compilation's tracks to its album artist.
+                    artist: name.into(),
+                    sort_text: format!("{album} {index}"),
+                    duration_millis: 180_000,
+                    track_number: index + 1,
+                    artists: vec![credit(artist, name)],
+                    genres: vec![genre(tag)],
+                    ..Default::default()
+                },
+                ..Default::default()
+            });
+        }
+    }
+    observation.apply_catalog(&batch, true).await.unwrap();
+    observation
+        .complete_source_observation(&["track", "album", "artist", "genre"], None, None)
+        .await
+        .unwrap();
+    drop(observation);
+    let mut raw = connection(&path).await;
+    let uri = |id: &'static str| {
+        sqlx::query_scalar::<_, String>("SELECT media_uri FROM tracks WHERE object_id=?1").bind(id)
+    };
+    let mut members = Vec::new();
+    for id in ["soundtrack-0", "band-0", "band-1", "band-2"] {
+        members.push(uri(id).fetch_one(&mut raw).await.unwrap());
+    }
+    let (playlist, _) = catalog
+        .create_playlist("Work", &library::MemberSelection::Uris(members.into()))
+        .await
+        .unwrap()
+        .unwrap();
+    let band_rest = sqlx::query_scalar::<_, library::TrackKey>(
+        "SELECT track_key FROM tracks WHERE object_id IN ('band-3','band-4','band-5') ORDER BY track_key",
+    )
+    .fetch_all(&mut raw)
+    .await
+    .unwrap();
+    let cancel = ReadCancellation::new();
+    for variation in [0, 1, 7, 42] {
+        let mut picks = catalog
+            .radio_candidates(
+                source,
+                RadioSeed::Playlist(playlist),
+                &[],
+                library::RadioTaste::default(),
+                &[],
+                3,
+                0,
+                variation,
+                &cancel,
+            )
+            .await
+            .unwrap();
+        picks.sort();
+        assert_eq!(picks, band_rest, "variation {variation}");
+    }
+    assert_eq!(
+        catalog
+            .radio_seed_artists(source, &RadioSeed::Playlist(playlist), &cancel)
+            .await
+            .unwrap(),
+        [("The Band".to_string(), None)]
+    );
 }
 
 #[tokio::test]

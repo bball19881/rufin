@@ -80,7 +80,7 @@ getrandom = "0.4.0"
 gettext-rs = { version = "0.9.0", features = ["gettext-system"] }
 spiritless_po = "1.1.0"
 global-hotkey = "0.11.0"
-gio = "0.22.6"
+gio = { version = "0.22.6", features = ["v2_66"] }
 gstreamer = "0.25.2"
 gstreamer-app = "0.25.2"
 gstreamer-audio = "0.25.2"
@@ -89,7 +89,7 @@ gstreamer-pbutils = "0.25.2"
 gst-plugin-gtk4 = "0.15.2"
 gtk = { package = "gtk4", version = "0.11.3" }
 gdk4-win32 = "0.11.5"
-glib = "0.22.7"
+glib = { version = "0.22.7", features = ["v2_66"] }
 glib-unix = "0.22.8"
 glib-build-tools = "0.22.8"
 httpdate = "1.0.3"

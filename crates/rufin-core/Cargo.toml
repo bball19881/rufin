@@ -40,7 +40,7 @@ pulldown-cmark = { workspace = true, features = ["html"] }
 directories.workspace = true
 getrandom.workspace = true
 httpdate.workspace = true
-glib = { workspace = true, features = ["v2_64"] }
+glib.workspace = true
 gio.workspace = true
 playback.workspace = true
 playback-cast.workspace = true

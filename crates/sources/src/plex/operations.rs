@@ -345,13 +345,7 @@ impl PlexSource {
             return Ok(Vec::new());
         }
         let response = match seed {
-            crate::SourceRadioSeed::Track(track) => {
-                self.get(
-                    &format!("/library/metadata/{}/nearest", raw_item_id(track)),
-                    &[("limit", limit.to_string())],
-                )
-                .await?
-            }
+            crate::SourceRadioSeed::Track(track) => self.nearest(track, limit).await?,
             crate::SourceRadioSeed::Artist(artist) => {
                 let metadata = self.metadata(artist).await?;
                 let station = items(&metadata["Stations"]["Metadata"])
@@ -375,25 +369,23 @@ impl PlexSource {
                 )
                 .await?
             }
-            crate::SourceRadioSeed::Playlist(playlist) => {
-                self.get(
-                    &format!("/playlists/{}/items", raw_item_id(playlist)),
-                    &[
-                        ("X-Plex-Container-Start", "0".into()),
-                        ("X-Plex-Container-Size", limit.to_string()),
-                    ],
-                )
-                .await?
+            // Plex has no radio of a playlist: its tracks' sonic neighbours stand for one.
+            crate::SourceRadioSeed::Playlist { tracks, .. } => {
+                return crate::source::merged_picks(tracks, limit, |track| async move {
+                    Ok(tracks_of(&self.nearest(track, limit).await?, limit))
+                })
+                .await;
             }
             crate::SourceRadioSeed::Genre(_) => return Ok(Vec::new()),
         };
-        Ok(items(&response["MediaContainer"]["Metadata"])
-            .iter()
-            .filter(|item| item["type"] == "track")
-            .filter_map(|item| id(&item["ratingKey"]))
-            .take(limit)
-            .map(|id| plex_id("track", &id))
-            .collect())
+        Ok(tracks_of(&response, limit))
+    }
+    async fn nearest(&self, track: &str, limit: usize) -> SourceResult<serde_json::Value> {
+        self.get(
+            &format!("/library/metadata/{}/nearest", raw_item_id(track)),
+            &[("limit", limit.to_string())],
+        )
+        .await
     }
     pub(crate) async fn acquire_collection(
         &self,
@@ -559,6 +551,17 @@ impl PlexSource {
     }
 }
 
+/// The tracks of a Plex answer, by object id.
+fn tracks_of(response: &serde_json::Value, limit: usize) -> Vec<String> {
+    items(&response["MediaContainer"]["Metadata"])
+        .iter()
+        .filter(|item| item["type"] == "track")
+        .filter_map(|item| id(&item["ratingKey"]))
+        .take(limit)
+        .map(|id| plex_id("track", &id))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     #[tokio::test]
@@ -586,6 +589,37 @@ mod tests {
     }
     use wiremock::matchers::{method, path, query_param};
     use wiremock::{Mock, MockServer, ResponseTemplate};
+    #[tokio::test]
+    async fn playlist_radio_takes_its_tracks_sonic_neighbours_in_turn() {
+        let server = MockServer::start().await;
+        let source = super::super::catalog::tests::source(&server);
+        for (track, near) in [("one", ["a", "b"]), ("two", ["b", "c"])] {
+            let metadata = near.map(|id| serde_json::json!({"ratingKey": id, "type": "track"}));
+            Mock::given(method("GET"))
+                .and(path(format!("/library/metadata/{track}/nearest")))
+                .respond_with(
+                    ResponseTemplate::new(200).set_body_json(
+                        serde_json::json!({"MediaContainer": {"Metadata": metadata}}),
+                    ),
+                )
+                .expect(1)
+                .mount(&server)
+                .await;
+        }
+        assert_eq!(
+            source
+                .generated_track_object_ids(
+                    &crate::SourceRadioSeed::Playlist {
+                        id: Some("plex:playlist:list".into()),
+                        tracks: vec!["plex:track:one".into(), "plex:track:two".into()],
+                    },
+                    10,
+                )
+                .await
+                .unwrap(),
+            ["plex:track:a", "plex:track:b", "plex:track:c"]
+        );
+    }
     #[tokio::test]
     async fn playlist_writes_address_occurrences_and_keep_track_order() {
         let server = MockServer::start().await;

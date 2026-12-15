@@ -183,27 +183,15 @@ impl SubsonicSource {
             tracks
         } else {
             match seed {
-                // A server with sonic analysis picks by how the track sounds.
-                crate::SourceRadioSeed::Track(id)
-                    if self.extension_version("sonicSimilarity").await? >= 1 =>
-                {
-                    self.sonic_similar_tracks(raw_item_id(id), limit).await?
-                }
-                crate::SourceRadioSeed::Track(id)
-                | crate::SourceRadioSeed::Album(id)
-                | crate::SourceRadioSeed::Artist(id) => {
+                crate::SourceRadioSeed::Track(id) => self.track_radio(id, limit).await?,
+                crate::SourceRadioSeed::Album(id) | crate::SourceRadioSeed::Artist(id) => {
                     self.similar_songs(raw_item_id(id), limit).await?
                 }
-                crate::SourceRadioSeed::Playlist(id) => {
-                    let body = self
-                        .get_json("getPlaylist", &[("id", raw_item_id(id).to_string())])
-                        .await?;
-                    json::id(&body["playlist"]["id"]).ok_or(SourceError::NotFound)?;
-                    let first = json::items(&body["playlist"]["entry"])
-                        .iter()
-                        .find_map(|song| json::id(&song["id"]))
-                        .ok_or(SourceError::NotFound)?;
-                    self.similar_songs(&first, limit).await?
+                crate::SourceRadioSeed::Playlist { tracks, .. } => {
+                    crate::source::merged_picks(tracks, limit, |track| {
+                        self.track_radio(track, limit)
+                    })
+                    .await?
                 }
                 crate::SourceRadioSeed::Genre(name) => {
                     let body: Value = self
@@ -1593,6 +1581,16 @@ impl SubsonicSource {
             .iter()
             .filter_map(|matched| json::id(&matched["entry"]["id"]).map(|id| self.id("track", &id)))
             .collect())
+    }
+
+    /// A track's radio: by how it sounds where the server analyses that, else its similar
+    /// songs.
+    async fn track_radio(&self, id: &str, limit: usize) -> SourceResult<Vec<String>> {
+        if self.extension_version("sonicSimilarity").await? >= 1 {
+            self.sonic_similar_tracks(raw_item_id(id), limit).await
+        } else {
+            self.similar_songs(raw_item_id(id), limit).await
+        }
     }
 
     pub(super) async fn similar_songs(

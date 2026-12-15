@@ -43,15 +43,8 @@ concurrency:
 
 jobs:
   build:
-    name: Build macOS ${{ matrix.architecture }} disk image
-    strategy:
-      fail-fast: false
-      matrix:
-        # Intel builds run only for releases.
-        include: ${{ fromJSON(inputs.release_tag != ''
-          && '[{"architecture":"arm64","runner":"macos-15"},{"architecture":"x86_64","runner":"macos-15-intel"}]'
-          || '[{"architecture":"arm64","runner":"macos-15"}]') }}
-    runs-on: ${{ matrix.runner }}
+    name: Build macOS arm64 disk image
+    runs-on: macos-15
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/.local/target
       HOMEBREW_NO_ANALYTICS: 1
@@ -61,7 +54,7 @@ jobs:
       RUFIN_VERSION: ${{ inputs.nightly_version }}
       BUILD_TARGET: ${{ inputs.nightly_version != '' && 'nightly' || 'release' }}
       BUNDLE_NAME: ${{ inputs.nightly_version != '' && 'Rufin.Nightly' || 'Rufin' }}
-      DMG_NAME: ${{ inputs.nightly_version != '' && 'Rufin.Nightly' || 'Rufin' }}-macos-${{ matrix.architecture }}.dmg
+      DMG_NAME: ${{ inputs.nightly_version != '' && 'Rufin.Nightly' || 'Rufin' }}-macos-arm64.dmg
 
     steps:
       - name: Check out repository
@@ -108,17 +101,17 @@ jobs:
           cache-on-failure: true
           prefix-key: v1-rust
           save-if: ${{ github.event_name == 'pull_request' || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master') }}
-          shared-key: macos-package-${{ matrix.architecture }}-${{ steps.packages.outputs.versions }}
+          shared-key: macos-package-arm64-${{ steps.packages.outputs.versions }}
           workspaces: ". -> .local/target"
 
       - name: Verify signed release tag
-        if: matrix.architecture == 'arm64' && inputs.verify_signed_tag
+        if: inputs.verify_signed_tag
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: cargo run --locked -p xtask -- verify release-tag "$RELEASE_TAG"
 
       - name: Validate release metadata
-        if: matrix.architecture == 'arm64' && inputs.release_tag != '' && !inputs.verify_signed_tag
+        if: inputs.release_tag != '' && !inputs.verify_signed_tag
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: cargo run --locked -p xtask -- verify release-metadata "$RELEASE_TAG"
@@ -234,7 +227,6 @@ jobs:
             just build "$BUILD_TARGET"
 
       - name: Verify packaged executable startup
-        if: matrix.architecture == 'arm64'
         timeout-minutes: 1
         run: |
           env -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH \
@@ -243,7 +235,6 @@ jobs:
             --help
 
       - name: Verify packaged headless playback
-        if: matrix.architecture == 'arm64'
         timeout-minutes: 5
         run: |
           cargo run --locked -p xtask ${{ inputs.nightly_version != '' && '--features nightly' || '' }} \
@@ -261,7 +252,7 @@ jobs:
       - name: Retain executable symbols
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Rufin-macos-${{ matrix.architecture }}-unstripped
+          name: Rufin-macos-arm64-unstripped
           path: .local/target/release/rufin
           include-hidden-files: true
           if-no-files-found: error
@@ -271,7 +262,7 @@ jobs:
       - name: Upload workflow artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Rufin-macos-${{ matrix.architecture }}.dmg
+          name: Rufin-macos-arm64.dmg
           path: dist/${{ env.DMG_NAME }}
           if-no-files-found: error
           retention-days: 7

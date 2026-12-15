@@ -6,7 +6,6 @@ use gio::glib;
 use gio::glib::prelude::*;
 use parking_lot::Mutex;
 use std::cell::{Cell, RefCell};
-use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, mpsc};
 use std::thread;
@@ -279,13 +278,6 @@ impl Reservation {
     /// lists the card's outputs under new names (through 0.5.20).
     fn acquire(&self, device: &AlsaDevice, path: &str) -> Result<(), String> {
         let first = self.request_name(ALLOW_REPLACEMENT);
-        if let Ok(app_id) = std::env::var("FLATPAK_ID") {
-            let own_name = first.is_err();
-            let devices = !Path::new(&format!("/dev/snd/controlC{}", device.index)).exists();
-            if own_name || devices {
-                return Err(flatpak_refusal(&app_id, own_name, devices));
-            }
-        }
         if first.map_err(|error| error.to_string())? == PRIMARY_OWNER {
             return Ok(());
         }
@@ -363,22 +355,6 @@ fn gives_way(state: HoldState, priority: i32) -> bool {
     }
 }
 
-/// Flatpak grants neither the reservation names nor, without the PulseAudio socket, /dev/snd;
-/// the user has to.
-fn flatpak_refusal(app_id: &str, own_name: bool, devices: bool) -> String {
-    let mut command = String::from("flatpak override --user");
-    if own_name {
-        command.push_str(" --own-name='org.freedesktop.ReserveDevice1.*'");
-    }
-    if devices {
-        command.push_str(" --device=all");
-    }
-    format!(
-        "Rufin's Flatpak sandbox cannot take the sound card for itself. Allow it with \
-         `{command} {app_id}`, then restart Rufin."
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -396,31 +372,5 @@ mod tests {
         assert!(!gives_way(HoldState::Paused, PULSEAUDIO));
         assert!(gives_way(HoldState::Paused, PLAYER));
         assert!(gives_way(HoldState::Paused, JACK));
-    }
-
-    #[test]
-    fn flatpak_refusal_gives_the_override() {
-        let command = |own_name, devices| {
-            let message = flatpak_refusal("app.rufin.rufin", own_name, devices);
-            message
-                .split('`')
-                .nth(1)
-                .map(str::to_owned)
-                .unwrap_or_default()
-        };
-        assert_eq!(
-            command(true, false),
-            "flatpak override --user --own-name='org.freedesktop.ReserveDevice1.*' \
-             app.rufin.rufin"
-        );
-        assert_eq!(
-            command(false, true),
-            "flatpak override --user --device=all app.rufin.rufin"
-        );
-        assert_eq!(
-            command(true, true),
-            "flatpak override --user --own-name='org.freedesktop.ReserveDevice1.*' \
-             --device=all app.rufin.rufin"
-        );
     }
 }

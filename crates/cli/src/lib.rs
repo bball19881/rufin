@@ -30,6 +30,15 @@ pub fn run(arguments: impl Iterator<Item = OsString>) -> Option<ExitCode> {
     if verb.is_none()
         && arguments
             .iter()
+            .take_while(|argument| *argument != "--")
+            .any(|argument| argument == "--help" || argument == "-h")
+    {
+        let _ = writeln!(io::stdout().lock(), "{}", usage());
+        return Some(ExitCode::SUCCESS);
+    }
+    if verb.is_none()
+        && arguments
+            .iter()
             .any(|argument| argument.as_encoded_bytes().starts_with(b"-"))
     {
         return None;

@@ -186,11 +186,6 @@ fn application() -> (adw::Application, Rc<RefCell<ApplicationOptions>>) {
         .application_id(APP_ID)
         .flags(gio::ApplicationFlags::HANDLES_OPEN)
         .build();
-    app.set_option_context_parameter_string(Some("[FILE_OR_URI ...]"));
-    app.set_option_context_summary(Some(
-        "Open audio files or M3U, PLS and XSPF playlists. Use --headless --help for playback without a window.",
-    ));
-    app.set_option_context_description(Some(&cli::usage()));
     #[cfg(target_os = "windows")]
     app.add_main_option(
         "updated-restart",

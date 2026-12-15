@@ -49,15 +49,11 @@ pub fn run(arguments: impl Iterator<Item = std::ffi::OsString>) -> ExitCode {
 
 fn run_inner(arguments: impl Iterator<Item = std::ffi::OsString>) -> Result<(), String> {
     localization::initialize()?;
-    const USAGE: &str = "Usage: rufin --headless [--listen [ADDRESS:PORT]] [--] [FILE_OR_URI ...]\n       rufin-controller [--listen [ADDRESS:PORT]] [--] [FILE_OR_URI ...]\nOpen audio files or M3U, PLS and XSPF playlists. Press Ctrl+C to stop.\nTo enable web and API access, pass --listen and set RUFIN_API_TOKEN.\nDefault address: 127.0.0.1:1717. GET /api lists the available commands.";
     let mut arguments = arguments.peekable();
     let mut address: Option<SocketAddr> = None;
     let mut files = Vec::new();
     while let Some(option) = arguments.next() {
-        if option == "--help" {
-            let _ = writeln!(io::stdout().lock(), "{USAGE}\n\n{}", cli::usage());
-            return Ok(());
-        } else if option == "--listen" {
+        if option == "--listen" {
             address = Some(
                 match arguments
                     .peek()
@@ -76,7 +72,7 @@ fn run_inner(arguments: impl Iterator<Item = std::ffi::OsString>) -> Result<(), 
             break;
         } else if option.to_string_lossy().starts_with('-') {
             return Err(format!(
-                "Unknown option: {}\n{USAGE}",
+                "Unknown option: {}; see rufin --help",
                 option.to_string_lossy()
             ));
         } else {

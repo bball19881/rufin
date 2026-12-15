@@ -216,16 +216,24 @@ fn output(choice: Option<String>) -> Result<(), Failure> {
                 "{} default",
                 mark(outputs["selected"].is_null())
             ));
-            for device in outputs["devices"]
+            let devices = outputs["devices"]
                 .as_array()
                 .map(Vec::as_slice)
-                .unwrap_or_default()
-            {
+                .unwrap_or_default();
+            for device in devices {
                 say(format_args!(
                     "{} {}",
                     mark(device["id"] == outputs["selected"]),
                     device["name"].as_str().unwrap_or_default()
                 ));
+            }
+            // A chosen device that is away stays the choice, as in the app's output list.
+            if !outputs["selected"].is_null()
+                && devices
+                    .iter()
+                    .all(|device| device["id"] != outputs["selected"])
+            {
+                say("> Unavailable output");
             }
             Ok(())
         }

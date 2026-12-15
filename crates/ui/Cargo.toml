@@ -34,6 +34,9 @@ tokio.workspace = true
 tracing.workspace = true
 web.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+glib-unix.workspace = true
+
 [target.'cfg(target_os = "linux")'.dependencies]
 ashpd.workspace = true
 futures-util.workspace = true

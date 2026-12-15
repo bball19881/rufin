@@ -26,7 +26,7 @@ pub(super) trait DirectDevice: Send + Sync + std::fmt::Debug {
     /// How long it takes to lock to a stream once it opens or changes rate: it plays silence
     /// that long first.
     fn lock_delay(&self) -> Duration {
-        Duration::from_millis(50)
+        LOCK_DELAY
     }
     /// Whether Rufin plays to it: while it doesn't, the output may give way to another
     /// application that asks.
@@ -272,14 +272,40 @@ pub(super) fn lossy(caps: &gst::CapsRef) -> bool {
 /// A stream that passes to a held output undecoded: a compressed stream the receiver decodes
 /// is parsed and packed into IEC 61937 bursts, which pass as 16-bit stereo samples in 40 ms
 /// blocks. DSD is only regrouped into the bytes the device or the DoP packer takes.
+/// The silence an output plays first, to lock to a stream that opens or changes rate.
+pub(super) const LOCK_DELAY: Duration = Duration::from_millis(50);
+
 #[derive(Clone, Debug)]
 pub(super) struct DirectOutput {
     bin: gst::Element,
-    sink: gst::Element,
+    /// The device's sink; none while the device is given back.
+    sink: Arc<Mutex<Option<gst::Element>>>,
+    /// Which of the device's sinks it is, to make it again.
+    kind: SinkKind,
+    /// What the sink takes its stream from.
+    before_sink: gst::Element,
     /// Where what reaches the output first shows: the decoded or DSD caps, or the bursts'.
     facts: gst::Pad,
     format: HeldFormat,
     muted: Arc<AtomicBool>,
+}
+
+/// Which of a held device's sinks takes an undecoded stream.
+#[derive(Clone, Copy, Debug)]
+enum SinkKind {
+    Bursts(u32),
+    Dsd,
+    Pcm,
+}
+
+impl SinkKind {
+    fn make(self, device: &dyn DirectDevice, name: &str) -> Result<gst::Element, BackendFailure> {
+        match self {
+            Self::Bursts(rate) => device.make_burst_sink(name, rate),
+            Self::Dsd => device.make_dsd_sink(name),
+            Self::Pcm => device.make_sink(name),
+        }
+    }
 }
 
 impl DirectOutput {
@@ -305,9 +331,9 @@ impl DirectOutput {
             split.set_property("output-buffer-duration", gst::Fraction::new(1, 25));
             Ok::<_, BackendFailure>(split)
         };
-        // The chain, the pad silence is written on with the byte that is silent there, and
-        // where what arrives first shows.
-        let (chain, mute, facts, sink, format) = match undecoded {
+        // The chain, the pad silence is written on with the byte that is silent there, where
+        // what arrives first shows, and the sink.
+        let (chain, mute, facts, kind, format) = match undecoded {
             Undecoded::Bursts(bursts) => {
                 let (rate, channels) =
                     caps_layout(bursts).ok_or("These bursts have no rate or channels")?;
@@ -320,32 +346,24 @@ impl DirectOutput {
                 };
                 let [parser, framer] = burst_chain(bursts)?;
                 let filter = filter(Some(tuple_caps(&tuple)))?;
-                let sink = device.make_burst_sink(name, rate)?;
                 let facts = framer.static_pad("src").expect("framer output");
                 let mute = (filter.static_pad("src").expect("filter output"), 0);
                 (
-                    vec![parser, framer, filter, split()?, sink.clone()],
+                    vec![parser, framer, filter, split()?],
                     mute,
                     Some(facts),
-                    sink,
+                    SinkKind::Bursts(rate),
                     HeldFormat::Pcm { tuple },
                 )
             }
             Undecoded::Dsd(format @ HeldFormat::Dsd { tuple }) => {
                 let regroup = make("dsdconvert")?;
                 let filter = filter(Some(dsd_caps(tuple)))?;
-                let sink = device.make_dsd_sink(name)?;
                 let mute = (
                     filter.static_pad("src").expect("filter output"),
                     audio_processing::DSD_SILENCE,
                 );
-                (
-                    vec![regroup, filter, sink.clone()],
-                    mute,
-                    None,
-                    sink,
-                    *format,
-                )
+                (vec![regroup, filter], mute, None, SinkKind::Dsd, *format)
             }
             Undecoded::Dsd(format @ HeldFormat::Dop { tuple }) => {
                 let regroup = make("dsdconvert")?;
@@ -358,23 +376,15 @@ impl DirectOutput {
                     .and_then(audio_processing::DopPacker::new)
                     .ok_or("This output's samples can't carry DSD")?;
                 let packed = filter(Some(tuple_caps(tuple)))?;
-                let sink = device.make_sink(name)?;
                 let mute = (
                     bytes.static_pad("src").expect("filter output"),
                     audio_processing::DSD_SILENCE,
                 );
                 (
-                    vec![
-                        regroup,
-                        bytes,
-                        packer.upcast(),
-                        packed,
-                        split()?,
-                        sink.clone(),
-                    ],
+                    vec![regroup, bytes, packer.upcast(), packed, split()?],
                     mute,
                     None,
-                    sink,
+                    SinkKind::Pcm,
                     *format,
                 )
             }
@@ -384,6 +394,9 @@ impl DirectOutput {
                 ));
             }
         };
+        let sink = kind.make(&**device, name)?;
+        let before_sink = chain.last().expect("output path").clone();
+        let chain = [chain, vec![sink.clone()]].concat();
         let bin = gst::Bin::new();
         bin.add_many(&chain).map_err(failure)?;
         gst::Element::link_many(&chain).map_err(failure)?;
@@ -429,7 +442,9 @@ impl DirectOutput {
         let muted = mute_on(&mute, silence);
         Ok(Self {
             bin: bin.upcast(),
-            sink,
+            sink: Arc::new(Mutex::new(Some(sink))),
+            kind,
+            before_sink,
             facts,
             format,
             muted,
@@ -444,8 +459,47 @@ impl DirectOutput {
         &self.bin
     }
 
-    pub(super) fn sink(&self) -> &gst::Element {
-        &self.sink
+    pub(super) fn sink(&self) -> Option<gst::Element> {
+        self.sink.lock().clone()
+    }
+
+    /// Finds the sink there is when called, without keeping the output.
+    pub(super) fn sink_finder(&self) -> impl Fn() -> Option<gst::Element> + Send + Sync + 'static {
+        let sink = Arc::downgrade(&self.sink);
+        move || sink.upgrade()?.lock().clone()
+    }
+
+    /// The sink leaves, with what the device's own code holds of the device, which goes
+    /// back. The stream stops before it: the sink that held it flushed it out.
+    pub(super) fn let_go(&self) {
+        let Some(sink) = self.sink.lock().take() else {
+            return;
+        };
+        sink.set_locked_state(true);
+        let _ = sink.set_state(gst::State::Null);
+        if let Some(bin) = self.bin.downcast_ref::<gst::Bin>() {
+            let _ = bin.remove(&sink);
+        }
+    }
+
+    /// A sink of `device`, held again, takes the place of the one that left, named `name`.
+    pub(super) fn take(
+        &self,
+        device: &Arc<dyn DirectDevice>,
+        name: &str,
+    ) -> Result<(), BackendFailure> {
+        let failure = |error: gst::glib::BoolError| BackendFailure::from(error.to_string());
+        let mut current = self.sink.lock();
+        if current.is_some() {
+            return Ok(());
+        }
+        let sink = self.kind.make(&**device, name)?;
+        let bin = self.bin.downcast_ref::<gst::Bin>().expect("output bin");
+        bin.add(&sink).map_err(failure)?;
+        self.before_sink.link(&sink).map_err(failure)?;
+        sink.sync_state_with_parent().map_err(failure)?;
+        *current = Some(sink);
+        Ok(())
     }
 
     /// What the session plays as.
@@ -561,6 +615,10 @@ impl HeldTail {
     }
 }
 
+/// The levels test outputs were set to, the latest last.
+#[cfg(test)]
+pub(super) static TEST_LEVELS: Mutex<Vec<f64>> = Mutex::new(Vec::new());
+
 /// A held test output: an appsink that takes exactly `tuples`.
 #[cfg(test)]
 #[derive(Debug)]
@@ -568,8 +626,8 @@ pub(super) struct TestDevice {
     pub(super) tuples: Vec<OutputTuple>,
     /// What it takes as DSD itself, in bytes with each byte's oldest bit first.
     pub(super) dsd: Vec<DsdTuple>,
-    /// It plays decoded samples at the clock's pace, as a device does, where a test follows
-    /// what happens while they play; else it takes them as fast as they come.
+    /// It plays decoded samples and DSD at the clock's pace, as a device does, where a test
+    /// follows what happens while they play; else it takes them as fast as they come.
     pub(super) paced: bool,
 }
 
@@ -595,12 +653,13 @@ impl DirectDevice for TestDevice {
         Ok(None)
     }
 
-    fn set_level(&self, _: f64, _: bool) -> bool {
+    fn set_level(&self, gain: f64, _: bool) -> bool {
+        TEST_LEVELS.lock().push(gain);
         false
     }
 
     fn has_own_volume(&self) -> bool {
-        false
+        true
     }
 
     fn dsd(&self) -> &[DsdTuple] {
@@ -616,8 +675,11 @@ impl DirectDevice for TestDevice {
         let sink = gstreamer_app::AppSink::builder()
             .name(name)
             .caps(&caps)
-            .sync(false)
+            .sync(self.paced)
             .build();
+        if self.paced {
+            sink.set_max_buffers(8);
+        }
         Ok(sink.upcast())
     }
 

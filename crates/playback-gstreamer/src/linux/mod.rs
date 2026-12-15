@@ -19,15 +19,27 @@ pub(super) struct HeldCard {
 }
 
 impl HeldCard {
-    /// Takes the card of `output` from the audio servers and probes it.
+    /// Takes the card of `output` from the audio servers at Rufin's level `gain`, and probes it.
     pub(super) fn acquire(
         output: &gst::Device,
+        gain: f64,
         events: impl Fn(reserve::HoldEvent) + Send + 'static,
     ) -> Result<Self, String> {
         let device = alsa::AlsaDevice::for_output(output)
             .ok_or("This output is not a sound card Rufin can hold")?
             .map_err(|error| error.to_string())?;
         let hold = reserve::Hold::acquire(&device, events)?;
+        // The card is at Rufin's level before it opens: opening it powers it up, which
+        // sounds at the level it is at.
+        let mut volume = alsa::HardwareVolume::open(&device).unwrap_or_else(|error| {
+            tracing::warn!(%error, "The held card's volume can't be read");
+            None
+        });
+        if let Some(volume) = &mut volume
+            && let Err(error) = volume.set_gain(gain)
+        {
+            tracing::warn!(%error, "The held card's volume can't be set");
+        }
         let (tuples, dsd) = alsa::probe(&device).map_err(|error| error.to_string())?;
         if tuples.is_empty() {
             return Err(format!("{} takes no format Rufin can send", device.name));
@@ -40,15 +52,9 @@ impl HeldCard {
             ?bursts,
             "Probed the held card"
         );
-        // HDMI has no level of its own: a card's level beside it is its analog outputs'.
-        let volume = if bursts.as_ref().is_some_and(|bursts| bursts.hdmi) {
-            None
-        } else {
-            alsa::HardwareVolume::open(&device).unwrap_or_else(|error| {
-                tracing::warn!(%error, "The held card's volume can't be read");
-                None
-            })
-        };
+        // HDMI has no level of its own: a card's level beside it is its analog outputs', which
+        // get it back.
+        let volume = volume.filter(|_| !bursts.as_ref().is_some_and(|bursts| bursts.hdmi));
         Ok(Self {
             device,
             tuples,
@@ -111,8 +117,8 @@ impl super::direct::DirectDevice for HeldCard {
     }
 
     fn set_level(&self, gain: f64, muted: bool) -> bool {
-        let volume = self.volume.lock();
-        let Some(volume) = volume.as_ref() else {
+        let mut volume = self.volume.lock();
+        let Some(volume) = volume.as_mut() else {
             return false;
         };
         let muted_by_card = volume.can_mute();
@@ -131,6 +137,14 @@ impl super::direct::DirectDevice for HeldCard {
 
     fn has_own_volume(&self) -> bool {
         self.volume.lock().is_some()
+    }
+
+    /// A stream waits as well for the card to reach the level Rufin set: until then it plays
+    /// near the level the audio server left, far above Rufin's.
+    fn lock_delay(&self) -> std::time::Duration {
+        let settling =
+            (self.volume.lock().as_ref()).map_or_else(Default::default, |volume| volume.settling());
+        super::direct::LOCK_DELAY.max(settling)
     }
 
     fn decodes(&self, codec: playback::ReceiverCodec, rate: u32) -> Option<bool> {

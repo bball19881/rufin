@@ -1323,11 +1323,15 @@ pub(super) fn holds(selected: Option<&str>, holder: usize, full_mode: bool) -> b
 }
 
 /// The output `selected` names, held for Rufin alone. Bit-perfect needs a concrete device.
+/// A card taken here is at `gain`, Rufin's level, before anything plays on it.
 pub(super) fn direct_device(
     selected: Option<&str>,
     holder: usize,
     full_mode: bool,
+    gain: f64,
 ) -> Result<Arc<dyn super::direct::DirectDevice>, BackendFailure> {
+    #[cfg(not(target_os = "linux"))]
+    let _ = gain;
     #[cfg(test)]
     if let Some(device) = TEST_DIRECT_DEVICE.lock().clone() {
         return Ok(device);
@@ -1364,7 +1368,7 @@ pub(super) fn direct_device(
     #[cfg(target_os = "linux")]
     let device = {
         let (card_ended, requested) = (Arc::clone(&ended), Arc::clone(&release_requested));
-        super::linux::HeldCard::acquire(&output.device, move |event| {
+        super::linux::HeldCard::acquire(&output.device, gain, move |event| {
             match event {
                 super::linux::reserve::HoldEvent::ReleaseRequested => {
                     tracing::info!("Another application asks for the held output");

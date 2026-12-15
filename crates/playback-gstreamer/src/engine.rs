@@ -1724,11 +1724,11 @@ impl GstEngine {
     /// Whether the stream the player in `joining` prepared may play over the one in `playing`.
     fn may_join(&self, joining: Slot, playing: Slot) -> bool {
         self.pipeline_for_slot(joining)
-            .may_join(self.pipeline_for_slot(playing).held_tuple())
+            .may_join(self.pipeline_for_slot(playing).played_layout())
     }
 
-    /// A held output plays two streams together only in one format, and converts none to
-    /// make an overlap: the stream that follows plays in another, so it follows without one.
+    /// An output plays two streams together only in one format, and converts none to make an
+    /// overlap: the stream that follows plays in another, so it follows without one.
     fn refuse_overlap(&mut self) {
         let Some((run, planned)) = self.timing_run_id().zip(self.shared.lock().next.clone()) else {
             return;
@@ -6026,6 +6026,47 @@ mod tests {
             let expected = (10_000 + 2 * *index as i32) as f32 / 32_768.0;
             (rest[*index] - expected).abs() > 0.002
         });
+        assert_eq!(astray, None, "the second file is not whole");
+    }
+
+    /// A shared output converts no track to make an overlap either: a crossfade into a track
+    /// of another rate plays the first whole, then the second whole in its own rate, so the
+    /// second never keeps the first one's format.
+    #[test]
+    fn a_shared_output_does_not_overlap_two_formats() {
+        let directory = tempfile::tempdir().unwrap();
+        let first = [8_192_i16; 24_000];
+        let faster = {
+            let stream = wave_of(directory.path(), "second.wav", &[4_096; 24_000]);
+            let path = directory.path().join("second.wav");
+            let mut wav = std::fs::read(&path).unwrap();
+            wav[24..28].copy_from_slice(&16_000_u32.to_le_bytes());
+            wav[28..32].copy_from_slice(&32_000_u32.to_le_bytes());
+            std::fs::write(&path, wav).unwrap();
+            stream
+        };
+        let mut rendering = Rendering::new();
+        rendering.start(
+            1,
+            wave_of(directory.path(), "first.wav", &first),
+            Some(PreparedNext::new(
+                RunId::new(2),
+                faster,
+                NextTransition::crossfade(500),
+            )),
+        );
+        rendering.run("a crossfade into another rate", |rendering| {
+            rendering.ended(2)
+        });
+        assert!(rendering.transitioned(2));
+        assert_eq!(
+            difference(&rendering.samples[..24_000], &level(&first)),
+            None
+        );
+        // The test output takes one rate: the second reaches it at half its frames.
+        let rest = &rendering.samples[24_000..];
+        assert_eq!(rest.len(), 12_000);
+        let astray = (64..11_936).find(|index| (rest[*index] - 0.125).abs() > 0.002);
         assert_eq!(astray, None, "the second file is not whole");
     }
 

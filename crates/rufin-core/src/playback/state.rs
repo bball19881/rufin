@@ -235,6 +235,8 @@ struct RunContext {
     seeking: bool,
     /// The local copy that failed to open or decode; the run tries the next one only once.
     failed_local: Option<String>,
+    /// The paired video that failed to open; the run plays its track in its place.
+    failed_video: Option<String>,
     /// Another stream of this track is being resolved while this one plays on; it takes over
     /// when it is ready, and a failure leaves this one playing.
     resolving_again: bool,
@@ -306,6 +308,7 @@ impl RunContext {
             tracks: playback::MediaTracks::default(),
             seeking: false,
             failed_local: None,
+            failed_video: None,
             resolving_again: false,
             continued_start: None,
             advanced: false,
@@ -404,6 +407,8 @@ struct NextPlan {
     resolution: NextResolution,
     /// The local copy that failed to open or decode; the next run tries the next one only once.
     failed_local: Option<String>,
+    /// The paired video that failed to open; the next run plays its track in its place.
+    failed_video: Option<String>,
     /// The player holds this plan's stream behind the one it plays.
     held: bool,
 }
@@ -1413,13 +1418,21 @@ impl Player {
     /// reads what is stored of it again. A paired video that plays in the track's place is
     /// another file.
     pub(super) fn track_measured(&mut self, track: library::TrackKey) {
-        let current = (self.current_run.as_ref()).map(|current| (current.id, current.row.clone()));
-        let next = self
-            .next_plan
-            .as_ref()
-            .and_then(|plan| Some((plan.next_run, self.sequence.at_id(plan.occurrence)?.clone())));
-        for (run, row) in [current, next].into_iter().flatten() {
-            if row.track.track_key == track && self.stream_uri(&row) == row.track.media_uri {
+        let current = (self.current_run.as_ref()).map(|current| {
+            (
+                current.id,
+                current.row.clone(),
+                current.failed_video.clone(),
+            )
+        });
+        let next = self.next_plan.as_ref().and_then(|plan| {
+            let row = self.sequence.at_id(plan.occurrence)?.clone();
+            Some((plan.next_run, row, plan.failed_video.clone()))
+        });
+        for (run, row, failed_video) in [current, next].into_iter().flatten() {
+            if row.track.track_key == track
+                && self.stream_uri(&row, failed_video.as_deref()) == row.track.media_uri
+            {
                 self.owner()
                     .read_measured(self.playback.clone(), run, track);
             }
@@ -1472,13 +1485,27 @@ impl Player {
         sample: &ClockSample,
     ) {
         self.stream_tasks.remove(&run);
-        if self.current_run.as_mut().is_some_and(|current| {
-            current.id == run && std::mem::take(&mut current.resolving_again)
-        }) {
-            // What plays goes on.
+        if let Some(current) = (self.current_run.as_mut())
+            .filter(|current| current.id == run && current.resolving_again)
+        {
+            // What plays goes on, and a paired video that did not open is not asked for again.
+            current.resolving_again = false;
+            let row = current.row.clone();
+            let video = self.asked_video(&row, None);
+            if let Some(current) = self.current_run.as_mut() {
+                current.failed_video = video;
+            }
             return;
         }
         if self.rejoin_live(run, sample) {
+            return;
+        }
+        if self.current_run() == Some(run) && self.play_track_for_video(&error) {
+            return;
+        }
+        if (self.next_plan.as_ref()).is_some_and(|plan| plan.next_run == run)
+            && self.plan_track_for_video(&error)
+        {
             return;
         }
         if let Some(current) = self
@@ -1774,8 +1801,22 @@ impl Player {
                     }
                     _ => None,
                 };
-                let retry = failed.is_some();
                 let media_uri = plan.request.media_uri.clone();
+                if failed.is_none() && self.plan_track_for_video(&error) {
+                    if error.kind() == FailureKind::Connection
+                        && let Some((source, _, _)) = library::source_entity_parts(&media_uri)
+                    {
+                        self.owner().source_answered(&source, false);
+                    }
+                    return self.send_backend(BackendCommand::PrepareNext {
+                        current_run,
+                        next: None,
+                    });
+                }
+                let Some(plan) = self.next_plan.as_mut() else {
+                    return;
+                };
+                let retry = failed.is_some();
                 if retry {
                     plan.resolution = NextResolution::Resolving;
                     plan.failed_local = failed.clone();
@@ -1889,6 +1930,18 @@ impl Player {
                 {
                     return self.resolve_next_candidate(failed);
                 }
+                let unanswered = (error.kind() == FailureKind::Connection)
+                    .then(|| streamed_source(current))
+                    .flatten();
+                if self.play_track_for_video(&error) {
+                    if let Some(source) = unanswered {
+                        self.owner().source_answered(&source, false);
+                    }
+                    return;
+                }
+                let Some(current) = self.current_run.as_ref() else {
+                    return;
+                };
                 let failed = FailedRun {
                     desired_playing: current.desired_playing,
                     awaiting_output: error.kind() == FailureKind::Output,
@@ -3265,6 +3318,7 @@ impl Player {
         let mut current = RunContext::resolving(run, self.play_id(run), &entry);
         current.desired_playing = desired_playing;
         current.failed_local = plan.failed_local.clone();
+        current.failed_video = plan.failed_video.clone();
         current.sound = plan.sound.clone();
         current.continues_album = plan.same_album;
         self.current_run = Some(current);
@@ -3387,7 +3441,7 @@ impl Player {
             }
             return;
         };
-        let request = StreamRequest::original(self.stream_uri(&next));
+        let request = StreamRequest::original(self.stream_uri(&next, None));
         let same_album = (self.sequence.selected())
             .is_some_and(|entry| joins::same_album(&entry.track.metadata, &next.track.metadata));
         if !force
@@ -3422,6 +3476,7 @@ impl Player {
             transition: NextTransition::GAPLESS,
             resolution: NextResolution::Resolving,
             failed_local: None,
+            failed_video: None,
             held: false,
         });
         self.decide_join();
@@ -3442,7 +3497,8 @@ impl Player {
         current.failed_local = Some(failed.clone());
         let (run, row) = (current.id, current.row.clone());
         let play_id = current.play_id.clone();
-        let mut request = StreamRequest::original(self.stream_uri(&row));
+        let failed_video = current.failed_video.clone();
+        let mut request = StreamRequest::original(self.stream_uri(&row, failed_video.as_deref()));
         request.session_identifier = Some(play_id);
         request.failed_local = Some(failed);
         self.dirty = true;
@@ -3463,6 +3519,7 @@ impl Player {
             self.next_plan = None;
             return;
         };
+        request.media_uri = self.stream_uri(&row, plan.failed_video.as_deref());
         self.resolve_stream(next_run, row, request, true);
     }
 
@@ -3471,11 +3528,78 @@ impl Player {
         self.settings.show_video && self.settings.video_mode
     }
 
-    /// What a row's stream is asked for by: its paired video while videos play.
-    fn stream_uri(&self, row: &QueueRow) -> String {
+    /// The paired video a row's stream is asked for by while videos play, unless that video
+    /// failed to open for the run.
+    fn asked_video(&self, row: &QueueRow, failed_video: Option<&str>) -> Option<String> {
         (row.track.access.video_uri.clone())
-            .filter(|_| self.plays_videos())
+            .filter(|video| self.plays_videos() && failed_video != Some(video.as_str()))
+    }
+
+    /// What a row's stream is asked for by: its paired video, or the track itself.
+    fn stream_uri(&self, row: &QueueRow, failed_video: Option<&str>) -> String {
+        self.asked_video(row, failed_video)
             .unwrap_or_else(|| row.track.media_uri.clone())
+    }
+
+    /// The paired video the current run asked for did not open: the run plays its track from
+    /// where it was, and asks for that video again on another run. A failed output fails the
+    /// track as well. Returns whether the track resolves.
+    fn play_track_for_video(&mut self, error: &BackendFailure) -> bool {
+        if matches!(error.kind(), FailureKind::Output | FailureKind::ModeBlocked) {
+            return false;
+        }
+        let Some(current) = self.current_run.as_ref() else {
+            return false;
+        };
+        let Some(video) = self.asked_video(&current.row, current.failed_video.as_deref()) else {
+            return false;
+        };
+        tracing::info!(%video, %error, "a paired video did not open; its track plays");
+        let row = current.row.clone();
+        let duration = row.track.metadata.duration_millis.max(0) as u64;
+        if duration > 0 && self.sequence.progress_millis() >= duration {
+            self.sequence.set_progress_millis(0);
+        }
+        let current = self.current_run.as_mut().expect("current run");
+        current.status = TransportStatus::Resolving;
+        current.resolved_stream = None;
+        current.backend_loaded = false;
+        current.resolving_again = false;
+        current.failed_local = None;
+        current.failed_video = Some(video);
+        let run = current.id;
+        self.current_media_changed = true;
+        self.dirty = true;
+        self.resolve_current(run, &row);
+        true
+    }
+
+    /// The paired video the next plan asked for did not open: the next run resolves its
+    /// track. Returns whether it does.
+    fn plan_track_for_video(&mut self, error: &BackendFailure) -> bool {
+        if matches!(error.kind(), FailureKind::Output | FailureKind::ModeBlocked) {
+            return false;
+        }
+        let Some(plan) = self.next_plan.as_ref() else {
+            return false;
+        };
+        let Some(row) = self.sequence.at_id(plan.occurrence).cloned() else {
+            return false;
+        };
+        let Some(video) = self.asked_video(&row, plan.failed_video.as_deref()) else {
+            return false;
+        };
+        tracing::info!(%video, %error, "a paired video did not open; its track plays");
+        let plan = self.next_plan.as_mut().expect("next plan");
+        plan.resolution = NextResolution::Resolving;
+        plan.failed_local = None;
+        plan.failed_video = Some(video);
+        plan.held = false;
+        let next_run = plan.next_run;
+        let mut request = StreamRequest::original(row.track.media_uri.clone());
+        request.session_identifier = Some(self.play_id(next_run));
+        self.resolve_stream(next_run, row, request, true);
+        true
     }
 
     /// Plays what the current track is while videos play or do not, from where playback is:
@@ -3484,23 +3608,31 @@ impl Player {
     fn play_video_stream(&mut self) {
         // The queue's row is the track as the library has it now: a pair made while the
         // track plays is on it, and not on the row the run started with.
-        let Some((run, row, plays, encoded)) = (self.current_run.as_mut()).and_then(|run| {
-            let row = (self.sequence.selected())
-                .filter(|row| row.track.media_uri == run.row.track.media_uri)?;
-            run.row = row.clone();
-            // A switch under way is not started again.
-            let stream = run
-                .resolved_stream
-                .as_ref()
-                .filter(|_| !run.resolving_again)?;
-            let plays = stream.video && !row.track.metadata.video;
-            let encoded = stream.stream.transcoded() && row.track.metadata.video;
-            Some((run.id, row.clone(), plays, encoded))
-        }) else {
+        let Some((run, row, plays, encoded, failed_video)) =
+            (self.current_run.as_mut()).and_then(|run| {
+                let row = (self.sequence.selected())
+                    .filter(|row| row.track.media_uri == run.row.track.media_uri)?;
+                run.row = row.clone();
+                // A switch under way is not started again.
+                let stream = run
+                    .resolved_stream
+                    .as_ref()
+                    .filter(|_| !run.resolving_again)?;
+                let plays = stream.video && !row.track.metadata.video;
+                let encoded = stream.stream.transcoded() && row.track.metadata.video;
+                Some((
+                    run.id,
+                    row.clone(),
+                    plays,
+                    encoded,
+                    run.failed_video.clone(),
+                ))
+            })
+        else {
             return;
         };
         let access = &row.track.access;
-        let video = self.plays_videos() && access.video_uri.is_some();
+        let video = self.asked_video(&row, failed_video.as_deref()).is_some();
         // A video a server encodes is sound alone: with its picture it is the file itself.
         if plays == video && !(encoded && self.plays_videos()) {
             return;
@@ -3522,7 +3654,10 @@ impl Player {
     }
 
     fn resolve_current(&mut self, run: RunId, entry: &std::sync::Arc<QueueRow>) {
-        let mut request = StreamRequest::original(self.stream_uri(entry));
+        let failed_video = (self.current_run.as_ref())
+            .filter(|current| current.id == run)
+            .and_then(|current| current.failed_video.clone());
+        let mut request = StreamRequest::original(self.stream_uri(entry, failed_video.as_deref()));
         request.session_identifier = Some(
             self.current_run
                 .as_ref()

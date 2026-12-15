@@ -1,11 +1,11 @@
-if(NOT DEFINED ENV{MSYSTEM} OR NOT "$ENV{MSYSTEM}" STREQUAL "UCRT64")
-  message(FATAL_ERROR "Rufin Windows builds require the MSYS2 UCRT64 environment")
+if(NOT "$ENV{MSYSTEM}" MATCHES "^(UCRT64|CLANGARM64)$")
+  message(FATAL_ERROR
+    "Rufin Windows builds require the MSYS2 UCRT64 (x64) or CLANGARM64 (Arm) environment")
 endif()
 if(NOT DEFINED ENV{MINGW_PREFIX} OR "$ENV{MINGW_PREFIX}" STREQUAL "")
-  message(FATAL_ERROR "MINGW_PREFIX is not set by the MSYS2 UCRT64 environment")
+  message(FATAL_ERROR "MINGW_PREFIX is not set by the MSYS2 $ENV{MSYSTEM} environment")
 endif()
 
-find_program(RUFIN_MAKENSIS makensis REQUIRED)
 find_program(RUFIN_GLIB_COMPILE_SCHEMAS glib-compile-schemas REQUIRED)
 find_program(RUFIN_GTK_UPDATE_ICON_CACHE gtk4-update-icon-cache REQUIRED)
 find_program(RUFIN_OBJDUMP NAMES llvm-objdump objdump REQUIRED)
@@ -18,6 +18,17 @@ pkg_get_variable(RUFIN_WINDOWS_PIXBUF_MODULE_DIR gdk-pixbuf-2.0 gdk_pixbuf_modul
 pkg_get_variable(RUFIN_WINDOWS_GIO_MODULE_DIR gio-2.0 giomoduledir)
 cmake_path(GET RUFIN_WINDOWS_PIXBUF_MODULE_DIR PARENT_PATH RUFIN_WINDOWS_PIXBUF_ABI_DIR)
 cmake_path(GET RUFIN_WINDOWS_PIXBUF_ABI_DIR PARENT_PATH RUFIN_WINDOWS_PIXBUF_ROOT)
+# MSYS2 builds NSIS for x64 only; CLANGARM64 uses UCRT64's beside it, which Windows on Arm emulates.
+find_program(RUFIN_MAKENSIS makensis HINTS "${RUFIN_WINDOWS_GLIB_PREFIX}/../ucrt64/bin" REQUIRED)
+
+# Windows on Arm gets an installer of its own; the x64 one keeps the name its updater looks for.
+if("$ENV{MSYSTEM}" STREQUAL "CLANGARM64")
+  set(RUFIN_WINDOWS_INSTALLER
+    "${RUFIN_ARTIFACT_DIR}/${RUFIN_PROJECT_NAME}-${RUFIN_VERSION}-arm64-setup.exe")
+else()
+  set(RUFIN_WINDOWS_INSTALLER
+    "${RUFIN_ARTIFACT_DIR}/${RUFIN_PROJECT_NAME}-${RUFIN_VERSION}-setup.exe")
+endif()
 
 set(RUFIN_WINDOWS_GSPAWN_HELPERS
   "${RUFIN_WINDOWS_GLIB_PREFIX}/bin/gspawn-win64-helper.exe"
@@ -135,11 +146,11 @@ add_custom_target(rufin-stage
 # Release builds sign the staged programs before rufin-installer packs the stage as it is.
 set(RUFIN_WINDOWS_INSTALLER_COMMAND
   COMMAND ${RUFIN_WINDOWS_GENERATE} windows-installer "${RUFIN_WINDOWS_STAGE_DIR}"
-    "${CMAKE_CURRENT_BINARY_DIR}/locale" "${RUFIN_MAKENSIS}" "${RUFIN_ARTIFACT_DIR}"
+    "${CMAKE_CURRENT_BINARY_DIR}/locale" "${RUFIN_MAKENSIS}" "${RUFIN_WINDOWS_INSTALLER}"
     ${RUFIN_WINDOWS_INSTALLER_IDENTITY}
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   USES_TERMINAL
   VERBATIM)
 add_custom_target(rufin-installer ${RUFIN_WINDOWS_INSTALLER_COMMAND}
-  BYPRODUCTS "${RUFIN_ARTIFACT_DIR}/${RUFIN_PROJECT_NAME}-${RUFIN_VERSION}-setup.exe")
+  BYPRODUCTS "${RUFIN_WINDOWS_INSTALLER}")
 add_custom_target(rufin-native-package ${RUFIN_WINDOWS_INSTALLER_COMMAND} DEPENDS rufin-stage)

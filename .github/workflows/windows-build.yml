@@ -44,15 +44,25 @@ concurrency:
   group: windows-${{ github.event_name == 'pull_request' && github.ref || inputs.release_tag || inputs.ref }}
   cancel-in-progress: true
 
-env:
-  MSYSTEM: UCRT64
-  CHERE_INVOKING: 1
-
 jobs:
   setup:
-    name: Build Windows installer
-    runs-on: windows-latest
+    name: Build Windows installer (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+            msystem: UCRT64
+            extra_packages: libgfortran:p
+          - arch: arm64
+            runner: windows-11-arm
+            msystem: CLANGARM64
+            extra_packages: ""
     env:
+      MSYSTEM: ${{ matrix.msystem }}
+      CHERE_INVOKING: 1
       # A Nightly build is told its version and installs beside a release under its own names.
       RUFIN_VERSION: ${{ inputs.nightly_version }}
       PRESET: ${{ inputs.nightly_version != '' && 'nightly-package' || 'release-package' }}
@@ -72,38 +82,40 @@ jobs:
         id: msys2
         uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
         with:
-          msystem: UCRT64
+          msystem: ${{ matrix.msystem }}
           update: true
           # No package cache: downloading the packages is as fast as restoring them, and each
           # copy takes 530 MB of the repository's cache.
           cache: false
+          # MSYS2 builds NSIS for x64 only; Windows on Arm runs it emulated.
           install: >-
             base-devel
             git
             gnupg
-            mingw-w64-ucrt-x86_64-adwaita-icon-theme
-            mingw-w64-ucrt-x86_64-cmake
-            mingw-w64-ucrt-x86_64-gdk-pixbuf2
-            mingw-w64-ucrt-x86_64-gettext-runtime
-            mingw-w64-ucrt-x86_64-gettext-tools
-            mingw-w64-ucrt-x86_64-gst-libav
-            mingw-w64-ucrt-x86_64-gst-plugins-bad
-            mingw-w64-ucrt-x86_64-gst-plugins-base
-            mingw-w64-ucrt-x86_64-gst-plugins-good
-            mingw-w64-ucrt-x86_64-gst-plugins-ugly
-            mingw-w64-ucrt-x86_64-gstreamer
-            mingw-w64-ucrt-x86_64-gtk4
-            mingw-w64-ucrt-x86_64-hicolor-icon-theme
-            mingw-w64-ucrt-x86_64-libadwaita
-            mingw-w64-ucrt-x86_64-libgfortran
-            mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-nsis
-            mingw-w64-ucrt-x86_64-perl
-            mingw-w64-ucrt-x86_64-pkgconf
-            mingw-w64-ucrt-x86_64-rust
-            mingw-w64-ucrt-x86_64-shared-mime-info
-            mingw-w64-ucrt-x86_64-toolchain
-            mingw-w64-ucrt-x86_64-wavpack
+          pacboy: >-
+            adwaita-icon-theme:p
+            cmake:p
+            gdk-pixbuf2:p
+            gettext-runtime:p
+            gettext-tools:p
+            gst-libav:p
+            gst-plugins-bad:p
+            gst-plugins-base:p
+            gst-plugins-good:p
+            gst-plugins-ugly:p
+            gstreamer:p
+            gtk4:p
+            hicolor-icon-theme:p
+            libadwaita:p
+            ninja:p
+            perl:p
+            pkgconf:p
+            rust:p
+            shared-mime-info:p
+            toolchain:p
+            wavpack:p
+            ${{ matrix.extra_packages }}
 
       - name: Configure Rust paths
         shell: msys2 {0}
@@ -120,7 +132,7 @@ jobs:
           cmd-format: msys2 -c "bash scripts/rust-cache-command {0}"
           prefix-key: v1-rust
           save-if: ${{ github.event_name == 'pull_request' || ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master') }}
-          shared-key: windows-package-ucrt64
+          shared-key: windows-package-${{ matrix.arch }}
           workspaces: ". -> .local/target"
 
       - name: Verify signed release tag
@@ -154,7 +166,7 @@ jobs:
         if: inputs.sign
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Rufin-windows-programs-unsigned
+          name: Rufin-windows-${{ matrix.arch }}-programs-unsigned
           path: |
             ${{ env.STAGE_DIR }}/bin/rufin.exe
             ${{ env.STAGE_DIR }}/cli/${{ env.COMMAND_NAME }}.exe
@@ -187,7 +199,7 @@ jobs:
         if: inputs.sign
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Rufin-setup-unsigned.exe
+          name: Rufin-windows-${{ matrix.arch }}-setup-unsigned.exe
           path: dist/${{ env.PROJECT_NAME }}-*-setup.exe
           if-no-files-found: error
           retention-days: 1
@@ -360,15 +372,16 @@ jobs:
         shell: msys2 {0}
         run: |
           # The minimal MSYS2 PATH leaves out Program Files; PowerShell inherits the
-          # UCRT64 PATH that the script's cargo and makensis need. Folder 38 is Program Files.
+          # environment's PATH that the script's cargo needs. Folder 38 is Program Files.
+          # makensis is the one CMake found, which on Arm is outside that PATH.
           "$(cygpath -u -F 38)/PowerShell/7/pwsh.exe" -NoProfile -File packaging/windows/check-installer.ps1 \
-            -Compiler "$(cygpath -m "$(command -v makensis)")" \
+            -Compiler "$(sed -n 's/^RUFIN_MAKENSIS:FILEPATH=//p' ".local/build/cmake/$PRESET/CMakeCache.txt")" \
             -LocaleDir "$(cygpath -m "$PWD/.local/build/cmake/$PRESET/locale")"
 
       - name: Retain executable symbols
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Rufin-windows-unstripped
+          name: Rufin-windows-${{ matrix.arch }}-unstripped
           path: .local/target/release/rufin.exe
           include-hidden-files: true
           if-no-files-found: error
@@ -378,7 +391,7 @@ jobs:
       - name: Upload workflow artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Rufin-setup.exe
+          name: Rufin-windows-${{ matrix.arch }}-setup.exe
           path: dist/Rufin*-setup.exe
           if-no-files-found: error
           retention-days: 7

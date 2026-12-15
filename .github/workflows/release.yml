@@ -127,7 +127,7 @@ jobs:
       - name: Download packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          pattern: "{Rufin-android-apks,app.rufin.rufin-*.flatpak,Rufin-macos-*.dmg,Rufin-setup.exe,rpm-release-*,archlinux-*}"
+          pattern: "{Rufin-android-apks,app.rufin.rufin-*.flatpak,Rufin-macos-*.dmg,Rufin-windows-*-setup.exe,rpm-release-*,archlinux-*}"
           merge-multiple: true
           path: dist
 
@@ -145,7 +145,8 @@ jobs:
             Rufin-android-armeabi-v7a.apk \
             Rufin-android-x86_64.apk \
             Rufin-macos-arm64.dmg \
-            "Rufin-$version-setup.exe"; do
+            "Rufin-$version-setup.exe" \
+            "Rufin-$version-arm64-setup.exe"; do
             test -f "dist/$asset" || { echo "missing $asset" >&2; exit 1; }
           done
           for fedora in 44 45; do
@@ -154,7 +155,7 @@ jobs:
             done
           done
           ls -l dist
-          test "$(find dist -type f | wc -l)" -eq 12
+          test "$(find dist -type f | wc -l)" -eq 13
 
       - name: Attest packages
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4

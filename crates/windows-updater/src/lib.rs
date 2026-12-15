@@ -533,9 +533,15 @@ fn release_api_url(version: &str) -> String {
     format!("https://api.github.com/repos/{RELEASES_REPOSITORY}/releases/tags/v{version}")
 }
 
+/// Windows on Arm has an installer of its own; the x64 one keeps the name of earlier releases.
 #[cfg(any(target_os = "windows", test))]
 fn installer_asset_name(version: &str) -> String {
-    format!("{RELEASED_PROJECT_NAME}-{version}-setup.exe")
+    let arch = if cfg!(target_arch = "aarch64") {
+        "-arm64"
+    } else {
+        ""
+    };
+    format!("{RELEASED_PROJECT_NAME}-{version}{arch}-setup.exe")
 }
 
 /// The installer's download address and SHA-256 digest, as the release lists them.
@@ -745,7 +751,7 @@ mod tests {
         let release: GitHubRelease = serde_json::from_value(serde_json::json!({
             "assets": [
                 {
-                    "name": "Rufin-1.2.3-setup.exe",
+                    "name": installer_asset_name("1.2.3"),
                     "browser_download_url": "https://github.com/rufin-app/rufin/releases/download/v1.2.3/Rufin-1.2.3-setup.exe",
                     "digest": format!("sha256:{digest}")
                 }
@@ -767,7 +773,7 @@ mod tests {
         let malformed: GitHubRelease = serde_json::from_value(serde_json::json!({
             "assets": [
                 {
-                    "name": "Rufin-1.2.3-setup.exe",
+                    "name": installer_asset_name("1.2.3"),
                     "browser_download_url": "https://github.com/rufin-app/rufin/releases/download/v1.2.3/Rufin-1.2.3-setup.exe",
                     "digest": "sha256:not-a-digest"
                 }
@@ -784,7 +790,7 @@ mod tests {
             Some(serde_json::json!("sha256:")),
         ] {
             let mut asset = serde_json::json!({
-                "name": "Rufin-1.2.3-setup.exe",
+                "name": installer_asset_name("1.2.3"),
                 "browser_download_url": "https://github.com/rufin-app/rufin/releases/download/v1.2.3/Rufin-1.2.3-setup.exe",
             });
             if let Some(digest) = digest {

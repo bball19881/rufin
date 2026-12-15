@@ -246,6 +246,17 @@ impl Chain {
             *sample = value * self.gain;
         }
     }
+
+    /// Silence decays the filter state into subnormal numbers that cycle without reaching
+    /// zero, and x86 computes those in microcode at many times the cost. Below -400 dBFS a
+    /// state is silent, so it becomes zero.
+    fn flush_silence(&mut self) {
+        for value in self.history.iter_mut().flatten() {
+            if value.abs() < 1e-20 {
+                *value = 0.0;
+            }
+        }
+    }
 }
 
 struct State {
@@ -333,6 +344,10 @@ impl State {
             for (sample, bytes) in frame.iter().zip(bytes.chunks_exact_mut(8)) {
                 bytes.copy_from_slice(&sample.to_ne_bytes());
             }
+        }
+        self.current.flush_silence();
+        if let Some((outgoing, _)) = &mut self.fading {
+            outgoing.flush_silence();
         }
         self.scratch = scratch;
     }
@@ -564,6 +579,34 @@ mod tests {
             bytes
         };
         assert!(render(4800) == render(7));
+    }
+
+    /// Silence after a sound leaves no subnormal state behind to compute on.
+    #[test]
+    fn silence_settles_to_zero() {
+        let mut state = State {
+            rate: 48_000,
+            channels: 2,
+            ..Default::default()
+        };
+        let mut low = filter(FilterKind::Peak, 6.0, 1.41);
+        low.frequency_hz = 31.0;
+        state.target = Some(Design::new(
+            &[low, filter(FilterKind::HighShelf, -4.0, 0.7)],
+            0.0,
+            48_000,
+        ));
+        state.apply();
+        state.running = true;
+        let mut impulse = [1.0_f64, 1.0].map(f64::to_ne_bytes).concat();
+        state.process(&mut impulse);
+        let mut block = vec![0_u8; 1024 * 16];
+        for _ in 0..96 {
+            block.fill(0);
+            state.process(&mut block);
+        }
+        assert!(state.current.history.iter().flatten().all(|v| *v == 0.0));
+        assert!(block.iter().all(|b| *b == 0));
     }
 
     /// Saved presets keep their sound: the cookbook biquads the GStreamer bank ran.

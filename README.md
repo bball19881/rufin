@@ -144,7 +144,7 @@ Icon is designed by [Commenter25](https://commenter.cc) and it is licensed under
 
 If you would like to contribute financially, you can do so on [Github](https://github.com/sponsors/screwys) or [buymeacoffee](https://buymeacoffee.com/screwy). Rufin also wants to contribute back to anything that makes open music standards possible; currently the organization contributes to MetaBrainz $10 every month via GitHub. I would like to thank everyone who has made a donation:
 
-<img alt="GitHub sponsors of Rufin" src="https://raw.githubusercontent.com/rufin-app/rufin/credits/sponsors.svg">
+<img alt="Sponsors of Rufin on GitHub and Buy Me a Coffee" src="https://raw.githubusercontent.com/rufin-app/rufin/credits/sponsors.svg">
 
 ## License
 

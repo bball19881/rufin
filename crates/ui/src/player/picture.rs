@@ -57,13 +57,19 @@ impl super::PlayerUi {
             )
         };
         let has_video = toggle == Some(true);
-        // A video that has not started has its picture still to come.
-        let starting = self.selected_playback().is_some_and(|player| {
-            matches!(
-                player.transport.state,
-                playback::TransportStatus::Resolving | playback::TransportStatus::Buffering
-            )
-        });
+        // A video that has not started has its picture still to come; one that stopped or
+        // failed has none.
+        let state = self
+            .selected_playback()
+            .map(|player| player.transport.state);
+        let starting = matches!(
+            state,
+            Some(playback::TransportStatus::Resolving | playback::TransportStatus::Buffering)
+        );
+        let plays = !matches!(
+            state,
+            None | Some(playback::TransportStatus::Stopped | playback::TransportStatus::Failed)
+        );
         // The Video switches, on the pictures and the covers of a track with a video.
         self.views.video.toggle.set(toggle);
         for switch in self.video_switches() {
@@ -109,7 +115,7 @@ impl super::PlayerUi {
             ),
         ] {
             // A picture that left a video that still plays has news on its way.
-            let awaited = here && has_video && (starting || cover.shows_video());
+            let awaited = here && has_video && (starting || plays && cover.shows_video());
             cover.set_video(picture.as_ref().filter(|_| here), awaited);
             if !awaited && same_track {
                 cover.show_cover();

@@ -977,9 +977,14 @@ impl ArtworkTile {
         self.transition_pending.set(false);
         self.generation.set(self.generation.get().saturating_add(1));
         self.image.set_paintable(Option::<&gtk::gdk::Texture>::None);
-        self.request_complete.set(false);
+        // Settled, as a missing cover is: a picture held over the tile leaves for the
+        // fallback. The request goes, so binding the cover again tries it again.
+        self.request_complete.set(true);
         self.bound_request.borrow_mut().take();
         self.sync_presentation(false, true);
+        if !self.awaited.get() {
+            self.release_held();
+        }
         true
     }
 

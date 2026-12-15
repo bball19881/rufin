@@ -198,6 +198,8 @@ struct RunContext {
     /// does, with the pause the album has there.
     continues_album: bool,
     backend_loaded: bool,
+    /// The loaded run waits with the held output given back: it holds it again as it plays.
+    output_released: bool,
     seekable: bool,
     /// A radio station: it has no end, no place to seek to, and no listen of its own.
     live: bool,
@@ -284,6 +286,7 @@ impl RunContext {
             sound: None,
             continues_album: false,
             backend_loaded: false,
+            output_released: false,
             seekable: !live,
             live,
             stream: playback::StreamInfo::default(),
@@ -986,6 +989,10 @@ impl Player {
             skip_fade_millis,
             fade_in_millis: self.start_fade_in_millis(),
         };
+        // A session that starts holds the output again.
+        if let Some(current) = self.current_run.as_mut() {
+            current.output_released = false;
+        }
         self.send_backend(start);
     }
 
@@ -1835,7 +1842,13 @@ impl Player {
                     self.release_output();
                 }
             }
-            BackendEvent::OutputHeld { .. } => {}
+            // The backend holds the output again for a run that waits, as an output setting
+            // made it open the run anew: it goes back after a while as before.
+            BackendEvent::OutputHeld { .. } => {
+                if let Some(run) = self.current_run.as_mut() {
+                    run.output_released = false;
+                }
+            }
             BackendEvent::OutputReturned => {
                 if self
                     .failed_run
@@ -2523,6 +2536,7 @@ impl Player {
                         self.dirty = true;
                         return;
                     }
+                    run.output_released = false;
                     BackendCommand::Play { run: run.id }
                 }
             }
@@ -4332,7 +4346,7 @@ impl Player {
         let loaded = self
             .current_run
             .as_ref()
-            .is_some_and(|run| run.backend_loaded);
+            .is_some_and(|run| run.backend_loaded && !run.output_released);
         let holds = self.settings.bit_perfect() && (self.holds_output || loaded);
         // A loaded run gives the output back as the backend reopens it shared; nothing else
         // would.
@@ -4362,12 +4376,13 @@ impl Player {
         }
     }
 
-    /// A paused run stays paused where it is, and loads again when it plays.
+    /// A paused run stays loaded where it is, its picture with it, and holds the output
+    /// again when it plays.
     fn release_output(&mut self) {
         self.release_at = None;
         self.set_holds_output(false);
         if let Some(run) = self.current_run.as_mut() {
-            run.backend_loaded = false;
+            run.output_released = run.backend_loaded;
         }
         self.send_backend(BackendCommand::Release);
     }

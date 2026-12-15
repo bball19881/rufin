@@ -1,6 +1,6 @@
 use super::audio::{
     AudioGraph, SharedQueuedLoudness, direct_device, hold_pulse_loop, holds, make_audio_output,
-    passthrough_allowed, release_direct_device,
+    passthrough_allowed,
 };
 use super::direct::{
     DirectDevice, DirectOutput, Undecoded, burst_chain, dsd_format, output_bursts,
@@ -39,13 +39,28 @@ pub(super) enum OutputMode {
     /// mixer; this format passes to it undecoded: compressed for the receiver behind it, or
     /// DSD.
     Direct(Arc<dyn DirectDevice>, Option<gst::Caps>),
+    /// A held output Rufin gave back while this player waits paused: the format that passed
+    /// to it undecoded, and where the player is, as it was heard last. The player holds the
+    /// output again before it plays.
+    Released {
+        undecoded: Option<gst::Caps>,
+        at: gst::ClockTime,
+    },
 }
 
 impl OutputMode {
     /// The output takes one stream, undecoded: nothing overlaps or fades, and the next item
     /// queues on the same player.
     pub(super) fn takes_one_stream(&self) -> bool {
-        matches!(self, Self::Bitstream(_) | Self::Direct(_, Some(_)))
+        matches!(
+            self,
+            Self::Bitstream(_)
+                | Self::Direct(_, Some(_))
+                | Self::Released {
+                    undecoded: Some(_),
+                    ..
+                }
+        )
     }
 
     /// The output gets the samples as they are: no effects, volume or normalization.
@@ -323,14 +338,14 @@ impl PlayerPipeline {
             format if settings.bit_perfect => {
                 let output = settings.audio_output.as_deref();
                 // The hold takes the card from the audio server, so what plays here closes
-                // first: a shared session may play on that very card, and another hold gives
-                // its card back.
+                // first: a shared session may play on that very card. The engine has had both
+                // players let go of a card held before.
                 if !holds(output, holder, settings.full_mode) {
-                    self.release_output();
                     self.stop();
                     self.output_session.close();
                 }
-                let device = direct_device(output, holder, settings.full_mode)?;
+                let gain = if muted { 0.0 } else { volume };
+                let device = direct_device(output, holder, settings.full_mode, gain)?;
                 // The device plays one thing: this player's own path to it goes before the
                 // session opens it, and the session's before a stream passes undecoded.
                 self.stop();
@@ -347,9 +362,6 @@ impl PlayerPipeline {
                 OutputMode::Bitstream(format)
             }
             None => {
-                // The held output goes back once nothing here refers to it.
-                self.release_output();
-                release_direct_device(holder);
                 // The output that plays goes on until the one chosen has opened.
                 let processing = self.shared.lock().processing.clone();
                 self.output_session.open(settings, processing.as_ref())?;
@@ -704,9 +716,12 @@ impl PlayerPipeline {
 
     pub(super) fn bitstream_format(&self) -> Option<gst::Caps> {
         match &self.mode {
-            OutputMode::Bitstream(format) | OutputMode::Direct(_, Some(format)) => {
-                Some(format.clone())
-            }
+            OutputMode::Bitstream(format)
+            | OutputMode::Direct(_, Some(format))
+            | OutputMode::Released {
+                undecoded: Some(format),
+                ..
+            } => Some(format.clone()),
             _ => None,
         }
     }
@@ -725,11 +740,7 @@ impl PlayerPipeline {
     fn output(&self) -> Option<gst::Element> {
         self.bitstream_output
             .clone()
-            .or_else(|| {
-                self.direct_output
-                    .as_ref()
-                    .map(|output| output.sink().clone())
-            })
+            .or_else(|| self.direct_output.as_ref().and_then(|output| output.sink()))
             .or_else(|| self.output_session.output().filter(|_| self.mixes()))
     }
 
@@ -1230,6 +1241,8 @@ impl PlayerPipeline {
                 }
                 return Ok(());
             }
+            // It configures the output as it holds it again.
+            OutputMode::Released { .. } => return Ok(()),
             OutputMode::Direct(_, None) | OutputMode::Graph => {}
         }
         self.set_lock_delay(Duration::ZERO)?;
@@ -1317,7 +1330,10 @@ impl PlayerPipeline {
 
     /// Lets go of a held output: playback here stops, and its sink and the output leave.
     pub(super) fn release_output(&mut self) {
-        if !matches!(self.mode, OutputMode::Direct(..)) {
+        if !matches!(
+            self.mode,
+            OutputMode::Direct(..) | OutputMode::Released { .. }
+        ) {
             return;
         }
         self.stop();
@@ -1327,6 +1343,68 @@ impl PlayerPipeline {
         if let Some((playbin, _)) = self.native.as_ref() {
             playbin.set_property("audio-sink", None::<&gst::Element>);
         }
+    }
+
+    /// Whether the player plays to an output Rufin holds, or held before it gave it back.
+    pub(super) fn plays_held(&self) -> bool {
+        matches!(
+            self.mode,
+            OutputMode::Direct(..) | OutputMode::Released { .. }
+        )
+    }
+
+    /// Where a player that gave its held output back plays on from.
+    pub(super) fn released_at(&self) -> Option<gst::ClockTime> {
+        match self.mode {
+            OutputMode::Released { at, .. } => Some(at),
+            _ => None,
+        }
+    }
+
+    /// A player that gave its held output back plays on from `target` once it holds it again.
+    pub(super) fn move_released(&mut self, target: gst::ClockTime) {
+        if let OutputMode::Released { at, .. } = &mut self.mode {
+            *at = target;
+        }
+    }
+
+    /// Gives the held output back and waits paused where it is, its picture with it: the
+    /// session's path to the device leaves, and so does an undecoded stream's sink, which the
+    /// device's own code may hold.
+    pub(super) fn give_output_back(&mut self) {
+        let OutputMode::Direct(_, format) = &self.mode else {
+            return;
+        };
+        self.mode = OutputMode::Released {
+            undecoded: format.clone(),
+            at: self.position().unwrap_or_default(),
+        };
+        // A session closed for a stream that passes undecoded still has its path to the device.
+        self.output_session.release_held();
+        *self.held_output.lock() = None;
+        if let Some(output) = &self.direct_output {
+            output.let_go();
+        }
+    }
+
+    /// Plays to `device` again, held anew, the way it played before it gave it back.
+    pub(super) fn hold_output_again(
+        &mut self,
+        device: &Arc<dyn DirectDevice>,
+        settings: &BackendAudioSettings,
+    ) -> Result<(), BackendFailure> {
+        let OutputMode::Released { undecoded, .. } = &self.mode else {
+            return Ok(());
+        };
+        self.mode = OutputMode::Direct(Arc::clone(device), undecoded.clone());
+        if let Some(output) = &self.direct_output {
+            output.take(device, &self.audio_output_name())?;
+            // The output locks, and settles at its level, as when it first opened.
+            self.set_lock_delay(
+                device.lock_delay() + Duration::from_millis(settings.lock_delay_ms.into()),
+            )?;
+        }
+        self.configure_audio(settings)
     }
 
     fn attach_audio_graph(&self, decode_all: bool) -> Result<(), BackendFailure> {
@@ -1405,10 +1483,9 @@ impl PlayerPipeline {
             .element()
             .static_pad("sink")
             .expect("direct output input");
-        let watched = output.sink().downgrade();
         self.watch_stream_boundaries(
             &input,
-            move || watched.upgrade(),
+            output.sink_finder(),
             Arc::new(Mutex::new(Some((offered, Arc::downgrade(device))))),
         );
         let (slot, inputs, session) = (self.slot, self.inputs.clone(), Arc::clone(&self.session));
@@ -1795,8 +1872,10 @@ impl PlayerPipeline {
 
     pub(super) fn set_output_volume(&self, volume: f64, muted: bool) {
         if let Some(device) = self.direct_device() {
-            // The card's own level and mute; silence where it has no mute.
-            let silent = muted && !device.set_level(volume, muted);
+            // The card's own level, whether or not muted, and its mute; silence where it has
+            // no mute.
+            let muted_by_card = device.set_level(volume, muted);
+            let silent = muted && !muted_by_card;
             match &self.direct_output {
                 Some(output) => output.set_muted(silent),
                 None => {
@@ -2355,10 +2434,18 @@ impl PlayerPipeline {
     }
 
     pub(super) fn complete_seek(&self) -> Result<(), BackendFailure> {
-        if !self.has_prerolled() {
+        let pipeline = &self.native()?.0;
+        // The seek goes once the player is paused, though a sink of it may still wait for a
+        // stream to prepare on, as an output's sink made again does: the seek brings it one.
+        // What follows the seek waits for every sink to have prepared.
+        let ready = match self.segment.lock().progress {
+            SeekProgress::Pausing(_) => pipeline.current_state() == gst::State::Paused,
+            SeekProgress::Preroll => self.has_prerolled(),
+            SeekProgress::Ready => false,
+        };
+        if !ready {
             return Ok(());
         }
-        let pipeline = &self.native()?.0;
         let progress = {
             let mut segment = self.segment.lock();
             match std::mem::take(&mut segment.progress) {
@@ -2426,6 +2513,9 @@ impl PlayerPipeline {
     /// knows what the output has played of it; its own sink only knows what it handed on.
     pub(super) fn position(&self) -> Option<gst::ClockTime> {
         self.id?;
+        if let Some(at) = self.released_at() {
+            return Some(at);
+        }
         let (pipeline, _) = self.native.as_ref()?;
         self.feed
             .get()

@@ -238,8 +238,28 @@ fn application() -> (adw::Application, Rc<RefCell<ApplicationOptions>>) {
     let quit_app = app.clone();
     quit.connect_activate(move |_, _| quit_app.quit());
     app.add_action(&quit);
+    quit_on_signals(&app);
     (app, options)
 }
+
+/// An interrupt or a request to terminate quits as the Quit action does, so a held sound card
+/// gets its level back. A second one ends the process at once.
+#[cfg(unix)]
+fn quit_on_signals(app: &adw::Application) {
+    const SIGINT: i32 = 2;
+    const SIGTERM: i32 = 15;
+    for signal in [SIGINT, SIGTERM] {
+        let app = app.downgrade();
+        glib_unix::unix_signal_add_local_once(signal, move || {
+            if let Some(app) = app.upgrade() {
+                app.quit();
+            }
+        });
+    }
+}
+
+#[cfg(not(unix))]
+fn quit_on_signals(_: &adw::Application) {}
 
 fn connect_startup_configuration(app: &adw::Application, options: Rc<RefCell<ApplicationOptions>>) {
     #[cfg(target_os = "macos")]

@@ -9445,6 +9445,7 @@ dependencies = [
  "futures-util",
  "gdk4-win32",
  "glib-build-tools",
+ "glib-unix",
  "global-hotkey",
  "gtk4",
  "libadwaita",

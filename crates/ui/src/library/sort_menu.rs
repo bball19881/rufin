@@ -1,5 +1,5 @@
 //! The toolbar's sort button: its popover lists what the page sorts by, with the order in a
-//! row of its own under the list.
+//! row of its own under the list beside Filter, and in a button of its own elsewhere.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -9,12 +9,16 @@ use gtk::glib;
 use gtk::subclass::prelude::*;
 
 use super::route_shell::LibraryToolbarView;
+use crate::widgets::controls::sort_order_icon;
 
 #[derive(Clone)]
 pub(super) struct SortMenu {
     button: gtk::MenuButton,
     options: gtk::ListBox,
+    separator: gtk::Separator,
+    /// The order, which the direction button turns round where the popover leaves it out.
     order: adw::ToggleGroup,
+    direction: gtk::Button,
     shown: Rc<Shown>,
 }
 
@@ -52,7 +56,9 @@ impl SortMenu {
         let menu = Self {
             button: imp.sort.get(),
             options: imp.sort_options.get(),
+            separator: imp.sort_separator.get(),
             order: imp.sort_order.get(),
+            direction: imp.direction.get(),
             shown: Rc::new(Shown {
                 button: imp.sort.get().downgrade(),
                 label: imp.sort_label.get(),
@@ -82,7 +88,40 @@ impl SortMenu {
                 picked(index);
             }
         });
+        let order = menu.order.downgrade();
+        menu.direction.connect_clicked(move |_| {
+            if let Some(order) = order.upgrade() {
+                let descending = order.active_name().as_deref() == Some("descending");
+                order.set_active_name(Some(if descending {
+                    "ascending"
+                } else {
+                    "descending"
+                }));
+            }
+        });
+        let direction = menu.direction.downgrade();
+        menu.order.connect_active_name_notify(move |order| {
+            if let Some(direction) = direction.upgrade() {
+                direction.set_icon_name(sort_order_icon(
+                    order.active_name().as_deref() == Some("descending"),
+                ));
+            }
+        });
         menu
+    }
+
+    /// The order's own button, which the toolbar styles.
+    pub fn direction(&self) -> &gtk::Button {
+        &self.direction
+    }
+
+    /// Shows the order in the popover, under the fields, or in its own button beside the
+    /// sort button where `in_menu` is false.
+    pub fn show_order(&self, in_menu: bool) {
+        self.separator.set_visible(in_menu);
+        self.order.set_visible(in_menu);
+        self.direction
+            .set_visible(!in_menu && self.button.is_visible());
     }
 
     /// The button, which the toolbar sizes and places.
@@ -129,6 +168,7 @@ impl SortMenu {
     }
 
     pub fn set_descending(&self, descending: bool) {
+        self.direction.set_icon_name(sort_order_icon(descending));
         self.order.set_active_name(Some(if descending {
             "descending"
         } else {

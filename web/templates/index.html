@@ -275,6 +275,10 @@
           <button type="button" id="sort-button" popovertarget="sort-menu" title="{{ localization::tr("Sort by") }}" aria-haspopup="dialog" aria-expanded="false">
             <span id="sort-title">{% for (name, title, selected) in page.sorts %}{% if selected %}{{ title }}{% endif %}{% endfor %}</span>{% call m::icon("rufin-pan-down-symbolic") %}{% endcall %}
           </button>
+          <!-- The order's own button, in place of the menu's order row where the page offers no filter. -->
+          <button class="icon-button" type="button" id="descending" title="{{ localization::tr("Change sort order") }}" aria-label="{{ localization::tr("Change sort order") }}" aria-pressed="{{ page.descending }}" hidden>
+            {% call m::icon("rufin-sort-name-symbolic") %}{% endcall %}
+          </button>
           <button class="icon-button" type="button" id="filter-button" title="{{ localization::tr("Filter") }}" aria-label="{{ localization::tr("Filter") }}" aria-haspopup="dialog" aria-expanded="false">
             {% call m::icon("rufin-filter-symbolic") %}{% endcall %}
           </button>
@@ -289,7 +293,7 @@
         </form>
         <!-- The filters that are on, each a chip that opens or removes it. -->
         <div id="filter-chips" role="group" aria-label="{{ localization::tr("Active filters") }}"><div id="filter-chip-list"></div></div>
-        <!-- What the list sorts by, with the order in a row of its own under the fields. -->
+        <!-- What the list sorts by, with the order in a row of its own under the fields beside Filter. -->
         <div id="sort-menu" class="media-menu" popover="auto" role="dialog" aria-label="{{ localization::tr("Sort by") }}">
           <div id="sort-options" role="radiogroup" aria-label="{{ localization::tr("Sort by") }}">
             {% for (name, title, selected) in page.sorts %}<label class="menu-item"><input type="radio" form="library-toolbar" name="sort" value="{{ name }}" {% if selected %}checked{% endif %} /><span>{{ title }}</span>{% call m::icon("rufin-object-select-symbolic") %}{% endcall %}</label>{% endfor %}

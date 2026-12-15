@@ -77,7 +77,7 @@
                           </object>
                         </child>
                         <child>
-                          <object class="GtkSeparator"/>
+                          <object class="GtkSeparator" id="sort_separator"/>
                         </child>
                         <child>
                           <object class="AdwToggleGroup" id="sort_order">
@@ -105,6 +105,11 @@
                     </property>
                   </object>
                 </property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="direction">
+                <property name="visible">false</property>
               </object>
             </child>
             <child>

@@ -332,9 +332,10 @@ function showPage(data) {
         return option;
       }),
     );
-    showOrder(data.sort, data.descending === "true");
   }
+  // The order goes where Filter is shown or not.
   if (data.filters) showFilters(JSON.parse(data.filters));
+  if (data.sorts) showOrder(data.sort, data.descending === "true");
   markSection(data.section);
   markPins();
 }
@@ -395,7 +396,12 @@ function showOrder(sort, descending) {
   }
   $("sort-title").textContent = title;
   document.querySelector(`#sort-order input[value="${descending}"]`).checked = true;
-  $("sort-order").hidden = sort === "definition";
+  // The order turns round in the sort menu beside Filter, and with its own button elsewhere.
+  const ordered = sort !== "definition", inMenu = !$("filter-button").hidden;
+  $("sort-order").hidden = !ordered || !inMenu;
+  $("descending").hidden = !ordered || inMenu;
+  $("descending").setAttribute("aria-pressed", String(descending));
+  setIcon($("descending").firstElementChild, descending ? "rufin-sort-name-descending-symbolic" : "rufin-sort-name-symbolic");
 }
 
 function empty(title, description, action) {
@@ -904,6 +910,10 @@ function init() {
   $("sort-menu").addEventListener("toggle", (event) => $("sort-button").setAttribute("aria-expanded", String(event.newState === "open")));
   $("sort-menu").addEventListener("change", () => {
     showOrder(sortName(), document.querySelector("#sort-order :checked").value === "true");
+    order();
+  });
+  $("descending").addEventListener("click", () => {
+    showOrder(sortName(), $("descending").getAttribute("aria-pressed") !== "true");
     order();
   });
   // A pointer lands on a field's row, never on its hidden input, which the keyboard moves between.

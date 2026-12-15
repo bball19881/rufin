@@ -1,5 +1,5 @@
 use super::ensure_gstreamer_initialized;
-use audio_processing::effects::{EffectsBin, ProcessingConfig};
+use audio_processing::effects::{EffectsBin, ProcessingConfig, SafetyLimiter};
 use gstreamer as gst;
 #[cfg(test)]
 use gstreamer_app as gst_app;
@@ -459,8 +459,9 @@ impl AudioGraph {
     }
 }
 
-/// What follows the mixer of an output session: the equalizer and effects, the volume, and
-/// the output itself. It gets the sum of the players' streams.
+/// What follows the mixer of an output session: the equalizer and effects, the volume, a
+/// limiter that keeps what they made within full scale, and the output itself. It gets the
+/// sum of the players' streams.
 pub(super) struct AudioTail {
     bin: gst::Element,
     pub(super) processing: EffectsBin,
@@ -487,11 +488,14 @@ impl AudioTail {
         configure_test_output(&output);
         let (gain, gain_curve) = controlled_volume("rufin-output-gain")?;
         let processing = EffectsBin::new(&ProcessingConfig::default())?;
+        // After the volume, so it only meets what would still clip at the output.
+        let limiter = SafetyLimiter::new("rufin-output-limiter");
         let bin = gst::Bin::new();
         let chain = [
             &resample,
             processing.element(),
             gain.upcast_ref::<gst::Element>(),
+            limiter.upcast_ref(),
             &convert_out,
             &output,
         ];

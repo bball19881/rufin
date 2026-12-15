@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-11 00:30+0000\n"
+"PO-Revision-Date: 2026-12-15 20:27+0000\n"
 "Last-Translator: Jiahao Li <42709836+TheJiahao@users.noreply.github.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hans/>\n"
@@ -16,7 +16,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Weblate 2026.12.2.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 msgid ""
 "A Japanese dictionary is downloaded for furigana and romaji readings. This "
@@ -91,6 +91,9 @@ msgid ""
 "ending is not faded, and tracks that run into each other stay joined. Tracks "
 "that are not analyzed yet use the fixed fade."
 msgstr ""
+"淡入淡出随音乐起伏。︊当前曲目音量够低时淡出并衔接下一首。⁣结尾若长于最长淡入淡"
+"出时长则截断。︆骤停结尾不淡入淡出，⁮保留无缝衔接。︈未分析的曲目使用固定淡入淡"
+"出。"
 
 msgid ""
 "Files without an album artist tag form one album per folder instead of one "
@@ -112,7 +115,7 @@ msgstr ""
 msgid ""
 "Leave out the silence before and after each track's sound; albums keep their "
 "own pauses"
-msgstr ""
+msgstr "去除曲目前后静音，保留专辑内留白"
 
 msgid ""
 "List shared folders on this server using the entered credentials or guest "
@@ -133,17 +136,10 @@ msgid ""
 "Loudness, tempo and the seekbar waveform are measured from each track's audio"
 msgstr ""
 
-#, fuzzy
-#| msgid ""
-#| "Rufin will calculate the missing EBU R128 metadata for the whole library. "
-#| "This can use significant CPU, battery, and network bandwidth for a long "
-#| "time."
 msgid ""
 "Measures every track in the background. This can use significant CPU, "
 "battery, and network bandwidth for a long time"
-msgstr ""
-"Rufin 将计算整个媒体库中缺失的 EBU R128 元数据。可能长时间重度占用 CPU、带宽"
-"并耗电。"
+msgstr "后台分析所有曲目。可能长时间重度占用 CPU、带宽并耗电。"
 
 msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
@@ -245,7 +241,7 @@ msgstr "是否用此备份替换选中内容？可能需要重新授予本地文
 msgid ""
 "Required. Last.fm answers only keys whose owner has a Last.fm Pro "
 "subscription."
-msgstr ""
+msgstr "必填。需要订阅 Last.︆fm Pro。⁢"
 
 msgid ""
 "Route server media through this device instead of sharing provider URLs with "
@@ -300,7 +296,7 @@ msgstr "此播放列表由 Rufin 创建。可包含任何数据源的条目，�
 msgid ""
 "This uses what Rufin measures from each track's audio: loudness, tempo, the "
 "seekbar waveform and whether the file decodes whole."
-msgstr ""
+msgstr "此功能基于各曲目音频的测量数据：响度、速度、进度条波形及文件完整性。"
 
 msgid ""
 "This will log you out and clear your secrets including API ones. Your app "
@@ -348,6 +344,8 @@ msgid ""
 "While crossfade is on, skipping to another track fades too. On a bit-perfect "
 "output, only tracks of the same format fade into each other."
 msgstr ""
+"启用淡入淡出时，︅切换曲目也会淡入淡出。⁮比特完美输出下，⁭仅同格式曲目间可淡入淡"
+"出。"
 
 msgid ""
 "While this is on nothing else is needed: “Write stored values” is only for "
@@ -443,7 +441,7 @@ msgid "About bit-perfect playback"
 msgstr ""
 
 msgid "About crossfade behavior"
-msgstr ""
+msgstr "关于淡入淡出行为"
 
 msgid "About the public relays"
 msgstr "关于公共中继"
@@ -488,10 +486,8 @@ msgstr "已启用"
 msgid "Activity"
 msgstr "播放记录"
 
-#, fuzzy
-#| msgid "Active"
 msgid "Adaptive"
-msgstr "已启用"
+msgstr "自适应"
 
 msgid "Add Manually"
 msgstr "手动添加"
@@ -931,11 +927,8 @@ msgstr "封面存储"
 msgid "Artwork"
 msgstr "封面"
 
-#, fuzzy
-#| msgid "{count} play"
-#| msgid_plural "{count} plays"
 msgid "As you play"
-msgstr "{count} 次播放"
+msgstr "播放时"
 
 msgid "Ascending"
 msgstr "升序"
@@ -1148,7 +1141,7 @@ msgid "Bit-perfect settings"
 msgstr "打开设置"
 
 msgid "Bit-perfect"
-msgstr ""
+msgstr "比特完美"
 
 msgid "Bitrate"
 msgstr "码率"
@@ -1466,10 +1459,8 @@ msgstr[0] ""
 msgid "Click above or below a track to move the {count} picked tracks there."
 msgstr ""
 
-#, fuzzy
-#| msgid "Play/Pause"
 msgid "Click to play or pause"
-msgstr "播放/暂停"
+msgstr "点击播放或暂停"
 
 msgid "Click where they go"
 msgstr ""
@@ -1680,10 +1671,8 @@ msgstr "控制端地址"
 msgid "Controller"
 msgstr "控制端"
 
-#, fuzzy
-#| msgid "Controller"
 msgid "Controls"
-msgstr "控制端"
+msgstr "控制"
 
 msgid "Copied"
 msgstr "已复制"
@@ -1829,10 +1818,8 @@ msgstr "将 feat. 或 ft. 后的艺人视为单独的艺人"
 msgid "Credits"
 msgstr "鸣谢"
 
-#, fuzzy
-#| msgid "Crossfade duration"
 msgid "Crossfade behavior"
-msgstr "淡入淡出时长"
+msgstr "淡入淡出行为"
 
 msgid "Crossfade duration"
 msgstr "淡入淡出时长"
@@ -2223,10 +2210,10 @@ msgid "Each plays whole"
 msgstr "整张播放"
 
 msgid "Each track fades into the next over the duration you set."
-msgstr ""
+msgstr "曲末按设定时长淡入淡出衔接下一首。"
 
 msgid "Each track plays to its end, then the next one starts."
-msgstr ""
+msgstr "曲目播完后接下一首。"
 
 msgid "Earlier"
 msgstr "提前"
@@ -2611,7 +2598,7 @@ msgid "Fixed position"
 msgstr "固定位置"
 
 msgid "Fixed"
-msgstr ""
+msgstr "固定"
 
 msgid "Flat"
 msgstr "平直"
@@ -2828,18 +2815,14 @@ msgstr ""
 msgid "Hidden"
 msgstr "隐藏"
 
-#, fuzzy
-#| msgid "after"
 msgid "Hide after"
-msgstr "晚于"
+msgstr "隐藏延迟"
 
 msgid "Hide controls when idle"
-msgstr ""
+msgstr "空闲时隐藏控件"
 
-#, fuzzy
-#| msgid "Playback controls"
 msgid "Hide lyrics controls"
-msgstr "播放控制"
+msgstr "隐藏歌词控件"
 
 msgid "Hide sidebar"
 msgstr "隐藏侧栏"
@@ -2898,7 +2881,7 @@ msgid "Hours"
 msgstr "小时"
 
 msgid "Hovering the lyrics shows only the scrollbar"
-msgstr ""
+msgstr "悬停于歌词时仅显示滚动条"
 
 msgid "How bit-perfect playback works"
 msgstr ""
@@ -3359,10 +3342,8 @@ msgstr "已复制日志"
 msgid "Logs"
 msgstr "日志"
 
-#, fuzzy
-#| msgid "Crossfade"
 msgid "Longest crossfade"
-msgstr "淡入淡出"
+msgstr "最长淡入淡出"
 
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr "查询听众常搭配播放的艺人"
@@ -3482,7 +3463,7 @@ msgid "May {year}"
 msgstr "{year} 年 5 月"
 
 msgid "Measures the playing track and the next few"
-msgstr ""
+msgstr "分析当前和后几首曲目"
 
 msgid "Media"
 msgstr ""
@@ -3601,7 +3582,7 @@ msgid ""
 msgstr ""
 
 msgid "More"
-msgstr "增加"
+msgstr "更多"
 
 msgid "Most Played"
 msgstr "最常播放"
@@ -5339,7 +5320,7 @@ msgid "Scrobbling"
 msgstr "播放记录"
 
 msgid "Scroll to current item"
-msgstr ""
+msgstr "滚动到当前条目"
 
 msgid "Search Again"
 msgstr "重新搜索"
@@ -5475,10 +5456,8 @@ msgstr "选择条目以显示或隐藏。"
 msgid "Select {title}"
 msgstr "选择 {title}"
 
-#, fuzzy
-#| msgid "Selected"
 msgid "Select"
-msgstr "已选中"
+msgstr "选择"
 
 msgid "Selected audio output is unavailable"
 msgstr "选中的音频输出不可用"
@@ -5798,10 +5777,8 @@ msgstr "本地网络跳过缓存"
 msgid "Skip same-album crossfade"
 msgstr "同专辑不淡入淡出"
 
-#, fuzzy
-#| msgid "Skip low-rated tracks"
 msgid "Skip silence between tracks"
-msgstr "排除低分曲目"
+msgstr "跳过曲间静音"
 
 msgid "Skip unplayable tracks"
 msgstr "跳过无法播放的曲目"
@@ -6433,6 +6410,9 @@ msgstr "标记为收藏的曲目"
 msgid "Tracks"
 msgstr "曲目"
 
+msgid "Trademarks"
+msgstr ""
+
 msgid "Transcoded"
 msgstr "转码"
 
@@ -6468,12 +6448,10 @@ msgid "Tuesday"
 msgstr "周二"
 
 msgid "Turn On Audio Analysis?"
-msgstr ""
+msgstr "启用音频分析？"
 
-#, fuzzy
-#| msgid "Turn off"
 msgid "Turn On"
-msgstr "禁用"
+msgstr "启用"
 
 msgid "Turn off only for a server you control"
 msgstr "请仅对自建服务器关闭"
@@ -6552,7 +6530,7 @@ msgid "Untitled"
 msgstr "无标题"
 
 msgid "Up next"
-msgstr ""
+msgstr "待播"
 
 msgid "Update check interval"
 msgstr "更新检查间隔"
@@ -6784,10 +6762,8 @@ msgstr "设备位于何处？"
 msgid "While Rufin plays, other apps aren't heard on this output."
 msgstr ""
 
-#, fuzzy
-#| msgid "Local library"
 msgid "Whole library"
-msgstr "本地媒体库"
+msgstr "整个媒体库"
 
 msgid "Wide"
 msgstr "较宽"
@@ -6878,8 +6854,6 @@ msgstr "从房间中移除"
 msgid "You"
 msgstr "你"
 
-#, fuzzy
-#| msgid "Your own API key"
 msgid "Your API key"
 msgstr "你的 API 密钥"
 
@@ -7124,11 +7098,8 @@ msgstr[0] "{count} 条播放记录已存在于 Rufin 中。"
 msgid "{count} listening"
 msgstr "{count} 人正在收听"
 
-#, fuzzy
-#| msgid "{count} album"
-#| msgid_plural "{count} albums"
 msgid "{count} min"
-msgstr "{count} 张专辑"
+msgstr "{count} 分钟"
 
 msgid "{count} month ago"
 msgid_plural "{count} months ago"

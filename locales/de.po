@@ -6433,6 +6433,9 @@ msgstr "Titel, die du als Favoriten markiert hast"
 msgid "Tracks"
 msgstr "Titel"
 
+msgid "Trademarks"
+msgstr ""
+
 msgid "Transcoded"
 msgstr "Transkodiert"
 

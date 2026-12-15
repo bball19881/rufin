@@ -6394,6 +6394,9 @@ msgstr "Pistas que marcaste como favoritas"
 msgid "Tracks"
 msgstr "Pistas"
 
+msgid "Trademarks"
+msgstr ""
+
 msgid "Transcoded"
 msgstr "Transcodificado"
 

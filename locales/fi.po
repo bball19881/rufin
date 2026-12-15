@@ -6938,6 +6938,9 @@ msgstr "Suosikiksi merkitsemäsi kappaleet"
 msgid "Tracks"
 msgstr "Kappaleet"
 
+msgid "Trademarks"
+msgstr ""
+
 #, fuzzy
 #| msgid "Transition mode"
 msgid "Transcoded"

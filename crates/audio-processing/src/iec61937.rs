@@ -340,6 +340,18 @@ mod imp {
                     self.drain();
                     gst::Pad::event_default(pad, Some(&*self.obj()), event)
                 }
+                // A gapless next stream starts its own segment: its bursts take their times from
+                // its buffers, not from the frames counted on the stream before it.
+                gst::EventView::Segment(_) => {
+                    self.drain();
+                    self.state().frames = 0;
+                    if self.srcpad.current_caps().is_none() {
+                        // Kept on the sink pad until the first burst sets the output caps.
+                        true
+                    } else {
+                        gst::Pad::event_default(pad, Some(&*self.obj()), event)
+                    }
+                }
                 gst::EventView::FlushStop(_) => {
                     let mut state = self.state();
                     state.pending.clear();
@@ -481,6 +493,8 @@ mod tests {
         timed: bool,
         /// The framer's input.
         frames: Vec<gst::Buffer>,
+        /// Each burst's running time in the segment it arrived in.
+        running: Vec<Option<gst::ClockTime>>,
     }
 
     struct Expected {
@@ -512,6 +526,14 @@ mod tests {
                     .new_sample(move |sink| {
                         let sample = sink.pull_sample().map_err(|_| gst::FlowError::Eos)?;
                         let mut output = output.lock();
+                        let running = sample
+                            .buffer()
+                            .and_then(|buffer| buffer.pts())
+                            .zip(sample.segment().and_then(|segment| {
+                                segment.downcast_ref::<gst::ClockTime>().cloned()
+                            }))
+                            .and_then(|(pts, segment)| segment.to_running_time(pts));
+                        output.running.push(running);
                         output.caps = sample.caps_owned();
                         output.bursts.push(sample.buffer_owned().unwrap());
                         output.timed &= sample
@@ -815,6 +837,58 @@ mod tests {
                 check(&run, "eac3", false, 192_000, 6144, &expected);
             }
         }
+    }
+
+    #[test]
+    fn eac3_burst_held_over_a_new_segment_plays_in_the_segment_before() {
+        // A gapless next stream sends its segment with no caps event before it: the frame the
+        // framer holds for its burst belongs to the stream before, and leaves in its segment.
+        let (pipeline, framer, run) = pipeline();
+        let pad = gst::Pad::builder(gst::PadDirection::Src).build();
+        pad.link(&framer.static_pad("sink").unwrap()).unwrap();
+        let push = |pts: u64| {
+            let mut buffer = gst::Buffer::from_mut_slice(eac3_frame(0, 6, 32, 0x80 | pts as u8));
+            buffer
+                .get_mut()
+                .unwrap()
+                .set_pts(gst::ClockTime::from_mseconds(pts));
+            assert!(pad.push(buffer).is_ok());
+        };
+        play(&pipeline, || {
+            pad.set_active(true).unwrap();
+            pad.push_event(gst::event::StreamStart::new("first"));
+            pad.push_event(gst::event::Caps::new(
+                &gst::Caps::builder("audio/x-eac3")
+                    .field("framed", true)
+                    .field("alignment", "frame")
+                    .field("rate", 48_000)
+                    .field("channels", 2)
+                    .build(),
+            ));
+            pad.push_event(gst::event::Segment::new(&gst::FormattedSegment::<
+                gst::ClockTime,
+            >::new()));
+            for pts in [0, 32, 64] {
+                push(pts);
+            }
+            // The next stream starts at 0, 96 ms into the running time.
+            let mut next = gst::FormattedSegment::<gst::ClockTime>::new();
+            next.set_base(gst::ClockTime::from_mseconds(96));
+            pad.push_event(gst::event::StreamStart::new("second"));
+            pad.push_event(gst::event::Segment::new(&next));
+            for pts in [0, 32] {
+                push(pts);
+            }
+            pad.push_event(gst::event::Eos::new());
+        })
+        .unwrap();
+        let running: Vec<_> = run
+            .lock()
+            .running
+            .iter()
+            .map(|time| time.map(gst::ClockTime::mseconds))
+            .collect();
+        assert_eq!(running, [0, 32, 64, 96, 128].map(Some));
     }
 
     #[test]

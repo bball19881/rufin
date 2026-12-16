@@ -1772,6 +1772,7 @@ impl View {
         };
         Some(ArtistVideos {
             list: crate::saved::SavedList {
+                source_id: self.selected.as_ref()?.source_id.clone(),
                 route,
                 category: CollectionCategory::default(),
                 filters: crate::filters::ListFilters {

@@ -199,7 +199,7 @@ internal class PlaylistEdit(
         val source = model.sourceOwner ?: error(translate("The connection no longer exists"))
         library.savePlaylistDraft(playlist)
         if (files?.link != null) library.updatePlaylistFileOptions(playlist, autoRefresh, autoSave, pathMode)
-        updatePlaylist(source, playlist, name.text.toString().trim().takeIf { it != savedName }, public?.takeIf { it != savedPublic }, picture.change)
+        updatePlaylist(source, playlist, name.text.toString().trim().takeIf { it != savedName }, public?.takeIf { it != savedPublic }, picture.change, null)
         picture.clear()
         savedName = name.text.toString().trim()
         name.setTextAndPlaceCursorAtEnd(savedName)

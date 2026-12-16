@@ -647,6 +647,12 @@ fn show_about_dialog(shell: &Shell) {
     dialog.set_copyright(about::COPYRIGHT);
     dialog.set_license_type(gtk::License::Custom);
     dialog.set_license(about::LICENSE);
+    dialog.add_legal_section(
+        &tr("Trademarks"),
+        None,
+        gtk::License::Custom,
+        Some(about::TRADEMARKS),
+    );
     dialog.add_link(&tr("Translate"), about::TRANSLATE);
     dialog.add_link(&tr("Chat on Matrix"), about::CHAT);
     dialog.set_support_url(about::DONATE);

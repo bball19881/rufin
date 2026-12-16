@@ -94,7 +94,8 @@
           <div class="pref-group-header"><h4>{{ localization::tr("Fullscreen player") }}</h4>{% call m::reset_section("fullscreen_layout") %}{% endcall %}</div>
           <div class="pref-group">
             {% call m::switch("/fullscreen_lyrics_visible", localization::tr("Show lyrics"), "") %}{% endcall %}
-            {% call m::switch("/fullscreen_lyrics_under_cover", localization::tr("Lyrics and visualizer under the cover"), "") %}{% endcall %}
+            {% call m::switch("/fullscreen_hide_lyrics_controls", localization::tr("Hide lyrics controls"), localization::tr("Hovering the lyrics shows only the scrollbar")) %}{% endcall %}
+            <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Lyrics") }}</span></span><div class="segmented" role="radiogroup" aria-label="{{ localization::tr("Lyrics") }}"><label><input type="radio" name="/fullscreen_lyrics_under_cover" value="false" data-setting="/fullscreen_lyrics_under_cover" />{{ localization::tr("Beside the cover") }}</label><label><input type="radio" name="/fullscreen_lyrics_under_cover" value="true" data-setting="/fullscreen_lyrics_under_cover" />{{ localization::tr("Under the cover") }}</label></div></div>
             {% call m::switch("/fullscreen_visualizer_visible", localization::tr("Show visualizer"), "") %}{% endcall %}
             {% call m::switch("/fullscreen_dynamic_background", localization::tr("Dynamic background"), "") %}{% endcall %}
             {% call m::switch("/fullscreen_background_image", localization::tr("Enable background image"), "") %}{% endcall %}
@@ -103,6 +104,7 @@
             <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Box opacity") }}</span></span><span class="pref-range"><input type="range" min="0" max="100" step="1" data-factor="100" data-unit="%" data-setting="/fullscreen_pane_box_opacity" /><output></output></span></label>
             {% call m::switch("/fullscreen_auto_hide", localization::tr("Hide controls when idle"), "") %}{% endcall %}
             <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Hide after") }}</span></span><span class="pref-range"><input type="range" min="1" max="30" step="1" data-unit=" s" data-setting="/fullscreen_auto_hide_seconds" /><output></output></span></label>
+            {% call m::switch("/video_click_toggles_playback", localization::tr("Click to play or pause"), "") %}{% endcall %}
           </div>
         </div>
         <div data-tabs="customization-tab" data-tab="menus" hidden>
@@ -120,6 +122,7 @@
         {% call m::theme_picker() %}{% endcall %}
         <div id="theme-accent-menu" class="media-menu" popover="auto" role="menu" aria-label="{{ localization::tr("Accent color") }}"></div>
         <div id="theme-panes-menu" class="media-menu" popover="auto" role="menu" aria-label="{{ localization::tr("Raised panes") }}"></div>
+        <div id="pref-start-menu" class="media-menu" popover="auto" role="menu" aria-label="{{ localization::tr("Queue source") }}"></div>
       </section>
       <section id="pref-integrations" role="tabpanel" hidden>
         <div class="integrations">
@@ -309,6 +312,10 @@
           {% call m::switch("/clear_queue_includes_current", localization::tr("Clearing queue also clears the current song"), "") %}{% endcall %}
         </div>
         <div data-tabs="playback-tab" data-tab="queue">
+          <h4 id="pref-start-title"></h4>
+          <div class="pref-group" id="pref-start"></div>
+        </div>
+        <div data-tabs="playback-tab" data-tab="queue">
           <h4>{{ localization::tr("Stream quality") }}</h4>
           <div class="pref-group">
             <div class="pref-row pref-quality" id="pref-stream-quality">{% include "audio_quality.html" %}</div>
@@ -410,6 +417,7 @@
         <div class="pref-group">
           <div class="pref-row pref-quality" id="pref-download-quality">{% include "audio_quality.html" %}</div>
           {% call m::switch("/show_downloaded_badges", localization::tr("Show downloaded badge"), "") %}{% endcall %}
+          {% call m::switch("/copy_lyrics_to_downloads", localization::tr("Copy lyrics to download folders"), localization::tr("Rufin stores lyrics in its data folder. This will duplicate the lyrics.")) %}{% endcall %}
         </div>
       </section>
       <section id="pref-controller" role="tabpanel" hidden>

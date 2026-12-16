@@ -1,13 +1,10 @@
 FROM registry.fedoraproject.org/fedora-minimal:45 AS tools
 
-# renovate: crate=cargo-nextest
-ARG CARGO_NEXTEST_VERSION=0.9.152
 # renovate: crate=ast-grep
 ARG AST_GREP_VERSION=0.51.3
 
 RUN dnf -y --setopt='*.countme=0' --setopt=install_weak_deps=False install cargo gcc gcc-c++ \
     && cargo install --locked --root /opt/tools \
-        "cargo-nextest@${CARGO_NEXTEST_VERSION}" \
         "ast-grep@${AST_GREP_VERSION}"
 
 FROM registry.fedoraproject.org/fedora-minimal:45

@@ -11,6 +11,7 @@ use gstreamer::glib::{ControlFlow, IOCondition};
 use gstreamer::prelude::*;
 use playback::{DSD_RATES, DsdTuple, HeldFormat};
 use std::ops::RangeInclusive;
+use std::time::{Duration, Instant};
 
 /// Every rate music is published at; a device is asked for each exactly.
 const RATES: [u32; 17] = [
@@ -187,22 +188,6 @@ fn alsa_location(properties: &gst::StructureRef) -> Option<(u32, u32)> {
 fn hw_location(name: &str) -> Option<(u32, u32)> {
     let (card, device) = name.strip_prefix("hw:")?.split_once(',')?;
     Some((card.parse().ok()?, device.parse().ok()?))
-}
-
-/// Every card's playback devices.
-pub fn playback_devices() -> Vec<AlsaDevice> {
-    alsa::card::Iter::new()
-        .filter_map(Result::ok)
-        .filter_map(|card| {
-            let index = u32::try_from(card.get_index()).ok()?;
-            let ctl = Ctl::from_card(&card, false).ok()?;
-            let devices = alsa::ctl::DeviceIter::new(&ctl)
-                .filter_map(|device| AlsaDevice::read(&ctl, index, device.try_into().ok()?).ok())
-                .collect::<Vec<_>>();
-            Some(devices)
-        })
-        .flatten()
-        .collect()
 }
 
 /// The exact tuples `device` takes. Formats, channel counts and rates are asked together: a USB
@@ -440,7 +425,14 @@ pub struct HardwareVolume {
     /// The level and mute the card had when opened.
     base: i64,
     base_muted: bool,
+    /// The level written last, and when.
+    written: Option<(i64, Instant)>,
 }
+
+/// How long a card's amplifier takes to reach a level written to it while it plays nothing.
+/// An onboard Realtek ALC897, its level written 25 ms before a stream opened, still played
+/// near its former level after 100 ms of silence and at the new one after 150 ms.
+const SETTLE: Duration = Duration::from_millis(200);
 
 impl HardwareVolume {
     /// None for a card with no playback volume of its own.
@@ -478,6 +470,7 @@ impl HardwareVolume {
             mute,
             base: 0,
             base_muted: false,
+            written: None,
         };
         let element = volume.element()?;
         let base = match scale {
@@ -490,13 +483,24 @@ impl HardwareVolume {
     }
 
     /// The level the card had when opened, scaled by `gain`, a linear factor up to 1.
-    pub fn set_gain(&self, gain: f64) -> Result<(), alsa::Error> {
+    pub fn set_gain(&mut self, gain: f64) -> Result<(), alsa::Error> {
         let element = self.element()?;
         let value = self.scale.scaled(self.base, gain);
         match self.scale {
-            Scale::Db { .. } => element.set_playback_db_all(MilliBel(value), Round::Floor),
-            Scale::Raw { .. } => element.set_playback_volume_all(value),
+            Scale::Db { .. } => element.set_playback_db_all(MilliBel(value), Round::Floor)?,
+            Scale::Raw { .. } => element.set_playback_volume_all(value)?,
         }
+        if self.written.is_none_or(|(written, _)| written != value) {
+            self.written = Some((value, Instant::now()));
+        }
+        Ok(())
+    }
+
+    /// How long the card may still take to reach the level written last.
+    pub fn settling(&self) -> Duration {
+        self.written.map_or(Duration::ZERO, |(_, at)| {
+            SETTLE.saturating_sub(at.elapsed())
+        })
     }
 
     /// Whether the element has a switch; without one, a muted direct output sends silence.

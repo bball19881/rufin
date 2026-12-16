@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use sqlx::{QueryBuilder, Sqlite};
 
-use crate::catalog::snapshot::{Packed, TrackRec};
+use crate::catalog::snapshot::{AlbumRec, Packed, Snapshot, TrackRec};
 use crate::catalog::views::{Context, favorite, rating, year_of};
 use crate::{
     AlbumKey, ArtistKey, Catalog, GenreKey, LibraryError, LibraryResult, PlaylistKey,
@@ -42,6 +42,10 @@ const FAR_TEMPO: f64 = 0.2;
 const LOW_RATING: u8 = 40;
 /// A track shorter than this is likely a skit or an interlude.
 const SHORT_MILLIS: u32 = 60_000;
+/// The album artist a compilation of many performers stands under, as Navidrome names it.
+const VARIOUS_ARTISTS: &str = "Various Artists";
+/// How many of a playlist's tracks a server's picks start from.
+const PLAYLIST_SERVER_SEEDS: u32 = 5;
 
 /// What a radio starts from. Its serde form is the HTTP API's: `{kind: track, uri}`, or
 /// `{kind: album, artist, album_artist, genre or playlist, id}`.
@@ -166,7 +170,7 @@ impl Catalog {
                     .push_bind(key);
             }
             RadioSeed::Playlist(key) => {
-                query.push("SELECT COALESCE(playlist.source_key,(SELECT track.source_key FROM playlist_entries entry JOIN tracks track USING(track_key) WHERE entry.playlist_key=playlist.playlist_key ORDER BY entry.rank,entry.playlist_entry_key LIMIT 1)) source_key,CASE WHEN playlist.owner='source' THEN playlist.object_id END object_id FROM playlists playlist WHERE playlist.playlist_key=").push_bind(key);
+                query.push("SELECT COALESCE(playlist.source_key,(SELECT track.source_key FROM playlist_entries entry JOIN tracks track USING(track_key) WHERE entry.playlist_key=playlist.playlist_key GROUP BY track.source_key ORDER BY count(*) DESC,min(entry.rank) LIMIT 1)) source_key,CASE WHEN playlist.owner='source' THEN playlist.object_id END object_id FROM playlists playlist WHERE playlist.playlist_key=").push_bind(key);
             }
         }
         query.push(") seed JOIN sources ON sources.source_key=seed.source_key");
@@ -213,8 +217,10 @@ impl Catalog {
                     .push(")");
             }
             RadioSeed::Playlist(key) => {
-                query.push(" AND track.media_uri IS NOT (SELECT seed.media_uri FROM playlist_entries entry JOIN tracks seed USING(track_key) WHERE entry.playlist_key=").push_bind(key)
-                    .push(" AND seed.source_key=").push_bind(source).push(" ORDER BY entry.rank,entry.playlist_entry_key LIMIT 1)");
+                query
+                    .push(" AND track.track_key NOT IN (SELECT track_key FROM playlist_entries WHERE playlist_key=")
+                    .push_bind(key)
+                    .push(")");
             }
             _ => {}
         }
@@ -226,35 +232,64 @@ impl Catalog {
             .await?)
     }
 
-    /// The names and MusicBrainz ids of a seed's artists in `source`: a track's or album's
-    /// artists, or the artist itself. A genre or playlist has none.
+    /// The names and MusicBrainz ids of a seed's artists in `source`, heaviest first: a
+    /// track's or album's artists, a playlist's by how many of its tracks they are on, or the
+    /// artist itself. A genre has none.
     pub async fn radio_seed_artists(
         &self,
         source: SourceKey,
         seed: &RadioSeed,
         cancellation: &ReadCancellation,
     ) -> LibraryResult<Vec<(String, Option<String>)>> {
-        let mut connection = self.acquire_cancellable(cancellation).await?;
-        let artists = match seed {
-            RadioSeed::Track(uri) => sqlx::query_as::<_, (String, Option<String>)>("SELECT artist.name,artist.musicbrainz_artist_id FROM tracks track JOIN track_links link ON link.track_key=track.track_key AND link.role=0 JOIN artists artist ON artist.artist_key=link.target WHERE track.source_key=?1 AND track.media_uri=?2 ORDER BY link.position")
-                .bind(source)
-                .bind(uri),
-            RadioSeed::Album(key) => sqlx::query_as("SELECT artist.name,artist.musicbrainz_artist_id FROM album_links link JOIN artists artist ON artist.artist_key=link.target WHERE link.album_key=?2 AND link.role=0 AND artist.source_key=?1 ORDER BY link.position")
-                .bind(source)
-                .bind(key),
-            RadioSeed::Artist(key) | RadioSeed::AlbumArtist(key) => sqlx::query_as(
-                "SELECT name,musicbrainz_artist_id FROM artists WHERE source_key=?1 AND artist_key=?2",
-            )
-            .bind(source)
-            .bind(key),
-            RadioSeed::Genre(_) | RadioSeed::Playlist(_) => return Ok(Vec::new()),
+        let keys = match seed {
+            RadioSeed::Artist(key) | RadioSeed::AlbumArtist(key) => vec![key.raw()],
+            RadioSeed::Genre(_) => return Ok(Vec::new()),
+            RadioSeed::Track(_) | RadioSeed::Album(_) | RadioSeed::Playlist(_) => {
+                let track = {
+                    let mut connection = self.acquire_cancellable(cancellation).await?;
+                    seed_track(&mut connection, source, seed).await?
+                };
+                self.loaded().await;
+                let snapshot = self.snapshot();
+                let Some(owner) = snapshot.source_slot(source) else {
+                    return Ok(Vec::new());
+                };
+                let context = Context::new(&snapshot);
+                (SeedProfile::new(&snapshot, &context, owner, seed, track)
+                    .artists
+                    .iter())
+                .filter_map(|(artist, _)| snapshot.artists.key_of(*artist))
+                .collect()
+            }
         };
-        Ok(artists
+        let mut connection = self.acquire_cancellable(cancellation).await?;
+        let mut artists = sqlx::query_as::<_, (i64, String, Option<String>)>("SELECT artist_key,name,musicbrainz_artist_id FROM artists WHERE source_key=?1 AND artist_key IN (SELECT value FROM json_each(?2))")
+            .bind(source)
+            .bind(serde_json::to_string(&keys)?)
             .fetch_all(&mut *connection)
-            .await?
+            .await?;
+        artists.sort_by_key(|(key, _, _)| keys.iter().position(|seed| seed == key));
+        Ok(artists
             .into_iter()
-            .map(|(name, mbid)| (name, mbid.filter(|mbid| !mbid.is_empty())))
+            .map(|(_, name, mbid)| (name, mbid.filter(|mbid| !mbid.is_empty())))
             .collect())
+    }
+
+    /// Up to `PLAYLIST_SERVER_SEEDS` of a playlist's tracks in `source`, by object id, drawn
+    /// anew for each refill so that a server's picks start from all of it in turn.
+    pub async fn radio_playlist_tracks(
+        &self,
+        source: SourceKey,
+        playlist: PlaylistKey,
+        cancellation: &ReadCancellation,
+    ) -> LibraryResult<Vec<String>> {
+        let mut connection = self.acquire_cancellable(cancellation).await?;
+        Ok(sqlx::query_scalar("SELECT track.object_id FROM playlist_entries entry JOIN tracks track USING(track_key) WHERE entry.playlist_key=?1 AND track.source_key=?2 AND track.object_id IS NOT NULL GROUP BY track.track_key ORDER BY random() LIMIT ?3")
+            .bind(playlist)
+            .bind(source)
+            .bind(PLAYLIST_SERVER_SEEDS)
+            .fetch_all(&mut *connection)
+            .await?)
     }
 
     /// Tracks for a radio or Auto DJ refill, drawn at random by how close each is to the seed.
@@ -280,18 +315,7 @@ impl Catalog {
         require_radio_bounds(extra_excluded.len(), requested)?;
         let (seed_track, queued, named) = {
             let mut connection = self.acquire_cancellable(cancellation).await?;
-            let track = match &seed {
-                RadioSeed::Track(uri) => {
-                    sqlx::query_scalar::<_, i64>(
-                        "SELECT track_key FROM tracks WHERE source_key=?1 AND media_uri=?2",
-                    )
-                    .bind(source)
-                    .bind(uri)
-                    .fetch_optional(&mut *connection)
-                    .await?
-                }
-                _ => None,
-            };
+            let track = seed_track(&mut connection, source, &seed).await?;
             // The source's artists a similar one can be: those with its id, and those without
             // any, which go by their name.
             let named = if similar.is_empty() {
@@ -313,59 +337,28 @@ impl Catalog {
         let Some(owner) = snapshot.source_slot(source) else {
             return Ok(Vec::new());
         };
-        let seed_track = match &seed {
-            RadioSeed::Playlist(playlist) => {
-                snapshot.playlists.get(playlist.raw()).and_then(|playlist| {
-                    playlist
-                        .entries
-                        .iter()
-                        .filter_map(|entry| snapshot.tracks.live(entry.track))
-                        .find(|track| track.source == owner)
-                        .map(|track| i64::from(track.key))
-                })
-            }
-            _ => seed_track,
-        };
+        let profile = SeedProfile::new(&snapshot, &context, owner, &seed, seed_track);
         let seed_track = seed_track.and_then(|key| snapshot.tracks.get(key));
-        let seed_album = match &seed {
-            RadioSeed::Album(key) => snapshot.albums.slot(key.raw()),
-            _ => seed_track.and_then(|track| context.album_of(track)),
-        };
+        let seed_album = profile.album;
         let genre = |slot: &u32| {
             snapshot
                 .tags
                 .live(*slot)
                 .is_some_and(|tag| tag.kind() == crate::TagKind::Genre)
         };
-        let mut artists = HashSet::new();
-        let mut genres = HashSet::new();
-        let mut seed_year = None;
-        if let Some(track) = seed_track {
-            artists.extend(snapshot.track_runs(track)[0].iter().copied());
-            genres.extend(context.track_tags(track).filter(genre));
-            seed_year = year_of(track.year);
-        }
-        if let Some(album) = seed_album.and_then(|album| snapshot.albums.live(album)) {
-            let runs = snapshot.album_runs(album);
-            artists.extend(runs[0].iter().copied());
-            // A track's own genres say more than its album's, which a compilation gathers.
-            if genres.is_empty() {
-                genres.extend(runs[1].iter().copied());
+        let artists = profile.artists.iter().copied().collect::<HashMap<_, _>>();
+        let mut genres = profile.genres;
+        // How close a track's artists are to the seed's own: 1 for its heaviest, 0 for none.
+        let seed_artist = |runs: &[&[u32]; 4]| {
+            if (profile.album_artist).is_some_and(|artist| runs[1].contains(&artist)) {
+                return 1.0;
             }
-            seed_year = seed_year.or(year_of(album.year));
-        }
-        // An album artist's radio goes by whose album a track is on, not by who performs it.
-        let mut album_artist = None;
-        match &seed {
-            RadioSeed::Artist(key) => artists.extend(snapshot.artists.slot(key.raw())),
-            RadioSeed::AlbumArtist(key) => album_artist = snapshot.artists.slot(key.raw()),
-            RadioSeed::Genre(key) => genres.extend(snapshot.tags.slot(key.raw())),
-            _ => {}
-        }
-        let by_seed_artist = |runs: &[&[u32]; 4]| {
-            runs[0].iter().any(|artist| artists.contains(artist))
-                || album_artist.is_some_and(|artist| runs[1].contains(&artist))
+            runs[0]
+                .iter()
+                .filter_map(|artist| artists.get(artist))
+                .fold(0.0_f64, |heaviest, weight| heaviest.max(*weight))
         };
+        let by_seed_artist = |runs: &[&[u32]; 4]| seed_artist(runs) > 0.0;
         let mut closeness = HashMap::<u32, f32>::new();
         if !named.is_empty() {
             let by_id = similar
@@ -395,7 +388,7 @@ impl Catalog {
             let slot = snapshot.tracks.slot(key)?;
             tempo(slot, snapshot.tracks.live(slot)?)
         };
-        let seed_tempo = || seed_track.and_then(|track| tempo_of(i64::from(track.key)));
+        let seed_tempo = || profile.tempo;
         let kept_tempo = match taste.steady_tempo {
             None => None,
             Some(SteadyTempo::Seed) => seed_tempo(),
@@ -417,8 +410,10 @@ impl Catalog {
                 && rating(track.rating, track.native_rating)
                     .is_some_and(|rating| (1..=LOW_RATING).contains(&rating))
         };
-        let eligible = || {
-            snapshot.tracks.iter().filter(|(_, track)| {
+        // A playlist's own tracks are left out of the draw, and come back only to fill up.
+        let own = &profile.own;
+        let eligible = |fill: bool| {
+            let drawn = snapshot.tracks.iter().filter(|(_, track)| {
                 track.source == owner
                     && track.indexed()
                     && !excluded.contains(&i64::from(track.key))
@@ -426,7 +421,8 @@ impl Catalog {
                     && (!matches!(seed, RadioSeed::Album(_))
                         || seed_album.is_none_or(|album| track.album != album))
                     && !low_rated(track)
-            })
+            });
+            drawn.filter(move |(_, track)| fill || !own.contains(&track.key))
         };
         // How many of the source's tracks carry each genre, and which the seed's artists play
         // most: a seed without a genre of its own goes by those.
@@ -450,31 +446,30 @@ impl Catalog {
         if genres.is_empty() {
             let mut most = played_by_artist.into_iter().collect::<Vec<_>>();
             most.sort_unstable_by_key(|(tag, count)| (std::cmp::Reverse(*count), *tag));
-            genres.extend(most.into_iter().take(3).map(|(tag, _)| tag));
+            genres.extend(most.into_iter().take(3).map(|(tag, _)| (tag, 1.0)));
         }
-        // A genre weighs by how rare it is: one that half the source carries says little.
+        // A genre weighs by how rare it is: one that half the source carries says little. It
+        // weighs too by how much of the seed carries it.
         let spread = f64::from(total.max(2)).ln();
         let rarity = genres
             .iter()
-            .map(|tag| {
+            .map(|(tag, weight)| {
                 let count = f64::from(carried.get(tag).copied().unwrap_or(1).max(1));
                 (
                     *tag,
-                    ((f64::from(total.max(2)) / count).ln() / spread).max(0.0),
+                    weight * ((f64::from(total.max(2)) / count).ln() / spread).max(0.0),
                 )
             })
             .collect::<HashMap<_, _>>();
         let score = |slot: u32, track: &TrackRec| {
             let runs = snapshot.track_runs(track);
-            let mut related = if by_seed_artist(&runs) {
-                SAME_ARTIST
-            } else {
+            let mut related = (SAME_ARTIST * seed_artist(&runs)).max(
                 runs[0]
                     .iter()
                     .filter_map(|artist| closeness.get(artist))
                     .fold(0.0_f32, |closest, close| closest.max(*close)) as f64
-                    * SIMILAR_ARTIST
-            };
+                    * SIMILAR_ARTIST,
+            );
             let (mut first, mut second) = (0.0_f64, 0.0_f64);
             for weight in
                 (context.track_tags(track).filter(genre)).filter_map(|tag| rarity.get(&tag))
@@ -490,7 +485,7 @@ impl Catalog {
                 return None;
             }
             let mut score = related;
-            if let (Some(seed), Some(year)) = (seed_year, year_of(track.year)) {
+            if let (Some(seed), Some(year)) = (profile.year, year_of(track.year)) {
                 score *= 1.0
                     + NEAR_YEAR
                         * (1.0 - f64::from((seed - year).unsigned_abs()) / YEAR_REACH).max(0.0);
@@ -515,7 +510,7 @@ impl Catalog {
         // Each related track draws a key by its score, so a closer one comes first more often.
         let mut random = variation as u64;
         let related = drawn(
-            eligible().filter_map(|(slot, track)| {
+            eligible(false).filter_map(|(slot, track)| {
                 Some((score(slot, track)?, near_tempo(slot, track), track))
             }),
             &mut random,
@@ -592,7 +587,7 @@ impl Catalog {
         if chosen.len() < requested {
             let wanted = requested - chosen.len();
             let fill = drawn(
-                eligible()
+                eligible(true)
                     .filter(|(_, track)| !chosen.iter().any(|taken| taken.key == track.key))
                     .map(|(slot, track)| (1.0, near_tempo(slot, track), track)),
                 &mut random,
@@ -604,6 +599,148 @@ impl Catalog {
             .map(|track| TrackKey::from_raw(i64::from(track.key)))
             .collect())
     }
+}
+
+/// What a radio's picks are scored against: the seed, and the tracks it is made of.
+struct SeedProfile {
+    /// The seed's artists, each weighed by how many of its tracks it is on, 1 for the most
+    /// frequent; heaviest first.
+    artists: Vec<(u32, f64)>,
+    /// An album artist's radio goes by whose album a track is on, not by who performs it.
+    album_artist: Option<u32>,
+    /// The seed's genres, weighed as its artists are.
+    genres: HashMap<u32, f64>,
+    /// The median of its tracks' years, and of their tempos.
+    year: Option<i16>,
+    tempo: Option<f64>,
+    /// An album seed's album.
+    album: Option<u32>,
+    /// A playlist's tracks, by key.
+    own: HashSet<u32>,
+}
+
+impl SeedProfile {
+    fn new(
+        snapshot: &Snapshot,
+        context: &Context<'_>,
+        owner: u16,
+        seed: &RadioSeed,
+        seed_track: Option<i64>,
+    ) -> Self {
+        let member = |slot: u32| Some((slot, snapshot.tracks.live(slot)?));
+        let members = match seed {
+            RadioSeed::Track(_) => seed_track
+                .and_then(|key| member(snapshot.tracks.slot(key)?))
+                .into_iter()
+                .collect(),
+            RadioSeed::Playlist(playlist) => (snapshot.playlists.get(playlist.raw()))
+                .map(|playlist| {
+                    (playlist.entries.iter())
+                        .filter_map(|entry| member(entry.track))
+                        .filter(|(_, track)| track.source == owner)
+                        .collect()
+                })
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        let album = match seed {
+            RadioSeed::Album(key) => snapshot.albums.slot(key.raw()),
+            _ => None,
+        };
+        let genre = |slot: &u32| {
+            (snapshot.tags.live(*slot)).is_some_and(|tag| tag.kind() == crate::TagKind::Genre)
+        };
+        // A compilation's "Various Artists" names no one who performs on it.
+        let various = names::name_key(VARIOUS_ARTISTS);
+        let performer = |slot: &u32| {
+            (snapshot.artists.live(*slot))
+                .is_some_and(|artist| names::name_key(snapshot.text(artist.name)) != various)
+        };
+        // Each artist's count, and when it was first credited.
+        let mut artists = HashMap::<u32, (u32, usize)>::new();
+        let mut genres = HashMap::<u32, u32>::new();
+        let (mut years, mut tempos) = (Vec::new(), Vec::new());
+        let mut count = |track: Option<(u32, &TrackRec)>, album: Option<&AlbumRec>| {
+            let mut credited = Vec::new();
+            let mut tagged = HashSet::new();
+            if let Some((slot, track)) = track {
+                credited.extend(snapshot.track_runs(track)[0].iter().copied());
+                tagged.extend(context.track_tags(track).filter(genre));
+                tempos.extend((snapshot.bpm(slot, track).filter(|bpm| *bpm > 0)).map(f64::from));
+            }
+            if let Some(album) = album {
+                let runs = snapshot.album_runs(album);
+                credited.extend(runs[0].iter().copied());
+                // A track's own genres say more than its album's, which a compilation gathers.
+                if tagged.is_empty() {
+                    tagged.extend(runs[1].iter().copied());
+                }
+            }
+            let year = track.and_then(|(_, track)| year_of(track.year));
+            years.extend(year.or_else(|| album.and_then(|album| year_of(album.year))));
+            let mut seen = HashSet::new();
+            for artist in credited.into_iter().filter(performer) {
+                if seen.insert(artist) {
+                    let first = artists.len();
+                    artists.entry(artist).or_insert((0, first)).0 += 1;
+                }
+            }
+            for tag in tagged {
+                *genres.entry(tag).or_default() += 1;
+            }
+        };
+        for (slot, track) in &members {
+            let album = context
+                .album_of(track)
+                .and_then(|album| snapshot.albums.live(album));
+            count(Some((*slot, track)), album);
+        }
+        if let Some(album) = album.and_then(|album| snapshot.albums.live(album)) {
+            count(None, Some(album));
+        }
+        let most = |counts: &mut dyn Iterator<Item = u32>| f64::from(counts.max().unwrap_or(1));
+        let heaviest = most(&mut artists.values().map(|(count, _)| *count));
+        let mut artists = artists.into_iter().collect::<Vec<_>>();
+        artists.sort_unstable_by_key(|(_, (count, first))| (std::cmp::Reverse(*count), *first));
+        let mut artists = (artists.into_iter())
+            .map(|(artist, (count, _))| (artist, f64::from(count) / heaviest))
+            .collect::<Vec<_>>();
+        let commonest = most(&mut genres.values().copied());
+        let mut genres = (genres.into_iter())
+            .map(|(tag, count)| (tag, f64::from(count) / commonest))
+            .collect::<HashMap<_, _>>();
+        let mut album_artist = None;
+        match seed {
+            RadioSeed::Artist(key) => {
+                artists.extend(snapshot.artists.slot(key.raw()).map(|artist| (artist, 1.0)))
+            }
+            RadioSeed::AlbumArtist(key) => album_artist = snapshot.artists.slot(key.raw()),
+            RadioSeed::Genre(key) => {
+                genres.extend(snapshot.tags.slot(key.raw()).map(|tag| (tag, 1.0)))
+            }
+            _ => {}
+        }
+        Self {
+            artists,
+            album_artist,
+            genres,
+            year: median(&mut years),
+            tempo: median(&mut tempos),
+            album,
+            own: match seed {
+                RadioSeed::Playlist(_) => members.iter().map(|(_, track)| track.key).collect(),
+                _ => HashSet::new(),
+            },
+        }
+    }
+}
+
+/// The middle of `values`, or the lower of the middle two.
+fn median<T: Copy + PartialOrd>(values: &mut [T]) -> Option<T> {
+    values.sort_unstable_by(|left, right| {
+        left.partial_cmp(right).unwrap_or(std::cmp::Ordering::Equal)
+    });
+    values.get(values.len().saturating_sub(1) / 2).copied()
 }
 
 /// How near a tempo is to the kept one: 1 within `SAME_TEMPO` of it, falling to 0 at
@@ -672,6 +809,24 @@ fn between_songs(title: &str) -> bool {
     title
         .split(|character: char| !character.is_alphanumeric())
         .any(|word| word.eq_ignore_ascii_case("skit") || word.eq_ignore_ascii_case("interlude"))
+}
+
+/// A track seed's key in `source`.
+async fn seed_track(
+    connection: &mut sqlx::SqliteConnection,
+    source: SourceKey,
+    seed: &RadioSeed,
+) -> LibraryResult<Option<i64>> {
+    let RadioSeed::Track(uri) = seed else {
+        return Ok(None);
+    };
+    Ok(
+        sqlx::query_scalar("SELECT track_key FROM tracks WHERE source_key=?1 AND media_uri=?2")
+            .bind(source)
+            .bind(uri)
+            .fetch_optional(connection)
+            .await?,
+    )
 }
 
 /// Keys of the saved queue's tracks, in the order it plays them.

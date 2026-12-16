@@ -43,6 +43,19 @@ impl PlaybackOwner {
         let current = queue
             .current_index
             .ok_or("The current track is unavailable")?;
+        // In a room the queue goes into the room, which plays it from its current song.
+        if self.in_room() {
+            let entries = (queue.order.iter())
+                .filter_map(|member| queue.entries.get(*member as usize).cloned())
+                .collect::<Vec<_>>();
+            let request = PlayRequest::from_input(
+                library::QueueLoad::Captured(entries.into()),
+                QueuePlacement::Now,
+            )
+            .with_anchor_index(current);
+            self.play_room(&request);
+            return Ok(());
+        }
         let entry = queue
             .order
             .get(current)

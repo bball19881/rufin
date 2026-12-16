@@ -140,6 +140,7 @@ pub struct AndroidAbout {
     pub avatars: Vec<String>,
     pub copyright: String,
     pub license: String,
+    pub trademarks: String,
 }
 
 #[uniffi::export]
@@ -163,6 +164,7 @@ pub fn about() -> AndroidAbout {
             .collect(),
         copyright: about::COPYRIGHT.into(),
         license: about::LICENSE.into(),
+        trademarks: about::TRADEMARKS.into(),
     }
 }
 
@@ -533,4 +535,15 @@ impl Drop for AndroidRuntime {
             runtime.shutdown_timeout(std::time::Duration::from_secs(1));
         }
     }
+}
+
+/// The Actions panel's Rufin Connect card: how many paired devices it lists.
+#[uniffi::export]
+pub fn connect_device_count_text(count: u64) -> String {
+    localization::trn_with(
+        "{count} device",
+        "{count} devices",
+        count,
+        &[("count", &count.to_string())],
+    )
 }

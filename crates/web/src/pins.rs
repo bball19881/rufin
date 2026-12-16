@@ -45,12 +45,15 @@ async fn list(State(products): State<ProductHandles>) -> Result<Response<Body>, 
                 items.push(item);
                 continue;
             }
-            // A saved list is no row either: it opens its list in the selection.
+            // A saved list is no row either: it opens its list in the library it was saved in,
+            // in the music folder chosen there while that library is selected.
             Pinned::View(view) => {
+                let selected = scope.source.as_ref() == Some(&view.list.source_id);
                 let page = page::PageToken {
                     route: view.list.route.clone(),
+                    source: Some(view.list.source_id.clone()),
+                    folder: scope.folder.clone().filter(|_| selected),
                     options: view.list.options(),
-                    ..scope.clone()
                 };
                 let picture = view
                     .picture
@@ -171,8 +174,10 @@ async fn save(
     if name.is_empty() {
         return Err(bad_request("A saved filter needs a name"));
     }
-    let list = rufin_core::saved::SavedList::of(&input.page.route, &input.page.options)
-        .ok_or_else(|| bad_request("This list has no filter to save"))?;
+    let (source, _) = page::library(&products, input.page.source.clone(), None);
+    let list =
+        rufin_core::saved::SavedList::of(source.as_ref(), &input.page.route, &input.page.options)
+            .ok_or_else(|| bad_request("This list has no filter to save"))?;
     let pin = list.pin(input.id, name.to_owned());
     if let (Some(picture), SidebarPin::View { id, .. }) = (input.picture, &pin) {
         let change = picture.change(&products).await?;
@@ -198,8 +203,10 @@ async fn picture(
         .source
         .saved_picture(required(&parameters, "id")?)
         .ok_or_else(|| error(StatusCode::NOT_FOUND, "No picture"))?;
+    let mime = rufin_core::artwork::image_mime(&bytes)
+        .ok_or_else(|| error(StatusCode::NOT_FOUND, "No picture"))?;
     Ok(Response::builder()
-        .header("content-type", "image/png")
+        .header("content-type", mime)
         .header("cache-control", "private, max-age=31536000, immutable")
         .body(Body::from(bytes))
         .expect("picture response"))
@@ -213,7 +220,8 @@ async fn regenerate_picture(
 ) -> Result<Response<Body>, Error> {
     let page: page::PageToken =
         serde_json::from_str(required(&parameters, "page")?).map_err(bad_request)?;
-    let list = rufin_core::saved::SavedList::of(&page.route, &page.options)
+    let (source, _) = page::library(&products, page.source.clone(), None);
+    let list = rufin_core::saved::SavedList::of(source.as_ref(), &page.route, &page.options)
         .ok_or_else(|| bad_request("This list has no filter to save"))?;
     playlists::made_picture(
         completion(rufin_core::playlists::regenerate_saved_artwork(

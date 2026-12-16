@@ -416,7 +416,7 @@ private fun DetailHeader(
     var creating by remember { mutableStateOf(false) }
     if (creating && quickMix != null) PlaylistCreateSheet(player.model, { creating = false }, item.row.title) { name, sourceId, public ->
         val source = player.model.sourceOwner ?: return@PlaylistCreateSheet
-        quickMix.tracks()?.use { selection -> createPlaylist(source, sourceId, name, selection, public)?.settingsError?.let { error(it) } }
+        quickMix.tracks()?.use { selection -> createPlaylist(source, sourceId, name, selection, public, null)?.settingsError?.let { error(it) } }
         creating = false
     }
     if (editing) item.row.smartPlaylist?.let { SmartPlaylistEditor(player.model, browse, { editing = false }, it) }

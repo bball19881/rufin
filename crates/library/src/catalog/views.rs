@@ -2387,7 +2387,11 @@ impl Context<'_> {
         use crate::SmartPlaylistRuleField as F;
         use crate::SmartPlaylistSort as S;
         let snapshot = self.snapshot;
-        let text = |id: StrId| Some(SortValue::Text(snapshot.text(id).to_owned()));
+        // No album or artist goes last, as in track lists.
+        let text = |id: StrId| {
+            let text = snapshot.text(id);
+            (!text.is_empty()).then(|| SortValue::Text(text.to_owned()))
+        };
         match definition.sort_field {
             S::Title => Some(SortValue::Text(snapshot.track_sort(record).into_owned())),
             S::Duration => Some(SortValue::Number(i64::from(record.duration_ms))),

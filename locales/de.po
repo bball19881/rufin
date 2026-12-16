@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-07 06:25+0000\n"
+"PO-Revision-Date: 2026-12-14 17:06+0000\n"
 "Last-Translator: Sebastian <sevachka@users.noreply.hosted.weblate.org>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/rufin/app/de/>\n"
 "Language: de\n"
@@ -15,7 +15,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.2.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 msgid ""
 "A Japanese dictionary is downloaded for furigana and romaji readings. This "
@@ -81,6 +81,8 @@ msgid ""
 "Copied and saved logs start with Rufin’s version, the system, playback "
 "settings and library size"
 msgstr ""
+"Kopierte und gespeicherte Protokolle beginnen mit Angaben zur Rufin-Version, "
+"zum System, zu den Wiedergabeeinstellungen und zur Größe der Bibliothek."
 
 msgid ""
 "Devices using Rufin Connect are no longer compatible. Please update Rufin."
@@ -117,6 +119,12 @@ msgid ""
 "ending is not faded, and tracks that run into each other stay joined. Tracks "
 "that are not analyzed yet use the fixed fade."
 msgstr ""
+"Die Überblendung passt sich der Musik an. Sobald die Lautheit des aktuellen "
+"Titels unter den für ihn üblichen Wert fällt, setzt der nächste Titel ein. "
+"Gleichzeitig wird der aktuelle Titel ausgeblendet. Klingt er länger aus als "
+"die maximale Überblendungsdauer, wird das Ende gekürzt. Abrupt endende Titel "
+"werden nicht ausgeblendet. Nahtlose Übergänge bleiben erhalten. Für noch "
+"nicht analysierte Titel gilt die feste Überblendungsdauer."
 
 msgid ""
 "Files without an album artist tag form one album per folder instead of one "
@@ -144,6 +152,8 @@ msgid ""
 "Leave out the silence before and after each track's sound; albums keep their "
 "own pauses"
 msgstr ""
+"Stille am Anfang und Ende jedes Titels überspringen. Bei Alben bleiben die "
+"Pausen erhalten."
 
 msgid ""
 "List shared folders on this server using the entered credentials or guest "
@@ -170,18 +180,15 @@ msgstr ""
 msgid ""
 "Loudness, tempo and the seekbar waveform are measured from each track's audio"
 msgstr ""
+"Rufin ermittelt für jeden Titel anhand der Audiodaten die Lautheit, das "
+"Tempo und die Wellenform für die Wiedergabeleiste."
 
-#, fuzzy
-#| msgid ""
-#| "Rufin will calculate the missing EBU R128 metadata for the whole library. "
-#| "This can use significant CPU, battery, and network bandwidth for a long "
-#| "time."
 msgid ""
 "Measures every track in the background. This can use significant CPU, "
 "battery, and network bandwidth for a long time"
 msgstr ""
-"Rufin berechnet die fehlenden EBU-R128-Metadaten für die gesamte Bibliothek. "
-"Dies kann über längere Zeit erhebliche CPU-, Akku- und Netzwerkressourcen "
+"Analysiert alle Titel im Hintergrund. Das kann den Prozessor über längere "
+"Zeit stark auslasten und viel Akkuleistung und Netzwerkbandbreite "
 "beanspruchen."
 
 msgid ""
@@ -238,6 +245,8 @@ msgid ""
 "Prefer tracks near the tempo of the one before; tracks without a tempo are "
 "unaffected"
 msgstr ""
+"Titel mit einem ähnlichen Tempo wie der vorherige Titel bevorzugen. Auf "
+"Titel ohne Tempoangabe hat diese Einstellung keinen Einfluss."
 
 msgid ""
 "Press Time word as each word starts; a word ends where the next one starts"
@@ -257,6 +266,9 @@ msgid ""
 "Ratings you change and the loudness and tempo Rufin measures are written to "
 "their files. Only values a source supports are written"
 msgstr ""
+"Rufin schreibt geänderte Bewertungen sowie die gemessene Lautheit und das "
+"ermittelte Tempo in die jeweiligen Dateien. Dabei werden nur Werte "
+"gespeichert, die die Quelle unterstützt."
 
 msgid ""
 "Relative paths start at the music folder or source URL. Local paths can also "
@@ -365,6 +377,13 @@ msgstr ""
 "Vielen Dank, dass du Rufin ausprobierst! Wenn du Probleme oder Vorschläge "
 "hast, öffne bitte ein Issue auf GitHub."
 
+#, fuzzy
+#| msgid "Follow the app accent with lighter and darker tones"
+msgid ""
+"The cover's color in the fullscreen player, the app accent elsewhere, with "
+"lighter and darker tones"
+msgstr "Hellere und dunklere Abstufungen der Akzentfarbe verwenden"
+
 msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
 "artwork?"
@@ -383,6 +402,9 @@ msgid ""
 "This uses what Rufin measures from each track's audio: loudness, tempo, the "
 "seekbar waveform and whether the file decodes whole."
 msgstr ""
+"Diese Funktion nutzt die Ergebnisse der Audioanalyse für jeden Titel. Dazu "
+"gehören die Lautheit, das Tempo, die Wellenform für die Wiedergabeleiste und "
+"die Angabe, ob sich die Datei vollständig dekodieren lässt."
 
 msgid ""
 "This will log you out and clear your secrets including API ones. Your app "
@@ -406,6 +428,9 @@ msgid ""
 "into your files. A tempo a file already states is kept. Only values a source "
 "supports are written."
 msgstr ""
+"Rufin schreibt bereits gespeicherte Bewertungen sowie die gemessene Lautheit "
+"und das ermittelte Tempo in deine Dateien. Vorhandene Tempoangaben bleiben "
+"erhalten. Rufin schreibt nur Werte, die die Quelle unterstützt."
 
 msgid ""
 "Through public relays, which help devices find each other. They see who "
@@ -425,26 +450,38 @@ msgid ""
 "While Rufin plays, calls, notifications and alarms aren't heard on this "
 "output."
 msgstr ""
+"Während der Wiedergabe mit Rufin hörst du über diesen Ausgang keine Anrufe, "
+"Benachrichtigungen oder Alarme."
 
 msgid ""
 "While Rufin plays, it has this output in exclusive mode and other apps "
 "aren't heard on it."
 msgstr ""
+"Während der Wiedergabe nutzt Rufin diesen Ausgang exklusiv. Andere Apps sind "
+"darüber nicht zu hören."
 
 msgid ""
 "While Rufin plays, other apps and this sound card's other outputs aren't "
 "heard."
 msgstr ""
+"Während der Wiedergabe mit Rufin bleiben andere Apps und die übrigen "
+"Ausgänge dieser Soundkarte stumm."
 
 msgid ""
 "While crossfade is on, skipping to another track fades too. On a bit-perfect "
 "output, only tracks of the same format fade into each other."
 msgstr ""
+"Wenn die Überblendung aktiviert ist, gilt sie auch beim Überspringen von "
+"Titeln. Bei bitgenauer Wiedergabe werden nur Titel mit demselben Audioformat "
+"ineinander überblendet."
 
 msgid ""
 "While this is on nothing else is needed: “Write stored values” is only for "
 "what Rufin held before"
 msgstr ""
+"Solange diese Option aktiviert ist, schreibt Rufin Änderungen automatisch in "
+"die Dateien. „Gespeicherte Werte schreiben“ brauchst du nur für bereits "
+"zuvor gespeicherte Werte."
 
 msgid ""
 "You have set Rufin to automatically download your entire library. This can "
@@ -516,6 +553,7 @@ msgstr "Ein neues Update ist verfügbar. Neu starten, um es anzuwenden."
 
 msgid "A queue you replace or clear is kept here."
 msgstr ""
+"Wenn du eine Warteschlange ersetzt oder leerst, speichert Rufin sie hier."
 
 msgid "A server reached at its local address is not cached"
 msgstr ""
@@ -536,22 +574,23 @@ msgstr "API-Schlüssel (Subsonic)"
 msgid "API key"
 msgstr "API-Schlüssel"
 
+msgid "ASIN"
+msgstr ""
+
 msgid "About Rufin"
 msgstr "Über Rufin"
 
 msgid "About bit-perfect playback"
-msgstr ""
+msgstr "Über die bitgenaue Wiedergabe"
 
 msgid "About crossfade behavior"
-msgstr ""
+msgstr "So funktioniert die Überblendung"
 
 msgid "About the public relays"
 msgstr "Über öffentliche Relays"
 
-#, fuzzy
-#| msgid "Write ratings to files"
 msgid "About writing tags to files"
-msgstr "Bewertungen in Dateien schreiben"
+msgstr "So schreibt Rufin Tags in Dateien"
 
 msgid "Absolute"
 msgstr "Absolut"
@@ -586,10 +625,8 @@ msgstr "Aktiv"
 msgid "Activity"
 msgstr "Aktivität"
 
-#, fuzzy
-#| msgid "Active"
 msgid "Adaptive"
-msgstr "Aktiv"
+msgstr "Adaptiv"
 
 msgid "Add Manually"
 msgstr "Manuell hinzufügen"
@@ -648,16 +685,19 @@ msgstr "Regel hinzufügen"
 msgid "Add server"
 msgstr "Server hinzufügen"
 
+#, fuzzy
+#| msgid "Add server"
+msgid "Add sort"
+msgstr "Server hinzufügen"
+
 msgid "Add them from your launcher's widget list"
-msgstr ""
+msgstr "Füge sie über die Widget-Liste deines Launchers hinzu"
 
 msgid "Add to Favorites"
 msgstr "Zu Favoriten hinzufügen"
 
-#, fuzzy
-#| msgid "Add to folder"
 msgid "Add to Home screen"
-msgstr "Zu Ordner hinzufügen"
+msgstr "Zum Startbildschirm hinzufügen"
 
 msgid "Add to Playlist"
 msgstr "Zur Playlist hinzufügen"
@@ -673,6 +713,11 @@ msgstr "Zur Bibliothek hinzufügen"
 
 msgid "Add to {saved_on}"
 msgstr "Zu {saved_on} hinzufügen"
+
+#, fuzzy
+#| msgid "Added to"
+msgid "Add to..."
+msgstr "Hinzugefügt zu"
 
 msgid "Add tracks when fewer than this many remain"
 msgstr "Neue Titel hinzufügen, wenn weniger als dieser Wert verbleibt"
@@ -709,20 +754,80 @@ msgstr "Album-Künstler"
 msgid "Album artists"
 msgstr "Album-Künstler"
 
+#, fuzzy
+#| msgid "Album covers"
+msgid "Album comment"
+msgstr "Albumcover"
+
 msgid "Album covers"
 msgstr "Albumcover"
+
+#, fuzzy
+#| msgid "Date added"
+msgid "Album date added"
+msgstr "Hinzugefügt am"
+
+#, fuzzy
+#| msgid "Date favorited"
+msgid "Album date favorited"
+msgstr "Datum der Aufnahme in die Favoriten"
+
+#, fuzzy
+#| msgid "Date modified"
+msgid "Album date modified"
+msgstr "Änderungsdatum"
+
+#, fuzzy
+#| msgid "Album artist sort"
+msgid "Album date rated"
+msgstr "Sortiername des Album-Künstlers"
 
 msgid "Album details"
 msgstr "Albumdetails"
 
+#, fuzzy
+#| msgid "Album radio"
+msgid "Album duration"
+msgstr "Album-Radio"
+
 msgid "Album gain"
 msgstr "Album-Verstärkung"
+
+#, fuzzy
+#| msgid "Album sort"
+msgid "Album is favorite"
+msgstr "Sortiertitel des Albums"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Album last played"
+msgstr "Zuletzt gespielt"
 
 msgid "Album peak"
 msgstr "Album-Peak"
 
+#, fuzzy
+#| msgid "Play count"
+msgid "Album play count"
+msgstr "Wiedergabezähler"
+
 msgid "Album radio"
 msgstr "Album-Radio"
+
+#, fuzzy
+#| msgid "Album gain"
+msgid "Album rating"
+msgstr "Album-Verstärkung"
+
+#, fuzzy
+#| msgid "Album title"
+msgid "Album size"
+msgstr "Albumtitel"
+
+#, fuzzy
+#| msgid "Album sort"
+msgid "Album song count"
+msgstr "Sortiertitel des Albums"
 
 msgid "Album sort"
 msgstr "Sortiertitel des Albums"
@@ -733,8 +838,18 @@ msgstr "Albumtitel"
 msgid "Album tracks"
 msgstr "Album-Titel"
 
+#, fuzzy
+#| msgid "Album peak"
+msgid "Album type"
+msgstr "Album-Peak"
+
 msgid "Album unavailable"
 msgstr "Album nicht verfügbar"
+
+#, fuzzy
+#| msgid "Album covers"
+msgid "Album version"
+msgstr "Albumcover"
 
 msgid "Album"
 msgstr "Album"
@@ -778,10 +893,8 @@ msgstr "Bereits in deiner Bibliothek"
 msgid "Also album types and tag suggestions"
 msgstr "Einschließlich Albumtypen und Tag-Vorschlägen"
 
-#, fuzzy
-#| msgid "All"
 msgid "Alt"
-msgstr "Alle"
+msgstr "Alt"
 
 msgid "Altered"
 msgstr "Geändert"
@@ -793,7 +906,7 @@ msgid "Alternate row colors"
 msgstr "Abwechselnde Zeilenfarben"
 
 msgid "Analyze only while charging"
-msgstr ""
+msgstr "Nur während des Ladevorgangs analysieren"
 
 msgid "Anonymous (WebDAV / SMB)"
 msgstr "Anonym (WebDAV / SMB)"
@@ -813,10 +926,8 @@ msgstr "Überall"
 msgid "Anywhere, through your own relay"
 msgstr "Überall über dein eigenes Relay"
 
-#, fuzzy
-#| msgid "App icon"
 msgid "App icon shortcuts"
-msgstr "App-Symbol"
+msgstr "Kurzbefehle am App-Symbol"
 
 msgid "App icon"
 msgstr "App-Symbol"
@@ -824,15 +935,11 @@ msgstr "App-Symbol"
 msgid "App settings"
 msgstr "App-Einstellungen"
 
-#, fuzzy
-#| msgid "Import theme"
 msgid "App theme"
-msgstr "Design importieren"
+msgstr "App-Design"
 
-#, fuzzy
-#| msgid "Apply"
 msgid "App"
-msgstr "Anwenden"
+msgstr "App"
 
 msgid "Appearance"
 msgstr "Darstellung"
@@ -861,8 +968,23 @@ msgstr "Bestätigen"
 msgid "April {year}"
 msgstr "April {year}"
 
+#, fuzzy
+#| msgid "range"
+msgid "Arranger"
+msgstr "Bereich"
+
 msgid "Artist albums"
 msgstr "Alben des Künstlers"
+
+#, fuzzy
+#| msgid "Date favorited"
+msgid "Artist date favorited"
+msgstr "Datum der Aufnahme in die Favoriten"
+
+#, fuzzy
+#| msgid "Artist radio"
+msgid "Artist date rated"
+msgstr "Künstler-Radio"
 
 msgid "Artist details"
 msgstr "Künstlerdetails"
@@ -870,13 +992,33 @@ msgstr "Künstlerdetails"
 msgid "Artist images"
 msgstr "Künstlerbilder"
 
+#, fuzzy
+#| msgid "Artist sort"
+msgid "Artist is favorite"
+msgstr "Sortiername des Künstlers"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Artist last played"
+msgstr "Zuletzt gespielt"
+
 msgid "Artist name"
 msgstr "Künstlername"
 
 msgid "Artist pictures, covers and tags from MusicBrainz, Last.fm and Wikidata"
 msgstr "Künstlerbilder, Cover und Tags von MusicBrainz, Last.fm und Wikidata"
 
+#, fuzzy
+#| msgid "Play count"
+msgid "Artist play count"
+msgstr "Wiedergabezähler"
+
 msgid "Artist radio"
+msgstr "Künstler-Radio"
+
+#, fuzzy
+#| msgid "Artist radio"
+msgid "Artist rating"
 msgstr "Künstler-Radio"
 
 msgid "Artist sort"
@@ -906,26 +1048,26 @@ msgstr "Cover-Speicher"
 msgid "Artwork"
 msgstr "Cover"
 
-#, fuzzy
-#| msgid "{count} play"
-#| msgid_plural "{count} plays"
 msgid "As you play"
-msgstr "{count} Wiedergabe"
+msgstr "Während der Wiedergabe"
 
 msgid "Ascending"
 msgstr "Aufsteigend"
+
+msgid "Ask"
+msgstr ""
 
 msgid "Asked in this order."
 msgstr "Abfrage in dieser Reihenfolge."
 
 msgid "Audio analysis"
-msgstr ""
+msgstr "Audioanalyse"
 
 msgid "Audio effects"
 msgstr "Audioeffekte"
 
 msgid "Audio fade on play/pause"
-msgstr "Sanftes Ein-/Ausblenden bei Play/Pause"
+msgstr "Sanftes Ein- und Ausblenden beim Starten und Pausieren"
 
 msgid "Audio fingerprints"
 msgstr "Audio-Fingerabdrücke"
@@ -937,7 +1079,7 @@ msgid "Audio output"
 msgstr "Audioausgabe"
 
 msgid "Audio processing is off during bit-perfect playback"
-msgstr ""
+msgstr "Bei bitgenauer Wiedergabe ist die Audioverarbeitung deaktiviert"
 
 msgid "Audio processing is unavailable while casting"
 msgstr "Audioverarbeitung ist beim Übertragen nicht verfügbar"
@@ -987,29 +1129,35 @@ msgstr "Automatische Updates"
 msgid "Automatic"
 msgstr "Automatisch"
 
-#, fuzzy
-#| msgid "Write ratings to files"
 msgid "Automatically write tags to files"
-msgstr "Bewertungen in Dateien schreiben"
-
-msgid "Automation apps can play, pause and start what you pick for them"
-msgstr ""
+msgstr "Tags automatisch in Dateien schreiben"
 
 #, fuzzy
 #| msgid "Automatic"
-msgid "Automation"
+msgid "Automatically"
 msgstr "Automatisch"
+
+msgid "Automation apps can play, pause and start what you pick for them"
+msgstr ""
+"Automatisierungs-Apps können die Wiedergabe starten und pausieren sowie von "
+"dir ausgewählte Inhalte abspielen."
+
+msgid "Automation"
+msgstr "Automatisierung"
 
 msgid "Avatars"
 msgstr "Avatare"
 
+#, fuzzy
+#| msgid "above {rating}"
+msgid "Average rating"
+msgstr "über {rating}"
+
 msgid "BPM"
 msgstr "BPM"
 
-#, fuzzy
-#| msgid "Peak hold (seconds)"
 msgid "Back 10 seconds"
-msgstr "Spitzenwert halten (Sekunden)"
+msgstr "10 Sekunden zurück"
 
 msgid "Back 2 s"
 msgstr "2 Sek. zurück"
@@ -1026,10 +1174,8 @@ msgstr "Hintergrundunschärfe"
 msgid "Background"
 msgstr "Hintergrund"
 
-#, fuzzy
-#| msgid "Backups"
 msgid "Backspace"
-msgstr "Sicherungen"
+msgstr "Rücktaste"
 
 msgid "Backup Folder"
 msgstr "Sicherungsordner"
@@ -1070,6 +1216,9 @@ msgstr "Anzahl der Balken"
 msgid "Bar spacing (px)"
 msgstr "Balkenabstand (px)"
 
+msgid "Barcode"
+msgstr ""
+
 msgid "Bass"
 msgstr "Bass"
 
@@ -1092,17 +1241,13 @@ msgid "Bit depth"
 msgstr "Bittiefe"
 
 msgid "Bit-perfect at {rates} kHz"
-msgstr ""
+msgstr "Bitgenau bei {rates} kHz"
 
-#, fuzzy
-#| msgid "Bit-perfect"
 msgid "Bit-perfect playback"
-msgstr "Bitgenau"
+msgstr "Bitgenaue Wiedergabe"
 
-#, fuzzy
-#| msgid "Bit-perfect"
 msgid "Bit-perfect settings"
-msgstr "Bitgenau"
+msgstr "Einstellungen für bitgenaue Wiedergabe"
 
 msgid "Bit-perfect"
 msgstr "Bitgenau"
@@ -1135,13 +1280,13 @@ msgid "Brightness {}"
 msgstr "Helligkeit {}"
 
 msgid "Browser keeps this"
-msgstr ""
+msgstr "Wird in diesem Browser gespeichert"
 
 msgid "Built in"
 msgstr "Integriert"
 
 msgid "Buttons that work even when Rufin is not focused"
-msgstr ""
+msgstr "Tasten, die auch funktionieren, wenn Rufin im Hintergrund ist"
 
 msgid "By Lyrics"
 msgstr "Nach Liedtext"
@@ -1197,6 +1342,11 @@ msgstr "Übertragungsnetzwerk"
 msgid "Casting"
 msgstr "Übertragen"
 
+#, fuzzy
+#| msgid "Chapter {number}"
+msgid "Catalog number"
+msgstr "Kapitel {number}"
+
 msgid "Center"
 msgstr "Mitte"
 
@@ -1238,13 +1388,11 @@ msgstr "Änderungen werden nach einem Neustart von Rufin wirksam"
 msgid "Channels"
 msgstr "Kanäle"
 
-#, fuzzy
-#| msgid "Track {number}"
 msgid "Chapter {number}"
-msgstr "Titel {number}"
+msgstr "Kapitel {number}"
 
 msgid "Chapters"
-msgstr ""
+msgstr "Kapitel"
 
 msgid "Chat ({count})"
 msgstr "Chat ({count})"
@@ -1258,18 +1406,14 @@ msgstr "Chat"
 msgid "Check for updates"
 msgstr "Nach Updates suchen"
 
-#, fuzzy
-#| msgid "Checking..."
 msgid "Check"
-msgstr "Wird überprüft …"
+msgstr "Prüfen"
 
 msgid "Checking the user token..."
 msgstr "Benutzer-Token wird überprüft …"
 
-#, fuzzy
-#| msgid "Checking the user token..."
 msgid "Checking with a test tone..."
-msgstr "Benutzer-Token wird überprüft …"
+msgstr "Prüfung mit einem Testton läuft …"
 
 msgid "Choose Folder"
 msgstr "Ordner auswählen"
@@ -1278,12 +1422,10 @@ msgid "Choose Server"
 msgstr "Server auswählen"
 
 msgid "Choose a device for bit-perfect playback"
-msgstr ""
+msgstr "Gerät für die bitgenaue Wiedergabe auswählen"
 
-#, fuzzy
-#| msgid "Choose at least one local music folder"
 msgid "Choose a folder inside a music folder"
-msgstr "Mindestens einen lokalen Musikordner auswählen"
+msgstr "Unterordner eines Musikordners auswählen"
 
 msgid "Choose a local music folder"
 msgstr "Lokalen Musikordner auswählen"
@@ -1309,7 +1451,7 @@ msgstr ""
 "einzulesen und abzuspielen"
 
 msgid "Choose playback output"
-msgstr "Wiedergabeausgabe auswählen"
+msgstr "Ausgabegerät auswählen"
 
 msgid "Choose where your music is. Add more places later in Preferences."
 msgstr ""
@@ -1420,11 +1562,19 @@ msgstr ""
 "Klicke über oder unter einen Titel, um die {count} ausgewählten Titel "
 "dorthin zu verschieben."
 
+#, fuzzy
+#| msgid "Play or pause"
+msgid "Click to play or pause"
+msgstr "Wiedergabe starten oder pausieren"
+
 msgid "Click where they go"
 msgstr "Klicke auf die gewünschte Position"
 
 msgid "Clicks"
-msgstr ""
+msgstr "Klicks"
+
+msgid "Clipped by {amount} dB"
+msgstr "Um {amount} dB übersteuert"
 
 msgid "Clipping"
 msgstr "Übersteuerung"
@@ -1440,6 +1590,9 @@ msgstr "Schließen"
 
 msgid "Club"
 msgstr "Klub"
+
+msgid "Codec"
+msgstr ""
 
 msgid "Collapse sidebar"
 msgstr "Seitenleiste einklappen"
@@ -1459,10 +1612,8 @@ msgstr "Farbe des aktuellen Wortes während der Wiedergabe"
 msgid "Colored"
 msgstr "Farbig"
 
-#, fuzzy
-#| msgid "Colored"
 msgid "Colors"
-msgstr "Farbig"
+msgstr "Farben"
 
 msgid "Column borders"
 msgstr "Spaltenrahmen"
@@ -1512,6 +1663,11 @@ msgstr "Komponist"
 msgid "Condition"
 msgstr "Bedingung"
 
+#, fuzzy
+#| msgid "Condition"
+msgid "Conductor"
+msgstr "Bedingung"
+
 msgid "Configure another"
 msgstr "Weiteres konfigurieren"
 
@@ -1523,6 +1679,8 @@ msgstr "Bestätigen"
 
 msgid "Connect a USB DAC or USB-C headphone adapter to play bit-perfect."
 msgstr ""
+"Schließe für die bitgenaue Wiedergabe einen USB-DAC oder einen USB-C-"
+"Kopfhöreradapter an."
 
 msgid "Connect a device"
 msgstr "Gerät verbinden"
@@ -1593,6 +1751,11 @@ msgstr "Inhalte"
 msgid "Continue from {device}"
 msgstr "Von {device} fortfahren"
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "Fortfahren"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr ""
 "Setze die Wiedergabe dort fort, wo sie auf einem anderen Gerät aufgehört "
@@ -1613,10 +1776,8 @@ msgstr "Controller-Status"
 msgid "Controller"
 msgstr "Controller"
 
-#, fuzzy
-#| msgid "Controller"
 msgid "Controls"
-msgstr "Controller"
+msgstr "Bedienelemente"
 
 msgid "Copied"
 msgstr "Kopiert"
@@ -1633,25 +1794,25 @@ msgstr "Einladung kopieren"
 msgid "Copy link"
 msgstr "Link kopieren"
 
+#, fuzzy
+#| msgid "Select Download Folder"
+msgid "Copy lyrics to download folders"
+msgstr "Download-Ordner auswählen"
+
 msgid "Copy"
 msgstr "Kopieren"
 
 msgid "Copyright"
 msgstr "Copyright"
 
-#, fuzzy
-#| msgid "Content only"
 msgid "Core stream only"
-msgstr "Nur Inhalte"
+msgstr "Nur Kernstream"
 
 msgid "Could not load listening overview"
 msgstr "Höraktivität konnte nicht geladen werden"
 
 msgid "Could not load page"
 msgstr "Die Seite konnte nicht geladen werden"
-
-msgid "Could not load related tracks"
-msgstr "Verwandte Titel konnten nicht geladen werden"
 
 msgid "Could not load this page"
 msgstr "Diese Seite konnte nicht geladen werden"
@@ -1717,7 +1878,7 @@ msgid "Country"
 msgstr "Land"
 
 msgid "Cover"
-msgstr ""
+msgstr "Cover"
 
 msgid "Covers and artist images your library doesn't have"
 msgstr "Cover und Künstlerbilder, die in deiner Bibliothek fehlen"
@@ -1759,10 +1920,8 @@ msgstr ""
 msgid "Credits"
 msgstr "Mitwirkende"
 
-#, fuzzy
-#| msgid "Crossfade duration"
 msgid "Crossfade behavior"
-msgstr "Überblendungsdauer"
+msgstr "Überblendungsverhalten"
 
 msgid "Crossfade duration"
 msgstr "Überblendungsdauer"
@@ -1771,7 +1930,7 @@ msgid "Crossfeed"
 msgstr "Crossfeed"
 
 msgid "Ctrl"
-msgstr ""
+msgstr "Strg"
 
 msgid "Current artwork"
 msgstr "Aktuelles Cover"
@@ -1798,24 +1957,25 @@ msgid "Customize"
 msgstr "Anpassen"
 
 msgid "Cut short"
-msgstr ""
+msgstr "Vorzeitig beendet"
 
 msgid "Cut"
 msgstr "Ausschneiden"
 
-msgid "DSD over PCM (DoP)"
+msgid "DJ mixer"
 msgstr ""
 
+msgid "DSD over PCM (DoP)"
+msgstr "DSD über PCM (DoP)"
+
 msgid "DTS"
-msgstr ""
+msgstr "DTS"
 
 msgid "Daily"
 msgstr "Täglich"
 
-#, fuzzy
-#| msgid "Image"
 msgid "Damaged"
-msgstr "Bild"
+msgstr "Beschädigt"
 
 msgid "Dance"
 msgstr "Dance"
@@ -1831,10 +1991,8 @@ msgstr ""
 msgid "Date added"
 msgstr "Hinzugefügt am"
 
-#, fuzzy
-#| msgid "Forgotten favorites"
 msgid "Date favorited"
-msgstr "Vergessene Favoriten"
+msgstr "Datum der Aufnahme in die Favoriten"
 
 msgid "Date modified"
 msgstr "Änderungsdatum"
@@ -1864,7 +2022,7 @@ msgid "Decline"
 msgstr "Ablehnen"
 
 msgid "Decoded length"
-msgstr ""
+msgstr "Dekodierte Länge"
 
 msgid "Decrease"
 msgstr "Verringern"
@@ -1953,6 +2111,11 @@ msgstr "Gerätename"
 msgid "Device"
 msgstr "Gerät"
 
+#, fuzzy
+#| msgid "Device"
+msgid "Devices"
+msgstr "Gerät"
+
 msgid "Diagnostic log saved"
 msgstr "Diagnoseprotokoll gespeichert"
 
@@ -1960,6 +2123,11 @@ msgid "Diagnostic log"
 msgstr "Diagnoseprotokoll"
 
 msgid "Direct"
+msgstr "Direkt"
+
+#, fuzzy
+#| msgid "Direct"
+msgid "Director"
 msgstr "Direkt"
 
 msgid "Disable battery optimization"
@@ -1975,6 +2143,11 @@ msgid "Disc number"
 msgstr "Disc-Nummer"
 
 msgid "Disc subtitle"
+msgstr "Disc-Untertitel"
+
+#, fuzzy
+#| msgid "Disc subtitle"
+msgid "Disc total"
 msgstr "Disc-Untertitel"
 
 msgid "Disc {number}"
@@ -2028,10 +2201,10 @@ msgid "Do you want to use the existing configuration?"
 msgstr "Möchtest du die vorhandene Konfiguration verwenden?"
 
 msgid "Dolby Digital Plus"
-msgstr ""
+msgstr "Dolby Digital Plus"
 
 msgid "Dolby Digital"
-msgstr ""
+msgstr "Dolby Digital"
 
 msgid "Don't duplicate"
 msgstr "Duplikate vermeiden"
@@ -2043,7 +2216,7 @@ msgid "Done"
 msgstr "Fertig"
 
 msgid "Double-click a track"
-msgstr ""
+msgstr "Doppelklick auf einen Titel"
 
 msgid "Download Automatically"
 msgstr "Automatisch herunterladen"
@@ -2134,9 +2307,10 @@ msgstr "Jeder Titel wird vollständig wiedergegeben"
 
 msgid "Each track fades into the next over the duration you set."
 msgstr ""
+"Rufin blendet jeden Titel über die eingestellte Dauer in den nächsten über."
 
 msgid "Each track plays to its end, then the next one starts."
-msgstr ""
+msgstr "Jeder Titel wird bis zum Ende abgespielt, dann beginnt der nächste."
 
 msgid "Earlier"
 msgstr "Früher"
@@ -2201,6 +2375,16 @@ msgstr "Teilbewertungen mit Sternen aktivieren"
 msgid "Enable private mode"
 msgstr "Privaten Modus aktivieren"
 
+#, fuzzy
+#| msgid "Transcoded"
+msgid "Encoded by"
+msgstr "Transkodiert"
+
+#, fuzzy
+#| msgid "Open settings"
+msgid "Encoder settings"
+msgstr "Einstellungen öffnen"
+
 msgid "Encoding peak"
 msgstr "Encoding-Peak"
 
@@ -2223,15 +2407,16 @@ msgid "End"
 msgstr "Beenden"
 
 msgid "Ended without shutdown"
-msgstr ""
+msgstr "Ohne reguläres Herunterfahren beendet"
 
 msgid "Ends around {time}"
 msgstr "Endet gegen {time}"
 
-#, fuzzy
-#| msgid "Ends around {time}"
 msgid "Ends at {time}"
-msgstr "Endet gegen {time}"
+msgstr "Endet um {time}"
+
+msgid "Engineer"
+msgstr ""
 
 msgid "Enter a name and URL."
 msgstr "Gib einen Namen und eine URL ein."
@@ -2264,10 +2449,8 @@ msgstr "Gib zuerst dein Benutzer-Token ein"
 msgid "Enter your username and password."
 msgstr "Gib deinen Benutzernamen und dein Passwort ein."
 
-#, fuzzy
-#| msgid "Center"
 msgid "Enter"
-msgstr "Mitte"
+msgstr "Eingabetaste"
 
 msgid "Entire Library"
 msgstr "Gesamte Bibliothek"
@@ -2281,10 +2464,8 @@ msgstr "Equalizer"
 msgid "Errors"
 msgstr "Fehler"
 
-#, fuzzy
-#| msgid "EPs"
 msgid "Esc"
-msgstr "EPs"
+msgstr "Esc"
 
 msgid "Ever played"
 msgstr "Jemals gespielt"
@@ -2307,14 +2488,14 @@ msgstr "Ausgeschlossene Ordner"
 msgid "Exclusive"
 msgstr "Exklusiv"
 
-msgid "Expand lyrics and visualizer"
-msgstr "Liedtexte und Visualisierung erweitern"
-
 msgid "Expand sidebar"
 msgstr "Seitenleiste ausklappen"
 
 msgid "Expires"
 msgstr "Läuft ab"
+
+msgid "Explicit status"
+msgstr ""
 
 msgid "Explore"
 msgstr "Entdecken"
@@ -2448,6 +2629,11 @@ msgstr "Dateipfad"
 msgid "File size"
 msgstr "Dateigröße"
 
+#, fuzzy
+#| msgid "Filter type"
+msgid "File type"
+msgstr "Filtertyp"
+
 msgid "Filename"
 msgstr "Dateiname"
 
@@ -2459,10 +2645,8 @@ msgstr ""
 msgid "Files"
 msgstr "Dateien"
 
-#, fuzzy
-#| msgid "Fullscreen"
 msgid "Fill the screen"
-msgstr "Vollbild"
+msgstr "Bildschirm ausfüllen"
 
 msgid "Filled spectrum"
 msgstr "Gefülltes Spektrum"
@@ -2500,13 +2684,13 @@ msgstr ""
 "abzuschneiden"
 
 msgid "Fixed level"
-msgstr ""
+msgstr "Fester Pegel"
 
 msgid "Fixed position"
 msgstr "Feste Position"
 
 msgid "Fixed"
-msgstr ""
+msgstr "Fest"
 
 msgid "Flat"
 msgstr "Neutral"
@@ -2522,9 +2706,6 @@ msgstr "Ordner"
 
 msgid "Folders"
 msgstr "Ordner"
-
-msgid "Follow the app accent with lighter and darker tones"
-msgstr "Hellere und dunklere Abstufungen der Akzentfarbe verwenden"
 
 msgid "Font family"
 msgstr "Schriftart"
@@ -2552,10 +2733,8 @@ msgstr "Format nicht unterstützt"
 msgid "Format"
 msgstr "Format"
 
-#, fuzzy
-#| msgid "Forward 2 s"
 msgid "Forward 10 seconds"
-msgstr "2 Sek. vor"
+msgstr "10 Sekunden vor"
 
 msgid "Forward 2 s"
 msgstr "2 Sek. vor"
@@ -2599,10 +2778,8 @@ msgstr "Bass-Anhebung"
 msgid "Full Treble"
 msgstr "Höhen-Anhebung"
 
-#, fuzzy
-#| msgid "Full"
 msgid "Full mode"
-msgstr "Vollständig"
+msgstr "Vollständiger Modus"
 
 msgid "Full"
 msgstr "Vollständig"
@@ -2643,10 +2820,8 @@ msgstr "Genres"
 msgid "Get a personal key"
 msgstr "Persönlichen Schlüssel abrufen"
 
-#, fuzzy
-#| msgid "Keyboard shortcuts"
 msgid "Global shortcuts"
-msgstr "Tastenkürzel"
+msgstr "Globale Tastenkürzel"
 
 msgid "Go to Album"
 msgstr "Zum Album gehen"
@@ -2696,6 +2871,9 @@ msgstr "Gast-/öffentlicher Zugriff"
 msgid "Halo"
 msgstr "Halo"
 
+msgid "Has cover art"
+msgstr ""
+
 msgid "Headphone model"
 msgstr "Kopfhörermodell"
 
@@ -2722,6 +2900,11 @@ msgstr "Ausblenden nach"
 
 msgid "Hide controls when idle"
 msgstr "Bedienelemente bei Inaktivität ausblenden"
+
+#, fuzzy
+#| msgid "Playback controls"
+msgid "Hide lyrics controls"
+msgstr "Wiedergabesteuerung"
 
 msgid "Hide sidebar"
 msgstr "Seitenleiste ausblenden"
@@ -2760,10 +2943,10 @@ msgid "Home shows the first six that have tracks"
 msgstr "Die Startseite zeigt die ersten sechs Einträge, die Titel enthalten."
 
 msgid "Home"
-msgstr "Übersicht"
+msgstr "Startseite"
 
 msgid "Home's mixes, one tap each"
-msgstr ""
+msgstr "Mixe von der Startseite mit einem Tippen starten"
 
 msgid "Homepage"
 msgstr "Homepage"
@@ -2777,11 +2960,17 @@ msgstr "Stunde"
 msgid "Hours"
 msgstr "Stunden"
 
-msgid "How bit-perfect playback works"
+msgid "Hovering the lyrics shows only the scrollbar"
 msgstr ""
+
+msgid "How bit-perfect playback works"
+msgstr "Wie bitgenaue Wiedergabe funktioniert"
 
 msgid "Hz"
 msgstr "Hz"
+
+msgid "ISRC"
+msgstr ""
 
 msgid "If the page doesn't load, then Libre.fm blocks your IP range/VPN"
 msgstr ""
@@ -2833,15 +3022,11 @@ msgstr "In Playlist"
 msgid "Inactive at this sample rate"
 msgstr "Inaktiv bei dieser Abtastrate"
 
-#, fuzzy
-#| msgid "Include detailed Rufin diagnostics in this session"
 msgid "Include detailed Rufin diagnostics"
-msgstr "Detaillierte Rufin-Diagnosedaten in dieser Sitzung einschließen"
+msgstr "Ausführliche Rufin-Diagnosedaten einbeziehen"
 
-#, fuzzy
-#| msgid "Loudness normalization"
 msgid "Include system information"
-msgstr "Lautstärkenormalisierung"
+msgstr "Systeminformationen einbeziehen"
 
 msgid "Increase"
 msgstr "Erhöhen"
@@ -2850,7 +3035,7 @@ msgid "Initials"
 msgstr "Initialen"
 
 msgid "Insert"
-msgstr ""
+msgstr "Einfügen"
 
 msgid "Install available updates when Rufin starts"
 msgstr "Verfügbare Updates beim Start von Rufin installieren"
@@ -2864,10 +3049,8 @@ msgstr "Instrumental"
 msgid "Integrations"
 msgstr "Integrationen"
 
-#, fuzzy
-#| msgid "Integrations"
 msgid "Integrity"
-msgstr "Integrationen"
+msgstr "Integrität"
 
 msgid "Invite link"
 msgstr "Einladungslink"
@@ -2892,6 +3075,8 @@ msgstr "Elemente"
 
 msgid "Its level is fixed: set the volume on your amplifier or headphones."
 msgstr ""
+"Der Ausgangspegel ist fest eingestellt. Regle die Lautstärke am Verstärker "
+"oder an den Kopfhörern."
 
 msgid "January {year}"
 msgstr "Januar {year}"
@@ -2939,7 +3124,7 @@ msgid "Keep Rufin running after closing the window"
 msgstr "Rufin nach dem Schließen des Fensters weiter ausführen"
 
 msgid "Keep a steady tempo"
-msgstr ""
+msgstr "Gleichmäßiges Tempo beibehalten"
 
 msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr ""
@@ -2954,6 +3139,9 @@ msgstr "Im Hintergrund weiterlaufen"
 
 msgid "Keeps your devices in sync"
 msgstr "Hält deine Geräte synchron"
+
+msgid "Key"
+msgstr ""
 
 msgid "Keyboard Shortcuts"
 msgstr "Tastenkürzel"
@@ -3004,10 +3192,10 @@ msgid "Last played"
 msgstr "Zuletzt gespielt"
 
 msgid "Last run completed on {date}"
-msgstr ""
+msgstr "Letzter Durchlauf abgeschlossen am {date}"
 
 msgid "Last run on {date} did not finish"
-msgstr ""
+msgstr "Letzter Durchlauf am {date} wurde nicht abgeschlossen"
 
 msgid "Last year"
 msgstr "Letztes Jahr"
@@ -3068,18 +3256,24 @@ msgid "Legal"
 msgstr "Rechtliches"
 
 msgid "Let other apps control Rufin"
-msgstr ""
+msgstr "Erlaube anderen Apps die Steuerung von Rufin"
+
+msgid "Libraries 1–10"
+msgstr "Bibliotheken 1–10"
 
 #, fuzzy
-#| msgid "Library items"
-msgid "Libraries 1–10"
-msgstr "Bibliothekselemente"
+#| msgid "Library"
+msgid "Library ID"
+msgstr "Bibliothek"
 
 msgid "Library items"
 msgstr "Bibliothekselemente"
 
 msgid "Library"
 msgstr "Bibliothek"
+
+msgid "License"
+msgstr ""
 
 msgid "Light"
 msgstr "Hell"
@@ -3137,9 +3331,6 @@ msgstr "Dateiinhalt laden"
 
 msgid "Loading cached lookups..."
 msgstr "Zwischengespeicherte Abfragen werden geladen …"
-
-msgid "Loading related tracks..."
-msgstr "Verwandte Titel werden geladen …"
 
 msgid "Loading..."
 msgstr "Wird geladen …"
@@ -3204,20 +3395,16 @@ msgid "Locate Folder"
 msgstr "Ordner auswählen"
 
 msgid "Lock delay (ms)"
-msgstr ""
+msgstr "Einrastverzögerung (ms)"
 
-#, fuzzy
-#| msgid "Lock metadata"
 msgid "Lock delay"
-msgstr "Metadaten sperren"
+msgstr "Einrastverzögerung"
 
 msgid "Lock metadata"
 msgstr "Metadaten sperren"
 
-#, fuzzy
-#| msgid "Lock metadata"
 msgid "Lock rotation"
-msgstr "Metadaten sperren"
+msgstr "Bildschirmdrehung sperren"
 
 msgid "Logarithmic"
 msgstr "Logarithmisch"
@@ -3228,10 +3415,8 @@ msgstr "Protokolle wurden kopiert"
 msgid "Logs"
 msgstr "Protokolle"
 
-#, fuzzy
-#| msgid "Crossfade"
 msgid "Longest crossfade"
-msgstr "Überblendung"
+msgstr "Maximale Überblendungsdauer"
 
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
@@ -3250,12 +3435,10 @@ msgid "Lost the room. Reconnecting..."
 msgstr "Verbindung zum Raum verloren. Verbindung wird wiederhergestellt …"
 
 msgid "Loudness normalization"
-msgstr "Lautstärkenormalisierung"
+msgstr "Lautheitsnormalisierung"
 
-#, fuzzy
-#| msgid "Loudness normalization"
 msgid "Loudness range"
-msgstr "Lautstärkenormalisierung"
+msgstr "Lautheitsbereich"
 
 msgid "Low pass"
 msgstr "Tiefpass"
@@ -3263,14 +3446,16 @@ msgstr "Tiefpass"
 msgid "Low shelf"
 msgstr "Low Shelf"
 
+msgid "Lower preamp"
+msgstr "Vorverstärkung verringern"
+
+#, fuzzy
+#| msgid "Lyrics"
+msgid "Lyricist"
+msgstr "Liedtexte"
+
 msgid "Lyrics and visualizer under the cover"
 msgstr "Liedtext und Visualisierung unter dem Cover"
-
-msgid "Lyrics and visualizer"
-msgstr "Liedtext und Visualisierung"
-
-msgid "Lyrics background opacity"
-msgstr "Deckkraft des Liedtext-Hintergrunds"
 
 msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
 msgstr ""
@@ -3325,6 +3510,9 @@ msgstr "März {year}"
 msgid "Match"
 msgstr "Übereinstimmung"
 
+msgid "Match: {have}/{songs}"
+msgstr ""
+
 msgid "Matched"
 msgstr "Zugeordnet"
 
@@ -3347,6 +3535,9 @@ msgid "May {year}"
 msgstr "Mai {year}"
 
 msgid "Measures the playing track and the next few"
+msgstr "Analysiert den aktuellen Titel und die nächsten Titel"
+
+msgid "Media"
 msgstr ""
 
 msgid "Members can control playback"
@@ -3387,7 +3578,7 @@ msgid "Metadata"
 msgstr "Metadaten"
 
 msgid "Middle-click an item"
-msgstr ""
+msgstr "Klick mit der mittleren Maustaste auf ein Element"
 
 msgid "Minimize overview"
 msgstr "Übersicht minimieren"
@@ -3413,16 +3604,22 @@ msgstr "Gespiegelte Balken"
 msgid "Mirrored"
 msgstr "Gespiegelt"
 
+msgid "Missing"
+msgstr ""
+
 msgid "Mix"
 msgstr "Mischen"
 
 msgid "Mixed from {from} to {to} channels"
 msgstr "Von {from} auf {to} Kanäle abgemischt"
 
-#, fuzzy
-#| msgid "Pair with a track"
 msgid "Mixed with another track"
-msgstr "Mit einem Titel verknüpfen"
+msgstr "Mit einem anderen Titel gemischt"
+
+#, fuzzy
+#| msgid "Mixes"
+msgid "Mixer"
+msgstr "Mixe"
 
 msgid "Mixes"
 msgstr "Mixe"
@@ -3457,6 +3654,8 @@ msgstr "Weitere Aktionen"
 msgid ""
 "More rates, such as 44.1 kHz. Some phones then need the device replugged."
 msgstr ""
+"Weitere Abtastraten wie 44,1 kHz. Bei manchen Smartphones musst du das Gerät "
+"danach erneut anschließen."
 
 msgid "More"
 msgstr "Mehr"
@@ -3491,6 +3690,21 @@ msgstr "Verschieben nach …"
 msgid "Move up"
 msgstr "Nach oben verschieben"
 
+#, fuzzy
+#| msgid "Preset name"
+msgid "Movement name"
+msgstr "Name der Voreinstellung"
+
+#, fuzzy
+#| msgid "Move to top"
+msgid "Movement total"
+msgstr "Ganz nach oben verschieben"
+
+#, fuzzy
+#| msgid "Comment"
+msgid "Movement"
+msgstr "Kommentar"
+
 msgid "Moves playback between them"
 msgstr "Wechselt für die Wiedergabe zwischen den Geräten"
 
@@ -3515,14 +3729,74 @@ msgstr "Musikordner auf dem Rufin-Rechner"
 msgid "Music on this device"
 msgstr "Musik auf diesem Gerät"
 
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz DJ mixer ID"
+msgstr "MusicBrainz-Künstler-ID"
+
+#, fuzzy
+#| msgid "MusicBrainz album artist ID"
+msgid "MusicBrainz album ID"
+msgstr "MusicBrainz-Album-Künstler-ID"
+
 msgid "MusicBrainz album artist ID"
 msgstr "MusicBrainz-Album-Künstler-ID"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz arranger ID"
+msgstr "MusicBrainz-Aufnahme-ID"
 
 msgid "MusicBrainz artist ID"
 msgstr "MusicBrainz-Künstler-ID"
 
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz composer ID"
+msgstr "MusicBrainz-Aufnahme-ID"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz conductor ID"
+msgstr "MusicBrainz-Aufnahme-ID"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz director ID"
+msgstr "MusicBrainz-Aufnahme-ID"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz disc ID"
+msgstr "MusicBrainz-Künstler-ID"
+
+#, fuzzy
+#| msgid "MusicBrainz release ID"
+msgid "MusicBrainz engineer ID"
+msgstr "MusicBrainz-Veröffentlichungs-ID"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz lyricist ID"
+msgstr "MusicBrainz-Künstler-ID"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz mixer ID"
+msgstr "MusicBrainz-Künstler-ID"
+
 msgid "MusicBrainz or Last.fm"
 msgstr "MusicBrainz oder Last.fm"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz performer ID"
+msgstr "MusicBrainz-Aufnahme-ID"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz producer ID"
+msgstr "MusicBrainz-Aufnahme-ID"
 
 msgid "MusicBrainz recording ID"
 msgstr "MusicBrainz-Aufnahme-ID"
@@ -3535,6 +3809,21 @@ msgstr "MusicBrainz-Veröffentlichungsgruppen-ID"
 
 msgid "MusicBrainz release track ID"
 msgstr "MusicBrainz-Veröffentlichungstitel-ID"
+
+#, fuzzy
+#| msgid "MusicBrainz release ID"
+msgid "MusicBrainz remixer ID"
+msgstr "MusicBrainz-Veröffentlichungs-ID"
+
+#, fuzzy
+#| msgid "MusicBrainz release track ID"
+msgid "MusicBrainz track ID"
+msgstr "MusicBrainz-Veröffentlichungstitel-ID"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz work ID"
+msgstr "MusicBrainz-Künstler-ID"
 
 msgid "MusicBrainz"
 msgstr "MusicBrainz"
@@ -3634,6 +3923,11 @@ msgstr "Neuer Einladungslink"
 msgid "New playlist"
 msgstr "Neue Playlist"
 
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Newest from any device"
+msgstr "Nächstes Audiogerät"
+
 msgid "Newly added"
 msgstr "Zuletzt hinzugefügt"
 
@@ -3667,10 +3961,8 @@ msgstr "Kein Server-Pfad zwischengespeichert"
 msgid "No downloads queued"
 msgstr "Keine Downloads in der Warteschlange"
 
-#, fuzzy
-#| msgid "Clear queue"
 msgid "No earlier queues"
-msgstr "Warteschlange leeren"
+msgstr "Keine früheren Warteschlangen"
 
 msgid "No favorite albums yet"
 msgstr "Noch keine Lieblingsalben"
@@ -3730,16 +4022,13 @@ msgid "No network devices found"
 msgstr "Keine Netzwerkgeräte gefunden"
 
 msgid "No output here can play bit-perfect."
-msgstr ""
+msgstr "Keiner der verfügbaren Ausgänge unterstützt die bitgenaue Wiedergabe."
 
 msgid "No playable entries were found"
 msgstr "Keine abspielbaren Einträge gefunden"
 
 msgid "No playlists yet"
 msgstr "Noch keine Playlists"
-
-msgid "No related tracks found"
-msgstr "Keine verwandten Titel gefunden"
 
 msgid "No results for \"{query}\""
 msgstr "Keine Ergebnisse für „{query}“"
@@ -3783,12 +4072,10 @@ msgid "Not available while listening together"
 msgstr "Beim gemeinsamen Hören nicht verfügbar"
 
 msgid "Not bit-perfect: {changes}"
-msgstr ""
+msgstr "Nicht bitgenau: {changes}"
 
-#, fuzzy
-#| msgid "Nothing here yet"
 msgid "Not checked yet"
-msgstr "Hier ist noch nichts"
+msgstr "Noch nicht geprüft"
 
 msgid "Not connected"
 msgstr "Nicht verbunden"
@@ -3832,18 +4119,14 @@ msgstr "Keine Wiedergabe"
 msgid "Nothing queued"
 msgstr "Nichts in der Warteschlange"
 
-#, fuzzy
-#| msgid "Nothing queued"
 msgid "Nothing saved"
-msgstr "Nichts in der Warteschlange"
+msgstr "Nichts gespeichert"
 
 msgid "Nothing to play here"
 msgstr "Hier gibt es nichts abzuspielen"
 
-#, fuzzy
-#| msgid "Nothing queued"
 msgid "Nothing"
-msgstr "Nichts in der Warteschlange"
+msgstr "Nichts"
 
 msgid "Notifications"
 msgstr "Benachrichtigungen"
@@ -3867,7 +4150,7 @@ msgid "Number of songs"
 msgstr "Titelanzahl"
 
 msgid "OK"
-msgstr ""
+msgstr "Okay"
 
 msgid "October {year}"
 msgstr "Oktober {year}"
@@ -3891,21 +4174,20 @@ msgstr ""
 msgid "Offline"
 msgstr "Offline"
 
-#, fuzzy
-#| msgid "Connected devices"
+msgid "On each track change and on quit, for other players to resume"
+msgstr ""
+
 msgid "On other devices"
-msgstr "Verbundene Geräte"
+msgstr "Auf anderen Geräten"
 
 msgid "On repeat"
 msgstr "In Dauerschleife"
 
-#, fuzzy
-#| msgid "Open on server"
 msgid "On servers"
-msgstr "Auf dem Server öffnen"
+msgstr "Auf Servern"
 
 msgid "On tap"
-msgstr ""
+msgstr "Beim Antippen"
 
 msgid "On this network only"
 msgstr "Nur in diesem Netzwerk"
@@ -3940,9 +4222,15 @@ msgstr "Nur der Gastgeber kann den Auto-DJ ein- oder ausschalten."
 
 msgid "Only timed lyrics can be saved as a video's subtitles"
 msgstr ""
+"Nur synchronisierte Liedtexte lassen sich als Videountertitel speichern."
 
 msgid "Opacity (%)"
 msgstr "Deckkraft (%)"
+
+#, fuzzy
+#| msgid "Replace file contents"
+msgid "Opacity behind content"
+msgstr "Dateiinhalt ersetzen"
 
 msgid "Open Controller"
 msgstr "Controller öffnen"
@@ -4029,8 +4317,18 @@ msgstr "Reihenfolge"
 msgid "Original audio"
 msgstr "Originalaudio"
 
+#, fuzzy
+#| msgid "Original release date"
+msgid "Original date"
+msgstr "Ursprüngliches Veröffentlichungsdatum"
+
 msgid "Original release date"
 msgstr "Ursprüngliches Veröffentlichungsdatum"
+
+#, fuzzy
+#| msgid "Original"
+msgid "Original year"
+msgstr "Original"
 
 msgid "Original"
 msgstr "Original"
@@ -4047,10 +4345,8 @@ msgstr "Größe der übrigen Zeilen (%)"
 msgid "Other releases"
 msgstr "Andere Veröffentlichungen"
 
-#, fuzzy
-#| msgid "Genre tracks"
 msgid "Other tracks"
-msgstr "Genre-Titel"
+msgstr "Andere Titel"
 
 msgid "Otherwise automatic downloads wait for Wi-Fi"
 msgstr "Andernfalls warten automatische Downloads auf WLAN"
@@ -4067,13 +4363,11 @@ msgstr "Ausgabe"
 msgid "Overview"
 msgstr "Übersicht"
 
-#, fuzzy
-#| msgid "Page links"
 msgid "Page Down"
-msgstr "Seitenlinks"
+msgstr "Bild ab"
 
 msgid "Page Up"
-msgstr ""
+msgstr "Bild auf"
 
 msgid "Page links"
 msgstr "Seitenlinks"
@@ -4170,10 +4464,8 @@ msgstr "Als Nächstes wiedergeben (zufällig)"
 msgid "Play Next"
 msgstr "Als Nächstes abspielen"
 
-#, fuzzy
-#| msgid "Playing"
 msgid "Play again"
-msgstr "Wird wiedergegeben"
+msgstr "Erneut abspielen"
 
 msgid "Play album"
 msgstr "Album abspielen"
@@ -4214,6 +4506,11 @@ msgid "Playback controls"
 msgstr "Wiedergabesteuerung"
 
 msgid "Playback position"
+msgstr "Wiedergabeposition"
+
+#, fuzzy
+#| msgid "Playback position"
+msgid "Playback settings"
 msgstr "Wiedergabeposition"
 
 msgid "Playback speed"
@@ -4275,6 +4572,8 @@ msgstr "Playlists"
 
 msgid "Plays a quiet tone through it, pausing what plays"
 msgstr ""
+"Unterbricht die Wiedergabe und spielt über diesen Ausgang einen leisen "
+"Testton ab."
 
 msgid "Plays from"
 msgstr "Wiedergabe ab"
@@ -4333,10 +4632,8 @@ msgstr "Voreinstellung"
 msgid "Presets"
 msgstr "Voreinstellungen"
 
-#, fuzzy
-#| msgid "Presets"
 msgid "Press keys"
-msgstr "Voreinstellungen"
+msgstr "Tasten drücken"
 
 msgid "Prevent automatic metadata refreshes from replacing these values"
 msgstr ""
@@ -4370,13 +4667,16 @@ msgstr "Privater Modus ist deaktiviert"
 msgid "Private mode is on"
 msgstr "Privater Modus ist eingeschaltet"
 
-#, fuzzy
-#| msgid "Couldn’t download Japanese dictionary"
 msgid "Private mode is on, so Rufin does not download the Japanese dictionary"
-msgstr "Japanisches Wörterbuch konnte nicht heruntergeladen werden"
+msgstr ""
+"Der private Modus ist aktiv. Deshalb lädt Rufin das japanische Wörterbuch "
+"nicht herunter."
 
 msgid "Private mode"
 msgstr "Privater Modus"
+
+msgid "Producer"
+msgstr ""
 
 msgid "Profile PIN"
 msgstr "Profil-PIN"
@@ -4408,15 +4708,13 @@ msgstr "Q"
 msgid "Quality"
 msgstr "Qualität"
 
-#, fuzzy
-#| msgid "Queue and transitions"
 msgid "Queue and selection"
-msgstr "Warteschlange und Übergänge"
+msgstr "Warteschlange und Auswahl"
 
 #, fuzzy
-#| msgid "History"
-msgid "Queue history"
-msgstr "Verlauf"
+#| msgid "Queue history"
+msgid "Queue source"
+msgstr "Verlauf der Warteschlangen"
 
 msgid "Queue tracks to show"
 msgstr "Anzuzeigende Titel in der Warteschlange"
@@ -4426,6 +4724,11 @@ msgstr "Warteschlange"
 
 msgid "Queued"
 msgstr "In Warteschlange"
+
+#, fuzzy
+#| msgid "Queue"
+msgid "Queues"
+msgstr "Warteschlange"
 
 msgid "Quick Connect code"
 msgstr "Quick-Connect-Code"
@@ -4458,7 +4761,7 @@ msgid "Range selection"
 msgstr "Bereichsauswahl"
 
 msgid "Rates"
-msgstr ""
+msgstr "Abtastraten"
 
 msgid "Rating"
 msgstr "Bewertung"
@@ -4499,6 +4802,11 @@ msgstr "Erneut verbinden"
 msgid "Record label"
 msgstr "Plattenlabel"
 
+#, fuzzy
+#| msgid "Recording"
+msgid "Recording date"
+msgstr "Aufnahme"
+
 msgid "Recording"
 msgstr "Aufnahme"
 
@@ -4529,9 +4837,6 @@ msgstr "Zugriffstoken neu generieren?"
 msgid "Regenerate"
 msgstr "Neu generieren"
 
-msgid "Related"
-msgstr "Ähnliche"
-
 msgid "Relative"
 msgstr "Relativ"
 
@@ -4541,6 +4846,11 @@ msgstr "Relay-Adresse"
 msgid "Relay"
 msgstr "Relay"
 
+#, fuzzy
+#| msgid "Release type"
+msgid "Release country"
+msgstr "Veröffentlichungstyp"
+
 msgid "Release date"
 msgstr "Veröffentlichungsdatum"
 
@@ -4549,6 +4859,11 @@ msgstr "Veröffentlichungsgruppe"
 
 msgid "Release notifications"
 msgstr "Benachrichtigungen zu Neuerscheinungen"
+
+#, fuzzy
+#| msgid "Release date"
+msgid "Release status"
+msgstr "Veröffentlichungsdatum"
 
 msgid "Release type"
 msgstr "Veröffentlichungstyp"
@@ -4576,6 +4891,11 @@ msgstr "Neu laden"
 
 msgid "Remix"
 msgstr "Remix"
+
+#, fuzzy
+#| msgid "Remixes"
+msgid "Remixer"
+msgstr "Remixe"
 
 msgid "Remixes"
 msgstr "Remixe"
@@ -4610,10 +4930,8 @@ msgstr "Regel und Downloads entfernen"
 msgid "Remove Rule, Keep Downloads"
 msgstr "Regel entfernen, Downloads behalten"
 
-#, fuzzy
-#| msgid "Remove rule"
 msgid "Remove Shortcut"
-msgstr "Regel entfernen"
+msgstr "Tastenkürzel entfernen"
 
 msgid "Remove all downloads"
 msgstr "Alle Downloads entfernen"
@@ -4669,6 +4987,11 @@ msgstr "Suche entfernen"
 msgid "Remove server"
 msgstr "Server entfernen"
 
+#, fuzzy
+#| msgid "Remove Shortcut"
+msgid "Remove sort"
+msgstr "Tastenkürzel entfernen"
+
 msgid "Remove unavailable tracks"
 msgstr "Nicht verfügbare Titel entfernen"
 
@@ -4689,6 +5012,11 @@ msgstr "Ordner umbenennen"
 
 msgid "Rename preset"
 msgstr "Voreinstellung umbenennen"
+
+#, fuzzy
+#| msgid "Leave room"
+msgid "Rename room"
+msgstr "Raum verlassen"
 
 msgid "Rename"
 msgstr "Umbenennen"
@@ -4714,7 +5042,27 @@ msgstr "Gespeicherte benutzerdefinierte Header ersetzen"
 msgid "Replaces the visualizer"
 msgstr "Ersetzt die Visualisierung"
 
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain album gain"
+msgstr "ReplayGain-Tags"
+
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain album peak"
+msgstr "ReplayGain-Tags"
+
 msgid "ReplayGain tags"
+msgstr "ReplayGain-Tags"
+
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain track gain"
+msgstr "ReplayGain-Tags"
+
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain track peak"
 msgstr "ReplayGain-Tags"
 
 msgid "ReplayGain"
@@ -4749,6 +5097,8 @@ msgstr "Zurücksetzen"
 
 msgid "Resizes from a bar to the queue"
 msgstr ""
+"Lässt sich von einer schmalen Leiste bis zur vollständigen Warteschlange "
+"vergrößern"
 
 msgid "Response"
 msgstr "Frequenzgang"
@@ -4763,11 +5113,13 @@ msgid "Restore defaults without deleting saved presets"
 msgstr ""
 "Standardwerte wiederherstellen, ohne gespeicherte Voreinstellungen zu löschen"
 
-msgid "Restore player layout"
-msgstr "Player-Layout wiederherstellen"
-
 msgid "Restore queue from server"
-msgstr ""
+msgstr "Warteschlange vom Server wiederherstellen"
+
+#, fuzzy
+#| msgid "Restore"
+msgid "Restore queue"
+msgstr "Wiederherstellen"
 
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
@@ -4776,6 +5128,9 @@ msgstr ""
 
 msgid "Restore"
 msgstr "Wiederherstellen"
+
+msgid "Restoring by itself always loads it paused"
+msgstr ""
 
 msgid "Results from radio-browser.info."
 msgstr "Ergebnisse von radio-browser.info."
@@ -4810,6 +5165,11 @@ msgstr "Rock"
 msgid "Romanization"
 msgstr "Umschrift in lateinische Buchstaben"
 
+#, fuzzy
+#| msgid "Sort name"
+msgid "Room name"
+msgstr "Sortiername"
+
 msgid "Room"
 msgstr "Raum"
 
@@ -4841,32 +5201,33 @@ msgid "Rufin JSON"
 msgstr "Rufin JSON"
 
 msgid "Rufin can't have this output to itself now."
-msgstr ""
+msgstr "Rufin kann diesen Ausgang derzeit nicht exklusiv nutzen."
 
 msgid "Rufin data folder"
 msgstr "Rufin-Datenordner"
 
-#, fuzzy
-#| msgid "Rufin needs local access to {path}"
 msgid "Rufin has no access to this sound card."
-msgstr "Rufin benötigt lokalen Zugriff auf {path}"
+msgstr "Rufin hat keinen Zugriff auf diese Soundkarte."
 
 msgid "Rufin host"
 msgstr "Rufin-Host"
 
-#, fuzzy
-#| msgid "Rufin host"
 msgid "Rufin icon"
-msgstr "Rufin-Host"
+msgstr "Rufin-Symbol"
 
 msgid "Rufin lets go of it after 10 seconds paused."
-msgstr ""
+msgstr "Nach 10 Sekunden Pause gibt Rufin den Ausgang wieder frei."
 
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin benötigt lokalen Zugriff auf {path}"
 
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
+msgstr ""
+
 msgid "Rufin's volume sets this device's own level."
 msgstr ""
+"Mit dem Lautstärkeregler in Rufin stellst du die Lautstärke direkt am Gerät "
+"ein."
 
 msgid "Rule actions"
 msgstr "Regelaktionen"
@@ -4923,7 +5284,12 @@ msgid "Save preset"
 msgstr "Voreinstellung speichern"
 
 msgid "Save queue to server"
-msgstr ""
+msgstr "Warteschlange auf Server speichern"
+
+#, fuzzy
+#| msgid "Save queue to server"
+msgid "Save the queue to {server}"
+msgstr "Warteschlange auf Server speichern"
 
 msgid "Save"
 msgstr "Speichern"
@@ -4947,26 +5313,22 @@ msgid "Saved to"
 msgstr "Gespeichert unter"
 
 msgid "Saved today from {client}"
-msgstr ""
+msgstr "Heute von {client} gespeichert"
 
-#, fuzzy
-#| msgid "Saved to"
 msgid "Saved today"
-msgstr "Gespeichert unter"
+msgstr "Heute gespeichert"
 
 msgid "Saved {date} from {client}"
-msgstr ""
+msgstr "Am {date} von {client} gespeichert"
 
-#, fuzzy
-#| msgid "Saved to"
 msgid "Saved {date}"
-msgstr "Gespeichert unter"
+msgstr "Am {date} gespeichert"
 
 msgid "Saved"
 msgstr "Gespeichert"
 
 msgid "Saved, a Home section or stations"
-msgstr ""
+msgstr "„Gespeichert“, ein Bereich der Startseite oder Sender"
 
 msgid "Saved..."
 msgstr "Gespeichert …"
@@ -4989,11 +5351,17 @@ msgstr "Passwort für geplante Sicherungen"
 msgid "Scheduled backup password saved"
 msgstr "Passwort für geplante Sicherungen gespeichert"
 
+msgid "Script"
+msgstr ""
+
 msgid "Scrobble plays"
 msgstr "Wiedergaben scrobbeln"
 
 msgid "Scrobbling"
 msgstr "Scrobbling"
+
+msgid "Scroll to current item"
+msgstr ""
 
 msgid "Search Again"
 msgstr "Erneut suchen"
@@ -5127,6 +5495,11 @@ msgstr "Wähle einen Eintrag aus, um ihn ein- oder auszublenden."
 msgid "Select {title}"
 msgstr "{title} auswählen"
 
+#, fuzzy
+#| msgid "Selection"
+msgid "Select"
+msgstr "Auswahl"
+
 msgid "Selected audio output is unavailable"
 msgstr "Die ausgewählte Audioausgabe ist nicht verfügbar"
 
@@ -5190,12 +5563,15 @@ msgstr "Server ist nicht erreichbar"
 msgid "Server prefix doesn't match"
 msgstr "Serverpräfix stimmt nicht überein"
 
-#, fuzzy
-#| msgid "Override server recommendations"
 msgid "Server recommendations"
-msgstr "Serverempfehlungen überschreiben"
+msgstr "Serverempfehlungen"
 
 msgid "Server"
+msgstr "Server"
+
+#, fuzzy
+#| msgid "Server"
+msgid "Servers"
 msgstr "Server"
 
 msgid "Service icons on album and artist pages"
@@ -5205,7 +5581,7 @@ msgid "Services"
 msgstr "Dienste"
 
 msgid "Set Up"
-msgstr ""
+msgstr "Einrichten"
 
 msgid "Set from the line you picked"
 msgstr "Ab der ausgewählten Zeile festlegen"
@@ -5232,6 +5608,7 @@ msgstr "Einladung teilen"
 
 msgid "Share of the picks that come from the server; Rufin picks the rest"
 msgstr ""
+"Anteil der Titel, die der Server auswählt. Die übrigen Titel wählt Rufin aus."
 
 msgid "Share"
 msgstr "Freigabe"
@@ -5246,10 +5623,10 @@ msgid "Shares your queue"
 msgstr "Gibt deine Warteschlange frei"
 
 msgid "Shelf"
-msgstr ""
+msgstr "Regal"
 
 msgid "Shift"
-msgstr ""
+msgstr "Umschalttaste"
 
 msgid "Shortened from {from} to {to} bits"
 msgstr "Bittiefe von {from} auf {to} Bit reduziert"
@@ -5260,10 +5637,8 @@ msgstr "Rufin in der Kopfzeile anzeigen"
 msgid "Show Rufin"
 msgstr "Rufin anzeigen"
 
-#, fuzzy
-#| msgid "Show star ratings"
 msgid "Show System Information"
-msgstr "Sternebewertungen anzeigen"
+msgstr "Systeminformationen anzeigen"
 
 msgid "Show a badge for favorited items"
 msgstr "Favoriten mit einem Symbol kennzeichnen"
@@ -5338,7 +5713,7 @@ msgid "Showcase"
 msgstr "Im Rampenlicht"
 
 msgid "Shown when you hold the app icon"
-msgstr ""
+msgstr "Wird angezeigt, wenn du das App-Symbol gedrückt hältst"
 
 msgid "Shows what you are playing on your Discord profile"
 msgstr "Zeigt auf deinem Discord-Profil, was du gerade wiedergibst"
@@ -5346,10 +5721,8 @@ msgstr "Zeigt auf deinem Discord-Profil, was du gerade wiedergibst"
 msgid "Shows what you play on your Discord profile"
 msgstr "Zeigt auf deinem Discord-Profil, was du wiedergibst"
 
-#, fuzzy
-#| msgid "Shuffle"
 msgid "Shuffle all"
-msgstr "Zufallswiedergabe"
+msgstr "Alle in zufälliger Reihenfolge abspielen"
 
 msgid "Shuffle"
 msgstr "Zufallswiedergabe"
@@ -5360,16 +5733,16 @@ msgstr "Seitenleisten-Einträge"
 msgid "Sidebar item {position}"
 msgstr "Seitenleistenelement {position}"
 
-#, fuzzy
-#| msgid "Sidebar items"
 msgid "Sidebar items 1–10"
-msgstr "Seitenleistenelemente"
+msgstr "Einträge der Seitenleiste 1–10"
 
 msgid "Sidebar items"
 msgstr "Seitenleistenelemente"
 
-msgid "Sidebar"
-msgstr "Seitenleiste"
+#, fuzzy
+#| msgid "Search lyrics"
+msgid "Sidebar lyrics"
+msgstr "Liedtexte durchsuchen"
 
 msgid "Sign In in Browser"
 msgstr "Im Browser anmelden"
@@ -5400,6 +5773,8 @@ msgstr "Anmeldung läuft …"
 
 msgid "Silence before playback, for receivers slow to lock"
 msgstr ""
+"Kurze Stille vor der Wiedergabe für Receiver, die länger brauchen, um sich "
+"auf das Signal einzustellen"
 
 msgid "Similar artists from ListenBrainz"
 msgstr "Ähnliche Künstler von ListenBrainz"
@@ -5437,10 +5812,8 @@ msgstr "Im lokalen Netzwerk auf den Cache verzichten"
 msgid "Skip same-album crossfade"
 msgstr "Überblendung bei gleichem Album überspringen"
 
-#, fuzzy
-#| msgid "Skip low-rated tracks"
 msgid "Skip silence between tracks"
-msgstr "Schlecht bewertete Titel überspringen"
+msgstr "Stille zwischen Titeln überspringen"
 
 msgid "Skip unplayable tracks"
 msgstr "Nicht abspielbare Titel überspringen"
@@ -5469,6 +5842,11 @@ msgstr "Smart-Playlists"
 msgid "Smart playlist tracks"
 msgstr "Smart-Playlist-Titel"
 
+#, fuzzy
+#| msgid "Smart playlists"
+msgid "Smart playlist"
+msgstr "Smart-Playlists"
+
 msgid "Smart playlists"
 msgstr "Smart-Playlists"
 
@@ -5493,12 +5871,47 @@ msgstr "Songtitel"
 msgid "Song"
 msgstr "Song"
 
+#, fuzzy
+#| msgid "Album artist"
+msgid "Sort album artist"
+msgstr "Album-Künstler"
+
+#, fuzzy
+#| msgid "Album artists"
+msgid "Sort album artists"
+msgstr "Album-Künstler"
+
+#, fuzzy
+#| msgid "Sort name"
+msgid "Sort album"
+msgstr "Sortiername"
+
+#, fuzzy
+#| msgid "Top artist"
+msgid "Sort artist"
+msgstr "Top-Künstler"
+
 msgid "Sort artists and albums by their sort tags instead of their names"
 msgstr ""
 "Künstler und Alben nach ihren Sortier-Tags statt nach ihren Namen sortieren"
 
+#, fuzzy
+#| msgid "Top artists"
+msgid "Sort artists"
+msgstr "Top-Künstler"
+
 msgid "Sort by"
 msgstr "Sortieren nach"
+
+#, fuzzy
+#| msgid "Sort order"
+msgid "Sort composer"
+msgstr "Sortierreihenfolge"
+
+#, fuzzy
+#| msgid "Show lyrics"
+msgid "Sort lyricist"
+msgstr "Liedtexte einblenden"
 
 msgid "Sort name"
 msgstr "Sortiername"
@@ -5537,10 +5950,8 @@ msgstr "Quellen"
 msgid "Sources, sign-ins, playlists, favorites, history and preferences"
 msgstr "Quellen, Anmeldedaten, Playlists, Favoriten, Verlauf und Einstellungen"
 
-#, fuzzy
-#| msgid "Spacing"
 msgid "Space"
-msgstr "Abstand"
+msgstr "Leertaste"
 
 msgid "Spacing"
 msgstr "Abstand"
@@ -5635,6 +6046,11 @@ msgstr "Studios"
 msgid "Style"
 msgstr "Stil"
 
+#, fuzzy
+#| msgid "Subtitles"
+msgid "Subtitle"
+msgstr "Untertitel"
+
 msgid "Subtitles and audio"
 msgstr "Untertitel und Audio"
 
@@ -5651,7 +6067,7 @@ msgid "Sunday"
 msgstr "Sonntag"
 
 msgid "Super"
-msgstr ""
+msgstr "Super"
 
 msgid "Swipe left"
 msgstr "Nach links wischen"
@@ -5665,8 +6081,15 @@ msgstr "Zwischen „Suche“ und „Favoriten“ wechseln"
 msgid "Switch between layouts"
 msgstr "Zwischen Layouts wechseln"
 
-msgid "Switch pane"
-msgstr "Bereich wechseln"
+#, fuzzy
+#| msgid "Pair with a track"
+msgid "Switch to track"
+msgstr "Mit einem Titel verknüpfen"
+
+#, fuzzy
+#| msgid "Show video"
+msgid "Switch to video"
+msgstr "Video anzeigen"
 
 msgid "Switching library..."
 msgstr "Bibliothek wird gewechselt …"
@@ -5699,7 +6122,7 @@ msgid "System"
 msgstr "System"
 
 msgid "Tab"
-msgstr ""
+msgstr "Tabulatortaste"
 
 msgid "Tags"
 msgstr "Tags"
@@ -5709,11 +6132,11 @@ msgstr "Stimme zurückziehen · {votes} von {needed}"
 
 msgid "Tap a rate to leave it out; tracks at it are converted"
 msgstr ""
+"Tippe auf eine Abtastrate, um sie auszuschließen. Rufin rechnet Titel mit "
+"dieser Abtastrate bei der Wiedergabe um."
 
-#, fuzzy
-#| msgid "Top tracks"
 msgid "Tap a track"
-msgstr "Top-Titel"
+msgstr "Auf einen Titel tippen"
 
 msgid "Tap where they go"
 msgstr "Tippe auf die gewünschte Position"
@@ -5730,10 +6153,8 @@ msgstr "Techno"
 msgid "Test connection"
 msgstr "Verbindung testen"
 
-#, fuzzy
-#| msgid "Test connection"
 msgid "Test tone"
-msgstr "Verbindung testen"
+msgstr "Testton"
 
 msgid "Text"
 msgstr "Text"
@@ -5759,19 +6180,19 @@ msgstr ""
 "gemacht werden."
 
 msgid "The first entries Home shows"
-msgstr ""
+msgstr "Die ersten Einträge auf der Startseite"
 
 msgid "The host controls playback"
 msgstr "Der Gastgeber steuert die Wiedergabe."
 
 msgid "The line being sung"
-msgstr ""
+msgstr "Die gerade gesungene Zeile"
 
 msgid "The old invite no longer lets anyone in"
 msgstr "Mit der alten Einladung kann niemand mehr beitreten."
 
 msgid "The queue has songs that are not on {server}"
-msgstr ""
+msgstr "Die Warteschlange enthält Titel, die auf {server} fehlen."
 
 msgid "The room ended"
 msgstr "Der Raum wurde geschlossen."
@@ -5788,6 +6209,11 @@ msgstr "Du bleibst Gastgeber, weil niemand den Raum übernommen hat."
 msgid "The same Wi-Fi or wired network"
 msgstr "Dasselbe WLAN oder kabelgebundene Netzwerk"
 
+#, fuzzy
+#| msgid "Map server tracks to local files"
+msgid "The server reads these rules from a file"
+msgstr "Server-Titel lokalen Dateien zuordnen"
+
 msgid "The settings in this section go back to their defaults."
 msgstr ""
 "Die Einstellungen in diesem Abschnitt werden auf die Standardwerte "
@@ -5802,7 +6228,7 @@ msgid "The system's limit on watched folders is reached"
 msgstr "Die maximale Anzahl überwachter Ordner für dieses System ist erreicht."
 
 msgid "The whole-library analysis waits while the device runs on battery"
-msgstr ""
+msgstr "Im Akkubetrieb pausiert die Analyse der gesamten Bibliothek."
 
 msgid "TheAudioDB album ID"
 msgstr "TheAudioDB-Album-ID"
@@ -5813,8 +6239,11 @@ msgstr "TheAudioDB-Künstler-ID"
 msgid "Theme"
 msgstr "Design"
 
-msgid "There is no playback to continue"
+msgid "Then by"
 msgstr ""
+
+msgid "There is no playback to continue"
+msgstr "Es gibt keine Wiedergabe zum Fortsetzen."
 
 msgid "These emoji match"
 msgstr "Diese Emojis stimmen überein"
@@ -5840,6 +6269,11 @@ msgstr "Dieses Gerät wurde aus dem Profil entfernt"
 msgid "This device"
 msgstr "Dieses Gerät"
 
+#, fuzzy
+#| msgid "This device"
+msgid "This device's queue"
+msgstr "Dieses Gerät"
+
 msgid "This invite is no longer valid"
 msgstr "Diese Einladung ist nicht mehr gültig."
 
@@ -5847,7 +6281,7 @@ msgid "This is not a room invite"
 msgstr "Dies ist keine Einladung zu einem Raum."
 
 msgid "This is not meant to be used as an always-on setting."
-msgstr ""
+msgstr "Diese Einstellung ist nur für den vorübergehenden Gebrauch gedacht."
 
 msgid "This is not one of Rufin's avatars"
 msgstr "Dieser Avatar gehört nicht zu Rufin."
@@ -5862,15 +6296,13 @@ msgid "This item has no link to share"
 msgstr "Für dieses Element ist kein Link zum Teilen vorhanden"
 
 msgid "This output doesn't allow exclusive mode."
-msgstr ""
+msgstr "Dieser Ausgang unterstützt keinen Exklusivmodus."
 
 msgid "This playlist only accepts {source} tracks"
 msgstr "Diese Playlist akzeptiert nur Titel von {source}"
 
-#, fuzzy
-#| msgid "This invite is no longer valid"
 msgid "This queue is no longer kept"
-msgstr "Diese Einladung ist nicht mehr gültig."
+msgstr "Diese Warteschlange ist nicht mehr gespeichert."
 
 msgid "This replaces the room's queue."
 msgstr "Dadurch wird die Warteschlange des Raums ersetzt."
@@ -5933,8 +6365,6 @@ msgstr "Werkzeuge"
 msgid "Top albums"
 msgstr "Top-Alben"
 
-#, fuzzy
-#| msgid "Top artists"
 msgid "Top artist"
 msgstr "Top-Künstler"
 
@@ -5971,6 +6401,11 @@ msgstr "Titel-Peak"
 msgid "Track radio"
 msgstr "Titel-Radio"
 
+#, fuzzy
+#| msgid "Track details"
+msgid "Track total"
+msgstr "Titeldetails"
+
 msgid "Track unavailable"
 msgstr "Titel nicht verfügbar"
 
@@ -5998,6 +6433,9 @@ msgstr "Titel, die du als Favoriten markiert hast"
 msgid "Tracks"
 msgstr "Titel"
 
+msgid "Trademarks"
+msgstr ""
+
 msgid "Transcoded"
 msgstr "Transkodiert"
 
@@ -6013,10 +6451,8 @@ msgstr "Übersetzungen"
 msgid "Translators"
 msgstr "Übersetzer"
 
-#, fuzzy
-#| msgid "Dynamic background"
 msgid "Transparent background"
-msgstr "Dynamischer Hintergrund"
+msgstr "Transparenter Hintergrund"
 
 msgid "Tray icon"
 msgstr "Symbol im Infobereich"
@@ -6031,12 +6467,10 @@ msgid "Tuesday"
 msgstr "Dienstag"
 
 msgid "Turn On Audio Analysis?"
-msgstr ""
+msgstr "Audioanalyse aktivieren?"
 
-#, fuzzy
-#| msgid "Turn off"
 msgid "Turn On"
-msgstr "Ausschalten"
+msgstr "Aktivieren"
 
 msgid "Turn off only for a server you control"
 msgstr "Nur bei einem selbst kontrollierten Server ausschalten"
@@ -6064,7 +6498,7 @@ msgid "Type to search"
 msgstr "Tippen zum Suchen"
 
 msgid "Typing"
-msgstr ""
+msgstr "Texteingabe"
 
 msgid "Typography"
 msgstr "Typografie"
@@ -6084,8 +6518,8 @@ msgstr "Unter dem Cover"
 msgid "Undo"
 msgstr "Rückgängig machen"
 
-msgid "Unknown artist"
-msgstr "Unbekannter Künstler"
+msgid "Unit"
+msgstr ""
 
 msgid "Unknown browser"
 msgstr "Unbekannter Browser"
@@ -6112,7 +6546,7 @@ msgid "Untitled"
 msgstr "Ohne Titel"
 
 msgid "Up next"
-msgstr ""
+msgstr "Als Nächstes"
 
 msgid "Update check interval"
 msgstr "Update-Intervall"
@@ -6144,9 +6578,6 @@ msgstr "Diese Quelle verwenden"
 msgid "Use a number above zero"
 msgstr "Verwende eine Zahl größer als null"
 
-msgid "Use accent color"
-msgstr "Akzentfarbe verwenden"
-
 msgid "Use access token instead"
 msgstr "Stattdessen Zugriffstoken verwenden"
 
@@ -6171,10 +6602,8 @@ msgstr "Vorhandene verwenden"
 msgid "Use for this output"
 msgstr "Für diese Ausgabe verwenden"
 
-#, fuzzy
-#| msgid "Keyboard shortcuts"
 msgid "Use global shortcuts"
-msgstr "Tastenkürzel"
+msgstr "Globale Tastenkürzel verwenden"
 
 msgid "Use listening activity"
 msgstr "Höraktivität nutzen"
@@ -6189,6 +6618,11 @@ msgstr "Sortier-Tags verwenden"
 
 msgid "Use source setting"
 msgstr "Quelleneinstellung verwenden"
+
+#, fuzzy
+#| msgid "Use accent color"
+msgid "Use the player's colors"
+msgstr "Akzentfarbe verwenden"
 
 msgid "User flatpak:"
 msgstr "Benutzer-Flatpak:"
@@ -6213,7 +6647,7 @@ msgstr ""
 "Verwendet verfügbare Karaoke-Liedtexte oder ruft sie aus dem Internet ab"
 
 msgid "Values are written as they change"
-msgstr ""
+msgstr "Änderungen werden sofort in die Dateien geschrieben"
 
 msgid "Verification Code"
 msgstr "Bestätigungscode"
@@ -6285,7 +6719,7 @@ msgid "Waiting for the other device to approve"
 msgstr "Warten auf die Bestätigung des anderen Geräts"
 
 msgid "Wallpaper"
-msgstr ""
+msgstr "Hintergrundbild"
 
 msgid "Warnings"
 msgstr "Warnungen"
@@ -6324,30 +6758,35 @@ msgid "What Auto DJ and radio pick"
 msgstr "Auswahl durch Auto-DJ und Radio"
 
 msgid "What plays and what comes next"
-msgstr ""
+msgstr "Aktueller und nächster Titel"
+
+#, fuzzy
+#| msgid "Open room when Rufin starts"
+msgid "When Rufin starts"
+msgstr "Raum beim Start von Rufin öffnen"
 
 msgid "Where are your devices?"
 msgstr "Wo befinden sich deine Geräte?"
 
 msgid "While Rufin plays, other apps aren't heard on this output."
 msgstr ""
+"Während der Wiedergabe mit Rufin sind andere Apps über diesen Ausgang nicht "
+"zu hören."
 
-#, fuzzy
-#| msgid "Local library"
 msgid "Whole library"
-msgstr "Lokale Bibliothek"
+msgstr "Gesamte Bibliothek"
 
 msgid "Wide"
 msgstr "Breit"
 
 msgid "Widget style"
-msgstr ""
+msgstr "Widget-Stil"
 
 msgid "Widgets & Shortcuts"
-msgstr ""
+msgstr "Widgets und Kurzbefehle"
 
 msgid "Widgets"
-msgstr ""
+msgstr "Widgets"
 
 msgid "Width unit"
 msgstr "Breiteneinheit"
@@ -6364,27 +6803,26 @@ msgstr "Ohne Genres und Beschreibungen"
 msgid "Words"
 msgstr "Wörter"
 
-#, fuzzy
-#| msgid "Write Ratings to Files?"
-msgid "Write Stored Values to Files?"
-msgstr "Bewertungen in Dateien schreiben?"
+msgid "Work"
+msgstr ""
 
-#, fuzzy
-#| msgid "Write to Files"
+msgid "Write Stored Values to Files?"
+msgstr "Gespeicherte Werte in Dateien schreiben?"
+
 msgid "Write stored values"
-msgstr "In Dateien schreiben"
+msgstr "Gespeicherte Werte schreiben"
 
 msgid ""
 "Write the ratings and the measured loudness and tempo Rufin already holds"
 msgstr ""
+"Bereits in Rufin gespeicherte Bewertungen und Messwerte für Lautheit und "
+"Tempo in Dateien schreiben"
 
 msgid "Write to Files"
 msgstr "In Dateien schreiben"
 
-#, fuzzy
-#| msgid "Favorite"
 msgid "Write"
-msgstr "Favorit"
+msgstr "Schreiben"
 
 msgid "Year"
 msgstr "Jahr"
@@ -6423,10 +6861,11 @@ msgid "Your API key"
 msgstr "Dein API-Schlüssel"
 
 msgid "Your DAC decodes"
-msgstr ""
+msgstr "Dein DAC übernimmt die Dekodierung"
 
 msgid "Your desktop asks which keys to use"
 msgstr ""
+"Deine Desktop-Umgebung fragt dich, welche Tasten du verwenden möchtest."
 
 msgid "Your library is ready"
 msgstr "Deine Bibliothek ist bereit"
@@ -6447,12 +6886,10 @@ msgid "Your queue is empty."
 msgstr "Deine Warteschlange ist leer."
 
 msgid "Your receiver decodes"
-msgstr ""
+msgstr "Dein Receiver übernimmt die Dekodierung"
 
-#, fuzzy
-#| msgid "You host the room now"
 msgid "Your tops of the month"
-msgstr "Du bist jetzt Gastgeber des Raums."
+msgstr "Deine Highlights des Monats"
 
 msgid "Your {period} in Rufin"
 msgstr "Dein Rückblick in Rufin · {period}"
@@ -6505,6 +6942,9 @@ msgstr "enthält nicht"
 msgid "does not equal"
 msgstr "ist nicht gleich"
 
+msgid "ends with"
+msgstr ""
+
 msgid "equals"
 msgstr "ist gleich"
 
@@ -6520,22 +6960,31 @@ msgstr "in den letzten"
 msgid "is empty"
 msgstr "ist leer"
 
+msgid "is false"
+msgstr ""
+
 msgid "is not empty"
 msgstr "ist nicht leer"
 
 msgid "is not"
 msgstr "ist nicht"
 
+msgid "is true"
+msgstr ""
+
 msgid "is"
 msgstr "ist"
+
+#, fuzzy
+#| msgid "1 month"
+msgid "months"
+msgstr "1 Monat"
 
 msgid "not in the last"
 msgstr "nicht in den letzten"
 
-#, fuzzy
-#| msgid "Window"
 msgid "now"
-msgstr "Fenster"
+msgstr "jetzt"
 
 msgid "of these rules"
 msgstr "dieser Regeln"
@@ -6543,14 +6992,37 @@ msgstr "dieser Regeln"
 msgid "of these"
 msgstr "dieser"
 
+msgid "percent"
+msgstr ""
+
 msgid "range"
 msgstr "Bereich"
+
+#, fuzzy
+#| msgid "Restart now"
+msgid "starts with"
+msgstr "Jetzt neu starten"
 
 msgid "to"
 msgstr "bis"
 
 msgid "today"
 msgstr "heute"
+
+#, fuzzy
+#| msgid "Tracks"
+msgid "tracks"
+msgstr "Titel"
+
+#, fuzzy
+#| msgid "1 week"
+msgid "weeks"
+msgstr "1 Woche"
+
+#, fuzzy
+#| msgid "{year}s"
+msgid "years"
+msgstr "{year}er"
 
 msgid "yesterday"
 msgstr "gestern"
@@ -6559,10 +7031,10 @@ msgid "{action} (Shuffle)"
 msgstr "{action} (Zufallswiedergabe)"
 
 msgid "{bits} bit at {rates} kHz"
-msgstr ""
+msgstr "{bits} Bit bei {rates} kHz"
 
 msgid "{bits} bit {rate} kHz"
-msgstr ""
+msgstr "{bits} Bit · {rate} kHz"
 
 msgid "{browser} on {system}"
 msgstr "{browser} auf {system}"
@@ -6579,6 +7051,14 @@ msgid "{count} day ago"
 msgid_plural "{count} days ago"
 msgstr[0] "vor {count} Tag"
 msgstr[1] "vor {count} Tagen"
+
+#, fuzzy
+#| msgid "{count} video"
+#| msgid_plural "{count} videos"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "{count} Video"
+msgstr[1] "{count} Videos"
 
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
@@ -6606,11 +7086,8 @@ msgid_plural "{count} folders"
 msgstr[0] "{count} Ordner"
 msgstr[1] "{count} Ordner"
 
-#, fuzzy
-#| msgid "{count} play"
-#| msgid_plural "{count} plays"
 msgid "{count} h"
-msgstr "{count} Wiedergabe"
+msgstr "{count} Std."
 
 msgid "{count} line could not be read."
 msgid_plural "{count} lines could not be read."
@@ -6625,11 +7102,8 @@ msgstr[1] "{count} Wiedergaben waren bereits in Rufin vorhanden."
 msgid "{count} listening"
 msgstr "Zuhörer: {count}"
 
-#, fuzzy
-#| msgid "{count} album"
-#| msgid_plural "{count} albums"
 msgid "{count} min"
-msgstr "{count} Album"
+msgstr "{count} Min."
 
 msgid "{count} month ago"
 msgid_plural "{count} months ago"
@@ -6685,8 +7159,11 @@ msgid_plural "{count} years ago"
 msgstr[0] "vor {count} Jahr"
 msgstr[1] "vor {count} Jahren"
 
-msgid "{dsd} as DoP"
+msgid "{device} · {state}"
 msgstr ""
+
+msgid "{dsd} as DoP"
+msgstr "{dsd} als DoP"
 
 msgid "{field} · Different across {count} track"
 msgid_plural "{field} · Different across {count} tracks"
@@ -6697,13 +7174,13 @@ msgid "{filter}: {value}"
 msgstr "{filter}: {value}"
 
 msgid "{first} and {last}"
-msgstr ""
+msgstr "{first} und {last}"
 
 msgid "{key} moved here from “{action}”"
-msgstr ""
+msgstr "{key} wurde von „{action}“ hierher verschoben"
 
 msgid "{low}–{high}"
-msgstr ""
+msgstr "{low}–{high}"
 
 msgid "{minutes} min"
 msgstr "{minutes} Min."
@@ -6738,23 +7215,24 @@ msgstr "Menü von {name}"
 msgid "{name}'s room"
 msgstr "Raum von {name}"
 
-#, fuzzy
-#| msgid "Number of songs"
 msgid "{number} of {count}"
 msgid_plural "{number} of {count}"
-msgstr[0] "Titelanzahl"
-msgstr[1] "Titelanzahl"
+msgstr[0] "{number} von {count}"
+msgstr[1] "{number} von {count}"
 
 msgid "{n} lines have no time yet"
 msgstr "Zeilen ohne Zeitmarke: {n}"
 
-#, fuzzy
-#| msgid "{stage} ({count} of {total} tracks)"
 msgid "{position} of {total}"
-msgstr "{stage} ({count} von {total} Titeln)"
+msgstr "{position} von {total}"
 
 msgid "{room} can't be reached right now"
 msgstr "„{room}“ ist gerade nicht erreichbar"
+
+#, fuzzy
+#| msgid "Ends at {time}"
+msgid "{song} · at {time}"
+msgstr "Endet um {time}"
 
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({completed} von {total}, {cached} zwischengespeichert)"
@@ -6769,11 +7247,14 @@ msgid "{stage}: {completed}"
 msgstr "{stage}: {completed}"
 
 #, fuzzy
-#| msgid "{title} and {count} more"
+#| msgid "Go to {artist}"
+msgid "{title} · {artist}"
+msgstr "Zu {artist} gehen"
+
 msgid "{title} and {count} more song"
 msgid_plural "{title} and {count} more songs"
-msgstr[0] "{title} und {count} weitere"
-msgstr[1] "{title} und {count} weitere"
+msgstr[0] "{title} und {count} weiterer Titel"
+msgstr[1] "{title} und {count} weitere Titel"
 
 msgid "{title} and {count} more"
 msgstr "{title} und {count} weitere"
@@ -6866,6 +7347,39 @@ msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Willkommen beim Rufin-Setup"
 
+#~ msgid "Could not load related tracks"
+#~ msgstr "Verwandte Titel konnten nicht geladen werden"
+
+#~ msgid "Expand lyrics and visualizer"
+#~ msgstr "Liedtexte und Visualisierung erweitern"
+
+#~ msgid "Loading related tracks..."
+#~ msgstr "Verwandte Titel werden geladen …"
+
+#~ msgid "Lyrics and visualizer"
+#~ msgstr "Liedtext und Visualisierung"
+
+#~ msgid "Lyrics background opacity"
+#~ msgstr "Deckkraft des Liedtext-Hintergrunds"
+
+#~ msgid "No related tracks found"
+#~ msgstr "Keine verwandten Titel gefunden"
+
+#~ msgid "Related"
+#~ msgstr "Ähnliche"
+
+#~ msgid "Restore player layout"
+#~ msgstr "Player-Layout wiederherstellen"
+
+#~ msgid "Sidebar"
+#~ msgstr "Seitenleiste"
+
+#~ msgid "Switch pane"
+#~ msgstr "Bereich wechseln"
+
+#~ msgid "Unknown artist"
+#~ msgstr "Unbekannter Künstler"
+
 #~ msgid "Close app window"
 #~ msgstr "Anwendungsfenster schließen"
 
@@ -6874,9 +7388,6 @@ msgstr "Willkommen beim Rufin-Setup"
 
 #~ msgid "Mix (play next)"
 #~ msgstr "Mischen (als Nächstes abspielen)"
-
-#~ msgid "Next audio device"
-#~ msgstr "Nächstes Audiogerät"
 
 #~ msgid "Next source"
 #~ msgstr "Nächste Quelle"
@@ -7002,9 +7513,6 @@ msgstr "Willkommen beim Rufin-Setup"
 
 #~ msgid "Enabled"
 #~ msgstr "Aktiviert"
-
-#~ msgid "Preset name"
-#~ msgstr "Name der Voreinstellung"
 
 #~ msgid "Tone and channels"
 #~ msgstr "Klang und Kanäle"
@@ -7189,11 +7697,6 @@ msgstr "Willkommen beim Rufin-Setup"
 
 #~ msgid "Source to use for cover images and song/artist links"
 #~ msgstr "Quelle für Coverbilder und Titel-/Künstlerlinks"
-
-#, fuzzy
-#~| msgid "Selection"
-#~ msgid "Select"
-#~ msgstr "Auswahl"
 
 #~ msgid "Apply Template"
 #~ msgstr "Vorlage anwenden"
@@ -7770,9 +8273,6 @@ msgstr "Willkommen beim Rufin-Setup"
 
 #~ msgid "Manage Server"
 #~ msgstr "Server verwalten"
-
-#~ msgid "Map server tracks to local files"
-#~ msgstr "Server-Titel lokalen Dateien zuordnen"
 
 #~ msgid "Music Folders"
 #~ msgstr "Musikordner"

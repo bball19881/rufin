@@ -1,13 +1,14 @@
 /* GTK's smart playlist editor: Cancel, the title over its track count and Create in the header,
-   then the name, Start from, the rule list and Order. */
-#smart-dialog {
+   then the name, Start from, the rule list and Order. A server's smart playlist has the same
+   dialog, its title over the server's name. */
+:is(#smart-dialog, #server-smart-dialog) {
   width: min(680px, calc(100vw - 32px));
   max-width: none;
   max-height: min(760px, calc(100dvh - 32px));
   padding: 0;
   overflow: hidden;
 }
-#smart-dialog [hidden] {
+:is(#smart-dialog, #server-smart-dialog) [hidden] {
   display: none !important;
 }
 .smart {
@@ -46,7 +47,7 @@
 }
 /* Editing, GTK's dialog is wider and the playlist's picture stands beside the rules; where the
    rules leave it less than 200px, it goes above them across the dialog. */
-#smart-dialog.editing {
+:is(#smart-dialog, #server-smart-dialog).editing {
   width: min(1000px, calc(100vw - 32px));
 }
 .smart-body {
@@ -78,7 +79,7 @@
     flex-basis: 100%;
   }
 }
-#smart-name {
+:is(#smart-name, #server-smart-name) {
   font-size: 16px;
 }
 .smart-section {
@@ -111,7 +112,7 @@
 .smart-chips .detail-genre-chip:hover {
   background: color-mix(in srgb, var(--text) 15%, transparent);
 }
-#smart-dialog select.smart-matching {
+:is(#smart-dialog, #server-smart-dialog) select.smart-matching {
   width: auto;
   padding: 4px 8px;
   font-weight: 400;
@@ -133,16 +134,16 @@
   gap: 8px;
   padding: 8px 10px;
 }
-#smart-dialog .smart-rule select,
-#smart-dialog .smart-rule input,
-#smart-dialog .smart-picker {
+:is(#smart-dialog, #server-smart-dialog) .smart-rule select,
+:is(#smart-dialog, #server-smart-dialog) .smart-rule input,
+:is(#smart-dialog, #server-smart-dialog) .smart-picker {
   width: auto;
   padding-block: 6px;
 }
-#smart-dialog .smart-field {
+:is(#smart-dialog, #server-smart-dialog) .smart-field {
   flex: 0 1 150px;
 }
-#smart-dialog .smart-operator {
+:is(#smart-dialog, #server-smart-dialog) .smart-operator {
   flex: 0 1 140px;
 }
 .smart-value {
@@ -152,13 +153,13 @@
   gap: 8px;
   min-width: 0;
 }
-#smart-dialog .smart-value > input,
-#smart-dialog .smart-value > select,
-#smart-dialog .smart-picker {
+:is(#smart-dialog, #server-smart-dialog) .smart-value > input,
+:is(#smart-dialog, #server-smart-dialog) .smart-value > select,
+:is(#smart-dialog, #server-smart-dialog) .smart-picker {
   flex: 1 1 0;
   min-width: 0;
 }
-#smart-dialog .smart-value > input[type="number"] {
+:is(#smart-dialog, #server-smart-dialog) .smart-value > input[type="number"] {
   flex: 0 1 110px;
 }
 .smart-unit {
@@ -217,17 +218,40 @@
 .smart-add:hover {
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
-#smart-dialog .pref-group {
+:is(#smart-dialog, #server-smart-dialog) .pref-group {
   margin: 0;
 }
-#smart-dialog .pref-row select {
+/* A server's sorts are a list of their own, ended by Add sort, over the limit's. */
+/* The limit keeps GTK's short field, with its unit after it. */
+#server-smart-limit {
+  flex: 0 0 110px;
+}
+#server-smart-order .pref-group + .pref-group {
+  margin-top: 4px;
+}
+#server-smart-sorts:not(:empty) + .pref-row {
+  box-shadow: inset 0 1px var(--border-color, var(--line));
+}
+#server-smart-add-sort {
+  width: 100%;
+  border-radius: 0;
+  background: transparent;
+}
+#server-smart-add-sort:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+#server-smart-add-sort .icon {
+  width: 16px;
+  height: 16px;
+}
+:is(#smart-dialog, #server-smart-dialog) .pref-row select {
   width: auto;
 }
-#smart-dialog .pref-row input {
+:is(#smart-dialog, #server-smart-dialog) .pref-row input {
   width: 110px;
 }
-#smart-limit[aria-invalid="true"] {
-  border-color: var(--destructive, #e01b24);
+:is(#smart-limit, #server-smart-limit)[aria-invalid="true"] {
+  border-color: var(--destructive-color);
 }
 .smart-suggestions {
   position: fixed;

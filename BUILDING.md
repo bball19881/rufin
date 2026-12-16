@@ -60,17 +60,18 @@ sudo dnf install \
 
 For additional codecs, install the matching GStreamer plugins.
 
-**Windows:** Windows builds run natively in the MSYS2 UCRT64 environment. From its Windows
-UCRT64 terminal, use MSYS2's `pacman.exe` to install the build and packaging
-dependencies:
+**Windows:** Windows builds run natively in MSYS2: the UCRT64 environment on x64 and the
+CLANGARM64 environment on Windows on Arm. From that environment's terminal, use MSYS2's
+`pacman.exe` to install the build and packaging dependencies. MSYS2 builds NSIS for x64 only,
+so both use the UCRT64 one:
 
 ```bash
-ucrt=mingw-w64-ucrt-x86_64
-pacman -S --needed base-devel git \
-  "$ucrt"-{adwaita-icon-theme,cmake,gdk-pixbuf2,gettext-runtime,gettext-tools} \
-  "$ucrt"-{gst-libav,gst-plugins-bad,gst-plugins-base,gst-plugins-good} \
-  "$ucrt"-{gst-plugins-ugly,gstreamer,gtk4,hicolor-icon-theme,libadwaita} \
-  "$ucrt"-{just,ninja,nsis,perl,pkgconf,rust,shared-mime-info,toolchain,wavpack}
+p="$MINGW_PACKAGE_PREFIX"
+pacman -S --needed base-devel git mingw-w64-ucrt-x86_64-nsis \
+  "$p"-{adwaita-icon-theme,cmake,gdk-pixbuf2,gettext-runtime,gettext-tools} \
+  "$p"-{gst-libav,gst-plugins-bad,gst-plugins-base,gst-plugins-good} \
+  "$p"-{gst-plugins-ugly,gstreamer,gtk4,hicolor-icon-theme,libadwaita} \
+  "$p"-{just,ninja,perl,pkgconf,rust,shared-mime-info,toolchain,wavpack}
 ```
 
 **macOS:**
@@ -84,18 +85,18 @@ brew install \
 **Building:** After you installed dependencies for your operating system, you can build and run:
 
 ```bash
-just debug
+just run
 ```
 
 Local builds are shown as `Rufin (Development)` and use the isolated `Rufin.Devel` application
-identity. The first macOS `just debug` or
+identity. The first macOS `just run` or
 `just build` automatically creates the persistent local `Rufin Development` signing identity on macOS. The first signing operation may ask for access to the certificate's private
 key; **Always Allow** should keep this one-time.
 
 On macOS, `just build` creates `.local/artifacts/Rufin.Devel.dmg` for installation and
 platform behavior testing.
 On Windows, `just build` creates the isolated versioned
-`.local/artifacts/Rufin.Devel-*-setup.exe` installer.
+`.local/artifacts/Rufin.Devel-*-setup.exe` installer (`-arm64-setup.exe` on Windows on Arm).
 
 Testing, Nix, and container controls are documented in
 [CONTRIBUTING.md](CONTRIBUTING.md#development-environment).

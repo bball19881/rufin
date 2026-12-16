@@ -27,6 +27,7 @@ pub use quality::{
     audio_quality_with_channels, audio_quality_with_codec, default_audio_bitrate,
 };
 mod ahead;
+mod lyrics_copy;
 mod storage;
 mod track_download;
 use ahead::Ahead;
@@ -1070,6 +1071,11 @@ impl Downloads {
             status: changes,
             kept: heard,
         };
+        runtime.spawn(lyrics_copy::run(
+            Arc::clone(&downloads.root),
+            catalog.clone(),
+            settings.clone(),
+        ));
         runtime.spawn(run(
             Actor {
                 artwork,

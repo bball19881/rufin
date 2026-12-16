@@ -6,7 +6,7 @@ import { openSource, ratings, sourceIcon, sources, updateSources } from "./sourc
 import { hideLyricsStage, previewLyricsDisplay, showLyricsStage } from "./player.js";
 import { showOutputs } from "./equalizer.js";
 import { loadShortcuts } from "./shortcuts.js";
-import { $, applyGrids, applyMotion, calm, clearSticky, el, icon, notice, openPopup, run, setSticky, tr, setLayoutSettings, wakeFullscreen } from "./ui.js";
+import { $, applyGrids, applyMotion, calm, clearSticky, el, icon, notice, openPopup, run, setSticky, tr, setLayoutSettings, toneBar, wakeFullscreen } from "./ui.js";
 
 let values = {};
 // Each setting's default, by its path.
@@ -84,10 +84,96 @@ export function setSensitive(row, sensitive) {
   for (const input of row.querySelectorAll("input, select, button")) input.disabled = !sensitive;
 }
 
+// "When Rufin starts": whether the queue is restored by asking, by itself or not at all, whose
+// queue, and the servers this device's queue is saved to. Core decides the choices and their text.
+let startShown;
+async function showStart() {
+  const start = await api("/queue/history/start");
+  const key = JSON.stringify(start);
+  if (key === startShown) return;
+  startShown = key;
+  $("pref-start-title").textContent = start.title;
+  const chosen = start.choices[start.selected];
+  const queue = el("button", "pref-picker");
+  queue.type = "button";
+  queue.disabled = !start.queue_enabled;
+  queue.setAttribute("aria-haspopup", "menu");
+  queue.setAttribute("aria-label", `${start.queue_title}: ${chosen.label}`);
+  queue.append(sourceIcon(chosen.kind), el("span", "", chosen.label), icon("rufin-go-down-symbolic"));
+  queue.addEventListener("click", () => startMenu(start, queue));
+  const queueRow = el("div", "pref-row");
+  const queueLabel = el("span", "pref-label");
+  queueLabel.append(el("span", "", start.queue_title));
+  queueRow.append(queueLabel, queue);
+
+  const restoreRow = el("div", "pref-row");
+  const restoreLabel = el("span", "pref-label");
+  restoreLabel.append(el("span", "", start.restore_title), el("small", "", start.restore_subtitle));
+  const choices = el("div", "segmented");
+  choices.setAttribute("role", "radiogroup");
+  choices.setAttribute("aria-label", start.restore_title);
+  for (const choice of start.restore_choices) {
+    const label = el("label");
+    const input = el("input");
+    Object.assign(input, { type: "radio", name: "start-restore", checked: start.restore === choice.value });
+    input.addEventListener("change", () => set("/start_restore", choice.value));
+    label.append(input, choice.label);
+    choices.append(label);
+  }
+  restoreRow.append(restoreLabel, choices);
+
+  const saves = start.saves.map((save) => {
+    const row = el("label", "pref-row");
+    const label = el("span", "pref-label");
+    label.append(el("span", "", save.title), el("small", "", start.save_subtitle));
+    const toggle = el("input");
+    Object.assign(toggle, { type: "checkbox", checked: save.enabled });
+    toggle.setAttribute("role", "switch");
+    toggle.addEventListener("change", () => {
+      const others = start.saves.filter((other) => other.enabled && other.source !== save.source).map((other) => other.source);
+      set("/server_queue_saves", toggle.checked ? [...others, save.source] : others);
+    });
+    row.append(label, toggle);
+    return row;
+  });
+  $("pref-start").replaceChildren(restoreRow, queueRow, ...saves);
+}
+
+// The queue source's menu, as the source menu: each choice with its source's icon, the chosen
+// one first in its section and checked.
+function startMenu(start, anchor) {
+  const menu = $("pref-start-menu");
+  anchor.closest("dialog").append(menu);
+  const sections = [];
+  start.choices.forEach((choice, index) => {
+    if (!sections.length || choice.heading) sections.push({ heading: choice.heading, items: [] });
+    sections.at(-1).items.push(index);
+  });
+  menu.replaceChildren(...sections.flatMap((section) => [
+    ...(section.heading ? [el("div", "menu-heading", section.heading)] : []),
+    ...[...section.items.filter((index) => index === start.selected), ...section.items.filter((index) => index !== start.selected)].map((index) => {
+      const choice = start.choices[index];
+      const item = el("button", "menu-item");
+      item.type = "button";
+      item.role = "menuitemradio";
+      item.setAttribute("aria-checked", String(index === start.selected));
+      item.append(sourceIcon(choice.kind), document.createTextNode(choice.label));
+      if (index === start.selected) item.append(icon("rufin-object-select-symbolic"));
+      item.addEventListener("click", () => {
+        menu.hidePopover();
+        if (index !== start.selected) set("/start_queue", choice.value);
+      });
+      return item;
+    }),
+  ]));
+  openPopup(menu, anchor, "end");
+}
+
 // Every control naming a stored setting, in Preferences or the bar's settings popover, shows
 // it and changes it. Choices hold their value as JSON.
 function show(preferences) {
   shown = preferences;
+  run(showStart);
   values = preferences.values;
   defaults = preferences.defaults;
   showMarks(preferences.ranges);
@@ -162,7 +248,9 @@ function show(preferences) {
   player.toggleAttribute("data-pane-boxes", values["/fullscreen_pane_boxes"] === true);
   player.style.setProperty("--pane-box-opacity", values["/fullscreen_pane_box_opacity"]);
   player.dataset.autoHide = values["/fullscreen_auto_hide"] === false ? "" : values["/fullscreen_auto_hide_seconds"];
+  player.toggleAttribute("data-hide-lyrics-controls", values["/fullscreen_hide_lyrics_controls"] === true);
   wakeFullscreen();
+  toneBar();
   $("right-panel").classList.toggle("without-queue", values["/right_panel/queue_visible"] === false);
   $("right-panel").classList.toggle("without-lyrics", values["/lyrics_panel_visible"] === false);
   // A group's Reset or a mouse choice changes what the keys and clicks do here.

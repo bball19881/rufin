@@ -133,7 +133,7 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
     }
     page(MoreDestination.Customization, CustomizationTab.Player) {
         rows("Seekbar", "Waveform seekbar")
-        rows("Fullscreen player", "Show lyrics", "Show current lyrics line", "Show visualizer", "Combine lyrics and visualizer",
+        rows("Fullscreen player", "Show lyrics", "Show current lyrics line", "Show visualizer",
             "Dynamic background", "Enable background image")
     }
     page(MoreDestination.Customization, CustomizationTab.Menus) {

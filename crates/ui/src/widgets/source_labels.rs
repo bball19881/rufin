@@ -105,83 +105,106 @@ pub fn bind_source_picker(
     selected: u32,
     include_all: bool,
 ) -> gtk::SingleSelection {
+    let all = include_all.then(|| PickerItem {
+        title: tr("All"),
+        icon: "rufin-library-symbolic",
+        heading: None,
+    });
+    let items = all
+        .into_iter()
+        .chain(sources.iter().map(|source| PickerItem {
+            title: configured_source_display_name(source),
+            icon: configured_source_icon_name(source),
+            heading: None,
+        }))
+        .collect::<Vec<_>>();
+    let selection = bind_icon_picker(button, items.into(), selected);
+    button.set_sensitive(!sources.is_empty());
+    selection
+}
+
+/// One entry of a picker: its name, its icon, and the heading of the section it begins.
+pub struct PickerItem {
+    pub title: String,
+    pub icon: &'static str,
+    pub heading: Option<String>,
+}
+
+/// The source picker's model for any choice: the button shows the chosen entry's icon and name,
+/// and its menu lists each entry with its icon, the chosen one first in its section and checked.
+pub fn bind_icon_picker(
+    button: &gtk::MenuButton,
+    items: Rc<[PickerItem]>,
+    selected: u32,
+) -> gtk::SingleSelection {
     let resource = "preferences/source/picker.ui";
     let builder = crate::ui_resource::builder(resource);
     crate::objects!(builder, resource, { content: gtk::Box, icon: gtk::Image, label: gtk::Label });
     button.set_child(Some(&content));
-    let mut titles = Vec::new();
-    if include_all {
-        titles.push(tr("All"));
-    }
-    titles.extend(sources.iter().map(configured_source_display_name));
     let selection = gtk::SingleSelection::new(Some(gtk::StringList::new(
-        &titles.iter().map(String::as_str).collect::<Vec<_>>(),
+        &items
+            .iter()
+            .map(|item| item.title.as_str())
+            .collect::<Vec<_>>(),
     )));
     selection.set_selected(selected);
-    button.set_sensitive(!sources.is_empty());
     let update = {
-        let sources = sources.clone();
+        let items = items.clone();
         let icon = icon.downgrade();
         let label = label.downgrade();
         move |selection: &gtk::SingleSelection| {
             let (Some(icon), Some(label)) = (icon.upgrade(), label.upgrade()) else {
                 return;
             };
-            if include_all && selection.selected() == 0 {
-                icon.set_icon_name(Some("rufin-library-symbolic"));
-                label.set_label(&tr("All"));
-            } else if let Some(source) = selection
-                .selected()
-                .checked_sub(u32::from(include_all))
-                .and_then(|index| sources.get(index as usize))
-            {
-                let name = configured_source_icon_name(source);
-                icon.set_icon_name(Some(name));
-                icon.set_pixel_size(source_icon_pixel_size(name, 20));
-                label.set_label(&configured_source_display_name(source));
+            if let Some(item) = items.get(selection.selected() as usize) {
+                icon.set_icon_name(Some(item.icon));
+                icon.set_pixel_size(source_icon_pixel_size(item.icon, 20));
+                label.set_label(&item.title);
             }
         }
     };
     update(&selection);
     selection.connect_selected_notify(update);
-    let available = !sources.is_empty();
     let selected = selection.clone();
     button.set_create_popup_func(move |button| {
         let menu = gio::Menu::new();
         let popover = gtk::PopoverMenu::from_model(Some(&menu));
         let actions = gio::SimpleActionGroup::new();
-        let current = selected.selected();
-        let count = sources.len() + usize::from(include_all);
-        let order = (0..count)
-            .filter(|index| *index as u32 == current)
-            .chain((0..count).filter(|index| *index as u32 != current));
-        for index in order {
-            let (title, icon) = if include_all && index == 0 {
-                (tr("All"), "rufin-library-symbolic")
-            } else {
-                let source = &sources[index - usize::from(include_all)];
-                (
-                    configured_source_display_name(source),
-                    configured_source_icon_name(source),
-                )
-            };
-            let name = format!("source-{index}");
-            let selection = selected.clone();
-            let close = popover.downgrade();
-            let action = choice_action(&name, index as u32 == current, move || {
-                selection.set_selected(index as u32);
-                if let Some(popover) = close.upgrade() {
-                    popover.popdown();
-                }
-            });
-            actions.add_action(&action);
-            menu.append_item(&source_menu_item(&title, &format!("sources.{name}"), icon));
+        let current = selected.selected() as usize;
+        let mut start = 0;
+        while start < items.len() {
+            let end = (start + 1..items.len())
+                .find(|index| items[*index].heading.is_some())
+                .unwrap_or(items.len());
+            let section = gio::Menu::new();
+            let order = (start..end)
+                .filter(|index| *index == current)
+                .chain((start..end).filter(|index| *index != current));
+            for index in order {
+                let item = &items[index];
+                let name = format!("choice-{index}");
+                let selection = selected.clone();
+                let close = popover.downgrade();
+                let action = choice_action(&name, index == current, move || {
+                    selection.set_selected(index as u32);
+                    if let Some(popover) = close.upgrade() {
+                        popover.popdown();
+                    }
+                });
+                actions.add_action(&action);
+                section.append_item(&source_menu_item(
+                    &item.title,
+                    &format!("picker.{name}"),
+                    item.icon,
+                ));
+            }
+            menu.append_section(items[start].heading.as_deref(), &section);
+            start = end;
         }
-        popover.insert_action_group("sources", Some(&actions));
+        popover.insert_action_group("picker", Some(&actions));
         button.set_popover(Some(&popover));
         crate::widgets::interactions::show_native_menu_icons(&popover);
         crate::widgets::interactions::replace_native_menu_checkmarks(&popover);
     });
-    button.set_sensitive(available);
     selection
 }

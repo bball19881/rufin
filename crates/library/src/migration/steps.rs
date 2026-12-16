@@ -78,6 +78,9 @@ pub(crate) async fn upgrade(path: &Path) -> LibraryResult<Option<bool>> {
         if version < 76 {
             to_76(&mut *transaction).await?;
         }
+        if version < 78 {
+            to_78(&mut *transaction).await?;
+        }
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "PRAGMA user_version={STORE_VERSION}"
         )))
@@ -565,6 +568,18 @@ async fn to_76(connection: &mut SqliteConnection) -> LibraryResult<()> {
         "ALTER TABLE analysis ADD COLUMN cue_in_micros INTEGER;
         ALTER TABLE analysis ADD COLUMN cue_out_micros INTEGER;
         ALTER TABLE analysis ADD COLUMN cross_micros INTEGER;",
+    )
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+/// Servers' tracks keep the names their servers send, without Rufin's placeholders for missing
+/// ones: they are read again.
+async fn to_78(connection: &mut SqliteConnection) -> LibraryResult<()> {
+    sqlx::raw_sql(
+        "UPDATE sources SET synced_at=NULL, freshness=NULL
+        WHERE kind IN('jellyfin','emby','plex','subsonic','navidrome');",
     )
     .execute(connection)
     .await?;

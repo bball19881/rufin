@@ -249,6 +249,7 @@ struct Editor {
     peak_row: adw::ActionRow,
     peak_titles: gtk::StringList,
     clip: gtk::Label,
+    lower_preamp: gtk::Button,
     bass: gtk::Entry,
     bass_scale: gtk::Scale,
     treble: gtk::Entry,
@@ -314,7 +315,7 @@ impl EqualizerSurface {
             preamp: gtk::Entry, preamp_scale: gtk::Scale,
             parametric_preamp: gtk::Entry, automatic: gtk::Switch,
             headroom: gtk::Label, output_gain: gtk::Label, peak: gtk::Label, clip: gtk::Label,
-            peak_row: adw::ActionRow, peak_titles: gtk::StringList,
+            peak_row: adw::ActionRow, peak_titles: gtk::StringList, lower_preamp: gtk::Button,
             bass: gtk::Entry, bass_scale: gtk::Scale,
             treble: gtk::Entry, treble_scale: gtk::Scale,
             balance: gtk::Entry, balance_scale: gtk::Scale,
@@ -390,6 +391,7 @@ impl EqualizerSurface {
             peak_row,
             peak_titles,
             clip,
+            lower_preamp: lower_preamp.clone(),
             bass,
             bass_scale,
             treble,
@@ -469,6 +471,12 @@ impl EqualizerSurface {
         editor.preset.connect_activated(move |_| {
             if let Some(editor) = weak.upgrade() {
                 editor.refresh_presets();
+            }
+        });
+        let weak = Rc::downgrade(&editor);
+        lower_preamp.connect_clicked(move |_| {
+            if let Some(editor) = weak.upgrade() {
+                editor.edit(EqEdit::LowerPreamp);
             }
         });
         for reset in [reset, parametric_reset] {
@@ -1072,6 +1080,14 @@ impl Editor {
                 .string(u32::from(view.cast))
                 .expect("peak title"),
         );
+        self.lower_preamp.set_visible(view.clipped_db.is_some());
+        self.peak_row
+            .set_subtitle(&view.clipped_db.map_or_else(String::new, |clipped| {
+                tr_with(
+                    "Clipped by {amount} dB",
+                    &[("amount", &format!("{clipped:.1}"))],
+                )
+            }));
         self.peak.set_text(
             &view
                 .peak_db

@@ -1,7 +1,8 @@
 import { openIntegrationPage, saveRelay } from "./integrations.js";
 import { chooseFileIntegration } from "./sources.js";
 import { api } from "./connection.js";
-import { clearSticky, icon, notice, setIcon, setSticky, tr } from "./ui.js";
+import { setQueueTab } from "./queue.js";
+import { clearSticky, cover, el, icon, notice, setIcon, setSticky, showNotice, tr } from "./ui.js";
 
 const element = (id) => document.getElementById(`connect-${id}`);
 // The start of the page shows in the dialog and in the first run's: its controls, wherever
@@ -16,7 +17,9 @@ const confirmation = () =>
   );
 let state;
 let offered;
-let offeredContinuation;
+let shownSessions;
+// The covers of the rows shown, which a new list stops loading.
+let sessionCovers;
 let previousDevices;
 // Whether the toast shows the profile being received.
 let receiving = false;
@@ -85,19 +88,75 @@ function showCollectionProgress(value) {
   return counter;
 }
 
-export async function refreshContinuation() {
+// Brings back another device's or a server's queue, which then plays in Up next.
+async function restore(id) {
+  await api("/queue/history/restore", "POST", id);
+  setQueueTab("upnext");
+}
+
+// Core raises each offer once; a new key is a new offer.
+function offerContinuation() {
   const continuation = state?.continuation;
-  offeredContinuation = continuation;
-  const control = element("continue");
-  control.hidden = !continuation;
-  const offer = continuation && `${continuation.device}:${continuation.at}`;
-  if (continuation) {
-    const title = tr("Continue from {device}", { device: continuation.name });
-    control.textContent = title;
-    if (offer !== offered) notice(title, { action: { label: tr("Continue"), run: () => control.click() } });
+  const offer = continuation?.key;
+  if (continuation && offer !== offered) {
+    showNotice({
+      title: continuation.title,
+      subtitle: continuation.subtitle,
+      preview_uris: continuation.track ? [continuation.track.media_uri] : [],
+      offer: true,
+      action: { label: tr("Continue"), run: () => restore(continuation.id) },
+    });
   }
   offered = offer;
-  return continuation;
+}
+
+// The popover's devices: what each other device plays or last played, a play or pause for one
+// online in the accent, and Continue here.
+function showSessions() {
+  const sessions = state?.sessions ?? [];
+  element("switch").checked = !!state?.settings.enabled;
+  const key = JSON.stringify(sessions);
+  if (key === shownSessions) return;
+  shownSessions = key;
+  element("sessions-group").hidden = !sessions.length;
+  sessionCovers?.abort();
+  sessionCovers = new AbortController();
+  const signal = sessionCovers.signal;
+  element("sessions").replaceChildren(...sessions.map((session) => {
+    const row = el("div", "pref-row connect-session");
+    row.classList.toggle("offline", !session.reachable);
+    const picture = el("span", "connect-session-cover");
+    const art = el("span", "cover");
+    art.append(icon("rufin-symbolic"));
+    if (session.track) void cover(art, session.track.media_uri, signal).catch(() => {});
+    picture.append(art);
+    if (session.playing) picture.append(el("span", "connect-live-dot"));
+    const text = el("span", "pref-label");
+    text.append(el("span", "", session.title), el("small", "", session.subtitle));
+    row.append(picture, text);
+    if (session.reachable) {
+      const label = session.playing ? tr("Pause") : tr("Play");
+      const toggle = button(label, () => action({
+        action: "control",
+        peer: session.device,
+        command: { command: session.playing ? "pause" : "play" },
+      }), "circular primary");
+      toggle.title = label;
+      toggle.setAttribute("aria-label", label);
+      toggle.replaceChildren(icon(session.playing ? "rufin-media-playback-pause-symbolic" : "rufin-media-playback-start-symbolic"));
+      row.append(toggle);
+    }
+    row.append(button(tr("Continue here"), async () => {
+      element("popover").hidePopover();
+      await restore({ kind: "device", peer: session.device });
+    }, "pill"));
+    return row;
+  }));
+}
+
+export async function refreshContinuation() {
+  offerContinuation();
+  showSessions();
 }
 
 async function action(value) {
@@ -375,19 +434,24 @@ export function init() {
     }
   });
   click("storage-connection", () => chooseStorageConnection());
-  const continuePlayback = async (continuation) => {
-    if (continuation) await action({ action: "continue", peer: continuation.device });
-    await refreshContinuation();
-  };
-  click("continue", () => continuePlayback(offeredContinuation));
+  // Coming back to the page meets the devices again, at most once a minute.
   document.addEventListener("visibilitychange", () => {
-    void refreshContinuation();
+    if (document.visibilityState === "visible") run(() => action({ action: "foreground" }));
   });
-  document.getElementById("open-connect").addEventListener("click", () => run(async () => {
+  click("open", async () => {
+    element("popover").hidePopover();
     const value = await api("/connect");
     show(value);
     present(value);
-  }));
+  });
+  // The switch shows what is saved until the dialog it opens answers.
+  element("switch").addEventListener("change", () => {
+    const enable = element("switch").checked;
+    element("switch").checked = state.settings.enabled;
+    element("popover").hidePopover();
+    if (enable) run(introduce);
+    else showDisableConfirmation();
+  });
   // The switch shows what is saved until the dialog it opens answers.
   element("enabled").addEventListener("change", () => {
     const enable = element("enabled").checked;

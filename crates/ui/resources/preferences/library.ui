@@ -172,6 +172,10 @@
   <object class="AdwSwitchRow" id="downloaded_badge">
     <property name="title" translatable="yes">Show downloaded badge</property>
   </object>
+  <object class="AdwSwitchRow" id="lyrics_copy">
+    <property name="title" translatable="yes">Copy lyrics to download folders</property>
+    <property name="subtitle" translatable="yes">Rufin stores lyrics in its data folder. This will duplicate the lyrics.</property>
+  </object>
   <object class="AdwPreferencesRow" id="download_actions_row">
     <property name="activatable">false</property>
     <property name="selectable">false</property>

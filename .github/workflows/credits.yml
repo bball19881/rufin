@@ -23,6 +23,7 @@ jobs:
         env:
           # Any personal token can read the public sponsor list; the Actions token cannot.
           GH_TOKEN: ${{ secrets.SPONSORS_TOKEN }}
+          BMC_TOKEN: ${{ secrets.BMC_TOKEN }}
         run: |
           scripts/credits-images "$RUNNER_TEMP/credits"
           git switch --orphan credits

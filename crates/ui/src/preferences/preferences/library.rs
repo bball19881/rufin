@@ -307,6 +307,7 @@ fn source_downloads_group(
         reset_folder: gtk::Button,
         choose_folder: gtk::Button,
         downloaded_badge: adw::SwitchRow,
+        lyrics_copy: adw::SwitchRow,
         download_actions_row: adw::PreferencesRow,
         download_action_buttons: gtk::Box,
         remove_all: gtk::Button,
@@ -438,6 +439,23 @@ fn source_downloads_group(
             .set_downloaded_badges_visible(row.is_active());
     });
     downloads_group.add(&downloaded_badge);
+    lyrics_copy.set_active(
+        shell
+            .settings
+            .current
+            .borrow()
+            .application
+            .copy_lyrics_to_downloads,
+    );
+    let settings = Rc::clone(&shell.settings);
+    lyrics_copy.connect_active_notify(move |row| {
+        settings.set_app_setting(
+            "lyrics copies in download folders",
+            row.is_active(),
+            |settings| &mut settings.application.copy_lyrics_to_downloads,
+        );
+    });
+    downloads_group.add(&lyrics_copy);
     let add_rule = add_download_rules(
         &downloads_group,
         shell,

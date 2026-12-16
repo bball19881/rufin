@@ -88,6 +88,7 @@ pub async fn build(
         notice_title: gtk::Label,
         notice_subtitle: gtk::Label,
         notice_action: gtk::Button,
+        notice_close: gtk::Button,
         notice_progress: gtk::ProgressBar,
         secret_storage_fallback_dialog: adw::AlertDialog,
         startup_loading_host: gtk::Box,
@@ -243,10 +244,10 @@ pub async fn build(
         content_chrome.right_panel_slot,
         content_chrome.right_resize_handle,
     );
-    let fullscreen_player = build_fullscreen_player(&visualizer.fullscreen_area, &settings);
+    let fullscreen_player = build_fullscreen_player(&visualizer, &settings);
     topbar.host_player_buttons(&fullscreen_player.topbar);
     fullscreen_player.flight.attach(&app_root_overlay);
-    let player_controls = build_bottom_player();
+    let player_controls = build_bottom_player(&visualizer.bar_area);
     topbar.casting_host.append(&player_controls.output_button);
 
     content_row.append(&content_chrome.root);
@@ -317,7 +318,10 @@ pub async fn build(
         content_chrome.page_hold,
     );
     let player_view = PlayerDesktopWidgets {
-        video: crate::player::video_fullscreen::build_video_parts(&fullscreen_player.cover),
+        video: crate::player::video_fullscreen::build_video_parts(
+            &fullscreen_player.cover,
+            &player_controls.cover,
+        ),
         fullscreen_player,
         player_controls,
         visualizer,
@@ -330,6 +334,7 @@ pub async fn build(
             title: &notice_title,
             subtitle: &notice_subtitle,
             button: &notice_action,
+            close: &notice_close,
             progress: &notice_progress,
         },
         Rc::clone(&settings_state),
@@ -509,7 +514,6 @@ pub async fn build(
     install_desktop_lifecycle(&shell);
     connect_queue_panel_controls(&shell.player_ui);
     crate::player::queue::connect_queue_playlist_button(&shell);
-    crate::player::queue_history::connect(&shell);
     connect_sidebar_controls(&shell.player_ui);
     shell.connect_route_keyboard();
     connect_transient_entry_focus_dismissal(&shell);
@@ -653,7 +657,10 @@ pub(crate) fn connect_transient_entry_focus_dismissal(shell: &Shell) {
     install_focus_dismissal(
         &shell.chrome.window,
         vec![
-            shell.player_ui.right_panel.queue_search.clone().upcast(),
+            shell.player_ui.right_panel.queue.search.clone().upcast(),
+            (shell.player_ui.views.fullscreen_player.queue.search)
+                .clone()
+                .upcast(),
             shell.player_ui.right_panel.lyrics_host.clone().upcast(),
             shell
                 .player_ui

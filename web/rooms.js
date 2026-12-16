@@ -4,6 +4,7 @@ import { api, state } from "./connection.js";
 import { showModes } from "./player.js";
 import { openIntegrationPage } from "./integrations.js";
 import { showMenu } from "./menus.js";
+import { setQueueTab } from "./queue.js";
 import { $, button, el, notice, openPopup, run, tr } from "./ui.js";
 
 let status = { room: null, notice: null, your_name: "", your_avatar: "", reach: "", joining: false };
@@ -11,7 +12,7 @@ let told;
 // The request the host's prompt asks about, and the last one answered there.
 let asking = null;
 let answered = null;
-// Chat shows in place of the queue; lines after the last one seen there are unread.
+// Chat is a tab of the queue panel while in a room; lines after the last one seen there are unread.
 let chatting = false;
 let seen = 0;
 let fed = "";
@@ -167,12 +168,15 @@ function feedLine(line) {
   }
   const text = el("span", "room-line-text");
   text.append(...linked(line.text));
+  // Others' messages under who said them and when; the listener's own under when.
+  const heading = line.you ? line.time : [line.name, line.time].filter(Boolean).join(" · ");
+  const name = heading ? [el("span", "room-line-name", heading)] : [];
   if (line.you) {
-    row.append(text);
+    row.append(...name, text);
     return row;
   }
   const body = el("span", "room-line-body");
-  body.append(el("span", "room-line-name", line.name), text);
+  body.append(...name, text);
   row.append(avatar(line.avatar, line.name, 28), body);
   return row;
 }
@@ -191,13 +195,9 @@ function linked(text) {
   });
 }
 
-// Chat shows the room's feed in place of the queue, newest at the bottom.
+// Chat shows the room's feed, newest at the bottom.
 function showChat(room) {
-  chatting &&= !!room;
-  $("right-panel").toggleAttribute("data-chat", chatting);
-  $("room-chat").hidden = !chatting;
-  $("queue-room-queue").setAttribute("aria-pressed", String(!chatting));
-  $("queue-room-chat").setAttribute("aria-pressed", String(chatting));
+  if (chatting && !room) setQueueTab("upnext");
   const feed = room?.feed ?? [];
   const last = feed.at(-1)?.serial ?? 0;
   if (chatting) seen = Math.max(seen, last);
@@ -225,9 +225,15 @@ function show() {
   $("clear-queue").disabled = !!room && !room.hosting;
   state.room = room;
   showModes();
-  $("queue-room").hidden = !room;
-  $("queue-room-switch").hidden = !room;
-  if (!room) seen = 0;
+  // In a room the panel's row names it and Chat joins the tabs.
+  $("queue-panel").toggleAttribute("data-room", !!room);
+  $("queue-tabs").querySelector('[data-tab="chat"]').hidden = !room;
+  $("queue-count").hidden = !!room;
+  $("queue-room-name").hidden = $("queue-room-songs").hidden = !room;
+  if (!room) {
+    seen = 0;
+    $("queue-head").querySelector(".queue-lead").title = "";
+  }
   showChat(room);
   ask(room?.request);
   // What the listener just played here can be taken back while the room still can.
@@ -243,6 +249,7 @@ function show() {
     $("rooms-join").disabled = !joining && !$("rooms-invite").value.trim();
     $("rooms-invite").disabled = joining;
     $("rooms-create").disabled = joining;
+    $("rooms-title").disabled = joining;
     return;
   }
   $("rooms-invite").value = "";
@@ -252,8 +259,12 @@ function show() {
   $("rooms-room-name").textContent = room.name;
   $("rooms-room-count").textContent = tr("{count} listening", { count: room.members.length });
   $("rooms-new-invite").hidden = !room.hosting;
+  $("rooms-rename").hidden = !room.hosting;
+  if (!room.hosting) renamed();
   $("queue-room-name").textContent = room.name;
-  $("queue-room-songs").textContent = tr("You have {have} of {songs} songs", { have: room.have, songs: room.songs });
+  $("queue-room-songs").textContent = tr("Match: {have}/{songs}", { have: room.have, songs: room.songs });
+  // The line ends in an ellipsis where the panel is narrow; its tooltip has the whole of it.
+  $("queue-head").querySelector(".queue-lead").title = `${room.name}\n${$("queue-room-songs").textContent}`;
   $("rooms-leave").lastElementChild.textContent = room.hosting ? tr("End room") : tr("Leave room");
   $("rooms-members").replaceChildren(...room.members.map((each) => member(room, each)));
   $("rooms-control-row").hidden = !room.hosting;
@@ -269,6 +280,12 @@ function show() {
     : tr("Creating a room opens it at this link again");
   $("rooms-starts-row").hidden = !(room.hosting && room.kept);
   $("rooms-starts").checked = room.starts;
+}
+
+// The room's name shows again in place of its field.
+function renamed() {
+  $("rooms-room-title").hidden = true;
+  $("rooms-room-name").hidden = false;
 }
 
 function take(value) {
@@ -298,7 +315,9 @@ async function asked(action) {
 }
 
 function init() {
-  $("rooms-create").addEventListener("click", () => asked({ action: "create", name: $("rooms-name").value }));
+  const create = () => asked({ action: "create", name: $("rooms-name").value, room: $("rooms-title").value });
+  $("rooms-create").addEventListener("click", create);
+  $("rooms-title").addEventListener("keydown", (event) => { if (event.key === "Enter") create(); });
   $("rooms-name").addEventListener("input", () => avatarButton($("rooms-avatar"), $("rooms-name").value, 32));
   const invite = $("rooms-invite");
   const join = () => {
@@ -322,6 +341,26 @@ function init() {
     }),
   );
   $("rooms-new-invite").addEventListener("click", () => run(() => act({ action: "new_invite" })));
+  // The room's name becomes a field to edit; Enter renames the room, Escape or leaving it gives up.
+  const title = $("rooms-room-title");
+  $("rooms-rename").addEventListener("click", () => {
+    title.value = status.room?.name ?? "";
+    $("rooms-room-name").hidden = true;
+    title.hidden = false;
+    title.focus();
+    title.select();
+  });
+  title.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      const room = title.value;
+      renamed();
+      run(() => act({ action: "rename", room }));
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      renamed();
+    }
+  });
+  title.addEventListener("blur", renamed);
   // A switch asks for its state only when it differs from the room's.
   for (const [id, action, field] of [["rooms-control", "control", "control"], ["rooms-keep", "keep", "kept"], ["rooms-starts", "start", "starts"]])
     $(id).addEventListener("change", () => {
@@ -360,16 +399,15 @@ function init() {
     const allow = $("room-request-dialog").returnValue === "allow";
     run(() => act({ action: "answer", request, allow }));
   });
-  for (const [id, chat] of [["queue-room-queue", false], ["queue-room-chat", true]])
-    $(id).addEventListener("click", () => {
-      chatting = chat;
-      showChat(status.room);
-      if (chat) {
-        const list = $("room-feed");
-        list.scrollTop = list.scrollHeight;
-        $("room-message").focus();
-      }
-    });
+  $("queue-panel").addEventListener("queuetab", (event) => {
+    chatting = event.detail === "chat";
+    showChat(status.room);
+    if (chatting) {
+      const list = $("room-feed");
+      list.scrollTop = list.scrollHeight;
+      $("room-message").focus();
+    }
+  });
   $("room-composer").addEventListener("submit", (event) => {
     event.preventDefault();
     const field = $("room-message");

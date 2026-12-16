@@ -49,7 +49,9 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
     /** A toast: a message, work along its bottom edge (`progress` null while the total is unknown), or an
      *  operation's card. */
     internal data class Notice(val message: String, val action: FeedbackAction? = null, val working: Boolean = false,
-        val progress: Float? = null, val operation: OperationFeedback? = null)
+        val progress: Float? = null, val operation: OperationFeedback? = null,
+        /** Something to take up: its action is filled. */
+        val offer: Boolean = false)
     /** A toast that stays until its owner clears it; tapping it hides it until then. */
     private data class Sticky(val key: String, val notice: Notice, val hidden: Boolean = false)
     private var transient by mutableStateOf<Notice?>(null)
@@ -84,6 +86,8 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
     internal fun showFeedback(failure: Throwable) = showFeedback(failure.userMessage())
     internal fun showOperation(feedback: OperationFeedback, action: FeedbackAction? = null) =
         showTransient(Notice(feedback.title, action, operation = feedback))
+    internal fun showOffer(feedback: OperationFeedback, action: FeedbackAction) =
+        showTransient(Notice(feedback.title, action, operation = feedback, offer = true))
     /** Shows `notice` until [clearSticky] with the same `key`; one with a new key goes over the others. */
     internal fun showSticky(key: String, notice: Notice) {
         val index = sticky.indexOfFirst { it.key == key }

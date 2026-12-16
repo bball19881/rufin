@@ -151,6 +151,9 @@ pub enum EqEdit {
     AutomaticPreamp {
         value: bool,
     },
+    /// A manual preamp low enough that what went over full scale since the equalizer last
+    /// changed stays under it.
+    LowerPreamp,
     Bass {
         value: f64,
     },
@@ -249,6 +252,9 @@ pub struct EqView {
     pub sample_rate: Option<u32>,
     pub preamp_db: f64,
     pub peak_db: Vec<f64>,
+    /// How far the processed audio went over full scale since the equalizer last changed,
+    /// while the equalizer plays and a lower preamp can take that back.
+    pub clipped_db: Option<f64>,
     pub spectrum_db: Vec<f64>,
     pub error: Option<String>,
     /// The output device's name, while AutoEQ has headphones named like it and the output
@@ -261,6 +267,8 @@ struct ExecutionFacts {
     sample_rate: Option<u32>,
     preamp_db: f64,
     peak_db: Vec<f64>,
+    /// The highest peak over 0 dBFS since the applied processing last changed.
+    clipped_db: f64,
     spectrum_db: Vec<f64>,
     error: Option<String>,
 }
@@ -449,6 +457,9 @@ impl EqualizerState {
                 profile.manual_preamp_db
             },
             peak_db: facts.map(|f| f.peak_db.clone()).unwrap_or_default(),
+            clipped_db: facts
+                .map(|f| f.clipped_db)
+                .filter(|clipped| *clipped > 0. && entry.enabled && output_available(&output)),
             spectrum_db: facts.map(|f| f.spectrum_db.clone()).unwrap_or_default(),
             error: self
                 .write_error
@@ -580,7 +591,6 @@ pub fn template(layout: BandLayout) -> EqProfile {
 fn builtin(id: &str) -> Option<SavedPreset> {
     let (id, name, gains) = BUILTINS.iter().find(|(key, _, _)| *key == id)?;
     let mut profile = template(BandLayout::Classic10);
-    profile.automatic_preamp = false;
     for (filter, gain) in profile.bands.iter_mut().zip(gains) {
         filter.gain_db = *gain;
     }
@@ -850,11 +860,13 @@ impl PlaybackOwner {
             };
             entry.selection = None;
         }
-        let rate = state
-            .facts
-            .get(&output)
-            .and_then(|facts| facts.sample_rate)
-            .unwrap_or(48_000);
+        let facts = state.facts.get(&output);
+        let rate = facts.and_then(|facts| facts.sample_rate).unwrap_or(48_000);
+        let (applied_preamp_db, clipped_db) =
+            facts.map_or((0., 0.), |facts| (facts.preamp_db, facts.clipped_db));
+        if matches!(edit, EqEdit::LowerPreamp) && clipped_db <= 0. {
+            return Ok(());
+        }
         let profile = &mut entry.draft.profile;
         if matches!(
             edit,
@@ -942,6 +954,17 @@ impl PlaybackOwner {
                 profile.automatic_preamp = false;
             }
             EqEdit::AutomaticPreamp { value } => profile.automatic_preamp = value,
+            EqEdit::LowerPreamp => {
+                let preamp = if profile.automatic_preamp {
+                    applied_preamp_db
+                } else {
+                    profile.manual_preamp_db
+                };
+                // Half a decibel under, on the preamp's 0.1 dB steps.
+                profile.manual_preamp_db =
+                    ((preamp - clipped_db - 0.5) * 10.).floor().max(-360.) / 10.;
+                profile.automatic_preamp = false;
+            }
             EqEdit::Bass { value } => profile.bass_db = value,
             EqEdit::Treble { value } => profile.treble_db = value,
         }
@@ -1393,6 +1416,9 @@ impl PlaybackOwner {
             .get(&backend_key(&output))
             .is_some_and(|sender| sender.borrow().config == config);
         let facts = state.facts.entry(output).or_default();
+        if facts.config.as_ref() != Some(&config) || facts.preamp_db != preamp_db {
+            facts.clipped_db = 0.;
+        }
         facts.config = Some(config);
         facts.sample_rate = sample_rate;
         facts.preamp_db = preamp_db;
@@ -1410,6 +1436,7 @@ impl PlaybackOwner {
         let mut state = self.equalizer.lock();
         let facts = state.facts.entry(output).or_default();
         if !peak_db.is_empty() {
+            facts.clipped_db = peak_db.iter().copied().fold(facts.clipped_db, f64::max);
             facts.peak_db = peak_db;
         }
         if !spectrum_db.is_empty() {

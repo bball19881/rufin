@@ -4,7 +4,7 @@ mod player;
 mod preferences;
 pub use app::{
     AnalysisForm, AppearancePreferences, ApplicationPreferences, ArtistImageProvider,
-    CoverProvider, PlayerDisplayPreferences,
+    CoverProvider, PlayerDisplayPreferences, StartQueue, StartRestore,
 };
 pub(crate) use player::BIT_PERFECT_PROCESSING_OFF;
 pub use player::{
@@ -1621,6 +1621,14 @@ pub(crate) fn decode_settings(
         fields.insert("server_recommendation_share".into(), share.into());
     }
     lift_tag_writes(&mut migrated);
+    // The fullscreen player kept one view beside the cover before its panes could show together.
+    if let Some(pane) = migrated.get_mut("fullscreen_pane")
+        && pane.get("view").is_some()
+        && pane.get("lyrics").is_none()
+    {
+        *pane = serde_json::to_value(app::FullscreenPaneSettings::from_legacy(pane))
+            .map_err(|e| e.to_string())?;
+    }
     if let Some(providers) = migrated
         .get_mut("cover_providers")
         .and_then(serde_json::Value::as_array_mut)
@@ -1833,6 +1841,23 @@ mod tests {
     use super::*;
     use secrets::{SecretError, SecretResult};
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn fullscreen_pane_saved_as_one_view_opens_its_panes() {
+        let mut raw = serde_json::to_value(StoredSettings::default()).unwrap();
+        for (view, under, lyrics, queue) in [
+            ("lyrics", false, true, false),
+            ("queue", false, false, true),
+            ("queue", true, true, true),
+            ("related", false, false, false),
+            ("equalizer", false, false, false),
+        ] {
+            raw["fullscreen_pane"] =
+                serde_json::json!({"view": view, "view_only": true, "lyrics_under_shown": under});
+            let pane = decode_settings(&raw).unwrap().0.ui.fullscreen_pane;
+            assert_eq!((pane.lyrics, pane.queue), (lyrics, queue), "{view}");
+        }
+    }
 
     #[test]
     fn pending_settings_update_leaves_committed_values_readable_and_serializes_writers() {

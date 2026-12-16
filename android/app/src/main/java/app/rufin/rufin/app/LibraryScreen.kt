@@ -326,7 +326,9 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     fun closeDrawer() { scope.launch { withFrameNanos { }; drawer.close() } }
     fun openMore(destination: MoreDestination) {
         panel.open = false
-        moreStack = generateSequence(destination) { it.parent }.toList().reversed()
+        // Logs, which the sidebar lists, opens as a page of its own; picked from Settings' list it is one of Settings'.
+        moreStack = if (destination == MoreDestination.Logs) listOf(destination)
+            else generateSequence(destination) { it.parent }.toList().reversed()
         browse.section = AppSection.More
         closeDrawer()
     }
@@ -551,7 +553,8 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         }, more = { openMore(it) }, addSource = { editSourceId = null; sources = true; closeDrawer() })
     }
     val barHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 56.dp
-    val openPage = moreDestination.takeIf { browse.section == AppSection.More }
+    // The sidebar marks the page its foot opened: the one the open page's way back starts at.
+    val openPage = moreStack.first().takeIf { browse.section == AppSection.More }
     // A foldable keeps its compact sidebar, and ☰ opens the full one over the page, as a phone's does. A tablet
     // docks the full one, and keeps the compact one once its ☰ picked it.
     val compactSidebar = width == ShellWidth.Medium || (!sidePlayer && preferences.sidebarCompact)
@@ -738,9 +741,9 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         val split = paneWidth >= 556.dp && window.height >= 480.dp && browse.section == AppSection.Browse && !libraryPage &&
             rootRoute?.route?.listsPages == true && (rootPage?.options?.displaySettings ?: rootPage?.displaySettings)?.gridPicked != true
         // Settings on a large screen keeps its list beside the page opened from it, as a route that lists
-        // pages does; the Listening overview, and a new release's notes, are pages of their own.
+        // pages does; the Listening overview, Logs opened from the sidebar, and a new release's notes are pages of their own.
         val settingsSplit = paneWidth >= 556.dp && window.height >= 480.dp && browse.section == AppSection.More &&
-            moreDestination.section == MoreDestination.Root && !releaseOpened
+            moreStack.first() == MoreDestination.Root
         SideEffect { splitShown = split; settingsPanes = settingsSplit }
         val listWidth = (paneWidth * .4f).coerceIn(236.dp, 360.dp)
         // The dock stands on the system's navigation bar, and the pages run under both.
@@ -754,7 +757,8 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
             val beside = settingsSplit && page != MoreDestination.Root
             ShellTopBar(browse, page, if (page == MoreDestination.Integration) integration?.name.orEmpty() else translate(page.title),
                 rootRoute?.title, searchExpanded, searchFocus, tabs && !beside,
-                underLibrary || browse.section == AppSection.More && page != MoreDestination.Root && !(beside && moreStack.size <= 2), !split,
+                underLibrary || browse.section == AppSection.More && page != MoreDestination.Root &&
+                    (releaseOpened || moreStack.size > if (beside) 2 else 1), !split,
                 settingsQuery.takeIf { settingsRoot && settingsSearching },
                 onSettingsSearch = { if (settingsSearching) { settingsSearching = false; leaveInput() } else { settingsQuery.clearText(); settingsSearching = true; focusSearch++ } },
                 onMenu = { scope.launch { drawer.open() } },
@@ -1023,7 +1027,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     }
     if (tablet && queuePanel) {
         VerticalDivider()
-        PlayerQueue(player, Modifier.width(280.dp).fillMaxHeight().statusBarsPadding(),
+        PlayerQueue(player, Modifier.width(280.dp).fillMaxHeight().systemBarsPadding(),
             onAutoDjSettings = { openMore(MoreDestination.Playback) },
             onNavigate = { route, title, _ -> browse.section = AppSection.Browse; browse.openRoute(route, title) })
     }
@@ -1101,10 +1105,16 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     }
     playlist?.let { item -> PlaylistPickerSheet(model, browse, item, player) { playlist = null } }
     sharing?.let { (item, share) -> BrowseShareSheet(player, item, share) { sharing = null } }
-    if (createPlaylist) PlaylistCreateSheet(model, { createPlaylist = false }) { name, sourceId, public ->
+    if (createPlaylist) PlaylistCreateSheet(model, { createPlaylist = false }, smart = { name, sourceId, public ->
+        val source = model.sourceOwner ?: return@PlaylistCreateSheet
+        browse.serverSmart = app.rufin.rufin.browse.ServerSmartOpening(
+            app.rufin.rufin.browse.ServerSmartTarget.Create(sourceId, name, public, playlistFolder?.key),
+            app.rufin.rufin.shared.rufin_core.newServerSmartPlaylist(source, sourceId))
+        createPlaylist = false
+    }) { name, sourceId, public ->
         app.rufin.rufin.shared.library.MemberSelection.fromUris(emptyList()).use { selection ->
             val source = model.sourceOwner ?: return@PlaylistCreateSheet
-            app.rufin.rufin.shared.rufin_core.createPlaylist(source, sourceId, name, selection, public)?.let { created ->
+            app.rufin.rufin.shared.rufin_core.createPlaylist(source, sourceId, name, selection, public, null)?.let { created ->
                 playlistFolder?.let { folder ->
                     created.playlistKey?.let { key -> addToPlaylistFolder(source,
                         listOf(app.rufin.rufin.shared.library.PlaylistFolderMember.Playlist(key)), folder.key) }
@@ -1116,6 +1126,9 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     }
     if (createFolder) PlaylistFolderNameDialog(model, { createFolder = false })
     if (createSmartPlaylist) SmartPlaylistEditor(model, browse, { createSmartPlaylist = false }, folder = playlistFolder?.key)
+    browse.serverSmart?.let { opening ->
+        app.rufin.rufin.browse.ServerSmartPlaylistEditor(model, browse, player, opening) { browse.serverSmart = null }
+    }
     metadata?.row?.metadataItem?.let { item -> MetadataEditorScreen(model, item) { metadata = null } }
     if (metadata == null && menu == null && playlist == null && !createPlaylist && !createFolder && !createSmartPlaylist && !sources && !outputs && !sort && !mix) {
         ConnectPairingPrompt(model) { openMore(MoreDestination.Connect) }

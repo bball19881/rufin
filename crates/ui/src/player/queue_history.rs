@@ -9,11 +9,7 @@ use rufin_core::queue_history::{self, HistoryId, HistoryRow, QueueHistory, Serve
 
 use crate::shell::shell::Shell;
 use crate::widgets::artwork::ArtworkTile;
-use crate::widgets::layout::AllocationOwner;
 
-/// How long a page change takes. It is shorter than Android's and slows evenly, so the page
-/// does not creep its last pixels after it looks arrived.
-const PAGE_CHANGE_MILLIS: u32 = 200;
 const COVER_SIZE: i32 = 40;
 
 /// One group of the list under its caption, shown while it has rows.
@@ -33,19 +29,13 @@ impl Section {
 }
 
 pub(crate) struct QueueHistoryPage {
-    button: gtk::Button,
-    back: gtk::Button,
-    /// The queue's page and the history's, one over the other.
-    pub(super) pages: gtk::Overlay,
-    queue: AllocationOwner,
-    history: AllocationOwner,
+    /// The list, which the Queues tab of the panel showing it holds.
+    pub(crate) root: gtk::Box,
     scroller: gtk::ScrolledWindow,
     empty: gtk::Box,
     devices: Section,
     servers: Section,
     queues: Section,
-    turning: RefCell<Option<adw::TimedAnimation>>,
-    open: Cell<bool>,
     /// Counts the openings: what answers an earlier one is not shown.
     opened: Cell<u64>,
     /// A queue is being brought back or saved.
@@ -57,11 +47,7 @@ pub(crate) struct QueueHistoryPage {
 impl QueueHistoryPage {
     pub(super) fn new(builder: &gtk::Builder, resource: &str) -> Self {
         crate::objects!(builder, resource, {
-            queue_history_button: gtk::Button,
-            queue_history_back: gtk::Button,
-            queue_pages: gtk::Overlay,
-            queue_page: AllocationOwner,
-            queue_history_page: AllocationOwner,
+            queue_history: gtk::Box,
             queue_history_scroller: gtk::ScrolledWindow,
             queue_history_empty: gtk::Box,
             queue_history_devices_section: gtk::Box,
@@ -72,11 +58,7 @@ impl QueueHistoryPage {
             queue_history_queues: gtk::ListBox,
         });
         Self {
-            button: queue_history_button,
-            back: queue_history_back,
-            pages: queue_pages,
-            queue: queue_page,
-            history: queue_history_page,
+            root: queue_history,
             scroller: queue_history_scroller,
             empty: queue_history_empty,
             devices: Section {
@@ -91,74 +73,9 @@ impl QueueHistoryPage {
                 root: queue_history_queues_section,
                 rows: queue_history_queues,
             },
-            turning: RefCell::new(None),
-            open: Cell::new(false),
             opened: Cell::new(0),
             busy: Cell::new(false),
             server_rows: RefCell::new(Vec::new()),
-        }
-    }
-
-    /// Changes the page: the new one slides in a quarter of the width while it fades in and
-    /// the old one fades out; back to the queue runs the other way. With animations off the
-    /// page changes at once.
-    fn turn(&self, history: bool) {
-        if self.open.replace(history) == history {
-            return;
-        }
-        if let Some(turning) = self.turning.take() {
-            turning.skip();
-        }
-        let (incoming, outgoing) = if history {
-            (&self.history, &self.queue)
-        } else {
-            (&self.queue, &self.history)
-        };
-        let focused = outgoing.focus_child().is_some();
-        let direction = if history { 1.0 } else { -1.0 };
-        let place = {
-            let (pages, incoming, outgoing) = (
-                self.pages.downgrade(),
-                incoming.downgrade(),
-                outgoing.downgrade(),
-            );
-            move |time: f64| {
-                let (Some(pages), Some(incoming), Some(outgoing)) =
-                    (pages.upgrade(), incoming.upgrade(), outgoing.upgrade())
-                else {
-                    return;
-                };
-                let reach = f64::from(pages.width()) / 4.0 * direction;
-                let moved = 1.0 - (1.0 - time) * (1.0 - time);
-                incoming.set_offset_x((reach * (1.0 - moved)) as f32);
-                incoming.set_opacity((time / 0.75).min(1.0));
-                outgoing.set_offset_x((-reach * moved) as f32);
-                outgoing.set_opacity((1.0 - time / 0.25).max(0.0));
-            }
-        };
-        place(0.0);
-        incoming.set_visible(true);
-        incoming.set_can_target(true);
-        outgoing.set_can_target(false);
-        let turning = adw::TimedAnimation::new(
-            &self.pages,
-            0.0,
-            1.0,
-            PAGE_CHANGE_MILLIS,
-            adw::CallbackAnimationTarget::new(place),
-        );
-        turning.set_easing(adw::Easing::Linear);
-        let left = outgoing.downgrade();
-        turning.connect_done(move |_| {
-            if let Some(left) = left.upgrade() {
-                left.set_visible(false);
-            }
-        });
-        self.turning.replace(Some(turning.clone()));
-        turning.play();
-        if focused {
-            let next = if history { &self.back } else { &self.button };
-            next.grab_focus();
         }
     }
 
@@ -200,15 +117,15 @@ where
     async move { task.await.unwrap_or_else(|error| Err(error.to_string())) }
 }
 
-/// Opens the history, read anew each time: the list at once, then what each server keeps.
-fn open(shell: &Rc<Shell>) {
+/// Reads the history anew as the Queues tab opens: the list at once, then what each server
+/// keeps.
+pub(crate) fn open(shell: &Rc<Shell>) {
     let history = page(shell);
     let opened = history.opened.get() + 1;
     history.opened.set(opened);
     history.scroller.set_visible(false);
     history.empty.set_visible(false);
     history.scroller.vadjustment().set_value(0.0);
-    history.turn(true);
     let products = shell.products.clone();
     let listed = on_runtime(shell, async move { queue_history::list(&products).await });
     let weak = Rc::downgrade(shell);
@@ -226,10 +143,7 @@ fn open(shell: &Rc<Shell>) {
                 history.show(&shell, listed);
                 ask_servers(&shell);
             }
-            Err(error) => {
-                shell.control_feedback.show_feedback_toast(error);
-                history.turn(false);
-            }
+            Err(error) => shell.control_feedback.show_feedback_toast(error),
         }
     });
 }
@@ -258,8 +172,8 @@ fn ask_servers(shell: &Rc<Shell>) {
     });
 }
 
-/// Brings a queue back and returns to the queue, which then shows it.
-fn restore(shell: &Rc<Shell>, id: HistoryId) {
+/// Brings a queue back and returns to Up next, which then shows it.
+pub(crate) fn restore(shell: &Rc<Shell>, id: HistoryId) {
     if page(shell).busy.replace(true) {
         return;
     }
@@ -277,7 +191,7 @@ fn restore(shell: &Rc<Shell>, id: HistoryId) {
         let history = page(&shell);
         history.busy.set(false);
         match restored {
-            Ok(()) => history.turn(false),
+            Ok(()) => shell.player_ui.show_up_next(),
             Err(error) => shell.control_feedback.show_feedback_toast(error),
         }
     });
@@ -375,21 +289,4 @@ fn server_row(shell: &Rc<Shell>, server: &ServerRow) -> adw::ActionRow {
         }
     });
     row
-}
-
-/// Binds the queue's history button and the history's Back.
-pub(crate) fn connect(shell: &Rc<Shell>) {
-    let history = page(shell);
-    let weak = Rc::downgrade(shell);
-    history.button.connect_clicked(move |_| {
-        if let Some(shell) = weak.upgrade() {
-            open(&shell);
-        }
-    });
-    let weak = Rc::downgrade(shell);
-    history.back.connect_clicked(move |_| {
-        if let Some(shell) = weak.upgrade() {
-            page(&shell).turn(false);
-        }
-    });
 }

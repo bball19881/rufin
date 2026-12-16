@@ -30,6 +30,7 @@ internal class ConnectConnection(private val model: RufinConnection) {
     var fileSources by mutableStateOf<List<FileIntegration>>(emptyList())
         private set
     private var bridge: ConnectOwner? = null
+    private var runtime: AndroidRuntime? = null
     private var dismissedStatusError: String? = null
     private var offered: String? = null
     val visibleError get() = error ?: state?.error?.takeUnless { it == dismissedStatusError }
@@ -42,6 +43,7 @@ internal class ConnectConnection(private val model: RufinConnection) {
                 val runtime = result?.getOrNull() ?: return@collectLatest
                 val owner = runtime.connect()
                 bridge = owner
+                this@ConnectConnection.runtime = runtime
                 val subscription = owner.changes()
                 val source = runtime.source()
                 try {
@@ -56,13 +58,13 @@ internal class ConnectConnection(private val model: RufinConnection) {
                             val next = withContext(Dispatchers.Default) { subscription.next() }
                             if (next.connecting && state?.connecting != true) operationActive = true
                             if (!next.connecting && next.error == null) operationActive = false
-                            val offer = next.continuation?.device
-                            if (offer != null && offer != offered) model.showFeedback(
-                                translate("Continue from {device}").replace("{device}", next.continuation!!.name),
-                                action = RufinConnection.FeedbackAction(translate("Continue")) {
-                                    action(ConnectAction.Continue(offer))
-                                })
-                            offered = offer
+                            // Core raises each offer once; a new key is a new offer.
+                            val continuation = next.continuation
+                            if (continuation != null && continuation.key != offered) model.showOffer(
+                                OperationFeedback(continuation.title, continuation.subtitle,
+                                    listOfNotNull(continuation.track?.mediaUri), false),
+                                RufinConnection.FeedbackAction(translate("Continue")) { restore(continuation.id) })
+                            offered = continuation?.key
                             state = next
                         }
                     }
@@ -70,6 +72,7 @@ internal class ConnectConnection(private val model: RufinConnection) {
                 catch (failure: Exception) { error = failure.userMessage() }
                 finally {
                     bridge = null
+                    this@ConnectConnection.runtime = null
                     state = null
                     operationActive = false
                     subscription.destroy()
@@ -118,6 +121,15 @@ internal class ConnectConnection(private val model: RufinConnection) {
             }
             owner.execute(action)
         }, confirmed = confirmed, blocking = action != ConnectAction.Refresh)
+    }
+    /** Brings back another device's or a server's queue, where it stopped. */
+    fun restore(id: HistoryId) {
+        val current = runtime ?: return
+        model.runAction { current.player().use { it.restoreQueue(id) } }
+    }
+    /** The app came back to the front: core meets the devices again, at most once a minute. */
+    fun foreground() {
+        if (state?.settings?.enabled == true) request({ it.execute(ConnectAction.Foreground) }, blocking = false)
     }
     fun join(invitation: String) = request({ it.execute(ConnectAction.Join(invitation, false)) },
         { it.execute(ConnectAction.Join(invitation, true)) })

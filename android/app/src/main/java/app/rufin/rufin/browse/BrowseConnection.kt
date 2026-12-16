@@ -313,9 +313,23 @@ internal class BrowseConnection(private val connection: RufinConnection, private
             ?: arrival?.takeIf { it.route == route }?.let { PageOpening(title, it.identity, route is Route.AlbumDetail) }
         details = details + BrowseLocation(route, title, options, playbackTitle, opening)
     }
-    /** Turns the open playlist page editable, or else opens the playlist's page so. */
+    /** The editor of a server's smart playlist that is open, if any. */
+    var serverSmart by mutableStateOf<ServerSmartOpening?>(null)
+
+    /** Turns the open playlist page editable, or else opens the playlist's page so. A server's smart playlist
+     *  opens its rules' editor instead, as its rules pick its tracks. */
     fun editPlaylist(route: Route.PlaylistDetail, title: String) {
         val library = library ?: return
+        connection.runAction {
+            val owner = connection.sourceOwner ?: return@runAction
+            val smart = app.rufin.rufin.shared.rufin_core.serverSmartPlaylist(owner, route.v1)
+            if (smart != null) serverSmart = ServerSmartOpening(
+                ServerSmartTarget.Edit(route.v1, title, library.playlistPublic(route.v1)), smart)
+            else editPlaylistPage(library, route, title)
+        }
+    }
+
+    private fun editPlaylistPage(library: AndroidLibrary, route: Route.PlaylistDetail, title: String) {
         if (details.lastOrNull()?.route != route) openRoute(route, title)
         val options = details.last().options
         // A page that lists the playlist in its order already keeps its rows; any other reads them in it.
@@ -339,9 +353,10 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     /** How many saved filters were opened: the screen shows the list each opens, over its library page. */
     var savedOpens by mutableIntStateOf(0)
         private set
-    /** Opens a saved filter's list, in the library selected, with its filters on. */
-    fun openSaved(list: app.rufin.rufin.shared.rufin_core.SavedList) {
-        val root = routes.firstOrNull { it.route == list.route } ?: return
+    /** Opens a saved filter's list with its filters on, in the library it was saved in. */
+    fun openSaved(list: app.rufin.rufin.shared.rufin_core.SavedList) = connection.runAction {
+        connection.sourceOwner?.selectSaved(list)
+        val root = routes.firstOrNull { it.route == list.route } ?: return@runAction
         Snapshot.withMutableSnapshot {
             optionsFor(root.id).category = list.category
             openRoot(root.id, list.filters)

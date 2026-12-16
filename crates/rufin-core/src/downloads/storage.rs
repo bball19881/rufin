@@ -48,6 +48,14 @@ pub(super) enum DownloadAudio {
     },
 }
 
+/// Download folders in a document tree change one at a time: a folder found empty is still empty
+/// when it is deleted, since deleting a document folder deletes what it holds.
+static DOCUMENT_FOLDERS: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+
+pub(super) fn document_folders() -> parking_lot::MutexGuard<'static, ()> {
+    DOCUMENT_FOLDERS.lock()
+}
+
 pub(super) struct DownloadFileMetadata {
     pub size: Option<u64>,
 }
@@ -153,6 +161,7 @@ impl DownloadAudio {
                     partial.to_owned(),
                 );
                 tokio::task::spawn_blocking(move || {
+                    let _folders = document_folders();
                     let parent = sources::create_document_directories(
                         &root,
                         &relative[..relative.len() - 1],
@@ -190,6 +199,49 @@ impl DownloadAudio {
                 })
                 .await
                 .map_err(|error| error.to_string())?
+            }
+        }
+    }
+
+    /// Deletes the album and then the artist folder of a removed copy while they are empty;
+    /// never the folder the copy was saved under.
+    pub async fn remove_emptied_folders(&self) -> Result<(), String> {
+        match self {
+            Self::Native {
+                root: Some(root),
+                path,
+            } => {
+                for folder in path.ancestors().skip(1).take(2) {
+                    if folder == root || tokio::fs::remove_dir(folder).await.is_err() {
+                        break;
+                    }
+                }
+                Ok(())
+            }
+            Self::Native { root: None, .. } => Ok(()),
+            Self::Document { root, relative, .. } => {
+                let (root, mut folders) = (root.clone(), relative.clone());
+                folders.pop();
+                tokio::task::spawn_blocking(move || {
+                    let _folders = document_folders();
+                    while !folders.is_empty() {
+                        let Some(folder) = sources::find_document(&root, &folders)? else {
+                            folders.pop();
+                            continue;
+                        };
+                        if !folder.directory
+                            || !sources::list_documents(&folder.uri, 0)?.entries.is_empty()
+                        {
+                            break;
+                        }
+                        sources::delete_document(&folder.uri)?;
+                        folders.pop();
+                    }
+                    Ok(())
+                })
+                .await
+                .map_err(|error| error.to_string())?
+                .map_err(|error: sources::SourceError| error.to_string())
             }
         }
     }

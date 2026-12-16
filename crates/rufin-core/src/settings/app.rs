@@ -227,6 +227,35 @@ pub struct RecentSearchResult {
     pub artwork_binding: Option<Vec<u8>>,
 }
 
+/// Whose queue Rufin offers or restores when it starts: this device's own, the newest another
+/// device of the Connect profile left, one device's, or the queue a server keeps.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum StartQueue {
+    Own,
+    #[default]
+    Newest,
+    Device {
+        device: String,
+    },
+    Server {
+        source: String,
+    },
+}
+
+/// Whether that queue is offered, restored paused by itself, or neither: Off only stops the
+/// offers, and the queue history keeps every queue to bring back.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum StartRestore {
+    Off,
+    #[default]
+    Ask,
+    Automatic,
+}
+
 macro_rules! preference_group {
     ($(#[$record_attribute:meta])* $name:ident, $group:ident, { $( $(#[$attribute:meta])* $field:ident: $ty:ty = $default:expr $(=> $setter:ident)?; )* }) => {
         #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -279,6 +308,10 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     download_artwork_automatically: bool = false => set_download_artwork_automatically;
     #[serde(default)]
     download_lyrics_automatically: bool = false => set_download_lyrics_automatically;
+    /// Each download in a folder a person chose gets an LRC file of the lyrics Rufin stores
+    /// for it, kept in step with them.
+    #[serde(default)]
+    copy_lyrics_to_downloads: bool = false => set_copy_lyrics_to_downloads;
     #[serde(default)]
     lyrics_cache_prompt_dismissed: bool = false => set_lyrics_cache_prompt_dismissed;
     notifications_enabled: bool = false => set_notifications_enabled;
@@ -290,6 +323,14 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     release_check_interval_hours: u32 = default_release_check_interval_hours() => set_release_check_interval_hours;
     #[serde(default)]
     reduce_motion: bool = false => set_reduce_motion;
+    /// Whose queue Rufin offers or restores when it starts.
+    #[serde(default)]
+    start_queue: StartQueue = StartQueue::default() => set_start_queue;
+    #[serde(default)]
+    start_restore: StartRestore = StartRestore::default() => set_start_restore;
+    /// The servers this device's queue is saved to as it plays, by source id.
+    #[serde(default)]
+    server_queue_saves: Vec<String> = Vec::new() => set_server_queue_saves;
     /// Delete permanently on tracks and albums.
     #[serde(default)]
     allow_permanent_delete: bool = false => set_allow_permanent_delete;
@@ -399,13 +440,21 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Play
     fullscreen_auto_hide_seconds: f64 = default_fullscreen_auto_hide_seconds();
     #[serde(default = "default_lyrics_panel_visible")]
     fullscreen_lyrics_visible: bool = true => set_fullscreen_lyrics_visible;
+    /// Hovering the fullscreen player's lyrics shows only their scrollbar, not their tools.
+    #[serde(default)]
+    fullscreen_hide_lyrics_controls: bool = false;
     #[serde(default = "default_lyrics_panel_visible")]
     fullscreen_current_lyrics_line_visible: bool = true => set_fullscreen_current_lyrics_line_visible;
-    #[serde(default = "default_lyrics_panel_visible")]
-    fullscreen_visualizer_visible: bool = true => set_fullscreen_visualizer_visible;
+    /// The visualizer fills the fullscreen player under everything else.
+    #[serde(default)]
+    fullscreen_visualizer_visible: bool = false => set_fullscreen_visualizer_visible;
     /// The fullscreen player shows lyrics and the visualizer under the cover, not beside it.
     #[serde(default)]
     fullscreen_lyrics_under_cover: bool = false => set_fullscreen_lyrics_under_cover;
+    /// A click on a playing video plays or pauses it (a tap on a touch screen shows its
+    /// controls).
+    #[serde(default = "default_true")]
+    video_click_toggles_playback: bool = true => set_video_click_toggles_playback;
     #[serde(default)]
     seekbar_waveform_enabled: bool = false => set_seekbar_waveform_enabled;
 });
@@ -423,47 +472,35 @@ preference_group!(#[derive(Eq)] AppearancePreferences, appearance, {
     language: String = default_language_preference() => set_language;
 });
 
-/// A view the fullscreen player shows beside the cover.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum FullscreenView {
-    Lyrics,
-    Queue,
-    Related,
-    Equalizer,
-}
-
-impl FullscreenView {
-    pub const ALL: [Self; 4] = [Self::Lyrics, Self::Queue, Self::Related, Self::Equalizer];
-
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::Lyrics => "lyrics",
-            Self::Queue => "queue",
-            Self::Related => "related",
-            Self::Equalizer => "equalizer",
-        }
-    }
-}
-
-/// How the fullscreen player's pane was left, so it opens the same way.
+/// Which of the fullscreen player's panes were open when it was left, so it opens the same way.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default)]
 pub struct FullscreenPaneSettings {
-    /// The view beside the cover; none shows the cover alone.
-    pub view: Option<FullscreenView>,
-    /// The view has the player to itself.
-    pub view_only: bool,
-    /// Lyrics and the visualizer show while they sit under the cover.
-    pub lyrics_under_shown: bool,
+    pub lyrics: bool,
+    pub queue: bool,
 }
 
 impl Default for FullscreenPaneSettings {
     fn default() -> Self {
         Self {
-            view: Some(FullscreenView::Queue),
-            view_only: false,
-            lyrics_under_shown: false,
+            lyrics: true,
+            queue: true,
+        }
+    }
+}
+
+impl FullscreenPaneSettings {
+    /// The pane state as it was saved before the player could show its panes together: one view
+    /// (Lyrics, Queue, Related or Equalizer) beside the cover, and lyrics shown under it.
+    pub(crate) fn from_legacy(legacy: &serde_json::Value) -> Self {
+        let view = legacy.get("view").and_then(serde_json::Value::as_str);
+        let under = legacy
+            .get("lyrics_under_shown")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false);
+        Self {
+            lyrics: view == Some("lyrics") || under,
+            queue: view == Some("queue"),
         }
     }
 }
@@ -1053,7 +1090,7 @@ mod tests {
         }
         let restored: Settings = serde_json::from_value(old).unwrap();
         assert!(restored.player_display.fullscreen_lyrics_visible);
-        assert!(restored.player_display.fullscreen_visualizer_visible);
+        assert!(!restored.player_display.fullscreen_visualizer_visible);
         assert!(restored.player_display.fullscreen_dynamic_background);
         for choice in 0..16 {
             let settings = Settings {

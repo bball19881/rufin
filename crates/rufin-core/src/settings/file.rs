@@ -97,6 +97,10 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ),
     ("fullscreen.auto_hide", "/fullscreen_auto_hide"),
     (
+        "fullscreen.hide_lyrics_controls",
+        "/fullscreen_hide_lyrics_controls",
+    ),
+    (
         "fullscreen.auto_hide_seconds",
         "/fullscreen_auto_hide_seconds",
     ),
@@ -109,6 +113,10 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     (
         "fullscreen.lyrics_under_cover",
         "/fullscreen_lyrics_under_cover",
+    ),
+    (
+        "fullscreen.video_click_toggles_playback",
+        "/video_click_toggles_playback",
     ),
     ("library.use_sort_tags", "/use_sort_tags"),
     ("library.folder_albums", "/folder_albums"),
@@ -128,6 +136,9 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
         "library.prefer_distinct_track_covers",
         "/prefer_distinct_track_covers",
     ),
+    ("playback.start_queue", "/start_queue"),
+    ("playback.start_restore", "/start_restore"),
+    ("playback.server_queue_saves", "/server_queue_saves"),
     ("playback.transition_mode", "/playback/transition_mode"),
     ("playback.crossfade_seconds", "/playback/crossfade_seconds"),
     (
@@ -219,6 +230,7 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
         "/download_lyrics_automatically",
     ),
     ("lyrics.save_automatically", "/save_lyrics_automatically"),
+    ("lyrics.copy_to_downloads", "/copy_lyrics_to_downloads"),
     ("lyrics.save_as_sidecar", "/save_lyrics_as_sidecar"),
     ("lyrics.karaoke_mode", "/karaoke_mode"),
     ("lyrics.show_romanization", "/show_romanization"),

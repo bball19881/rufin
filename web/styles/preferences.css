@@ -285,7 +285,7 @@ label.pref-label {
 .theme-errors {
   margin: 0;
   padding: 0 12px 12px;
-  color: var(--destructive, #e01b24);
+  color: var(--destructive-color);
   font-size: 12px;
   white-space: pre-wrap;
   user-select: text;
@@ -306,12 +306,13 @@ label.pref-label {
 .pref-summary strong {
   font-size: 22px;
 }
-#right-panel.without-queue :is(#queue, #room-chat, #queue-lyrics-divider),
+#right-panel.without-queue :is(#queue, #room-chat, #queue-select-bar, #queue-lyrics-divider),
 #right-panel.without-lyrics :is(#lyrics-panel, #queue-lyrics-divider) {
   display: none;
 }
-/* Without the queue its header stays, and its history takes the queue's room while it shows. */
-#right-panel.without-queue #queue-pages:not([data-history]) {
+/* Without the queue its tabs and Up next's row stay, and Queues takes the queue's room while it
+   shows. */
+#right-panel.without-queue #queue-panel:not([data-tab="queues"]) {
   flex: none;
 }
 
@@ -372,7 +373,7 @@ label.pref-label {
   display: none;
 }
 .pref-group-header button.destructive {
-  color: var(--destructive, #e01b24);
+  color: var(--destructive-color);
 }
 .pref-group-header p.pref-note {
   margin: 0;
@@ -409,7 +410,7 @@ button.pref-row:hover {
   font-weight: 600;
 }
 .pref-action.destructive {
-  color: var(--destructive, #e01b24);
+  color: var(--destructive-color);
 }
 .pref-quality {
   display: block;
@@ -533,10 +534,10 @@ button.pref-row:hover {
 }
 .quick-mix-chip.added .icon-button {
   background: var(--blue);
-  color: #fff;
+  color: var(--accent-foreground);
 }
 .quick-mix-chip.added .icon-button:hover {
-  background: color-mix(in srgb, var(--blue) 85%, #fff);
+  background: color-mix(in srgb, var(--blue) 90%, var(--accent-foreground));
 }
 .quick-mix-chip:has(> .quick-mix-handle) {
   cursor: grab;
@@ -731,7 +732,7 @@ a.pref-row:hover {
   height: 7px;
   flex: none;
   border-radius: 50%;
-  background: #2ec27e;
+  background: var(--success-color);
 }
 .integration-hero {
   display: flex;
@@ -917,3 +918,7 @@ button.rate-toggle[aria-pressed="true"]:hover {
   color: var(--muted);
   font-size: 0.85em;
 }
+
+/* The queue source's picker, as GTK's: the chosen source's icon and name, then a small chevron. */
+.pref-picker { font-weight: 600; }
+.pref-picker > .icon:last-child { width: 12px; height: 12px; }

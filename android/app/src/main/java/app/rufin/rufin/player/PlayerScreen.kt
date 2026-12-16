@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.platform.LocalDensity
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -105,10 +107,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 
-private enum class PlayerSurface { LYRICS, VISUALIZER }
-
-/** What the pane beside a wide player shows. */
-private enum class PlayerPane(val title: String) { LYRICS("Lyrics"), VISUALIZER("Visualizer"), QUEUE("Queue") }
+/** What the pane beside a wide player shows: the lyrics, or the queue panel, whose tabs share the pane's row. */
+private enum class PlayerPane { LYRICS, QUEUE }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -121,14 +121,17 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
     onPull: (Float) -> Unit, onPullEnd: (Boolean) -> Unit, onClose: () -> Unit) {
     val reduceMotion = LocalReduceMotion.current
     val scope = rememberCoroutineScope()
-    // The player shows pictures while it is open, also over its lyrics and visualizer. While it closes it keeps its
+    // The player shows pictures while it is open, also over its lyrics. While it closes it keeps its
     // own, and the mini player it uncovers takes the picture over from it.
     val picture = rememberPicture(player, PicturePlace.PLAYER, player.pictures.covered)
         ?: player.picture.takeIf { !player.pictures.covered && !player.pictures.fullscreen }
-    var surface by remember { mutableStateOf<PlayerSurface?>(null) }
+    // A phone's lyrics, over the player.
+    var lyricsOpen by remember { mutableStateOf(false) }
     var output by remember { mutableStateOf(false) }
     // The queue under a phone's player: a swipe up opens it, another expands it.
     val lift = remember(scope) { QueueLift(scope) }
+    // The queue panel's tab and Select mode, which the sheet's foot and the wide pane's row follow.
+    val panel = rememberQueuePanel()
     var settings by remember { mutableStateOf(false) }
     // The tab the settings open on, then the one they show.
     var settingsPage by remember { mutableStateOf(PlayerSettingsPage.PLAYER) }
@@ -154,14 +157,13 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
     val artwork = rememberArtwork(player.currentItem?.artworkBinding, player, if (tiny) 256 else artworkPixels, animated = true)
     val lyricsEnabled = application?.display?.fullscreenLyricsVisible != false
     val currentLineEnabled = application?.display?.fullscreenCurrentLyricsLineVisible != false
+    // The visualizer fills the player under everything else.
     val visualizerEnabled = application?.display?.fullscreenVisualizerVisible == true
-    val combined = lyricsEnabled && visualizerEnabled && application.rightPanel.combined
-    // Foldables, tablets and TVs: the player keeps to the left, and a pane beside it holds the lyrics, the
-    // visualizer or the queue, so the cover is never stretched to fill a wide screen.
+    // Foldables, tablets and TVs: the player keeps to the left, and a pane beside it holds the lyrics or the queue,
+    // so the cover is never stretched to fill a wide screen.
     val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize
     val wide = !tiny && window.width >= 600.dp && window.height >= 480.dp
-    val panes = listOfNotNull(PlayerPane.LYRICS.takeIf { lyricsEnabled }, PlayerPane.VISUALIZER.takeIf { visualizerEnabled && !combined },
-        PlayerPane.QUEUE)
+    val panes = listOfNotNull(PlayerPane.LYRICS.takeIf { lyricsEnabled }, PlayerPane.QUEUE)
     var pickedPane by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(PlayerPane.LYRICS) }
     val pane = pickedPane.takeIf { it in panes } ?: panes.first()
     val short = tiny || window.height < 560.dp
@@ -170,12 +172,14 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
     LaunchedEffect(wide, short) { if (wide) lift.stage.snapTo(0f) else if (short && lift.stage.value == 1f) lift.stage.snapTo(2f) }
     // Chat asked for from outside the player: the queue opens, where its Chat tab takes the request.
     LaunchedEffect(player.model.room.chatAsked) {
-        if (player.model.room.chatAsked) if (wide) pickedPane = PlayerPane.QUEUE else { surface = null; lift.expand() }
+        if (player.model.room.chatAsked) if (wide) pickedPane = PlayerPane.QUEUE else { lyricsOpen = false; lift.expand() }
     }
     val density = LocalDensity.current
     val statusTop = WindowInsets.statusBars.getTop(density)
     // Where the cover's box and the player's own stand, for the cover's way into the bar.
     var coverArea by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    // Where the cover itself stands, for the visualizer's rings around it.
+    var coverBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var playerOrigin by remember { mutableStateOf(Offset.Zero) }
     val base = MaterialTheme.colorScheme
     val palette = rememberPlayerPalette(player, artwork)
@@ -198,12 +202,12 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
         }.getOrDefault(null to null)
     }
     val threshold = with(LocalDensity.current) { 48.dp.toPx() }
-    // A pull down closes the lyrics or the visualizer back to the player as it closes the player.
+    // A pull down closes the lyrics back to the player as it closes the player.
     val surfaceOffset = remember { Animatable(0f) }
     fun releaseSurface(distance: Float) {
         scope.launch {
             if (distance > threshold) {
-                surface = null
+                lyricsOpen = false
                 // The view keeps its place while it fades out.
                 kotlinx.coroutines.delay(if (reduceMotion) 0L else 200L)
                 surfaceOffset.snapTo(0f)
@@ -249,31 +253,27 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
         trackOffset.animateTo(0f, tween(if (reduceMotion) 0 else 220))
     }
     // Picking lines to share shows the lyrics even where the player hides them.
-    LaunchedEffect(lyricsEnabled, visualizerEnabled) {
-        if (surface == PlayerSurface.LYRICS && !lyricsEnabled && lyricsSelection == null || surface == PlayerSurface.VISUALIZER && !visualizerEnabled) surface = null
-    }
-    // The settings keep the spectrum running above the Visualizer tab.
-    val visualizing = surface == PlayerSurface.VISUALIZER || surface == PlayerSurface.LYRICS && combined ||
-        wide && surface == null && (pane == PlayerPane.VISUALIZER || pane == PlayerPane.LYRICS && combined) ||
-        settings && settingsPage == PlayerSettingsPage.VISUALIZER
+    LaunchedEffect(lyricsEnabled) { if (lyricsOpen && !lyricsEnabled && lyricsSelection == null) lyricsOpen = false }
+    // The visualizer runs while it shows under the player; the settings keep it running above the Visualizer tab.
+    val visualizing = visualizerEnabled || settings && settingsPage == PlayerSettingsPage.VISUALIZER
     LaunchedEffect(visualizing, player.playback?.controls?.playbackOutput) { player.visualizer(visualizing) }
     DisposableEffect(player) { onDispose { player.visualizer(false) } }
     LaunchedEffect(player.currentId) { shareLines = null; lyricsSelection = null; lyricsTools.done() }
-    LaunchedEffect(surface) { if (surface != PlayerSurface.LYRICS) lyricsSelection = null }
+    LaunchedEffect(lyricsOpen) { if (!lyricsOpen) lyricsSelection = null }
     // The sync mode belongs to the lyrics in view, and gives way to picking lines to share.
-    val lyricsShown = surface == PlayerSurface.LYRICS || wide && surface == null && pane == PlayerPane.LYRICS
+    val lyricsShown = lyricsOpen || wide && pane == PlayerPane.LYRICS
     LaunchedEffect(lyricsShown, lyricsSelection != null) { if (!lyricsShown || lyricsSelection != null) lyricsTools.done() }
     BackHandler {
         if (lyricsSelection != null) finishSelection(false) else if (lyricsTools.syncing) lyricsTools.cancel(player)
-        else if (surface != null) surface = null else if (lift.shown) lift.close() else onClose()
+        else if (lyricsOpen) lyricsOpen = false else if (lift.shown) lift.close() else onClose()
     }
     MaterialTheme(colorScheme = scheme) {
     Surface(Modifier.fillMaxSize()
         .drawBehind { drawRect(Brush.verticalGradient(listOf(top, bottom))) }
-        .pointerInput(surface, threshold, reduceMotion, wide) {
-            // The lyrics or the visualizer follow the finger down; the player itself goes with the shell. On a
-            // phone's player a drag up raises the queue, and one that began on the queue moves it either way.
-            val open = surface != null
+        .pointerInput(lyricsOpen, threshold, reduceMotion, wide) {
+            // The lyrics follow the finger down; the player itself goes with the shell. On a phone's player a drag up
+            // raises the queue, and one that began on the queue moves it either way.
+            val open = lyricsOpen
             var distance = 0f
             var onQueue: Boolean? = null
             var queueFrom = 0f
@@ -293,9 +293,9 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                 if (open) scope.launch { surfaceOffset.animateTo(0f, tween(if (reduceMotion) 0 else 180)) }
                 else if (onQueue == true) lift.settle(queueFrom) else onPullEnd(false)
             })
-        }.pointerInput(surface, threshold, reduceMotion, lyricsEnabled, visualizerEnabled) {
-            // Over the player a swipe changes the track; over the lyrics and the visualizer it moves between them.
-            val shown = surface
+        }.pointerInput(lyricsOpen, threshold, reduceMotion) {
+            // Over the player a swipe changes the track; over the lyrics it does nothing.
+            val shown = lyricsOpen
             var distance = 0f
             detectHorizontalDragGestures(onDragStart = {
                 distance = 0f
@@ -306,18 +306,13 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                 scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { trackOffset.snapTo(distance) }
             }, onDragEnd = {
                 // Not over the expanded queue, where no cover shows the track change.
-                val direction = if (shown != null || lift.folding) 0f
+                val direction = if (shown || lift.folding) 0f
                     else if (distance < -threshold && player.playback?.queue?.canNext == true) -1f
                     else if (distance > threshold && player.currentId != null && !player.live && !player.held) 1f else 0f
                 // The cover waits where the finger left it for the new track; a Previous that restarts the track brings it back.
                 val from = player.currentId
                 if (direction != 0f) swipe = Triple(from, direction, read?.takeIf { it.first == currentIndex }?.second ?: (null to null))
-                when (shown) {
-                    null -> if (direction < 0f) player.next() else if (direction > 0f) player.previous()
-                    PlayerSurface.LYRICS -> if (distance < -threshold && visualizerEnabled && lyricsSelection == null && !lyricsTools.syncing)
-                        surface = PlayerSurface.VISUALIZER
-                    PlayerSurface.VISUALIZER -> if (distance > threshold && lyricsEnabled) surface = PlayerSurface.LYRICS
-                }
+                if (direction < 0f) player.next() else if (direction > 0f) player.previous()
                 scope.launch {
                     if (direction != 0f) kotlinx.coroutines.withTimeoutOrNull(400) {
                         snapshotFlow { player.currentId }.first { it != from }
@@ -345,50 +340,50 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                     alpha = if (tiny) .35f else .25f
                 }, contentScale = ContentScale.Crop)
             }
-            AnimatedContent(surface, Modifier.fillMaxSize(), transitionSpec = {
-                val towardsVisualizer = targetState == PlayerSurface.VISUALIZER
-                // Between the lyrics and the visualizer the views slide sideways, as the swipe went.
-                if (initialState != null && targetState != null) (slideInHorizontally(tween(if (reduceMotion) 0 else 260)) { if (towardsVisualizer) it / 3 else -it / 3 } +
-                    fadeIn(tween(if (reduceMotion) 0 else 200))) togetherWith (slideOutHorizontally(tween(if (reduceMotion) 0 else 260)) {
-                        if (towardsVisualizer) -it / 3 else it / 3 } + fadeOut(tween(if (reduceMotion) 0 else 140)))
-                else (if (targetState == null) fadeIn(tween(if (reduceMotion) 0 else 180))
+            // The visualizer lies under the cover, the names, the lyrics and the queue, in the player's colours; its
+            // rings stand around the cover while it shows.
+            if (visualizerEnabled) VisualizerView(player, Modifier.matchParentSize(),
+                application.visualizer.appearance.fullscreenLyricsOpacity.toFloat(), tint = palette.cover,
+                ring = coverBounds.takeIf { !lyricsOpen })
+            AnimatedContent(lyricsOpen, Modifier.fillMaxSize(), transitionSpec = {
+                (if (!targetState) fadeIn(tween(if (reduceMotion) 0 else 180))
                 else slideInVertically(tween(if (reduceMotion) 0 else 240)) { it / 8 } + fadeIn(tween(if (reduceMotion) 0 else 180))) togetherWith
                     fadeOut(tween(if (reduceMotion) 0 else 120))
             }, label = "playerSurface") { visible ->
-                Column(Modifier.fillMaxSize().then(if (visible == null) Modifier.aboveQueue(lift) else Modifier.nestedScroll(surfacePull).graphicsLayer {
+                Column(Modifier.fillMaxSize().then(if (!visible) Modifier.aboveQueue(lift) else Modifier.nestedScroll(surfacePull).graphicsLayer {
                     translationY = surfaceOffset.value
                     alpha = 1f - (surfaceOffset.value / size.height * 1.5f).coerceIn(0f, .6f)
                 }.safeDrawingPadding())) {
                     val header: @Composable () -> Unit = { Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val picked = lyricsSelection.takeIf { visible == PlayerSurface.LYRICS }
+                        val picked = lyricsSelection.takeIf { visible }
                         if (picked != null) PlayerIconButton("rufin-window-close-symbolic", "Cancel", { finishSelection(false) })
-                        else PlayerIconButton("rufin-go-down-symbolic", "Close", { if (visible == null) onClose() else surface = null })
+                        else PlayerIconButton("rufin-go-down-symbolic", "Close", { if (!visible) onClose() else lyricsOpen = false })
                         if (picked != null) Text(translate("{count} selected").replace("{count}", picked.size.toString()),
                             Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        else if (visible == null) PlayerContext(player, Modifier.weight(1f).padding(horizontal = 8.dp))
+                        else if (!visible) PlayerContext(player, Modifier.weight(1f).padding(horizontal = 8.dp))
                         else Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(player.currentItem?.metadata?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text(player.currentItem?.metadata?.artist.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                            player.currentItem?.metadata?.artist?.takeIf(String::isNotEmpty)?.let {
+                                Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                         // The track's menu: its details, favorite, playlists and the rest.
-                        if (visible == null) PlayerIconButton("rufin-view-more-symbolic", "More actions", onMore)
+                        if (!visible) PlayerIconButton("rufin-view-more-symbolic", "More actions", onMore)
                         else if (picked != null) PlayerIconButton("rufin-object-select-symbolic", "Done", { finishSelection(true) }, enabled = picked.isNotEmpty())
-                        // The view's settings, on its own tab.
-                        else PlayerIconButton("rufin-mixer-sliders-symbolic", "Settings", {
-                            openSettings(if (visible == PlayerSurface.LYRICS) PlayerSettingsPage.LYRICS else PlayerSettingsPage.VISUALIZER)
-                        })
+                        // The lyrics' settings, on their own tab.
+                        else PlayerIconButton("rufin-mixer-sliders-symbolic", "Settings", { openSettings(PlayerSettingsPage.LYRICS) })
                     } }
                     // Beside the pane the bar sits over the player's own column, and the pane takes the full height.
-                    if (visible != null || !wide) header()
-                    if (visible == null) {
+                    if (visible || !wide) header()
+                    if (!visible) {
                         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                             val viewportHeight = maxHeight
                             // The line under the cover is the phone's; beside the pane the lyrics show in full.
                             // Tapping it opens the lyrics, as their button does.
                             val content: @Composable (Modifier) -> Unit = { MainPlayerArtwork(player, artwork, picture, lift.folding, !lyricsShown, currentLineEnabled && !wide && !lift.shown,
-                                { surface = PlayerSurface.LYRICS }.takeIf { lyricsEnabled }, it.clipToBounds(),
-                                trackOffset.value, neighbours, swiped == player.currentId, { trackStep[0] = it }) { artworkPixels = it } }
+                                { lyricsOpen = true }.takeIf { lyricsEnabled }, it.clipToBounds(),
+                                trackOffset.value, neighbours, swiped == player.currentId, { trackStep[0] = it }, { coverBounds = it }) { artworkPixels = it } }
                             val controls: @Composable () -> Unit = {
                                 PlayerMetadata(player, Modifier.fillMaxWidth().padding(vertical = 12.dp), onRadio) { navigation = it }
                                 PlayerControls(player, Modifier.fillMaxWidth(), play, lift::squeeze)
@@ -408,13 +403,9 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                                     header()
                                     content(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp))
                                     Column(Modifier.padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) { controls() }
-                                    PlayerActions(player, { output = true }, { sharing = ShareKind.SONG }, null, {}, {
+                                    PlayerActions(player, { output = true }, { sharing = ShareKind.SONG }, false, {}, {
                                         // The settings of what the pane shows.
-                                        openSettings(when (pane) {
-                                            PlayerPane.LYRICS -> PlayerSettingsPage.LYRICS
-                                            PlayerPane.VISUALIZER -> PlayerSettingsPage.VISUALIZER
-                                            PlayerPane.QUEUE -> PlayerSettingsPage.PLAYER
-                                        })
+                                        openSettings(if (pane == PlayerPane.LYRICS) PlayerSettingsPage.LYRICS else PlayerSettingsPage.PLAYER)
                                     }, null)
                                 }
                                 Spacer(Modifier.width(16.dp))
@@ -428,33 +419,34 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                                     Column {
                                         val syncing = pane == PlayerPane.LYRICS && lyricsTools.syncing
                                         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 10.dp, top = 6.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            panes.forEach { entry ->
-                                                Surface({ pickedPane = entry }, Modifier.focusRing(RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp),
-                                                    color = if (entry == pane) MaterialTheme.colorScheme.onSurface.copy(alpha = .14f) else Color.Transparent,
-                                                    contentColor = if (entry == pane) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant) {
-                                                    Text(translate(entry.title), Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                                                        style = MaterialTheme.typography.labelLarge)
+                                            // The pane's Lyrics shares the row with the queue's tabs.
+                                            QueueTabs(player, panel, Modifier.weight(1f), active = pane == PlayerPane.QUEUE,
+                                                lead = listOfNotNull(PaneTab("rufin-text-center-symbolic", "Lyrics", pane == PlayerPane.LYRICS) {
+                                                    pickedPane = PlayerPane.LYRICS
+                                                }.takeIf { PlayerPane.LYRICS in panes }),
+                                                onPick = { tab -> panel.open(tab); pickedPane = PlayerPane.QUEUE })
+                                            // The lyrics' tools belong to their page and fade with it. On the pane's own fill they take
+                                            // the tabs' shade.
+                                            AnimatedVisibility(pane == PlayerPane.LYRICS, enter = fadeIn(tween(if (reduceMotion) 0 else 180)),
+                                                exit = fadeOut(tween(if (reduceMotion) 0 else 180))) {
+                                                MaterialTheme(MaterialTheme.colorScheme.copy(
+                                                    surfaceContainerHigh = MaterialTheme.colorScheme.onSurface.copy(alpha = .14f))) {
+                                                    Row { LyricsToolButtons(player, lyricsTools) }
                                                 }
-                                            }
-                                            Spacer(Modifier.weight(1f))
-                                            // On the pane's own fill the tools take the tabs' shade.
-                                            if (pane == PlayerPane.LYRICS) MaterialTheme(MaterialTheme.colorScheme.copy(
-                                                surfaceContainerHigh = MaterialTheme.colorScheme.onSurface.copy(alpha = .14f))) {
-                                                LyricsToolButtons(player, lyricsTools)
                                             }
                                         }
                                         Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp).clipToBounds()) {
-                                            when (pane) {
-                                                PlayerPane.LYRICS -> {
-                                                    if (combined) VisualizerView(player, Modifier.matchParentSize(),
-                                                        player.settings?.visualizer?.appearance?.fullscreenLyricsOpacity?.toFloat() ?: 1f)
-                                                    LyricsPanel(player, lyricsScroll, tools = lyricsTools)
-                                                }
-                                                PlayerPane.VISUALIZER -> VisualizerPresets(player, Modifier.matchParentSize())
+                                            // Lyrics and the queue's tabs switch as the queue's own tabs do: one crossfade.
+                                            AnimatedContent(pane, Modifier.fillMaxSize(), transitionSpec = {
+                                                fadeIn(tween(if (reduceMotion) 0 else 180)) togetherWith fadeOut(tween(if (reduceMotion) 0 else 180))
+                                            }, label = "playerPane") { shownPane ->
+                                            when (shownPane) {
+                                                PlayerPane.LYRICS -> LyricsPanel(player, lyricsScroll, tools = lyricsTools)
                                                 PlayerPane.QUEUE -> CompositionLocalProvider(LocalToolIconSize provides 20.dp) {
-                                                    PlayerQueue(player, Modifier.fillMaxSize(),
+                                                    PlayerQueue(player, Modifier.fillMaxSize(), panel, tabs = false,
                                                         onAutoDjSettings = { onSettings(app.rufin.rufin.more.MoreDestination.Playback) }, onNavigate = onNavigate)
                                                 }
+                                            }
                                             }
                                         }
                                         if (syncing) MaterialTheme(MaterialTheme.colorScheme.copy(
@@ -481,26 +473,19 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                         }
                         // The open queue takes the actions' place.
                         if (!wide) Box(Modifier.givingWay(lift::squeeze)) {
-                            PlayerActions(player, { output = true }, { sharing = ShareKind.SONG },
-                                // Lyrics, or the visualizer while the lyrics are hidden.
-                                if (lyricsEnabled) PlayerSurface.LYRICS else PlayerSurface.VISUALIZER.takeIf { visualizerEnabled },
-                                { surface = it }, { openSettings(PlayerSettingsPage.PLAYER) }, lift::open)
+                            PlayerActions(player, { output = true }, { sharing = ShareKind.SONG }, lyricsEnabled,
+                                { lyricsOpen = true }, { openSettings(PlayerSettingsPage.PLAYER) }, lift::open)
                         }
                     } else {
                         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp, bottom = 20.dp)
                             .clipToBounds().graphicsLayer { translationX = trackOffset.value }) {
-                            if (visible == PlayerSurface.VISUALIZER) VisualizerPresets(player, Modifier.matchParentSize())
-                            else if (combined) VisualizerView(player, Modifier.matchParentSize(),
-                                player.settings?.visualizer?.appearance?.fullscreenLyricsOpacity?.toFloat() ?: 1f)
-                            if (visible == PlayerSurface.LYRICS) {
-                                LyricsPanel(player, lyricsScroll, lyricsSelection, { lyricsSelection = it }, lyricsTools)
-                                // The lyrics' tools keep to their corner, over the dimmed lines.
-                                if (lyricsSelection == null && !lyricsTools.syncing) Row(Modifier.align(Alignment.BottomEnd).padding(end = 10.dp)) {
-                                    LyricsToolButtons(player, lyricsTools)
-                                }
+                            LyricsPanel(player, lyricsScroll, lyricsSelection, { lyricsSelection = it }, lyricsTools)
+                            // The lyrics' tools keep to their corner, over the dimmed lines.
+                            if (lyricsSelection == null && !lyricsTools.syncing) Row(Modifier.align(Alignment.BottomEnd).padding(end = 10.dp)) {
+                                LyricsToolButtons(player, lyricsTools)
                             }
                         }
-                        if (visible == PlayerSurface.LYRICS && lyricsTools.syncing)
+                        if (lyricsTools.syncing)
                             LyricsSyncDock(player, lyricsTools, base.primary, Modifier.padding(horizontal = 16.dp))
                         if (player.live) Box(Modifier.fillMaxWidth().padding(top = 8.dp)) { PlayerSourceInfo(player) }
                         else Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 8.dp)) { PlayerProgress(player) }
@@ -514,13 +499,13 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                             Spacer(Modifier.width(12.dp))
                             PlayerNextButton(player, player.playback?.queue?.canNext == true, Modifier.size(48.dp), iconSize = 24.dp, glyph = true)
                             Spacer(Modifier.weight(1f))
-                            ToolButton("rufin-queue-symbolic", "Queue") { surface = null; lift.open() }
+                            ToolButton("rufin-queue-symbolic", "Queue") { lyricsOpen = false; lift.open() }
                         }
                     }
                 }
             }
             if (!wide && lift.shown) {
-                PlayerQueueLift(player, lift, { onSettings(app.rufin.rufin.more.MoreDestination.Playback) }, onNavigate)
+                PlayerQueueLift(player, lift, panel, { onSettings(app.rufin.rufin.more.MoreDestination.Playback) }, onNavigate)
                 if (lift.folding) PlayerBar(player, artwork, picture, lift, play, coverArea?.translate(-playerOrigin), statusTop)
             }
         }
@@ -541,7 +526,7 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
             "Song", links?.share, lyrics = true), kind, shareStyle, shareLines, onEditLyrics = { lines ->
             sharing = null
             lyricsSelection = lines
-            surface = PlayerSurface.LYRICS
+            lyricsOpen = true
         }) { sharing = null }
     }
     navigation?.let { uri -> MediaNavigationSheet(player.metadataLinks?.takeIf { it.mediaUri == uri }, player,
@@ -588,8 +573,10 @@ private fun BoxScope.PlayerBar(player: PlayerConnection, artwork: Cover, picture
         Column(Modifier.weight(1f)) {
             Text(player.currentItem?.metadata?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(player.currentItem?.metadata?.artist.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            player.currentItem?.metadata?.artist?.takeIf(String::isNotEmpty)?.let {
+                Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         FilledIconButton(player::togglePlayback, Modifier.size(40.dp).focusRing(CircleShape), shape = CircleShape, colors = play) {
             RufinIcon(if (playing) "rufin-media-playback-pause-symbolic" else "rufin-media-playback-start-symbolic",
@@ -625,7 +612,9 @@ private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, picture:
     /** A swipe brought this track: its cover stands until its picture shows. */
     swiped: Boolean,
     /** How far from the cover's middle its neighbours' middles stand. */
-    onStep: (Float) -> Unit, onArtworkSize: (Int) -> Unit) {
+    onStep: (Float) -> Unit,
+    /** Where the cover or the picture stands in the window. */
+    onBounds: (androidx.compose.ui.geometry.Rect) -> Unit, onArtworkSize: (Int) -> Unit) {
     val reduceMotion = LocalReduceMotion.current
     // The line keeps its place until the new track's lyrics are known, so a track change moves
     // the cover once, not away and back.
@@ -651,7 +640,7 @@ private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, picture:
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val side = minOf(maxWidth, maxHeight)
                 val pixels = with(LocalDensity.current) { side.roundToPx() }
-                // A video plays where its cover stands, in its own shape; a tap gives it the screen.
+                // A video plays where its cover stands, in its own shape; a double tap gives it the screen.
                 val shown = rememberCoverSlot(player, picture, artwork, keep = !swiped)
                 val slot = shown.slot
                 val (held, drawn) = if (slot is CoverSlot.Picture) rememberCoverUntilDrawn(shown.before) else null to {}
@@ -669,17 +658,26 @@ private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, picture:
                 when (slot) {
                     is CoverSlot.Picture -> {
                         val full = minOf(maxWidth, maxHeight * slot.shape)
-                        Box(Modifier.size(width, width / shape).graphicsLayer { translationX = offset }.clip(CoverShape),
+                        Box(Modifier.size(width, width / shape).graphicsLayer { translationX = offset }
+                            .onGloballyPositioned { onBounds(it.boundsInRoot()) }.clip(CoverShape),
                             contentAlignment = Alignment.BottomCenter) {
                             if (!pictureAway) {
-                                VideoPicture(Modifier.fillMaxSize().clickable(onClickLabel = translate("Fullscreen")) { player.pictures.fullscreen = true },
+                                val fullscreen = translate("Fullscreen")
+                                VideoPicture(Modifier.fillMaxSize()
+                                    .pointerInput(player) { detectTapGestures(onDoubleTap = { player.pictures.fullscreen = true }) }
+                                    .semantics { onClick(fullscreen) { player.pictures.fullscreen = true; true } },
                                     held, drawn, androidx.compose.ui.unit.DpSize(full, full / slot.shape))
                                 if (subtitles) PictureLyricsLine(player, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), MaterialTheme.typography.titleMedium)
+                                VideoSwitch(player, Modifier.align(Alignment.TopEnd).padding(8.dp))
                             }
                         }
                     }
-                    is CoverSlot.Art -> PlayerCover(player, slot.cover, Modifier.size(side).graphicsLayer { translationX = offset }
-                        .onSizeChanged { onArtworkSize(maxOf(it.width, it.height)) })
+                    // A track whose video is off shows its cover, which carries the switch to turn it back on.
+                    is CoverSlot.Art -> Box(Modifier.size(side).graphicsLayer { translationX = offset }
+                        .onGloballyPositioned { onBounds(it.boundsInRoot()) }) {
+                        PlayerCover(player, slot.cover, Modifier.fillMaxSize().onSizeChanged { onArtworkSize(maxOf(it.width, it.height)) })
+                        VideoSwitch(player, Modifier.align(Alignment.TopEnd).padding(8.dp))
+                    }
                 }
             }
             Spacer(Modifier.height(space))
@@ -690,6 +688,21 @@ private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, picture:
             contentAlignment = Alignment.CenterStart) {
             if (showCurrentLine) CurrentLyricsPreview(player, Modifier.fillMaxWidth().wrapContentHeight(unbounded = true)
                 .onSizeChanged { preview = with(density) { it.height.toDp() } })
+        }
+    }
+}
+
+/** The Video switch, on the picture and on the cover of a track that has a video: off keeps the sound and shows the
+ *  cover, on plays the picture again. A track without a video has none. */
+@Composable
+internal fun VideoSwitch(player: PlayerConnection, modifier: Modifier = Modifier) {
+    val on = player.videoToggle ?: return
+    Surface(player::toggleVideo, modifier.size(36.dp).focusRing(RoundedCornerShape(10.dp)).semantics { selected = on },
+        // On as the player's tools are on: in the accent.
+        shape = RoundedCornerShape(10.dp), color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) {
+        Box(contentAlignment = Alignment.Center) {
+            RufinIcon("rufin-video-x-generic-symbolic", translate(if (on) "Switch to track" else "Switch to video"), Modifier.size(18.dp), glyph = true)
         }
     }
 }
@@ -715,11 +728,11 @@ private fun PlayerContext(player: PlayerConnection, modifier: Modifier) {
     }
 }
 
-/** The output pill on the left; a video's toggle, Share, Lyrics (or the visualizer), Settings and Queue on the right. Beside
- *  a wide player's pane, which holds the lyrics, the visualizer and the queue, only Share and Settings. */
+/** The output pill on the left; Share, Lyrics, Settings and Queue on the right. Beside a wide player's pane, which holds
+ *  the lyrics and the queue, only Share and Settings. */
 @Composable
-private fun PlayerActions(player: PlayerConnection, onOutput: () -> Unit, onShare: () -> Unit, view: PlayerSurface?,
-    onView: (PlayerSurface) -> Unit, onSettings: () -> Unit, onQueue: (() -> Unit)?) {
+private fun PlayerActions(player: PlayerConnection, onOutput: () -> Unit, onShare: () -> Unit, lyrics: Boolean,
+    onLyrics: () -> Unit, onSettings: () -> Unit, onQueue: (() -> Unit)?) {
     val routes = player.service?.outputs?.routes?.collectAsState()?.value.orEmpty()
     val outputName = routes.firstOrNull { it.selected }?.name ?: translate("Audio output")
     // The pill gives way to the buttons when they leave it no room.
@@ -734,14 +747,8 @@ private fun PlayerActions(player: PlayerConnection, onOutput: () -> Unit, onShar
             }
         }
         Row {
-            // A track with a video plays it, or its sound alone.
-            player.videoToggle?.let { on -> ToolButton("rufin-video-x-generic-symbolic", "Video", selected = on, action = player::toggleVideo) }
             ToolButton("rufin-share-symbolic", "Share", action = onShare)
-            when (view) {
-                PlayerSurface.LYRICS -> ToolButton("rufin-text-center-symbolic", "Lyrics") { onView(view) }
-                PlayerSurface.VISUALIZER -> ToolButton("rufin-sound-symbolic", "Visualizer") { onView(view) }
-                null -> Unit
-            }
+            if (lyrics) ToolButton("rufin-text-center-symbolic", "Lyrics", action = onLyrics)
             ToolButton("rufin-mixer-sliders-symbolic", "Settings", action = onSettings)
             onQueue?.let { ToolButton("rufin-queue-symbolic", "Queue", action = it) }
         }
@@ -751,8 +758,9 @@ private fun PlayerActions(player: PlayerConnection, onOutput: () -> Unit, onShar
 /** The player's boxes on the cover's colours: a shade darker than the background, not a lighter grey. */
 private val PlayerShade = Color.Black.copy(alpha = .24f)
 
-/** The player's colours: the two ends of its background and the scheme its content takes. */
-internal class PlayerPalette(val top: Color, val bottom: Color, val scheme: ColorScheme)
+/** The player's colours: the two ends of its background, the scheme its content takes, and the cover's colour the
+ *  visualizer's bars take, none where the player keeps the theme's. */
+internal class PlayerPalette(val top: Color, val bottom: Color, val scheme: ColorScheme, val cover: Color?)
 
 /** With the dynamic background on, the player takes its cover's colours (the band's dark stops),
  *  white content and boxes a shade darker than the background; off, the theme's, its boxes in
@@ -767,12 +775,15 @@ internal fun rememberPlayerPalette(player: PlayerConnection, artwork: Cover): Pl
     val read = artwork.image?.band
     val known = artwork.image != null || artwork.missing
     var held by remember { mutableStateOf(read) }
-    LaunchedEffect(read, known) { if (known) held = read }
+    var heldColor by remember { mutableStateOf(artwork.image?.color) }
+    LaunchedEffect(read, known) { if (known) { held = read; heldColor = artwork.image?.color } }
     val stops = (if (known) read else held)?.takeIf { player.settings?.display?.fullscreenDynamicBackground != false }
     val colourTime = tween<Color>(if (reduceMotion) 0 else 320)
     val top by animateColorAsState(stops?.get(0) ?: base.surface, colourTime, label = "playerTop")
     val middle by animateColorAsState(stops?.get(1) ?: base.surface, colourTime, label = "playerMiddle")
     val bottom by animateColorAsState(stops?.get(2) ?: base.surface, colourTime, label = "playerBottom")
+    // The cover's average colour, as GTK's dynamic background takes it.
+    val coverColor by animateColorAsState((if (known) artwork.image?.color else heldColor) ?: base.primary, colourTime, label = "playerCover")
     val scheme = if (stops == null) base.copy(surfaceContainerHigh = base.secondaryContainer)
         // Its menus and sheets take a darker shade of the cover too, so their white text reads; they change
         // colour with the background, not in a step.
@@ -783,7 +794,7 @@ internal fun rememberPlayerPalette(player: PlayerConnection, artwork: Cover): Pl
             surfaceContainerHigh = PlayerShade, surfaceContainerHighest = PlayerShade,
             secondaryContainer = PlayerShade, onSecondaryContainer = app.rufin.rufin.browse.OnBand,
             outlineVariant = Color.White.copy(alpha = .28f))
-    return PlayerPalette(top, bottom, scheme)
+    return PlayerPalette(top, bottom, scheme, coverColor.takeIf { stops != null })
 }
 
 

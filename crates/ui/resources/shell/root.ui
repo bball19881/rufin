@@ -160,6 +160,16 @@
                         <style><class name="flat"/></style>
                       </object>
                     </child>
+                    <child>
+                      <object class="GtkButton" id="notice_close">
+                        <property name="valign">center</property>
+                        <property name="visible">false</property>
+                        <property name="icon-name">rufin-window-close-symbolic</property>
+                        <property name="tooltip-text" translatable="yes">Close</property>
+                        <accessibility><property name="label" translatable="yes">Close</property></accessibility>
+                        <style><class name="flat"/><class name="circular"/></style>
+                      </object>
+                    </child>
                   </object>
                 </child>
                 <child>

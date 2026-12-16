@@ -65,7 +65,7 @@ nix profile install nixpkgs#rufin
 
 **Gentoo:** Rufin is available in the [karioverlay](https://git.fumo.pet/kariga/karioverlay) repository; the steps are on [rufin.app/download](https://rufin.app/download).
 
-**Windows:** Download the .exe from [GitHub Releases](https://github.com/rufin-app/rufin/releases/latest). Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org); see the [code signing policy](SECURITY.md#code-signing-policy).
+**Windows:** Download the .exe from [GitHub Releases](https://github.com/rufin-app/rufin/releases/latest): `-setup.exe` for x64 PCs, `-arm64-setup.exe` for Windows on Arm. Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org); see the [code signing policy](SECURITY.md#code-signing-policy).
 
 **macOS:** You need to clear the quarantine flag once after installing.
 
@@ -144,8 +144,10 @@ Icon is designed by [Commenter25](https://commenter.cc) and it is licensed under
 
 If you would like to contribute financially, you can do so on [Github](https://github.com/sponsors/screwys) or [buymeacoffee](https://buymeacoffee.com/screwy). Rufin also wants to contribute back to anything that makes open music standards possible; currently the organization contributes to MetaBrainz $10 every month via GitHub. I would like to thank everyone who has made a donation:
 
-<img alt="GitHub sponsors of Rufin" src="https://raw.githubusercontent.com/rufin-app/rufin/credits/sponsors.svg">
+<img alt="Sponsors of Rufin on GitHub and Buy Me a Coffee" src="https://raw.githubusercontent.com/rufin-app/rufin/credits/sponsors.svg">
 
 ## License
 
 [GPL-3.0-or-later](LICENSE)
+
+Plex and the Plex Play logo are trademarks of Plex and used under a license. Other service names and logos are trademarks of their respective owners. Rufin is not affiliated with or endorsed by any of them.

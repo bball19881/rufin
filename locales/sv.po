@@ -357,6 +357,13 @@ msgstr ""
 "Tack för att du provar Rufin! Om du stöter på problem eller har förslag kan "
 "du skapa ett ärende på GitHub."
 
+#, fuzzy
+#| msgid "Follow the app accent with lighter and darker tones"
+msgid ""
+"The cover's color in the fullscreen player, the app accent elsewhere, with "
+"lighter and darker tones"
+msgstr "Följ appens accentfärg med ljusare och mörkare nyanser"
+
 msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
 "artwork?"
@@ -524,6 +531,9 @@ msgstr "API-nyckel (Subsonic)"
 msgid "API key"
 msgstr "API-nyckel"
 
+msgid "ASIN"
+msgstr ""
+
 msgid "About Rufin"
 msgstr "Om Rufin"
 
@@ -636,6 +646,11 @@ msgstr "Lägg till regel"
 msgid "Add server"
 msgstr "Lägg till server"
 
+#, fuzzy
+#| msgid "Add server"
+msgid "Add sort"
+msgstr "Lägg till server"
+
 msgid "Add them from your launcher's widget list"
 msgstr "Lägg till dem från startprogrammets lista över widgetar"
 
@@ -659,6 +674,11 @@ msgstr "Lägg till i biblioteket"
 
 msgid "Add to {saved_on}"
 msgstr "Lägg till bland sparade {saved_on}"
+
+#, fuzzy
+#| msgid "Added to"
+msgid "Add to..."
+msgstr "Tillagd i"
 
 msgid "Add tracks when fewer than this many remain"
 msgstr "Lägg till spår när färre än så här många återstår"
@@ -695,20 +715,80 @@ msgstr "Albumartist"
 msgid "Album artists"
 msgstr "Albumartister"
 
+#, fuzzy
+#| msgid "Album covers"
+msgid "Album comment"
+msgstr "Albumomslag"
+
 msgid "Album covers"
 msgstr "Albumomslag"
+
+#, fuzzy
+#| msgid "Date added"
+msgid "Album date added"
+msgstr "Tillagd den"
+
+#, fuzzy
+#| msgid "Date favorited"
+msgid "Album date favorited"
+msgstr "Favoritmarkerad den"
+
+#, fuzzy
+#| msgid "Date modified"
+msgid "Album date modified"
+msgstr "Ändrad den"
+
+#, fuzzy
+#| msgid "Album artist sort"
+msgid "Album date rated"
+msgstr "Sortering efter albumartist"
 
 msgid "Album details"
 msgstr "Albumdetaljer"
 
+#, fuzzy
+#| msgid "Album radio"
+msgid "Album duration"
+msgstr "Albumradio"
+
 msgid "Album gain"
 msgstr "Albumförstärkning"
+
+#, fuzzy
+#| msgid "Album sort"
+msgid "Album is favorite"
+msgstr "Albumsortering"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Album last played"
+msgstr "Senast spelad"
 
 msgid "Album peak"
 msgstr "Albumtoppnivå"
 
+#, fuzzy
+#| msgid "Play count"
+msgid "Album play count"
+msgstr "Antal uppspelningar"
+
 msgid "Album radio"
 msgstr "Albumradio"
+
+#, fuzzy
+#| msgid "Album gain"
+msgid "Album rating"
+msgstr "Albumförstärkning"
+
+#, fuzzy
+#| msgid "Album title"
+msgid "Album size"
+msgstr "Albumtitel"
+
+#, fuzzy
+#| msgid "Album sort"
+msgid "Album song count"
+msgstr "Albumsortering"
 
 msgid "Album sort"
 msgstr "Albumsortering"
@@ -719,8 +799,18 @@ msgstr "Albumtitel"
 msgid "Album tracks"
 msgstr "Albumspår"
 
+#, fuzzy
+#| msgid "Album peak"
+msgid "Album type"
+msgstr "Albumtoppnivå"
+
 msgid "Album unavailable"
 msgstr "Albumet är inte tillgängligt"
+
+#, fuzzy
+#| msgid "Album covers"
+msgid "Album version"
+msgstr "Albumomslag"
 
 msgid "Album"
 msgstr "Album"
@@ -843,8 +933,23 @@ msgstr "Godkänn"
 msgid "April {year}"
 msgstr "April {year}"
 
+#, fuzzy
+#| msgid "range"
+msgid "Arranger"
+msgstr "intervall"
+
 msgid "Artist albums"
 msgstr "Artistalbum"
+
+#, fuzzy
+#| msgid "Date favorited"
+msgid "Artist date favorited"
+msgstr "Favoritmarkerad den"
+
+#, fuzzy
+#| msgid "Artist radio"
+msgid "Artist date rated"
+msgstr "Artistradio"
 
 msgid "Artist details"
 msgstr "Artistdetaljer"
@@ -852,13 +957,33 @@ msgstr "Artistdetaljer"
 msgid "Artist images"
 msgstr "Artistbilder"
 
+#, fuzzy
+#| msgid "Artist sort"
+msgid "Artist is favorite"
+msgstr "Artistsortering"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Artist last played"
+msgstr "Senast spelad"
+
 msgid "Artist name"
 msgstr "Artistnamn"
 
 msgid "Artist pictures, covers and tags from MusicBrainz, Last.fm and Wikidata"
 msgstr "Artistbilder, omslag och taggar från MusicBrainz, Last.fm och Wikidata"
 
+#, fuzzy
+#| msgid "Play count"
+msgid "Artist play count"
+msgstr "Antal uppspelningar"
+
 msgid "Artist radio"
+msgstr "Artistradio"
+
+#, fuzzy
+#| msgid "Artist radio"
+msgid "Artist rating"
 msgstr "Artistradio"
 
 msgid "Artist sort"
@@ -896,6 +1021,9 @@ msgstr "{count} uppspelning"
 
 msgid "Ascending"
 msgstr "Stigande"
+
+msgid "Ask"
+msgstr ""
 
 msgid "Asked in this order."
 msgstr "Frågades i den här ordningen."
@@ -974,6 +1102,11 @@ msgstr "Automatisk"
 msgid "Automatically write tags to files"
 msgstr "Skriv betyg till filer"
 
+#, fuzzy
+#| msgid "Automatic"
+msgid "Automatically"
+msgstr "Automatisk"
+
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
 "Automatiseringsappar kan spela upp, pausa och starta det du väljer åt dem"
@@ -983,6 +1116,11 @@ msgstr "Automatisering"
 
 msgid "Avatars"
 msgstr "Avatarer"
+
+#, fuzzy
+#| msgid "above {rating}"
+msgid "Average rating"
+msgstr "över {rating}"
 
 msgid "BPM"
 msgstr "BPM"
@@ -1050,6 +1188,9 @@ msgstr "Antal staplar"
 
 msgid "Bar spacing (px)"
 msgstr "Stapelmellanrum (px)"
+
+msgid "Barcode"
+msgstr ""
 
 msgid "Bass"
 msgstr "Bas"
@@ -1173,6 +1314,11 @@ msgstr "Strömningsnätverk"
 
 msgid "Casting"
 msgstr "Strömning"
+
+#, fuzzy
+#| msgid "Track {number}"
+msgid "Catalog number"
+msgstr "Spår {number}"
 
 msgid "Center"
 msgstr "Centrera"
@@ -1391,10 +1537,18 @@ msgstr ""
 "Klicka ovanför eller nedanför ett spår för att flytta de {count} markerade "
 "spåren dit."
 
+#, fuzzy
+#| msgid "Play or pause"
+msgid "Click to play or pause"
+msgstr "Spela upp eller pausa"
+
 msgid "Click where they go"
 msgstr "Klicka där de ska hamna"
 
 msgid "Clicks"
+msgstr ""
+
+msgid "Clipped by {amount} dB"
 msgstr ""
 
 msgid "Clipping"
@@ -1411,6 +1565,9 @@ msgstr "Stäng"
 
 msgid "Club"
 msgstr "Klubb"
+
+msgid "Codec"
+msgstr ""
 
 msgid "Collapse sidebar"
 msgstr "Fäll ihop sidopanelen"
@@ -1479,6 +1636,11 @@ msgid "Composer"
 msgstr "Kompositör"
 
 msgid "Condition"
+msgstr "Villkor"
+
+#, fuzzy
+#| msgid "Condition"
+msgid "Conductor"
 msgstr "Villkor"
 
 msgid "Configure another"
@@ -1563,6 +1725,11 @@ msgstr "Innehåll"
 msgid "Continue from {device}"
 msgstr "Fortsätt från {device}"
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "Fortsätt"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr "Fortsätt där en annan enhet slutade eller styr vad den spelar upp"
 
@@ -1601,6 +1768,11 @@ msgstr "Kopiera inbjudan"
 msgid "Copy link"
 msgstr "Kopiera länk"
 
+#, fuzzy
+#| msgid "Select Download Folder"
+msgid "Copy lyrics to download folders"
+msgstr "Välj nedladdningsmapp"
+
 msgid "Copy"
 msgstr "Kopiera"
 
@@ -1615,9 +1787,6 @@ msgstr "Det gick inte att läsa in lyssningsöversikten"
 
 msgid "Could not load page"
 msgstr "Det gick inte att läsa in sidan"
-
-msgid "Could not load related tracks"
-msgstr "Det gick inte att läsa in relaterade spår"
 
 msgid "Could not load this page"
 msgstr "Det gick inte att läsa in den här sidan"
@@ -1768,6 +1937,9 @@ msgstr ""
 msgid "Cut"
 msgstr "Klipp ut"
 
+msgid "DJ mixer"
+msgstr ""
+
 msgid "DSD over PCM (DoP)"
 msgstr ""
 
@@ -1915,6 +2087,11 @@ msgstr "Enhetsnamn"
 msgid "Device"
 msgstr "Enhet"
 
+#, fuzzy
+#| msgid "Device"
+msgid "Devices"
+msgstr "Enhet"
+
 msgid "Diagnostic log saved"
 msgstr "Diagnostikloggen har sparats"
 
@@ -1922,6 +2099,11 @@ msgid "Diagnostic log"
 msgstr "Diagnostiklogg"
 
 msgid "Direct"
+msgstr "Direkt"
+
+#, fuzzy
+#| msgid "Direct"
+msgid "Director"
 msgstr "Direkt"
 
 msgid "Disable battery optimization"
@@ -1937,6 +2119,11 @@ msgid "Disc number"
 msgstr "Skivnummer"
 
 msgid "Disc subtitle"
+msgstr "Skivundertitel"
+
+#, fuzzy
+#| msgid "Disc subtitle"
+msgid "Disc total"
 msgstr "Skivundertitel"
 
 msgid "Disc {number}"
@@ -2163,6 +2350,16 @@ msgstr "Aktivera delvisa stjärnbetyg"
 msgid "Enable private mode"
 msgstr "Aktivera privat läge"
 
+#, fuzzy
+#| msgid "Transcoded"
+msgid "Encoded by"
+msgstr "Omkodad"
+
+#, fuzzy
+#| msgid "Open settings"
+msgid "Encoder settings"
+msgstr "Öppna inställningar"
+
 msgid "Encoding peak"
 msgstr "Kodningstoppnivå"
 
@@ -2194,6 +2391,9 @@ msgstr "Slutar ungefär {time}"
 #| msgid "Ends around {time}"
 msgid "Ends at {time}"
 msgstr "Slutar ungefär {time}"
+
+msgid "Engineer"
+msgstr ""
 
 msgid "Enter a name and URL."
 msgstr "Ange ett namn och en URL."
@@ -2266,14 +2466,14 @@ msgstr "Undantagna mappar"
 msgid "Exclusive"
 msgstr "Exklusiv"
 
-msgid "Expand lyrics and visualizer"
-msgstr "Visa mer av låttexten och visualiseringen"
-
 msgid "Expand sidebar"
 msgstr "Visa sidopanelen"
 
 msgid "Expires"
 msgstr "Upphör"
+
+msgid "Explicit status"
+msgstr ""
 
 msgid "Explore"
 msgstr "Utforska"
@@ -2404,6 +2604,11 @@ msgstr "Sökväg till fil"
 msgid "File size"
 msgstr "Filstorlek"
 
+#, fuzzy
+#| msgid "Filter type"
+msgid "File type"
+msgstr "Filtertyp"
+
 msgid "Filename"
 msgstr "Filnamn"
 
@@ -2477,9 +2682,6 @@ msgstr "Mapp"
 
 msgid "Folders"
 msgstr "Mappar"
-
-msgid "Follow the app accent with lighter and darker tones"
-msgstr "Följ appens accentfärg med ljusare och mörkare nyanser"
 
 msgid "Font family"
 msgstr "Typsnittsfamilj"
@@ -2649,6 +2851,9 @@ msgstr "Gäst-/offentlig åtkomst"
 msgid "Halo"
 msgstr "Halo"
 
+msgid "Has cover art"
+msgstr ""
+
 msgid "Headphone model"
 msgstr "Hörlursmodell"
 
@@ -2675,6 +2880,11 @@ msgstr "Dölj efter"
 
 msgid "Hide controls when idle"
 msgstr "Dölj reglage när de är inaktiva"
+
+#, fuzzy
+#| msgid "Playback controls"
+msgid "Hide lyrics controls"
+msgstr "Uppspelningsreglage"
 
 msgid "Hide sidebar"
 msgstr "Dölj sidopanelen"
@@ -2730,11 +2940,17 @@ msgstr "Timme"
 msgid "Hours"
 msgstr "Timmar"
 
+msgid "Hovering the lyrics shows only the scrollbar"
+msgstr ""
+
 msgid "How bit-perfect playback works"
 msgstr "Så fungerar bitperfekt uppspelning"
 
 msgid "Hz"
 msgstr "Hz"
+
+msgid "ISRC"
+msgstr ""
 
 msgid "If the page doesn't load, then Libre.fm blocks your IP range/VPN"
 msgstr ""
@@ -2904,6 +3120,9 @@ msgstr "Fortsätt köra i bakgrunden"
 msgid "Keeps your devices in sync"
 msgstr "Håller dina enheter synkroniserade"
 
+msgid "Key"
+msgstr ""
+
 msgid "Keyboard Shortcuts"
 msgstr "Kortkommandon"
 
@@ -3023,11 +3242,19 @@ msgstr "Låt andra appar styra Rufin"
 msgid "Libraries 1–10"
 msgstr "Biblioteksposter"
 
+#, fuzzy
+#| msgid "Library"
+msgid "Library ID"
+msgstr "Bibliotek"
+
 msgid "Library items"
 msgstr "Biblioteksposter"
 
 msgid "Library"
 msgstr "Bibliotek"
+
+msgid "License"
+msgstr ""
 
 msgid "Light"
 msgstr "Ljust"
@@ -3085,9 +3312,6 @@ msgstr "Läs in filinnehåll"
 
 msgid "Loading cached lookups..."
 msgstr "Läser in cachade sökresultat …"
-
-msgid "Loading related tracks..."
-msgstr "Läser in relaterade spår …"
 
 msgid "Loading..."
 msgstr "Läser in …"
@@ -3205,14 +3429,16 @@ msgstr "Lågpassfilter"
 msgid "Low shelf"
 msgstr "Låg hylla"
 
+msgid "Lower preamp"
+msgstr ""
+
+#, fuzzy
+#| msgid "Lyrics"
+msgid "Lyricist"
+msgstr "Låttext"
+
 msgid "Lyrics and visualizer under the cover"
 msgstr "Låttext och visualisering under omslaget"
-
-msgid "Lyrics and visualizer"
-msgstr "Låttext och visualisering"
-
-msgid "Lyrics background opacity"
-msgstr "Bakgrundens opacitet för låttext"
 
 msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
 msgstr ""
@@ -3267,6 +3493,9 @@ msgstr "Mars {year}"
 msgid "Match"
 msgstr "Matcha"
 
+msgid "Match: {have}/{songs}"
+msgstr ""
+
 msgid "Matched"
 msgstr "Matchad"
 
@@ -3289,6 +3518,9 @@ msgid "May {year}"
 msgstr "Maj {year}"
 
 msgid "Measures the playing track and the next few"
+msgstr ""
+
+msgid "Media"
 msgstr ""
 
 msgid "Members can control playback"
@@ -3353,6 +3585,9 @@ msgstr "Speglade staplar"
 msgid "Mirrored"
 msgstr "Speglad"
 
+msgid "Missing"
+msgstr ""
+
 msgid "Mix"
 msgstr "Blanda"
 
@@ -3363,6 +3598,11 @@ msgstr "Kanalerna blandades från {from} till {to}"
 #| msgid "Pair with a track"
 msgid "Mixed with another track"
 msgstr "Parkoppla med ett spår"
+
+#, fuzzy
+#| msgid "Mixes"
+msgid "Mixer"
+msgstr "Blandningar"
 
 msgid "Mixes"
 msgstr "Blandningar"
@@ -3433,6 +3673,21 @@ msgstr "Flytta till …"
 msgid "Move up"
 msgstr "Flytta upp"
 
+#, fuzzy
+#| msgid "Sort name"
+msgid "Movement name"
+msgstr "Sorteringsnamn"
+
+#, fuzzy
+#| msgid "Move to top"
+msgid "Movement total"
+msgstr "Flytta längst upp"
+
+#, fuzzy
+#| msgid "Comment"
+msgid "Movement"
+msgstr "Kommentar"
+
 msgid "Moves playback between them"
 msgstr "Flyttar uppspelningen mellan dem"
 
@@ -3457,14 +3712,74 @@ msgstr "Musikmappar på Rufin-datorn"
 msgid "Music on this device"
 msgstr "Musik på den här enheten"
 
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz DJ mixer ID"
+msgstr "MusicBrainz-ID för artist"
+
+#, fuzzy
+#| msgid "MusicBrainz album artist ID"
+msgid "MusicBrainz album ID"
+msgstr "MusicBrainz-ID för albumartist"
+
 msgid "MusicBrainz album artist ID"
 msgstr "MusicBrainz-ID för albumartist"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz arranger ID"
+msgstr "MusicBrainz-ID för inspelning"
 
 msgid "MusicBrainz artist ID"
 msgstr "MusicBrainz-ID för artist"
 
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz composer ID"
+msgstr "MusicBrainz-ID för inspelning"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz conductor ID"
+msgstr "MusicBrainz-ID för inspelning"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz director ID"
+msgstr "MusicBrainz-ID för inspelning"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz disc ID"
+msgstr "MusicBrainz-ID för artist"
+
+#, fuzzy
+#| msgid "MusicBrainz release ID"
+msgid "MusicBrainz engineer ID"
+msgstr "MusicBrainz-ID för utgåva"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz lyricist ID"
+msgstr "MusicBrainz-ID för artist"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz mixer ID"
+msgstr "MusicBrainz-ID för artist"
+
 msgid "MusicBrainz or Last.fm"
 msgstr "MusicBrainz eller Last.fm"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz performer ID"
+msgstr "MusicBrainz-ID för inspelning"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz producer ID"
+msgstr "MusicBrainz-ID för inspelning"
 
 msgid "MusicBrainz recording ID"
 msgstr "MusicBrainz-ID för inspelning"
@@ -3477,6 +3792,21 @@ msgstr "MusicBrainz-ID för utgåvegrupp"
 
 msgid "MusicBrainz release track ID"
 msgstr "MusicBrainz-ID för spår på utgåva"
+
+#, fuzzy
+#| msgid "MusicBrainz release ID"
+msgid "MusicBrainz remixer ID"
+msgstr "MusicBrainz-ID för utgåva"
+
+#, fuzzy
+#| msgid "MusicBrainz release track ID"
+msgid "MusicBrainz track ID"
+msgstr "MusicBrainz-ID för spår på utgåva"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz work ID"
+msgstr "MusicBrainz-ID för artist"
 
 msgid "MusicBrainz"
 msgstr "MusicBrainz"
@@ -3575,6 +3905,11 @@ msgstr "Ny inbjudningslänk"
 
 msgid "New playlist"
 msgstr "Ny spellista"
+
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Newest from any device"
+msgstr "Nästa ljudenhet"
 
 msgid "Newly added"
 msgstr "Nyligen tillagda"
@@ -3677,9 +4012,6 @@ msgstr "Inga spelbara poster hittades"
 
 msgid "No playlists yet"
 msgstr "Inga spellistor ännu"
-
-msgid "No related tracks found"
-msgstr "Inga relaterade spår hittades"
 
 msgid "No results for \"{query}\""
 msgstr "Inga resultat för ”{query}”"
@@ -3822,6 +4154,9 @@ msgstr "Av: de kan lägga till upp till 50 låtar och rösta om att hoppa över"
 msgid "Offline"
 msgstr "Offline"
 
+msgid "On each track change and on quit, for other players to resume"
+msgstr ""
+
 msgid "On other devices"
 msgstr "På andra enheter"
 
@@ -3869,6 +4204,11 @@ msgstr ""
 
 msgid "Opacity (%)"
 msgstr "Opacitet (%)"
+
+#, fuzzy
+#| msgid "Replace file contents"
+msgid "Opacity behind content"
+msgstr "Ersätt filinnehåll"
 
 msgid "Open Controller"
 msgstr "Öppna styrenheten"
@@ -3954,8 +4294,18 @@ msgstr "Ordning"
 msgid "Original audio"
 msgstr "Originalljud"
 
+#, fuzzy
+#| msgid "Original release date"
+msgid "Original date"
+msgstr "Ursprungligt utgivningsdatum"
+
 msgid "Original release date"
 msgstr "Ursprungligt utgivningsdatum"
+
+#, fuzzy
+#| msgid "Original"
+msgid "Original year"
+msgstr "Ursprunglig"
 
 msgid "Original"
 msgstr "Ursprunglig"
@@ -4137,6 +4487,11 @@ msgstr "Uppspelningsreglage"
 msgid "Playback position"
 msgstr "Uppspelningsposition"
 
+#, fuzzy
+#| msgid "Playback position"
+msgid "Playback settings"
+msgstr "Uppspelningsposition"
+
 msgid "Playback speed"
 msgstr "Uppspelningshastighet"
 
@@ -4295,6 +4650,9 @@ msgstr "Privat läge är på, så Rufin hämtar inte den japanska ordboken"
 msgid "Private mode"
 msgstr "Privat läge"
 
+msgid "Producer"
+msgstr ""
+
 msgid "Profile PIN"
 msgstr "Profilens PIN-kod"
 
@@ -4330,7 +4688,9 @@ msgstr "Kvalitet"
 msgid "Queue and selection"
 msgstr "Rensa markeringen"
 
-msgid "Queue history"
+#, fuzzy
+#| msgid "Queue history"
+msgid "Queue source"
 msgstr "Köhistorik"
 
 msgid "Queue tracks to show"
@@ -4341,6 +4701,11 @@ msgstr "Kö"
 
 msgid "Queued"
 msgstr "Köad"
+
+#, fuzzy
+#| msgid "Queue"
+msgid "Queues"
+msgstr "Kö"
 
 msgid "Quick Connect code"
 msgstr "Snabbanslutningskod"
@@ -4414,6 +4779,11 @@ msgstr "Anslut igen"
 msgid "Record label"
 msgstr "Skivbolag"
 
+#, fuzzy
+#| msgid "Recording"
+msgid "Recording date"
+msgstr "Inspelning"
+
 msgid "Recording"
 msgstr "Inspelning"
 
@@ -4444,9 +4814,6 @@ msgstr "Skapa en ny åtkomsttoken?"
 msgid "Regenerate"
 msgstr "Skapa på nytt"
 
-msgid "Related"
-msgstr "Relaterade"
-
 msgid "Relative"
 msgstr "Relativ"
 
@@ -4456,6 +4823,11 @@ msgstr "Reläserveradress"
 msgid "Relay"
 msgstr "Reläserver"
 
+#, fuzzy
+#| msgid "Release type"
+msgid "Release country"
+msgstr "Utgåvetyp"
+
 msgid "Release date"
 msgstr "Utgivningsdatum"
 
@@ -4464,6 +4836,11 @@ msgstr "Utgåvegrupp"
 
 msgid "Release notifications"
 msgstr "Utgivningsaviseringar"
+
+#, fuzzy
+#| msgid "Release date"
+msgid "Release status"
+msgstr "Utgivningsdatum"
 
 msgid "Release type"
 msgstr "Utgåvetyp"
@@ -4491,6 +4868,11 @@ msgstr "Läs in igen"
 
 msgid "Remix"
 msgstr "Remix"
+
+#, fuzzy
+#| msgid "Remixes"
+msgid "Remixer"
+msgstr "Remixer"
 
 msgid "Remixes"
 msgstr "Remixer"
@@ -4584,6 +4966,11 @@ msgstr "Ta bort sökning"
 msgid "Remove server"
 msgstr "Ta bort server"
 
+#, fuzzy
+#| msgid "Remove rule"
+msgid "Remove sort"
+msgstr "Ta bort regel"
+
 msgid "Remove unavailable tracks"
 msgstr "Ta bort otillgängliga spår"
 
@@ -4604,6 +4991,11 @@ msgstr "Byt namn på mapp"
 
 msgid "Rename preset"
 msgstr "Byt namn på förinställning"
+
+#, fuzzy
+#| msgid "Leave room"
+msgid "Rename room"
+msgstr "Lämna rummet"
 
 msgid "Rename"
 msgstr "Byt namn"
@@ -4629,7 +5021,27 @@ msgstr "Ersätt sparade anpassade huvuden"
 msgid "Replaces the visualizer"
 msgstr "Ersätter visualiseringen"
 
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain album gain"
+msgstr "ReplayGain-taggar"
+
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain album peak"
+msgstr "ReplayGain-taggar"
+
 msgid "ReplayGain tags"
+msgstr "ReplayGain-taggar"
+
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain track gain"
+msgstr "ReplayGain-taggar"
+
+#, fuzzy
+#| msgid "ReplayGain tags"
+msgid "ReplayGain track peak"
 msgstr "ReplayGain-taggar"
 
 msgid "ReplayGain"
@@ -4677,17 +5089,22 @@ msgstr "Återställ användartillstånd"
 msgid "Restore defaults without deleting saved presets"
 msgstr "Återställ standardvärden utan att ta bort sparade förinställningar"
 
-msgid "Restore player layout"
-msgstr "Återställ spelarens layout"
-
 msgid "Restore queue from server"
 msgstr "Återställ kön från servern"
+
+#, fuzzy
+#| msgid "Restore"
+msgid "Restore queue"
+msgstr "Återställ"
 
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr "Återställ uttal, karaoke, teckensnitt och layout; lagringen behålls"
 
 msgid "Restore"
 msgstr "Återställ"
+
+msgid "Restoring by itself always loads it paused"
+msgstr ""
 
 msgid "Results from radio-browser.info."
 msgstr "Resultat från radio-browser.info."
@@ -4721,6 +5138,11 @@ msgstr "Rock"
 
 msgid "Romanization"
 msgstr "Romanisering"
+
+#, fuzzy
+#| msgid "Sort name"
+msgid "Room name"
+msgstr "Sorteringsnamn"
 
 msgid "Room"
 msgstr "Rum"
@@ -4772,6 +5194,9 @@ msgstr "Rufin släpper den efter 10 sekunders paus."
 
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin behöver lokal åtkomst till {path}"
+
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
+msgstr ""
 
 msgid "Rufin's volume sets this device's own level."
 msgstr "Rufins volym ställer in enhetens egen nivå."
@@ -4833,6 +5258,11 @@ msgstr "Spara förinställning"
 msgid "Save queue to server"
 msgstr "Spara kön på servern"
 
+#, fuzzy
+#| msgid "Save queue to server"
+msgid "Save the queue to {server}"
+msgstr "Spara kön på servern"
+
 msgid "Save"
 msgstr "Spara"
 
@@ -4892,11 +5322,17 @@ msgstr "Lösenord för schemalagd säkerhetskopia"
 msgid "Scheduled backup password saved"
 msgstr "Lösenord för schemalagd säkerhetskopia har sparats"
 
+msgid "Script"
+msgstr ""
+
 msgid "Scrobble plays"
 msgstr "Skrobble-spelningar"
 
 msgid "Scrobbling"
 msgstr "Skrobblar"
+
+msgid "Scroll to current item"
+msgstr ""
 
 msgid "Search Again"
 msgstr "Sök igen"
@@ -5030,6 +5466,11 @@ msgstr "Välj en post för att visa eller dölja den."
 msgid "Select {title}"
 msgstr "Välj {title}"
 
+#, fuzzy
+#| msgid "Selected"
+msgid "Select"
+msgstr "Markerad"
+
 msgid "Selected audio output is unavailable"
 msgstr "Den valda ljudutgången är inte tillgänglig"
 
@@ -5099,6 +5540,11 @@ msgid "Server recommendations"
 msgstr "Åsidosätt serverns rekommendationer"
 
 msgid "Server"
+msgstr "Server"
+
+#, fuzzy
+#| msgid "Server"
+msgid "Servers"
 msgstr "Server"
 
 msgid "Service icons on album and artist pages"
@@ -5267,8 +5713,10 @@ msgstr "Objekt i sidopanelen"
 msgid "Sidebar items"
 msgstr "Objekt i sidopanelen"
 
-msgid "Sidebar"
-msgstr "Sidopanel"
+#, fuzzy
+#| msgid "Search lyrics"
+msgid "Sidebar lyrics"
+msgstr "Sök efter låttexter"
 
 msgid "Sign In in Browser"
 msgstr "Logga in i webbläsaren"
@@ -5368,6 +5816,11 @@ msgstr "Smarta spellistor"
 msgid "Smart playlist tracks"
 msgstr "Spår i smarta spellistor"
 
+#, fuzzy
+#| msgid "Smart playlists"
+msgid "Smart playlist"
+msgstr "Smarta spellistor"
+
 msgid "Smart playlists"
 msgstr "Smarta spellistor"
 
@@ -5392,11 +5845,46 @@ msgstr "Låttitel"
 msgid "Song"
 msgstr "Låt"
 
+#, fuzzy
+#| msgid "Album artist"
+msgid "Sort album artist"
+msgstr "Albumartist"
+
+#, fuzzy
+#| msgid "Album artists"
+msgid "Sort album artists"
+msgstr "Albumartister"
+
+#, fuzzy
+#| msgid "Sort name"
+msgid "Sort album"
+msgstr "Sorteringsnamn"
+
+#, fuzzy
+#| msgid "Top artist"
+msgid "Sort artist"
+msgstr "Populäraste artist"
+
 msgid "Sort artists and albums by their sort tags instead of their names"
 msgstr "Sortera artister och album efter sorteringstaggar i stället för namn"
 
+#, fuzzy
+#| msgid "Top artists"
+msgid "Sort artists"
+msgstr "Populäraste artister"
+
 msgid "Sort by"
 msgstr "Sortera efter"
+
+#, fuzzy
+#| msgid "Sort order"
+msgid "Sort composer"
+msgstr "Sorteringsordning"
+
+#, fuzzy
+#| msgid "Show lyrics"
+msgid "Sort lyricist"
+msgstr "Visa låttext"
 
 msgid "Sort name"
 msgstr "Sorteringsnamn"
@@ -5533,6 +6021,11 @@ msgstr "Studior"
 msgid "Style"
 msgstr "Stil"
 
+#, fuzzy
+#| msgid "Subtitles"
+msgid "Subtitle"
+msgstr "Undertexter"
+
 msgid "Subtitles and audio"
 msgstr "Undertexter och ljud"
 
@@ -5563,8 +6056,15 @@ msgstr "Växla mellan flikarna Sök och Favoriter"
 msgid "Switch between layouts"
 msgstr "Växla mellan layouter"
 
-msgid "Switch pane"
-msgstr "Växla panel"
+#, fuzzy
+#| msgid "Pair with a track"
+msgid "Switch to track"
+msgstr "Parkoppla med ett spår"
+
+#, fuzzy
+#| msgid "Show video"
+msgid "Switch to video"
+msgstr "Visa video"
 
 msgid "Switching library..."
 msgstr "Byter bibliotek …"
@@ -5684,6 +6184,9 @@ msgstr "Rummet är fortfarande ditt: ingen har tagit över det"
 msgid "The same Wi-Fi or wired network"
 msgstr "Samma Wi-Fi- eller trådbundna nätverk"
 
+msgid "The server reads these rules from a file"
+msgstr ""
+
 msgid "The settings in this section go back to their defaults."
 msgstr "Inställningarna i det här avsnittet återställs till standardvärdena."
 
@@ -5706,6 +6209,9 @@ msgstr "TheAudioDB-artist-ID"
 
 msgid "Theme"
 msgstr "Tema"
+
+msgid "Then by"
+msgstr ""
 
 msgid "There is no playback to continue"
 msgstr "Det finns ingen uppspelning att fortsätta"
@@ -5732,6 +6238,11 @@ msgid "This device was removed from the profile"
 msgstr "Den här enheten togs bort från profilen"
 
 msgid "This device"
+msgstr "Den här enheten"
+
+#, fuzzy
+#| msgid "This device"
+msgid "This device's queue"
 msgstr "Den här enheten"
 
 msgid "This invite is no longer valid"
@@ -5857,6 +6368,11 @@ msgstr "Spårets toppnivå"
 msgid "Track radio"
 msgstr "Spårradio"
 
+#, fuzzy
+#| msgid "Track details"
+msgid "Track total"
+msgstr "Spårdetaljer"
+
 msgid "Track unavailable"
 msgstr "Spåret är inte tillgängligt"
 
@@ -5883,6 +6399,9 @@ msgstr "Spår som du favoritmarkerat"
 
 msgid "Tracks"
 msgstr "Spår"
+
+msgid "Trademarks"
+msgstr ""
 
 msgid "Transcoded"
 msgstr "Omkodad"
@@ -5969,8 +6488,8 @@ msgstr "Under omslaget"
 msgid "Undo"
 msgstr "Ångra"
 
-msgid "Unknown artist"
-msgstr "Okänd artist"
+msgid "Unit"
+msgstr ""
 
 msgid "Unknown browser"
 msgstr "Okänd webbläsare"
@@ -6029,9 +6548,6 @@ msgstr "Använd den här källan"
 msgid "Use a number above zero"
 msgstr "Använd ett tal över noll"
 
-msgid "Use accent color"
-msgstr "Använd accentfärg"
-
 msgid "Use access token instead"
 msgstr "Använd åtkomsttoken i stället"
 
@@ -6074,6 +6590,11 @@ msgstr "Använd sorteringstaggar"
 
 msgid "Use source setting"
 msgstr "Använd källans inställning"
+
+#, fuzzy
+#| msgid "Use accent color"
+msgid "Use the player's colors"
+msgstr "Använd accentfärg"
 
 msgid "User flatpak:"
 msgstr "Användarens Flatpak:"
@@ -6210,6 +6731,11 @@ msgstr "Vad Automatisk DJ och radio väljer"
 msgid "What plays and what comes next"
 msgstr "Vad som spelas och vad som kommer härnäst"
 
+#, fuzzy
+#| msgid "Open room when Rufin starts"
+msgid "When Rufin starts"
+msgstr "Öppna rummet när Rufin startar"
+
 msgid "Where are your devices?"
 msgstr "Var finns dina enheter?"
 
@@ -6247,6 +6773,9 @@ msgstr "Utan genrer och beskrivningar"
 
 msgid "Words"
 msgstr "Ord"
+
+msgid "Work"
+msgstr ""
 
 #, fuzzy
 #| msgid "Write Ratings to Files?"
@@ -6389,6 +6918,9 @@ msgstr "innehåller inte"
 msgid "does not equal"
 msgstr "är inte lika med"
 
+msgid "ends with"
+msgstr ""
+
 msgid "equals"
 msgstr "är lika med"
 
@@ -6404,14 +6936,25 @@ msgstr "under de senaste"
 msgid "is empty"
 msgstr "är tom"
 
+msgid "is false"
+msgstr ""
+
 msgid "is not empty"
 msgstr "är inte tom"
 
 msgid "is not"
 msgstr "är inte"
 
+msgid "is true"
+msgstr ""
+
 msgid "is"
 msgstr "är"
+
+#, fuzzy
+#| msgid "1 month"
+msgid "months"
+msgstr "1 månad"
 
 msgid "not in the last"
 msgstr "inte under de senaste"
@@ -6425,14 +6968,37 @@ msgstr "av dessa regler"
 msgid "of these"
 msgstr "av dessa"
 
+msgid "percent"
+msgstr ""
+
 msgid "range"
 msgstr "intervall"
+
+#, fuzzy
+#| msgid "Restart now"
+msgid "starts with"
+msgstr "Starta om nu"
 
 msgid "to"
 msgstr "till"
 
 msgid "today"
 msgstr "i dag"
+
+#, fuzzy
+#| msgid "Tracks"
+msgid "tracks"
+msgstr "Spår"
+
+#, fuzzy
+#| msgid "1 week"
+msgid "weeks"
+msgstr "1 vecka"
+
+#, fuzzy
+#| msgid "{year}s"
+msgid "years"
+msgstr "{year}-talet"
 
 msgid "yesterday"
 msgstr "i går"
@@ -6461,6 +7027,14 @@ msgid "{count} day ago"
 msgid_plural "{count} days ago"
 msgstr[0] "för {count} dag sedan"
 msgstr[1] "för {count} dagar sedan"
+
+#, fuzzy
+#| msgid "{count} video"
+#| msgid_plural "{count} videos"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "{count} video"
+msgstr[1] "{count} videor"
 
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
@@ -6560,6 +7134,9 @@ msgid_plural "{count} years ago"
 msgstr[0] "för {count} år sedan"
 msgstr[1] "för {count} år sedan"
 
+msgid "{device} · {state}"
+msgstr ""
+
 msgid "{dsd} as DoP"
 msgstr ""
 
@@ -6629,6 +7206,11 @@ msgstr "{position} av {total}"
 msgid "{room} can't be reached right now"
 msgstr "Det går inte att nå {room} just nu"
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "{song} · at {time}"
+msgstr "Slutar ungefär {time}"
+
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({completed} av {total}, {cached} cachade)"
 
@@ -6640,6 +7222,11 @@ msgstr "{stage}: {completed} / {total}"
 
 msgid "{stage}: {completed}"
 msgstr "{stage}: {completed}"
+
+#, fuzzy
+#| msgid "Go to {artist}"
+msgid "{title} · {artist}"
+msgstr "Gå till {artist}"
 
 msgid "{title} and {count} more song"
 msgid_plural "{title} and {count} more songs"
@@ -6735,6 +7322,39 @@ msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Välkommen till Rufin-installationen"
 
+#~ msgid "Could not load related tracks"
+#~ msgstr "Det gick inte att läsa in relaterade spår"
+
+#~ msgid "Expand lyrics and visualizer"
+#~ msgstr "Visa mer av låttexten och visualiseringen"
+
+#~ msgid "Loading related tracks..."
+#~ msgstr "Läser in relaterade spår …"
+
+#~ msgid "Lyrics and visualizer"
+#~ msgstr "Låttext och visualisering"
+
+#~ msgid "Lyrics background opacity"
+#~ msgstr "Bakgrundens opacitet för låttext"
+
+#~ msgid "No related tracks found"
+#~ msgstr "Inga relaterade spår hittades"
+
+#~ msgid "Related"
+#~ msgstr "Relaterade"
+
+#~ msgid "Restore player layout"
+#~ msgstr "Återställ spelarens layout"
+
+#~ msgid "Sidebar"
+#~ msgstr "Sidopanel"
+
+#~ msgid "Switch pane"
+#~ msgstr "Växla panel"
+
+#~ msgid "Unknown artist"
+#~ msgstr "Okänd artist"
+
 #~ msgid "Close app window"
 #~ msgstr "Stäng appfönstret"
 
@@ -6743,9 +7363,6 @@ msgstr "Välkommen till Rufin-installationen"
 
 #~ msgid "Mix (play next)"
 #~ msgstr "Blanda (spela upp härnäst)"
-
-#~ msgid "Next audio device"
-#~ msgstr "Nästa ljudenhet"
 
 #~ msgid "Next source"
 #~ msgstr "Nästa källa"

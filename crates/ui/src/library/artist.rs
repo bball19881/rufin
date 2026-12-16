@@ -585,7 +585,7 @@ fn artist_detail_header_restored(
             &video_count_text(videos.count),
         );
         let video_shell = Rc::clone(shell);
-        button.connect_clicked(move |_| video_shell.shell().open_saved(&videos.list));
+        button.connect_clicked(move |_| video_shell.shell().open_list(&videos.list));
         showcase.append_fact(&button);
     }
 

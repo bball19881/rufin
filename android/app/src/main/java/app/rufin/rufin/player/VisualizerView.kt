@@ -1,32 +1,9 @@
 package app.rufin.rufin.player
 
 import android.os.SystemClock
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import app.rufin.rufin.core.translate
-import app.rufin.rufin.settings.LocalReduceMotion
-import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -42,6 +19,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.material3.MaterialTheme
 import app.rufin.rufin.core.AndroidRgb
@@ -54,60 +34,19 @@ import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.sin
 
-/** The visualizer with its presets in reach: a tap shows their stepper, which goes again once left alone. */
-@Composable
-internal fun VisualizerPresets(player: PlayerConnection, modifier: Modifier = Modifier) {
-    val visualizer = player.settings?.visualizer
-    val presets = visualizer?.presets.orEmpty()
-    val slot = visualizer?.selectedPreset?.toInt()
-    var touches by remember { mutableIntStateOf(0) }
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(touches) {
-        if (touches == 0) return@LaunchedEffect
-        shown = true
-        delay(3_000)
-        shown = false
-    }
-    fun step(by: Int) {
-        touches++
-        if (presets.isEmpty()) return
-        val next = if (slot == null) (if (by > 0) 0 else presets.lastIndex) else Math.floorMod(slot + by, presets.size)
-        player.visualizerPreset(next.toULong(), false)
-    }
-    val fade = tween<Float>(if (LocalReduceMotion.current) 0 else 180)
-    Box(modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = translate("Preset")) { touches++ }) {
-        VisualizerView(player, Modifier.matchParentSize())
-        AnimatedVisibility(shown, Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp), enter = fadeIn(fade), exit = fadeOut(fade)) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        PlayerIconButton("rufin-go-previous-symbolic", "Previous", { step(-1) }, iconSize = 16.dp)
-                        // The built-in presets' names are translated; a saved one keeps the name it was given.
-                        Text(presets.getOrNull(slot ?: -1)?.let { if (slot!! < BuiltInPresets) translate(it.name) else it.name } ?: translate("Custom"),
-                            Modifier.widthIn(max = 200.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                        PlayerIconButton("rufin-go-next-symbolic", "Next", { step(1) }, iconSize = 16.dp)
-                    }
-                }
-                // One dot a preset, while they fit in a glance.
-                if (presets.size in 2..12) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    presets.indices.forEach { index ->
-                        Box(Modifier.size(6.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (index == slot) 1f else .3f), CircleShape))
-                    }
-                }
-            }
-        }
-    }
-}
-
 /** The presets Rufin ships, which come first in the list. */
 internal const val BuiltInPresets = 7
 
+/** The visualizer, drawn to its whole size. Bars that follow take [tint] (the player's cover colour), else the accent,
+ *  in its lighter and darker tones; the rings of the Circular and Halo styles stand around [ring], in the window's
+ *  coordinates, else in the middle. */
 @Composable
-internal fun VisualizerView(player: PlayerConnection, modifier: Modifier = Modifier, opacity: Float = 1f) {
+internal fun VisualizerView(player: PlayerConnection, modifier: Modifier = Modifier, opacity: Float = 1f, tint: Color? = null,
+    ring: Rect? = null) {
     var bounds by remember { mutableStateOf(IntSize.Zero) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
     var drawing by remember { mutableStateOf<AndroidVisualizerDrawing?>(null) }
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = tint ?: MaterialTheme.colorScheme.primary
     val config = player.settings?.visualizer
     val frameLimit = config?.fpsLimit?.toInt()
     val staleNanos = (player.preferenceOptions?.visualizerStaleMicros?.toLong() ?: 0L) * 1000
@@ -134,13 +73,14 @@ internal fun VisualizerView(player: PlayerConnection, modifier: Modifier = Modif
             }
         }
     }
-    Canvas(modifier.fillMaxSize().onSizeChanged { bounds = it }) {
+    Canvas(modifier.fillMaxSize().onSizeChanged { bounds = it }.onGloballyPositioned { origin = it.positionInRoot() }) {
         val frame = drawing ?: return@Canvas
         if (frame.bars.isEmpty()) return@Canvas
         val mainHeight = frame.mainHeight.toFloat()
         val shadowHeight = frame.shadowHeight.toFloat()
+        val around = ring?.translate(-origin)
         clipRect {
-            drawVisualizer(frame, mainHeight, opacity)
+            drawVisualizer(frame, mainHeight, opacity, around = around)
             if (shadowHeight > 0f) {
                 withTransform({
                     translate(0f, mainHeight + shadowHeight)
@@ -153,7 +93,9 @@ internal fun VisualizerView(player: PlayerConnection, modifier: Modifier = Modif
     }
 }
 
-private fun DrawScope.drawVisualizer(frame: AndroidVisualizerDrawing, height: Float, opacity: Float, brightness: Float = 1f) {
+private fun DrawScope.drawVisualizer(frame: AndroidVisualizerDrawing, height: Float, opacity: Float, brightness: Float = 1f,
+    /** The cover the rings stand around, in the canvas' coordinates. */
+    around: Rect? = null) {
     val cell = frame.cell.toFloat()
     val gap = frame.gap.toFloat()
     val rowHeight = frame.rowHeight.toFloat()
@@ -163,6 +105,9 @@ private fun DrawScope.drawVisualizer(frame: AndroidVisualizerDrawing, height: Fl
     val bottom = height
     val left = size.width * .008f
     val alpha = frame.opacity.toFloat() * opacity
+    // The rings' middle and inner edge: just outside the cover, else a share of the middle of the view.
+    val ringCenter = around?.center ?: Offset(size.width / 2, height / 2)
+    val ringRadius = around?.let { maxOf(it.width, it.height) / 2f * 1.08f } ?: (min(size.width, height) * .22f)
     fun color(mix: Float, alphaScale: Float = 1f, brightnessScale: Float = 1f): Color = Color(
         ((frame.startColor.red + (frame.endColor.red - frame.startColor.red) * mix) * brightness * brightnessScale).coerceIn(0f, 1f),
         ((frame.startColor.green + (frame.endColor.green - frame.startColor.green) * mix) * brightness * brightnessScale).coerceIn(0f, 1f),
@@ -175,11 +120,11 @@ private fun DrawScope.drawVisualizer(frame: AndroidVisualizerDrawing, height: Fl
         val halo = frame.style == "halo"
         fun points(inward: Boolean = false) = frame.bars.mapIndexed { index, level ->
             if (halo) {
-                val radius = min(size.width, height) * .22f + if (inward)
+                val radius = ringRadius + if (inward)
                     -min(level.toFloat() * frame.inwardShadowScale.toFloat(), frame.inwardShadowLimit.toFloat())
                     else level.toFloat() * min(size.width, height) * .25f
                 val angle = (index.toDouble() + if (frame.mirrored) .5 else 0.0) / frame.bars.size * 2 * PI - PI / 2
-                Offset(size.width / 2 + radius * cos(angle).toFloat(), height / 2 + radius * sin(angle).toFloat())
+                Offset(ringCenter.x + radius * cos(angle).toFloat(), ringCenter.y + radius * sin(angle).toFloat())
             } else Offset(left + cell / 2 + index * (cell + gap),
                 if (ribbon) height / 2 - level.toFloat() * graphHeight / 2 else bottom - level.toFloat() * graphHeight)
         }
@@ -208,8 +153,8 @@ private fun DrawScope.drawVisualizer(frame: AndroidVisualizerDrawing, height: Fl
         val x = left + column * (cell + gap)
         val barHeight = level * graphHeight
         if (frame.style == "circular" || frame.style == "halo") {
-            val center = Offset(size.width / 2, height / 2)
-            val radius = min(size.width, height) * .22f
+            val center = ringCenter
+            val radius = ringRadius
             val extent = min(size.width, height) * .25f
             val angle = (column.toDouble() + if (frame.mirrored) .5 else 0.0) / frame.bars.size * 2 * PI - PI / 2
             val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())

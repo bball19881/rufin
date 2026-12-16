@@ -40,7 +40,14 @@ pub(crate) async fn radio_candidates(
             let source = tokio::task::spawn_blocking(move || seed_owner.client(&source_id).ok())
                 .await
                 .map_err(|error| error.to_string())?;
-            let native_seed = source_seed(source.as_deref(), &seed, object_id);
+            let playlist_tracks = match &seed {
+                RadioSeed::Playlist(playlist) => catalog
+                    .radio_playlist_tracks(source_key, *playlist, cancellation)
+                    .await
+                    .map_err(|error| error.to_string())?,
+                _ => Vec::new(),
+            };
+            let native_seed = source_seed(source.as_deref(), &seed, object_id, playlist_tracks);
             if let (Some(source), Some(native_seed)) = (source.as_deref(), native_seed)
                 && let Ok(ids) = source
                     .generated_track_object_ids(&native_seed, requested.min(256))
@@ -132,8 +139,8 @@ fn spread(server: Vec<TrackKey>, own: Vec<TrackKey>) -> Vec<TrackKey> {
         .collect()
 }
 
-/// The artists ListenBrainz's listeners play alongside the seed's first two artists, closest
-/// first. An artist whose tags carry no MusicBrainz id is found there by its name. None where
+/// The artists ListenBrainz's listeners play alongside the seed's two heaviest artists,
+/// closest first. An artist whose tags carry no MusicBrainz id is found there by its name. None where
 /// external lookups or this one are off, the seed names no artist, or the lookups fail: the
 /// library's own relations then pick alone.
 async fn similar_artists(
@@ -209,6 +216,7 @@ fn source_seed(
     source: Option<&Source>,
     seed: &RadioSeed,
     object_id: Option<String>,
+    playlist_tracks: Vec<String>,
 ) -> Option<SourceRadioSeed> {
     match seed {
         RadioSeed::Track(media_uri) => {
@@ -220,6 +228,11 @@ fn source_seed(
         RadioSeed::Album(_) => object_id.map(SourceRadioSeed::Album),
         RadioSeed::Artist(_) | RadioSeed::AlbumArtist(_) => object_id.map(SourceRadioSeed::Artist),
         RadioSeed::Genre(_) => object_id.map(SourceRadioSeed::Genre),
-        RadioSeed::Playlist(_) => object_id.map(SourceRadioSeed::Playlist),
+        RadioSeed::Playlist(_) => (object_id.is_some() || !playlist_tracks.is_empty()).then_some(
+            SourceRadioSeed::Playlist {
+                id: object_id,
+                tracks: playlist_tracks,
+            },
+        ),
     }
 }

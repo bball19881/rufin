@@ -190,7 +190,7 @@ async fn local_image_change_updates_artwork_without_changing_metadata() {
     let root = tempfile::tempdir().expect("music root");
     let track = root.path().join("track.wav");
     let image = root.path().join("cover.jpg");
-    write_silent_wav(&track, 1).expect("WAV");
+    write_tagged_wav(&track, "Track", "Artist", "Album", "Rock").expect("WAV");
     fs::write(&image, b"image-change").expect("image observation");
     let store = tempfile::tempdir().expect("Store");
     let catalog = Catalog::open(store.path().join("library.sqlite"))

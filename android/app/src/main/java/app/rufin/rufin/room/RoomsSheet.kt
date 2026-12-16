@@ -190,6 +190,20 @@ internal fun RoomInviteDialog(rooms: RoomConnection) {
         dismissButton = { TextButton({ rooms.offerAnswered() }) { Text(translate("Cancel")) } })
 }
 
+/** Asks the host what to call the room. */
+@Composable
+private fun RenameRoomDialog(rooms: RoomConnection, room: RoomView, dismiss: () -> Unit) {
+    var title by rememberSaveable { mutableStateOf(room.name) }
+    AlertDialog(onDismissRequest = dismiss,
+        title = { Text(translate("Rename room")) },
+        text = {
+            OutlinedTextField(title, { title = it.take(40) }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(translate("Room name")) }, colors = settingsTextFieldColors())
+        },
+        confirmButton = { TextButton({ dismiss(); rooms.action(RoomAction.Rename(title)) }) { Text(translate("Rename")) } },
+        dismissButton = { TextButton(dismiss) { Text(translate("Cancel")) } })
+}
+
 /** The Rooms sheet: creating or joining a room, and who is in the room this device listens in. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -210,6 +224,8 @@ internal fun RoomsSheet(model: RufinConnection, onRelay: () -> Unit, onDismiss: 
 private fun RoomsStart(rooms: RoomConnection, status: RoomStatus?, onRelay: () -> Unit) {
     val caption = MaterialTheme.colorScheme.onSurfaceVariant
     var name by rememberSaveable(status?.yourName) { mutableStateOf(status?.yourName.orEmpty()) }
+    // Left empty, the room is named after its host, or a kept room keeps its name.
+    var title by rememberSaveable { mutableStateOf("") }
     var invite by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         RufinIcon("rufin-people-symbolic", null, Modifier.size(32.dp), MaterialTheme.colorScheme.primary)
@@ -224,7 +240,11 @@ private fun RoomsStart(rooms: RoomConnection, status: RoomStatus?, onRelay: () -
         YourAvatar(rooms, name, 48.dp)
         OutlinedTextField(name, { name = it.take(40) }, Modifier.weight(1f), singleLine = true,
             label = { Text(translate("Your name")) }, colors = settingsTextFieldColors())
-        Button({ rooms.action(RoomAction.Create(name)) }, enabled = rooms.ready && !rooms.pending) { Text(translate("Create a room")) }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(title, { title = it.take(40) }, Modifier.weight(1f), singleLine = true,
+            label = { Text(translate("Room name")) }, colors = settingsTextFieldColors())
+        Button({ rooms.action(RoomAction.Create(name, title)) }, enabled = rooms.ready && !rooms.pending) { Text(translate("Create a room")) }
     }
     // A join under way is given up from where it was started.
     val joining = status?.joining == true
@@ -247,8 +267,16 @@ private fun RoomMembers(rooms: RoomConnection, room: RoomView, close: () -> Unit
     LaunchedEffect(copied) { if (copied) { delay(1500); copied = false } }
     var ending by remember { mutableStateOf(false) }
     if (ending) EndRoomDialog(rooms, { ending = false }, close)
+    var renaming by remember { mutableStateOf(false) }
+    if (renaming) RenameRoomDialog(rooms, room) { renaming = false }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(room.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(room.name, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleLarge)
+            if (room.hosting) IconButton({ renaming = true }) {
+                RufinIcon("rufin-document-edit-symbolic", translate("Rename room"), Modifier.size(20.dp))
+            }
+        }
         Text(translate("{count} listening").replace("{count}", room.members.size.toString()),
             style = MaterialTheme.typography.bodySmall, color = caption)
     }

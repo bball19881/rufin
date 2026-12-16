@@ -881,7 +881,11 @@ struct JoinBounds {
     /// in the mixer.
     stream: Option<Option<gst::GroupId>>,
     out_end: Option<gst::ClockTime>,
-    next_start: gst::ClockTime,
+    /// Where the stream that follows it on this player starts, when one does. Where none
+    /// does, the stream ends in the mixer where its sound does: the mixer waits for every
+    /// stream in it, and the rest the player decodes comes no faster than it would play
+    /// where a picture holds the player to the clock.
+    next_start: Option<gst::ClockTime>,
 }
 
 /// Where a stretch of a stream sits in the session.
@@ -894,6 +898,19 @@ struct Mark {
     speed: f64,
     /// The player's own running time there: what its picture is timed by.
     running: gst::ClockTime,
+}
+
+impl FeedState {
+    /// The session frame the stream starts on in the mixer: where it was planned to, or where
+    /// its first block went.
+    fn first_frame(&self, epoch: u64) -> Option<u64> {
+        self.link.as_ref()?;
+        self.start.or_else(|| {
+            (self.marks.iter())
+                .find(|mark| mark.epoch == epoch)
+                .map(|mark| mark.frame)
+        })
+    }
 }
 
 struct FeedState {
@@ -956,6 +973,9 @@ struct FeedState {
     starting: Option<(Option<gst::GroupId>, gst::ClockTime)>,
     /// What the stream the player decodes last started as, and whether its codec is lossy.
     decoded: Option<(gst::Caps, bool)>,
+    /// The stream ended in the mixer where its sound was cut, and the player's end was
+    /// passed on there: the end the player reaches after it is not heard.
+    cut: bool,
 }
 
 /// A player's end in the output session.
@@ -1030,6 +1050,7 @@ impl Feed {
                 group: None,
                 starting: None,
                 decoded: None,
+                cut: false,
             }),
             wake: Condvar::new(),
             generation: AtomicU64::new(0),
@@ -1129,6 +1150,7 @@ impl Feed {
                 state.need_segment = true;
                 state.carried = false;
                 state.ended = None;
+                state.cut = false;
                 state.marks.clear();
                 state.current_from = 0;
                 // What was said of streams before the seek is true of them at once.
@@ -1171,6 +1193,7 @@ impl Feed {
         state.early = None;
         state.last = None;
         state.ended = None;
+        state.cut = false;
         state.marks.clear();
         state.began.clear();
         state.started.clear();
@@ -1224,12 +1247,28 @@ impl Feed {
         })
     }
 
-    /// The tuple a held output plays the stream the player decodes in by itself, and whether
-    /// the stream's codec is lossy. None on a shared output, and until a stream started.
-    pub(super) fn own_tuple(&self) -> Option<(OutputTuple, bool)> {
-        let offered = self.session.held_offer()?;
+    /// The rate and channels the stream the player decodes plays in by itself, and whether an
+    /// overlap may convert it anyway: only a lossy one on a held output, which plays no lossy
+    /// stream as it is. None until a stream started.
+    pub(super) fn own_layout(&self) -> Option<((u32, u16), bool)> {
         let (caps, lossy) = self.state.lock().decoded.clone()?;
-        Some((Self::held_tuple_for(&offered, &caps)?, lossy))
+        match self.session.held_offer() {
+            Some(offered) => Self::held_tuple_for(&offered, &caps)
+                .map(|tuple| ((tuple.rate, tuple.channels), lossy)),
+            None => Some((caps_layout(&caps)?, false)),
+        }
+    }
+
+    /// The rate and channels the feed hands its stream on in: those it converts to, else
+    /// those the stream comes in. On a held output, those of the tuple resolved for them.
+    pub(super) fn played_layout(&self) -> Option<(u32, u16)> {
+        if self.session.held_offer().is_some() {
+            return self.held_tuple().map(|tuple| (tuple.rate, tuple.channels));
+        }
+        caps_layout(&self.format.property::<gst::Caps>("caps")).or_else(|| {
+            let handed = self.sink.static_pad("sink")?.current_caps()?;
+            caps_layout(&handed)
+        })
     }
 
     /// Fixes what the player converts to for the stream that starts: the session's format
@@ -1305,6 +1344,7 @@ impl Feed {
         state.announce = true;
         state.need_segment = true;
         state.ended = None;
+        state.cut = false;
         state.joins = false;
         state.stream = None;
         state.current = None;
@@ -1353,14 +1393,27 @@ impl Feed {
     }
 
     /// Where the stream the player is said to play ends, when before its own end, and where
-    /// the stream that follows it on this player starts: both where their sound does.
-    pub(super) fn set_join(&self, out_end: Option<gst::ClockTime>, next_start: gst::ClockTime) {
+    /// the stream that follows it on this player starts, when one does: both where their
+    /// sound does.
+    pub(super) fn set_join(
+        &self,
+        out_end: Option<gst::ClockTime>,
+        next_start: Option<gst::ClockTime>,
+    ) {
         let mut state = self.state.lock();
         state.join = Some(JoinBounds {
             stream: state.current,
             out_end,
             next_start,
         });
+    }
+
+    /// Another player's stream plays over the end of this one: nothing follows it on this
+    /// player.
+    pub(super) fn nothing_follows(&self) {
+        if let Some(join) = self.state.lock().join.as_mut() {
+            join.next_start = None;
+        }
     }
 
     /// Which of its times in the mixer the feed is in now.
@@ -1463,6 +1516,33 @@ impl Feed {
         i64::try_from(i128::from(mark.running.nseconds()) + ahead).ok()
     }
 
+    /// Whether the output took the first frame of what the feed handed on since it joined the
+    /// mixer.
+    pub(super) fn reached_output(&self) -> bool {
+        let epoch = self.session.epoch.load(Ordering::Acquire);
+        let arrived = self.session.arrived.load(Ordering::Acquire);
+        (self.state.lock().first_frame(epoch)).is_some_and(|first| first < arrived)
+    }
+
+    /// Whether the player's sound reaches the feed, and the output has played none of what the
+    /// feed handed on since the output last started over: nothing heard yet tells how much
+    /// later than its own time the player's picture shows. An output that starts plays its
+    /// first frame only once its device took enough, and tells its start as heard until then.
+    pub(super) fn sound_unheard(&self) -> bool {
+        if !(self.sink.static_pad("sink")).is_some_and(|pad| pad.has_current_caps()) {
+            return false;
+        }
+        let Some(heard) = self.session.heard() else {
+            return false;
+        };
+        let epoch = self.session.epoch.load(Ordering::Acquire);
+        let state = self.state.lock();
+        state.link.is_some()
+            && !(state.marks.iter())
+                .find(|mark| mark.epoch == epoch)
+                .is_some_and(|first| heard > first.frame)
+    }
+
     /// The session frame the stream's time `stream` plays on, where the mixer has not passed
     /// it and it lies in the stretch of the stream the feed last handed on.
     pub(super) fn frame_at(&self, stream: gst::ClockTime) -> Option<u64> {
@@ -1490,6 +1570,7 @@ impl Feed {
             gst::MessageView::StreamStart(start) => {
                 state.started.push((start.group_id(), message.clone()));
             }
+            gst::MessageView::Eos(_) if state.cut => {}
             gst::MessageView::Eos(_) => state.end = Some(message.clone()),
             _ => return false,
         }
@@ -1541,9 +1622,15 @@ impl Feed {
         if ended && let Some(message) = state.end.take() {
             due.push((self.slot, player, message));
         }
+        // A stream set up ahead of where it joins takes over once the output took its start.
+        let first = state
+            .first_frame(self.session.epoch.load(Ordering::Acquire))
+            .filter(|first| *first >= arrived)
+            .map(|first| first + 1);
         let next = waiting
             .into_iter()
             .chain(state.end.as_ref().and(state.ended).filter(|_| passed))
+            .chain(first)
             .min();
         (due, next)
     }
@@ -1566,26 +1653,44 @@ impl Feed {
             if feed.quit.load(Ordering::Acquire) {
                 return;
             }
-            // The block a paused player prerolled with goes on at once: the output prerolls
-            // with it, and starts the moment both play.
-            let prerolled = feed.state.lock().prerolled.take();
-            if let Some(sample) = prerolled
-                && let Some(buffer) = sample.buffer_owned()
-            {
-                let mut state = feed.state.lock();
-                let known = [&state.early, &state.last]
-                    .into_iter()
-                    .flatten()
-                    .any(|known| known.as_ptr() == buffer.as_ptr());
-                if !known && state.link.is_some() {
-                    state.early = Some(buffer);
-                    drop(state);
-                    feed.take(&sample);
+            // The block a paused player prerolled with goes on once the player has prerolled
+            // whole: the output prerolls with it, and starts the moment both play. The sound
+            // prerolls before a picture whose decoder is still starting, and an output that
+            // prerolled then would play that block and wait for the player.
+            let prerolled = feed
+                .player_prerolled()
+                .then(|| feed.state.lock().prerolled.take())
+                .flatten();
+            // A player that paused between two blocks prerolled with the next while the sink
+            // still held the one before: that one goes on first, and the prerolled block as
+            // the sink renders it. The sink is looked at after the prerolled block was taken,
+            // so none it held before that block slips past it.
+            let mut sample = feed.sink.try_pull_sample(gst::ClockTime::ZERO);
+            if sample.is_none() {
+                if let Some(prerolled) = prerolled
+                    && let Some(buffer) = prerolled.buffer_owned()
+                {
+                    let mut state = feed.state.lock();
+                    let known = [&state.early, &state.last]
+                        .into_iter()
+                        .flatten()
+                        .any(|known| known.as_ptr() == buffer.as_ptr());
+                    if !known && state.link.is_some() {
+                        state.early = Some(buffer);
+                        drop(state);
+                        feed.take(&prerolled);
+                    }
                 }
+                sample = feed.sink.try_pull_sample(gst::ClockTime::from_mseconds(10));
             }
-            match feed.sink.try_pull_sample(gst::ClockTime::from_mseconds(10)) {
+            match sample {
                 Some(sample) => {
-                    let early = feed.state.lock().early.take();
+                    // The sink renders what the player plays, the block it prerolled with too.
+                    let early = {
+                        let mut state = feed.state.lock();
+                        state.prerolled = None;
+                        state.early.take()
+                    };
                     if let (Some(early), Some(buffer)) = (&early, sample.buffer())
                         && early.as_ptr() == buffer.as_ptr()
                     {
@@ -1598,14 +1703,30 @@ impl Feed {
         }
     }
 
+    /// Whether the player has prerolled every sink it has, its picture's too.
+    fn player_prerolled(&self) -> bool {
+        let mut player = self.sink.clone().upcast::<gst::Object>();
+        while let Some(parent) = player.parent() {
+            player = parent;
+        }
+        player.downcast::<gst::Element>().is_ok_and(|player| {
+            player.state(gst::ClockTime::ZERO).0 != Ok(gst::StateChangeSuccess::Async)
+        })
+    }
+
     /// The player's stream ended: the mixer plays out what it has of it. An end from before a
     /// seek is not the end of what plays after it, so it goes on under the lock a flush takes.
     fn end(&self) {
-        let mut state = self.state.lock();
-        if !self.sink.is_eos()
-            || self.sink.current_state() < gst::State::Paused
-            || state.ended.is_some()
-        {
+        let state = self.state.lock();
+        if !self.sink.is_eos() || self.sink.current_state() < gst::State::Paused {
+            return;
+        }
+        self.end_stream(state);
+    }
+
+    /// The stream ends in the mixer, which plays out what it has of it.
+    fn end_stream(&self, mut state: parking_lot::MutexGuard<'_, FeedState>) {
+        if state.ended.is_some() {
             return;
         }
         let Some((src, _)) = state.link.clone() else {
@@ -1672,6 +1793,7 @@ impl Feed {
         // and where that of the stream after it begins.
         let mut bounds = time.clone();
         let last_group = state.group;
+        let mut alone = false;
         if let Some(mut join) = state.join {
             let ends = *join.stream.get_or_insert(group);
             state.join = Some(join);
@@ -1682,9 +1804,10 @@ impl Feed {
                     && bounds.stop().is_none_or(|stop| end < stop)
                 {
                     bounds.set_stop(end);
+                    alone = join.next_start.is_none();
                 }
             } else if last_group == Some(ends) {
-                state.starting = Some((group, join.next_start));
+                state.starting = join.next_start.map(|start| (group, start));
                 state.join = None;
             }
         }
@@ -1701,9 +1824,24 @@ impl Feed {
         }
         state.group = Some(group);
         let whole = buffer.size();
+        let cut_off = alone
+            && (bounds.stop())
+                .zip(buffer.pts())
+                .is_some_and(|(stop, pts)| pts >= stop);
         let Some(mut buffer) =
             gst_audio::audio_buffer_clip(buffer, bounds.as_ref(), format.rate(), format.bpf())
         else {
+            // Nothing follows on this player: its stream ends where its sound does, and the
+            // player's with it, whatever of the stream it still decodes.
+            if cut_off {
+                if state.ended.is_none() {
+                    state.cut = true;
+                    let end = gst::message::Eos::builder().src(&self.sink).build();
+                    state.end.get_or_insert(end);
+                    self.end_stream(state);
+                }
+                return;
+            }
             // Silence a join cuts: what follows continues where the sound left off.
             state.spliced |= bounds != *time;
             return;

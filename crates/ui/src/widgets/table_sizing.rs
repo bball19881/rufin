@@ -194,6 +194,11 @@ impl ColumnViewWidthFit {
         fit_preferred_column_widths(&self.state);
     }
 
+    /// Fits the columns again, once one shows or hides.
+    pub fn refit(&self) {
+        fit_preferred_column_widths(&self.state);
+    }
+
     pub fn set_preferred_widths(&self, widths: &[i32]) {
         let mut columns = self.state.columns.borrow_mut();
         if columns.len() != widths.len() {
@@ -274,22 +279,31 @@ fn fitted_table_available_width(
         .max(1)
 }
 
+/// Fits the shown columns to the width; a hidden column takes none of it.
 fn fit_preferred_column_widths(state: &ColumnViewWidthState) {
     let columns = state.columns.borrow();
-    let preferred_widths = columns.iter().map(|(_, width)| *width).collect::<Vec<_>>();
-    let minimum_widths = columns
+    let shown = columns
+        .iter()
+        .filter(|(column, _)| column.is_visible())
+        .collect::<Vec<_>>();
+    let preferred_widths = shown.iter().map(|(_, width)| *width).collect::<Vec<_>>();
+    let minimum_widths = shown
         .iter()
         .map(|(column, preferred)| {
             column_header_minimum_width(column.title().as_deref(), *preferred)
         })
         .collect::<Vec<_>>();
-    drop(columns);
     let widths = fitted_column_widths_with_minimums(
         &preferred_widths,
         &minimum_widths,
         state.available_width.get(),
     );
-    apply_column_widths(state, &widths);
+    for ((column, _), width) in shown.into_iter().zip(widths) {
+        let width = width.max(1);
+        if column.fixed_width() != width {
+            column.set_fixed_width(width);
+        }
+    }
 }
 
 pub fn column_header_minimum_width(title: Option<&str>, preferred: i32) -> i32 {
@@ -308,15 +322,6 @@ pub fn column_header_minimum_width(title: Option<&str>, preferred: i32) -> i32 {
 pub fn compact_header_text_width(header: &str, min_width: i32) -> i32 {
     let width = header.chars().count().min(i32::MAX as usize / 8) as i32 * 8 + 20;
     width.max(min_width)
-}
-
-fn apply_column_widths(state: &ColumnViewWidthState, widths: &[i32]) {
-    for ((column, _), width) in state.columns.borrow().iter().zip(widths) {
-        let width = (*width).max(1);
-        if column.fixed_width() != width {
-            column.set_fixed_width(width);
-        }
-    }
 }
 
 #[cfg(test)]

@@ -47,7 +47,7 @@
 /* A row grows by the Size's scale; its padding takes what its text does not. */
 .track-list td {
   padding: calc((37.5px * var(--display-scale, 1) - 19.5px * var(--display-text, 1)) / 2) 9px;
-  border-bottom: 1px solid #ffffff05;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 2%, transparent);
   font-size: calc(13px * var(--display-text, 1));
   overflow: hidden;
   text-overflow: ellipsis;
@@ -55,7 +55,7 @@
 }
 
 .track-list tr:hover td {
-  background: #ffffff05;
+  background: color-mix(in srgb, currentColor 2%, transparent);
 }
 
 .track-list tr.current td {
@@ -352,14 +352,6 @@ html.fit-covers :is(.cover, .pin-cover, #fullscreen-cover):not(.cover-wrap .cove
   }
 }
 
-:root[data-theme="light"] .track-list tr:hover td {
-  background: #00000005;
-}
-
-:root[data-theme="light"] .track-list td {
-  border-color: #00000005;
-}
-
 :root[data-theme="light"] .cover {
   background: #77767b;
 }
@@ -392,6 +384,11 @@ html.fit-covers :is(.cover, .pin-cover, #fullscreen-cover):not(.cover-wrap .cove
   text-align: inherit;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* A track on no album or artist has no link to show. */
+.metadata-link:empty {
+  display: none;
 }
 
 .metadata-link:hover {
@@ -1273,7 +1270,7 @@ button.detail-genre-chip:hover {
 }
 
 .detail-pill.detail-pill-primary:hover {
-  background: #4993ec;
+  background: color-mix(in srgb, var(--blue) 90%, var(--accent-foreground));
 }
 
 .detail-round[aria-pressed="true"] {
@@ -1941,7 +1938,7 @@ button.detail-genre-chip:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--destructive, #e01b24);
+  color: var(--destructive-color);
 }
 
 /* Where the line does not fit, the bar gives up room in steps, each only where the one before
@@ -2089,7 +2086,7 @@ button.detail-genre-chip:hover {
   gap: 6px;
 }
 #playlist-file .destructive {
-  color: var(--destructive, #e01b24);
+  color: var(--destructive-color);
 }
 #playlist-file-error {
   margin: 0;

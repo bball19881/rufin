@@ -1,10 +1,10 @@
-//! Saved lists: a library list as it was filtered, kept under a name among the sidebar's
+//! Saved lists: a library's list as it was filtered, kept under a name among the sidebar's
 //! pins. The pin holds the name and the list, so both go where the pins go; the picture
 //! chosen for it is a file in Rufin's data folder on this device, written when it is saved.
 
 use std::path::PathBuf;
 
-use library::{Collection, MemberRead, SidebarPin};
+use library::{Collection, MemberRead, SidebarPin, SourceId};
 use localization::{msgid, tr, trn_with};
 
 use crate::filters::{FilterChip, ListFilters};
@@ -12,10 +12,11 @@ use crate::route::{CollectionCategory, Route};
 use crate::source::SourceOwner;
 use crate::view::OpenOptions;
 
-/// The list a saved pin opens, in whichever library is selected.
+/// The list a saved pin opens, in the library it was saved in.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct SavedList {
+    pub source_id: SourceId,
     pub route: Route,
     pub category: CollectionCategory,
     pub filters: ListFilters,
@@ -36,14 +37,16 @@ pub struct SavedView {
 }
 
 impl SavedList {
-    /// The list a page on `route` is saved as: a root list with a filter on.
-    pub fn of(route: &Route, options: &OpenOptions) -> Option<Self> {
+    /// The list a page on `route` of `source` is saved as: a root list with a filter on.
+    pub fn of(source: Option<&SourceId>, route: &Route, options: &OpenOptions) -> Option<Self> {
+        let source_id = source?.clone();
         let filters = options.filters.offered(route, options.category);
         (matches!(
             route,
             Route::Tracks | Route::Albums | Route::Artists | Route::AlbumArtists | Route::Favorites
         ) && !filters.is_empty())
         .then(|| Self {
+            source_id,
             route: route.clone(),
             category: options.category,
             filters,
@@ -125,12 +128,14 @@ impl SourceOwner {
             .then(|| self.shared.saved_dir.join(id))
     }
 
-    /// What a saved pin shows; none for a pin of another kind, or one whose list cannot be read.
+    /// What a saved pin shows; none for a pin of another kind, one whose list cannot be read,
+    /// or one of a library Rufin no longer has.
     pub fn saved_view(&self, pin: &SidebarPin) -> Option<SavedView> {
         let SidebarPin::View { id, name, .. } = pin else {
             return None;
         };
         let list = SavedList::of_pin(pin)?;
+        self.shared.catalog.source_key(&list.source_id)?;
         let chips = list.filters.chips();
         let picture = self
             .saved_picture_file(id)
@@ -182,7 +187,7 @@ impl SourceOwner {
             .ok_or_else(|| "Invalid saved list".to_owned())?;
         match change {
             sources::ArtworkChange::Replace(image) => {
-                let picture = artwork::square_thumbnail_png(&image.bytes, 512)
+                let picture = artwork::square_thumbnail(&image.bytes, 512)
                     .map_err(|error| error.to_string())?;
                 std::fs::create_dir_all(&self.shared.saved_dir)
                     .and_then(|()| std::fs::write(file, picture))
@@ -195,5 +200,20 @@ impl SourceOwner {
                 _ => Ok(()),
             },
         }
+    }
+}
+
+#[cfg_attr(feature = "bindings", uniffi::export)]
+impl SourceOwner {
+    /// Selects the library `list` was saved in, unless it is the selected one: its list opens
+    /// there.
+    pub async fn select_saved(&self, list: SavedList) -> sources::SourceResult<()> {
+        if self
+            .selected_library()
+            .is_some_and(|selected| selected.source_id == list.source_id)
+        {
+            return Ok(());
+        }
+        self.select_source(list.source_id).await.map(drop)
     }
 }

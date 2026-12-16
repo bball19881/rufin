@@ -10,6 +10,7 @@ pub(super) fn routes() -> Router<ProductHandles> {
         )
         .route("/api/downloads", post(download).delete(download))
         .route("/api/downloads/quality", post(download_quality))
+        .route("/api/downloads/folder", post(download_folder))
         .route("/api/stream/quality", post(stream_quality))
         .route("/api/sources/progress", get(progress))
         .route("/api/sources/events", get(events))
@@ -141,6 +142,39 @@ async fn download_quality(
     ))
 }
 
+/// Where a source's downloads go, as Preferences' Download Folder sets it.
+async fn download_folder(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        source: sources::SourceId,
+        directory: Option<rufin_core::downloads::DownloadDirectory>,
+    }
+    let input: Input = body(request).await?;
+    if input
+        .directory
+        .as_ref()
+        .and_then(rufin_core::downloads::DownloadDirectory::native)
+        .is_some_and(|path| !path.is_absolute())
+    {
+        return Err(bad_request("The download folder must be an absolute path"));
+    }
+    let directory = input.directory.clone();
+    products
+        .settings
+        .update_preferences(|ui| {
+            ui.set_download_location(input.source.clone(), input.directory);
+            Ok(())
+        })
+        .map_err(bad_request)?;
+    Ok(json_response(
+        StatusCode::OK,
+        json!({"directory": directory}),
+    ))
+}
+
 /// The quality streams are asked for.
 async fn stream_quality(
     State(products): State<ProductHandles>,
@@ -241,7 +275,7 @@ async fn list(State(products): State<ProductHandles>) -> Result<Response<Body>, 
             "library": selected.as_ref().and_then(|source|source.music_folder_object_id.clone()),
             "libraries": selected.as_ref().map(|source|source.music_folders.iter().map(|folder|json!({"id":folder.object_id,"name":folder.name})).collect::<Vec<_>>()).unwrap_or_default(),
             "unavailable_folders": configured.local_folders.iter().filter(|folder|folder.unavailable).map(|folder|&folder.location).collect::<Vec<_>>(),
-            "sources": configured.sources.iter().map(|s| json!({"id":s.id,"name":s.name,"kind":s.kind,"unreachable":s.unreachable,"owns_playlists":s.owns_playlists,"supports_playlist_public":s.supports_playlist_public,"quality":products.settings.download_settings(s.id.clone()).quality,"download_quality":quality_view(products.settings.download_settings(s.id.clone()).quality)})).collect::<Vec<_>>(),
+            "sources": configured.sources.iter().map(|s| json!({"id":s.id,"name":s.name,"kind":s.kind,"unreachable":s.unreachable,"owns_playlists":s.owns_playlists,"supports_playlist_public":s.supports_playlist_public,"smart_playlists":s.smart_playlists,"quality":products.settings.download_settings(s.id.clone()).quality,"download_quality":quality_view(products.settings.download_settings(s.id.clone()).quality)})).collect::<Vec<_>>(),
             "ratings": json!({"half_stars":application.half_stars,"tag_writes":{"enabled":application.write_tags,"texts":rufin_core::runtime::source::tag_writes_texts(configured.ratings_waiting),"stored_subtitle":rufin_core::runtime::source::stored_tags_subtitle(configured.stored_tags_run)}}),
         }),
     ))

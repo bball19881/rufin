@@ -22,16 +22,23 @@ use crate::player::PlayerUi;
 const PLAYBACK_RATE_COMMIT_DELAY: Duration = Duration::from_millis(200);
 const PLAYBACK_SETTINGS_SCALE_WIDTH: i32 = 180;
 
+/// Playback settings on `button`. With `panels` they end in the sidebar's switches, which the
+/// fullscreen video's copy leaves out.
 pub fn configure_playback_settings_popover(
     button: &gtk::MenuButton,
     shell: &Rc<crate::shell::shell::Shell>,
+    panels: bool,
 ) {
     let shell = Rc::downgrade(shell);
     // The popover opens on the page it was closed on, until the app exits.
     let on_equalizer = Rc::new(Cell::new(false));
     button.set_create_popup_func(move |button| {
         if let Some(shell) = shell.upgrade() {
-            button.set_popover(Some(&playback_settings_popover(&shell, &on_equalizer)));
+            button.set_popover(Some(&playback_settings_popover(
+                &shell,
+                &on_equalizer,
+                panels,
+            )));
         }
     });
 }
@@ -39,6 +46,7 @@ pub fn configure_playback_settings_popover(
 fn playback_settings_popover(
     window: &Rc<crate::shell::shell::Shell>,
     on_equalizer: &Rc<Cell<bool>>,
+    panels: bool,
 ) -> gtk::Popover {
     let shell = &window.player_ui;
     let settings = window.settings.current.borrow().clone();
@@ -211,6 +219,9 @@ fn playback_settings_popover(
             }
         });
 
+    if !panels {
+        return popover;
+    }
     queue.set_active(settings.right_panel.queue_visible);
     let queue_shell = Rc::downgrade(shell);
     queue.connect_active_notify(move |row| {
@@ -545,7 +556,7 @@ pub fn preserve_pitch_row(shell: &Rc<PlayerUi>, active: bool) -> adw::SwitchRow 
     row
 }
 
-pub(crate) fn playback_rate_value(rate: f64) -> String {
+fn playback_rate_value(rate: f64) -> String {
     let mut value = format!("{rate:.2}");
     while value.ends_with('0') {
         value.pop();

@@ -278,6 +278,11 @@ msgstr ""
 "otevřete prosím issue na Githubu."
 
 msgid ""
+"The cover's color in the fullscreen player, the app accent elsewhere, with "
+"lighter and darker tones"
+msgstr ""
+
+msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
 "artwork?"
 msgstr ""
@@ -433,6 +438,9 @@ msgstr "API klíče"
 msgid "API key"
 msgstr "API klíč"
 
+msgid "ASIN"
+msgstr ""
+
 msgid "About Rufin"
 msgstr "O aplikaci Rufin"
 
@@ -579,6 +587,11 @@ msgstr "Přidat pravidlo"
 msgid "Add server"
 msgstr "Přidat server"
 
+#, fuzzy
+#| msgid "Add server"
+msgid "Add sort"
+msgstr "Přidat server"
+
 msgid "Add them from your launcher's widget list"
 msgstr ""
 
@@ -612,6 +625,11 @@ msgstr "Přidat do playlistu"
 #| msgid "Add to Favorites"
 msgid "Add to {saved_on}"
 msgstr "Přidat do oblíbených"
+
+#, fuzzy
+#| msgid "Added to"
+msgid "Add to..."
+msgstr "Přidáno do"
 
 msgid "Add tracks when fewer than this many remain"
 msgstr "Přidat skladby, pokud jich zbývá méně než tento počet"
@@ -654,8 +672,33 @@ msgstr "Interpreti alba"
 
 #, fuzzy
 #| msgid "Albums"
+msgid "Album comment"
+msgstr "Alba"
+
+#, fuzzy
+#| msgid "Albums"
 msgid "Album covers"
 msgstr "Alba"
+
+#, fuzzy
+#| msgid "Date added"
+msgid "Album date added"
+msgstr "Datum přidání"
+
+#, fuzzy
+#| msgid "Could not update favorites"
+msgid "Album date favorited"
+msgstr "Nelze aktualizovat oblíbené"
+
+#, fuzzy
+#| msgid "Date added"
+msgid "Album date modified"
+msgstr "Datum přidání"
+
+#, fuzzy
+#| msgid "Album artists"
+msgid "Album date rated"
+msgstr "Interpreti alba"
 
 #, fuzzy
 #| msgid "Album title"
@@ -664,16 +707,51 @@ msgstr "Název alba"
 
 #, fuzzy
 #| msgid "Album radio"
+msgid "Album duration"
+msgstr "Rádio podle alba"
+
+#, fuzzy
+#| msgid "Album radio"
 msgid "Album gain"
 msgstr "Rádio podle alba"
+
+#, fuzzy
+#| msgid "Albums"
+msgid "Album is favorite"
+msgstr "Alba"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Album last played"
+msgstr "Naposledy hrálo"
 
 #, fuzzy
 #| msgid "Album tracks"
 msgid "Album peak"
 msgstr "Skladby alba"
 
+#, fuzzy
+#| msgid "Play count"
+msgid "Album play count"
+msgstr "Počet přehrání"
+
 msgid "Album radio"
 msgstr "Rádio podle alba"
+
+#, fuzzy
+#| msgid "Album radio"
+msgid "Album rating"
+msgstr "Rádio podle alba"
+
+#, fuzzy
+#| msgid "Album title"
+msgid "Album size"
+msgstr "Název alba"
+
+#, fuzzy
+#| msgid "Albums"
+msgid "Album song count"
+msgstr "Alba"
 
 #, fuzzy
 #| msgid "Albums"
@@ -687,9 +765,19 @@ msgid "Album tracks"
 msgstr "Skladby alba"
 
 #, fuzzy
+#| msgid "Album tracks"
+msgid "Album type"
+msgstr "Skladby alba"
+
+#, fuzzy
 #| msgid "Album title"
 msgid "Album unavailable"
 msgstr "Název alba"
+
+#, fuzzy
+#| msgid "Albums"
+msgid "Album version"
+msgstr "Alba"
 
 msgid "Album"
 msgstr "Album"
@@ -830,8 +918,23 @@ msgstr ""
 msgid "April {year}"
 msgstr ""
 
+#, fuzzy
+#| msgid "range"
+msgid "Arranger"
+msgstr "rozsah"
+
 msgid "Artist albums"
 msgstr "Alba interpretů"
+
+#, fuzzy
+#| msgid "Could not update favorites"
+msgid "Artist date favorited"
+msgstr "Nelze aktualizovat oblíbené"
+
+#, fuzzy
+#| msgid "Artist radio"
+msgid "Artist date rated"
+msgstr "Rádio interpereta"
 
 #, fuzzy
 #| msgid "Artist albums"
@@ -843,13 +946,33 @@ msgstr "Alba interpretů"
 msgid "Artist images"
 msgstr "Jméno interpreta"
 
+#, fuzzy
+#| msgid "Artists"
+msgid "Artist is favorite"
+msgstr "Interpreti"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Artist last played"
+msgstr "Naposledy hrálo"
+
 msgid "Artist name"
 msgstr "Jméno interpreta"
 
 msgid "Artist pictures, covers and tags from MusicBrainz, Last.fm and Wikidata"
 msgstr ""
 
+#, fuzzy
+#| msgid "Play count"
+msgid "Artist play count"
+msgstr "Počet přehrání"
+
 msgid "Artist radio"
+msgstr "Rádio interpereta"
+
+#, fuzzy
+#| msgid "Artist radio"
+msgid "Artist rating"
 msgstr "Rádio interpereta"
 
 #, fuzzy
@@ -899,6 +1022,9 @@ msgstr "{count} dnem"
 #| msgid "Descending"
 msgid "Ascending"
 msgstr "Sestupně"
+
+msgid "Ask"
+msgstr ""
 
 #, fuzzy
 #| msgid "Nothing in this folder"
@@ -987,6 +1113,11 @@ msgstr "Automatické aktualizace"
 msgid "Automatically write tags to files"
 msgstr ""
 
+#, fuzzy
+#| msgid "Automatic updates"
+msgid "Automatically"
+msgstr "Automatické aktualizace"
+
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
 
@@ -996,6 +1127,9 @@ msgid "Automation"
 msgstr "Automatické aktualizace"
 
 msgid "Avatars"
+msgstr ""
+
+msgid "Average rating"
 msgstr ""
 
 msgid "BPM"
@@ -1079,6 +1213,9 @@ msgid "Bar count"
 msgstr "Počet přehrání"
 
 msgid "Bar spacing (px)"
+msgstr ""
+
+msgid "Barcode"
 msgstr ""
 
 #, fuzzy
@@ -1232,6 +1369,11 @@ msgstr "Přenos"
 
 msgid "Casting"
 msgstr "Přenos"
+
+#, fuzzy
+#| msgid "Track number"
+msgid "Catalog number"
+msgstr "Číslo skladby"
 
 #, fuzzy
 #| msgid "Select Music Folder"
@@ -1518,10 +1660,18 @@ msgstr[2] ""
 msgid "Click above or below a track to move the {count} picked tracks there."
 msgstr ""
 
+#, fuzzy
+#| msgid "Play/Pause"
+msgid "Click to play or pause"
+msgstr "Přehrát/Pozastavit"
+
 msgid "Click where they go"
 msgstr ""
 
 msgid "Clicks"
+msgstr ""
+
+msgid "Clipped by {amount} dB"
 msgstr ""
 
 #, fuzzy
@@ -1540,6 +1690,9 @@ msgstr "Zavřít"
 
 msgid "Club"
 msgstr "Klubová hudba"
+
+msgid "Codec"
+msgstr ""
 
 msgid "Collapse sidebar"
 msgstr "Sbalit postranní panel"
@@ -1626,6 +1779,11 @@ msgstr ""
 #, fuzzy
 #| msgid "Connection"
 msgid "Condition"
+msgstr "Spojení"
+
+#, fuzzy
+#| msgid "Connection"
+msgid "Conductor"
 msgstr "Spojení"
 
 msgid "Configure another"
@@ -1741,6 +1899,11 @@ msgstr "Kontextové menu"
 msgid "Continue from {device}"
 msgstr "Připojování k {device}..."
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "Pokračovat"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr ""
 
@@ -1787,6 +1950,11 @@ msgstr "Kopírovat"
 msgid "Copy link"
 msgstr "Kopírovat"
 
+#, fuzzy
+#| msgid "Select Download Folder"
+msgid "Copy lyrics to download folders"
+msgstr "Vyberte složku pro stažení"
+
 msgid "Copy"
 msgstr "Kopírovat"
 
@@ -1808,11 +1976,6 @@ msgstr "Nelze načíst tuto složku"
 #, fuzzy
 #| msgid "Couldn't load this folder"
 msgid "Could not load page"
-msgstr "Nelze načíst tuto složku"
-
-#, fuzzy
-#| msgid "Couldn't load this folder"
-msgid "Could not load related tracks"
 msgstr "Nelze načíst tuto složku"
 
 #, fuzzy
@@ -2012,6 +2175,9 @@ msgstr ""
 msgid "Cut"
 msgstr "Vyjmout"
 
+msgid "DJ mixer"
+msgstr ""
+
 msgid "DSD over PCM (DoP)"
 msgstr ""
 
@@ -2197,6 +2363,11 @@ msgstr "Přejmenovat"
 msgid "Device"
 msgstr "Přejmenovat"
 
+#, fuzzy
+#| msgid "Rename"
+msgid "Devices"
+msgstr "Přejmenovat"
+
 msgid "Diagnostic log saved"
 msgstr "Diagnostický protokol uložen"
 
@@ -2206,6 +2377,11 @@ msgstr "Diagnostický protokol"
 #, fuzzy
 #| msgid "DirectSound"
 msgid "Direct"
+msgstr "DirectSound"
+
+#, fuzzy
+#| msgid "DirectSound"
+msgid "Director"
 msgstr "DirectSound"
 
 msgid "Disable battery optimization"
@@ -2223,6 +2399,11 @@ msgstr "Číslo disku"
 #, fuzzy
 #| msgid "Disc number"
 msgid "Disc subtitle"
+msgstr "Číslo disku"
+
+#, fuzzy
+#| msgid "Disc number"
+msgid "Disc total"
 msgstr "Číslo disku"
 
 #, fuzzy
@@ -2500,6 +2681,16 @@ msgstr ""
 msgid "Enable private mode"
 msgstr "Zapnout soukromý režim"
 
+#, fuzzy
+#| msgid "Transition mode"
+msgid "Encoded by"
+msgstr "Režim přechodu"
+
+#, fuzzy
+#| msgid "App settings"
+msgid "Encoder settings"
+msgstr "Nastavení aplikace"
+
 msgid "Encoding peak"
 msgstr ""
 
@@ -2534,6 +2725,9 @@ msgid "Ends around {time}"
 msgstr ""
 
 msgid "Ends at {time}"
+msgstr ""
+
+msgid "Engineer"
 msgstr ""
 
 msgid "Enter a name and URL."
@@ -2616,13 +2810,13 @@ msgstr "Přidat složku"
 msgid "Exclusive"
 msgstr ""
 
-msgid "Expand lyrics and visualizer"
-msgstr ""
-
 msgid "Expand sidebar"
 msgstr "Rozbalit postranní panel"
 
 msgid "Expires"
+msgstr ""
+
+msgid "Explicit status"
 msgstr ""
 
 msgid "Explore"
@@ -2797,6 +2991,11 @@ msgid "File size"
 msgstr ""
 
 #, fuzzy
+#| msgid "Release date"
+msgid "File type"
+msgstr "Datum vydání"
+
+#, fuzzy
 #| msgid "Rename"
 msgid "Filename"
 msgstr "Přejmenovat"
@@ -2882,9 +3081,6 @@ msgstr "Složky"
 
 msgid "Folders"
 msgstr "Složky"
-
-msgid "Follow the app accent with lighter and darker tones"
-msgstr ""
 
 msgid "Font family"
 msgstr ""
@@ -3078,6 +3274,9 @@ msgstr ""
 msgid "Halo"
 msgstr ""
 
+msgid "Has cover art"
+msgstr ""
+
 msgid "Headphone model"
 msgstr ""
 
@@ -3108,6 +3307,11 @@ msgstr "po"
 
 msgid "Hide controls when idle"
 msgstr ""
+
+#, fuzzy
+#| msgid "Play count"
+msgid "Hide lyrics controls"
+msgstr "Počet přehrání"
 
 msgid "Hide sidebar"
 msgstr "Skrýt postranní panel"
@@ -3169,10 +3373,16 @@ msgstr ""
 msgid "Hours"
 msgstr ""
 
+msgid "Hovering the lyrics shows only the scrollbar"
+msgstr ""
+
 msgid "How bit-perfect playback works"
 msgstr ""
 
 msgid "Hz"
+msgstr ""
+
+msgid "ISRC"
 msgstr ""
 
 msgid "If the page doesn't load, then Libre.fm blocks your IP range/VPN"
@@ -3383,6 +3593,9 @@ msgstr "Po zavření okna ponechat Rufin spuštěný"
 msgid "Keeps your devices in sync"
 msgstr ""
 
+msgid "Key"
+msgstr ""
+
 msgid "Keyboard Shortcuts"
 msgstr "Klávesové zkratky"
 
@@ -3530,12 +3743,20 @@ msgid "Libraries 1–10"
 msgstr "Položky postranního panelu"
 
 #, fuzzy
+#| msgid "Library"
+msgid "Library ID"
+msgstr "Knihovna"
+
+#, fuzzy
 #| msgid "Sidebar Items"
 msgid "Library items"
 msgstr "Položky postranního panelu"
 
 msgid "Library"
 msgstr "Knihovna"
+
+msgid "License"
+msgstr ""
 
 msgid "Light"
 msgstr "Světlé"
@@ -3608,11 +3829,6 @@ msgstr "Přístup k místním souborům"
 #, fuzzy
 #| msgid "Loading folders..."
 msgid "Loading cached lookups..."
-msgstr "Načítání složek..."
-
-#, fuzzy
-#| msgid "Loading folders..."
-msgid "Loading related tracks..."
 msgstr "Načítání složek..."
 
 #, fuzzy
@@ -3743,18 +3959,18 @@ msgstr ""
 msgid "Low shelf"
 msgstr ""
 
+msgid "Lower preamp"
+msgstr ""
+
+#, fuzzy
+#| msgid "Lyrics"
+msgid "Lyricist"
+msgstr "Text skladby"
+
 #, fuzzy
 #| msgid "This isn't available"
 msgid "Lyrics and visualizer under the cover"
 msgstr "Toto není dostupné"
-
-#, fuzzy
-#| msgid "This isn't available"
-msgid "Lyrics and visualizer"
-msgstr "Toto není dostupné"
-
-msgid "Lyrics background opacity"
-msgstr ""
 
 msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
 msgstr ""
@@ -3815,6 +4031,9 @@ msgstr ""
 msgid "Match"
 msgstr "V mezipaměti"
 
+msgid "Match: {have}/{songs}"
+msgstr ""
+
 #, fuzzy
 #| msgid "Cached"
 msgid "Matched"
@@ -3847,6 +4066,9 @@ msgid "May {year}"
 msgstr "Maximální rok"
 
 msgid "Measures the playing track and the next few"
+msgstr ""
+
+msgid "Media"
 msgstr ""
 
 msgid "Members can control playback"
@@ -3921,6 +4143,9 @@ msgstr ""
 msgid "Mirrored"
 msgstr ""
 
+msgid "Missing"
+msgstr ""
+
 msgid "Mix"
 msgstr ""
 
@@ -3931,6 +4156,9 @@ msgstr ""
 #| msgid "Favorite tracks"
 msgid "Mixed with another track"
 msgstr "Oblíbené skladby"
+
+msgid "Mixer"
+msgstr ""
 
 msgid "Mixes"
 msgstr ""
@@ -4009,6 +4237,21 @@ msgstr "Posunout dolů"
 msgid "Move up"
 msgstr "Posunout nahoru"
 
+#, fuzzy
+#| msgid "Preset"
+msgid "Movement name"
+msgstr "Předvolba"
+
+#, fuzzy
+#| msgid "Move up"
+msgid "Movement total"
+msgstr "Posunout nahoru"
+
+#, fuzzy
+#| msgid "Comment"
+msgid "Movement"
+msgstr "Komentář"
+
 msgid "Moves playback between them"
 msgstr ""
 
@@ -4043,16 +4286,76 @@ msgstr "Toto zařízení"
 
 #, fuzzy
 #| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz DJ mixer ID"
+msgstr "ID interpreta v MusicBrainz"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz album ID"
+msgstr "ID interpreta v MusicBrainz"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
 msgid "MusicBrainz album artist ID"
 msgstr "ID interpreta v MusicBrainz"
 
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz arranger ID"
+msgstr "ID nahrávky v MusicBrainz"
+
 msgid "MusicBrainz artist ID"
+msgstr "ID interpreta v MusicBrainz"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz composer ID"
+msgstr "ID nahrávky v MusicBrainz"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz conductor ID"
+msgstr "ID nahrávky v MusicBrainz"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz director ID"
+msgstr "ID nahrávky v MusicBrainz"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz disc ID"
+msgstr "ID interpreta v MusicBrainz"
+
+#, fuzzy
+#| msgid "MusicBrainz release ID"
+msgid "MusicBrainz engineer ID"
+msgstr "ID vydání v MusicBrainz"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz lyricist ID"
+msgstr "ID interpreta v MusicBrainz"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz mixer ID"
 msgstr "ID interpreta v MusicBrainz"
 
 #, fuzzy
 #| msgid "MusicBrainz + Last.fm"
 msgid "MusicBrainz or Last.fm"
 msgstr "MusicBrainz + Last.fm"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz performer ID"
+msgstr "ID nahrávky v MusicBrainz"
+
+#, fuzzy
+#| msgid "MusicBrainz recording ID"
+msgid "MusicBrainz producer ID"
+msgstr "ID nahrávky v MusicBrainz"
 
 msgid "MusicBrainz recording ID"
 msgstr "ID nahrávky v MusicBrainz"
@@ -4065,6 +4368,21 @@ msgstr "ID vydavatelské skupiny na MusicBrainz"
 
 msgid "MusicBrainz release track ID"
 msgstr "ID skladby vydané na MusicBrainz"
+
+#, fuzzy
+#| msgid "MusicBrainz release ID"
+msgid "MusicBrainz remixer ID"
+msgstr "ID vydání v MusicBrainz"
+
+#, fuzzy
+#| msgid "MusicBrainz release track ID"
+msgid "MusicBrainz track ID"
+msgstr "ID skladby vydané na MusicBrainz"
+
+#, fuzzy
+#| msgid "MusicBrainz artist ID"
+msgid "MusicBrainz work ID"
+msgstr "ID interpreta v MusicBrainz"
 
 msgid "MusicBrainz"
 msgstr "MusicBrainz"
@@ -4183,6 +4501,11 @@ msgstr "Odkazy na externí stránky"
 #| msgid "New Playlist"
 msgid "New playlist"
 msgstr "Nový playlist"
+
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Newest from any device"
+msgstr "Další zvukové zařízení"
 
 msgid "Newly added"
 msgstr "Nově přidané"
@@ -4321,11 +4644,6 @@ msgstr "Nebyly nalezeny žádné servery"
 #| msgid "No smart playlists yet"
 msgid "No playlists yet"
 msgstr "Zatím žádné chytré playlisty"
-
-#, fuzzy
-#| msgid "No matching tracks"
-msgid "No related tracks found"
-msgstr "Žádné odpovídající skladby"
 
 msgid "No results for \"{query}\""
 msgstr ""
@@ -4493,6 +4811,9 @@ msgstr ""
 msgid "Offline"
 msgstr ""
 
+msgid "On each track change and on quit, for other players to resume"
+msgstr ""
+
 #, fuzzy
 #| msgid "Connected"
 msgid "On other devices"
@@ -4549,6 +4870,9 @@ msgid "Only timed lyrics can be saved as a video's subtitles"
 msgstr ""
 
 msgid "Opacity (%)"
+msgstr ""
+
+msgid "Opacity behind content"
 msgstr ""
 
 #, fuzzy
@@ -4659,8 +4983,18 @@ msgstr "Originál"
 
 #, fuzzy
 #| msgid "Release date"
+msgid "Original date"
+msgstr "Datum vydání"
+
+#, fuzzy
+#| msgid "Release date"
 msgid "Original release date"
 msgstr "Datum vydání"
+
+#, fuzzy
+#| msgid "Original"
+msgid "Original year"
+msgstr "Originál"
 
 msgid "Original"
 msgstr "Originál"
@@ -4872,6 +5206,11 @@ msgstr "Počet přehrání"
 msgid "Playback position"
 msgstr "Rychlost přehrávání"
 
+#, fuzzy
+#| msgid "Playback speed"
+msgid "Playback settings"
+msgstr "Rychlost přehrávání"
+
 msgid "Playback speed"
 msgstr "Rychlost přehrávání"
 
@@ -5070,6 +5409,9 @@ msgstr ""
 msgid "Private mode"
 msgstr "Soukromý režim"
 
+msgid "Producer"
+msgstr ""
+
 msgid "Profile PIN"
 msgstr ""
 
@@ -5109,7 +5451,7 @@ msgstr "Fronta a přechody"
 
 #, fuzzy
 #| msgid "History"
-msgid "Queue history"
+msgid "Queue source"
 msgstr "Historie"
 
 #, fuzzy
@@ -5122,6 +5464,11 @@ msgstr "Fronta"
 
 msgid "Queued"
 msgstr "Ve frontě"
+
+#, fuzzy
+#| msgid "Queue"
+msgid "Queues"
+msgstr "Fronta"
 
 #, fuzzy
 #| msgid "Connect"
@@ -5215,6 +5562,11 @@ msgstr "Popisky mřížky"
 
 #, fuzzy
 #| msgid "Downloading"
+msgid "Recording date"
+msgstr "Stahování"
+
+#, fuzzy
+#| msgid "Downloading"
 msgid "Recording"
 msgstr "Stahování"
 
@@ -5251,11 +5603,6 @@ msgstr ""
 
 #, fuzzy
 #| msgid "Slate"
-msgid "Related"
-msgstr "Šedá"
-
-#, fuzzy
-#| msgid "Slate"
 msgid "Relative"
 msgstr "Šedá"
 
@@ -5269,6 +5616,11 @@ msgstr "Vyhledat složku"
 msgid "Relay"
 msgstr "Šedá"
 
+#, fuzzy
+#| msgid "Release date"
+msgid "Release country"
+msgstr "Datum vydání"
+
 msgid "Release date"
 msgstr "Datum vydání"
 
@@ -5279,6 +5631,11 @@ msgstr "Vydání"
 
 msgid "Release notifications"
 msgstr "Notifikace vydání"
+
+#, fuzzy
+#| msgid "Release date"
+msgid "Release status"
+msgstr "Datum vydání"
 
 #, fuzzy
 #| msgid "Release date"
@@ -5313,6 +5670,9 @@ msgid "Reload"
 msgstr ""
 
 msgid "Remix"
+msgstr ""
+
+msgid "Remixer"
 msgstr ""
 
 msgid "Remixes"
@@ -5436,6 +5796,11 @@ msgid "Remove server"
 msgstr "Odebrat složku"
 
 #, fuzzy
+#| msgid "Remove rule"
+msgid "Remove sort"
+msgstr "Odebrat pravidlo"
+
+#, fuzzy
 #| msgid "Album title"
 msgid "Remove unavailable tracks"
 msgstr "Název alba"
@@ -5470,6 +5835,11 @@ msgstr "Předvolba"
 
 #, fuzzy
 #| msgid "Rename"
+msgid "Rename room"
+msgstr "Přejmenovat"
+
+#, fuzzy
+#| msgid "Rename"
 msgid "Rename"
 msgstr "Přejmenovat"
 
@@ -5498,7 +5868,27 @@ msgstr "Toto není dostupné"
 
 #, fuzzy
 #| msgid "Saving..."
+msgid "ReplayGain album gain"
+msgstr "Ukládání..."
+
+#, fuzzy
+#| msgid "Saving..."
+msgid "ReplayGain album peak"
+msgstr "Ukládání..."
+
+#, fuzzy
+#| msgid "Saving..."
 msgid "ReplayGain tags"
+msgstr "Ukládání..."
+
+#, fuzzy
+#| msgid "Saving..."
+msgid "ReplayGain track gain"
+msgstr "Ukládání..."
+
+#, fuzzy
+#| msgid "Saving..."
+msgid "ReplayGain track peak"
 msgstr "Ukládání..."
 
 msgid "ReplayGain"
@@ -5552,17 +5942,22 @@ msgstr ""
 msgid "Restore defaults without deleting saved presets"
 msgstr ""
 
-msgid "Restore player layout"
-msgstr ""
-
 msgid "Restore queue from server"
 msgstr ""
+
+#, fuzzy
+#| msgid "Restore"
+msgid "Restore queue"
+msgstr "Obnovit"
 
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
 msgstr "Obnovit"
+
+msgid "Restoring by itself always loads it paused"
+msgstr ""
 
 msgid "Results from radio-browser.info."
 msgstr ""
@@ -5604,6 +5999,11 @@ msgstr "Rock"
 #| msgid "Collection"
 msgid "Romanization"
 msgstr "Sbírka"
+
+#, fuzzy
+#| msgid "Artist name"
+msgid "Room name"
+msgstr "Jméno interpreta"
 
 msgid "Room"
 msgstr ""
@@ -5656,6 +6056,9 @@ msgid "Rufin lets go of it after 10 seconds paused."
 msgstr ""
 
 msgid "Rufin needs local access to {path}"
+msgstr ""
+
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
 msgstr ""
 
 msgid "Rufin's volume sets this device's own level."
@@ -5734,6 +6137,9 @@ msgstr "Uložit do"
 msgid "Save queue to server"
 msgstr ""
 
+msgid "Save the queue to {server}"
+msgstr ""
+
 msgid "Save"
 msgstr "Uložit"
 
@@ -5808,11 +6214,17 @@ msgstr ""
 msgid "Scheduled backup password saved"
 msgstr ""
 
+msgid "Script"
+msgstr ""
+
 msgid "Scrobble plays"
 msgstr ""
 
 msgid "Scrobbling"
 msgstr "Scrobblování"
+
+msgid "Scroll to current item"
+msgstr ""
 
 msgid "Search Again"
 msgstr "Hledat znovu"
@@ -5993,6 +6405,11 @@ msgid "Select {title}"
 msgstr "Vybrat vše"
 
 #, fuzzy
+#| msgid "Selection"
+msgid "Select"
+msgstr "Výběr"
+
+#, fuzzy
 #| msgid "This isn't available"
 msgid "Selected audio output is unavailable"
 msgstr "Toto není dostupné"
@@ -6075,6 +6492,11 @@ msgid "Server recommendations"
 msgstr "Pro doporučení použijte Jellyfin Instant Mix"
 
 msgid "Server"
+msgstr "Server"
+
+#, fuzzy
+#| msgid "Server"
+msgid "Servers"
 msgstr "Server"
 
 #, fuzzy
@@ -6292,9 +6714,9 @@ msgid "Sidebar items"
 msgstr "Položky postranního panelu"
 
 #, fuzzy
-#| msgid "Show sidebar"
-msgid "Sidebar"
-msgstr "Zobrazit postranní panel"
+#| msgid "Search lyrics"
+msgid "Sidebar lyrics"
+msgstr "Hledat texty"
 
 msgid "Sign In in Browser"
 msgstr ""
@@ -6410,6 +6832,11 @@ msgstr "Chytré Playlisty"
 msgid "Smart playlist tracks"
 msgstr "Skladby v chytrém playlistu"
 
+#, fuzzy
+#| msgid "Smart playlists"
+msgid "Smart playlist"
+msgstr "Chytré playlisty"
+
 msgid "Smart playlists"
 msgstr "Chytré playlisty"
 
@@ -6434,13 +6861,48 @@ msgstr "Název skladby"
 msgid "Song"
 msgstr "Skladba"
 
+#, fuzzy
+#| msgid "Album artist"
+msgid "Sort album artist"
+msgstr "Interpret alba"
+
+#, fuzzy
+#| msgid "Album artists"
+msgid "Sort album artists"
+msgstr "Interpreti alba"
+
+#, fuzzy
+#| msgid "Artist name"
+msgid "Sort album"
+msgstr "Jméno interpreta"
+
+#, fuzzy
+#| msgid "Album artists"
+msgid "Sort artist"
+msgstr "Interpreti alba"
+
 msgid "Sort artists and albums by their sort tags instead of their names"
 msgstr ""
+
+#, fuzzy
+#| msgid "Album artists"
+msgid "Sort artists"
+msgstr "Interpreti alba"
 
 #, fuzzy
 #| msgid "Sort"
 msgid "Sort by"
 msgstr "Seřadit"
+
+#, fuzzy
+#| msgid "Change Secret Storage"
+msgid "Sort composer"
+msgstr "Změnit tajné úložiště"
+
+#, fuzzy
+#| msgid "Show lyrics"
+msgid "Sort lyricist"
+msgstr "Zobrazit texty skladeb"
 
 #, fuzzy
 #| msgid "Artist name"
@@ -6625,6 +7087,11 @@ msgstr "Zvuk"
 msgid "Style"
 msgstr ""
 
+#, fuzzy
+#| msgid "Disc number"
+msgid "Subtitle"
+msgstr "Číslo disku"
+
 msgid "Subtitles and audio"
 msgstr ""
 
@@ -6661,8 +7128,15 @@ msgstr ""
 msgid "Switch between layouts"
 msgstr ""
 
-msgid "Switch pane"
-msgstr ""
+#, fuzzy
+#| msgid "Favorite tracks"
+msgid "Switch to track"
+msgstr "Oblíbené skladby"
+
+#, fuzzy
+#| msgid "Show sidebar"
+msgid "Switch to video"
+msgstr "Zobrazit postranní panel"
 
 msgid "Switching library..."
 msgstr "Přepínání knihovny..."
@@ -6796,6 +7270,9 @@ msgstr ""
 msgid "The same Wi-Fi or wired network"
 msgstr ""
 
+msgid "The server reads these rules from a file"
+msgstr ""
+
 msgid "The settings in this section go back to their defaults."
 msgstr ""
 
@@ -6818,6 +7295,9 @@ msgstr "ID interpreta v MusicBrainz"
 
 msgid "Theme"
 msgstr "Téma"
+
+msgid "Then by"
+msgstr ""
 
 msgid "There is no playback to continue"
 msgstr ""
@@ -6848,6 +7328,11 @@ msgid "This device was removed from the profile"
 msgstr ""
 
 msgid "This device"
+msgstr "Toto zařízení"
+
+#, fuzzy
+#| msgid "This device"
+msgid "This device's queue"
 msgstr "Toto zařízení"
 
 #, fuzzy
@@ -7004,6 +7489,11 @@ msgid "Track radio"
 msgstr "Rádio skladeb"
 
 #, fuzzy
+#| msgid "Track radio"
+msgid "Track total"
+msgstr "Rádio skladeb"
+
+#, fuzzy
 #| msgid "This isn't available"
 msgid "Track unavailable"
 msgstr "Toto není dostupné"
@@ -7037,6 +7527,9 @@ msgstr ""
 
 msgid "Tracks"
 msgstr "Skladby"
+
+msgid "Trademarks"
+msgstr ""
 
 #, fuzzy
 #| msgid "Transition mode"
@@ -7139,7 +7632,7 @@ msgstr ""
 msgid "Undo"
 msgstr "Vrátit zpět"
 
-msgid "Unknown artist"
+msgid "Unit"
 msgstr ""
 
 msgid "Unknown browser"
@@ -7210,11 +7703,6 @@ msgid "Use a number above zero"
 msgstr "Zadejte číslo větší než nula"
 
 #, fuzzy
-#| msgid "Accent color"
-msgid "Use accent color"
-msgstr "Barva zvýraznění"
-
-#, fuzzy
 #| msgid "Get token"
 msgid "Use access token instead"
 msgstr "Získat token"
@@ -7270,6 +7758,11 @@ msgstr "Nastavení textu skladeb"
 #| msgid "Lyrics settings"
 msgid "Use source setting"
 msgstr "Nastavení textu skladeb"
+
+#, fuzzy
+#| msgid "Accent color"
+msgid "Use the player's colors"
+msgstr "Barva zvýraznění"
 
 #, fuzzy
 #| msgid "User token"
@@ -7432,6 +7925,9 @@ msgstr ""
 msgid "What plays and what comes next"
 msgstr ""
 
+msgid "When Rufin starts"
+msgstr ""
+
 #, fuzzy
 #| msgid "Next audio device"
 msgid "Where are your devices?"
@@ -7470,6 +7966,9 @@ msgid "Without genres and descriptions"
 msgstr ""
 
 msgid "Words"
+msgstr ""
+
+msgid "Work"
 msgstr ""
 
 msgid "Write Stored Values to Files?"
@@ -7626,6 +8125,9 @@ msgstr "neobsahuje"
 msgid "does not equal"
 msgstr "není to stejné"
 
+msgid "ends with"
+msgstr ""
+
 msgid "equals"
 msgstr "je to stejné"
 
@@ -7641,14 +8143,25 @@ msgstr ""
 msgid "is empty"
 msgstr "je prázdné"
 
+msgid "is false"
+msgstr ""
+
 msgid "is not empty"
 msgstr "není prázdné"
 
 msgid "is not"
 msgstr "není"
 
+msgid "is true"
+msgstr ""
+
 msgid "is"
 msgstr "je"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "months"
+msgstr "Naposledy hrálo"
 
 msgid "not in the last"
 msgstr ""
@@ -7666,14 +8179,33 @@ msgstr ""
 msgid "of these"
 msgstr "Uživatelská podpora"
 
+msgid "percent"
+msgstr ""
+
 msgid "range"
 msgstr "rozsah"
+
+msgid "starts with"
+msgstr ""
 
 msgid "to"
 msgstr "až"
 
 msgid "today"
 msgstr "dnes"
+
+#, fuzzy
+#| msgid "Tracks"
+msgid "tracks"
+msgstr "Skladby"
+
+msgid "weeks"
+msgstr ""
+
+#, fuzzy
+#| msgid "Maximum year"
+msgid "years"
+msgstr "Maximální rok"
 
 msgid "yesterday"
 msgstr "včera"
@@ -7706,6 +8238,15 @@ msgid_plural "{count} days ago"
 msgstr[0] "{count} dnem"
 msgstr[1] "{count} dny"
 msgstr[2] "{count} dny"
+
+#, fuzzy
+#| msgid "{count} folder selected"
+#| msgid_plural "{count} folders selected"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "{count} složka vybrána"
+msgstr[1] "{count} složky vybrány"
+msgstr[2] "{count} složek vybráno"
 
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
@@ -7853,6 +8394,9 @@ msgstr[0] "Před {count} rokem"
 msgstr[1] "Před {count} roky"
 msgstr[2] "Před {count} roky"
 
+msgid "{device} · {state}"
+msgstr ""
+
 msgid "{dsd} as DoP"
 msgstr ""
 
@@ -7933,6 +8477,9 @@ msgstr "{count} složka vybrána"
 msgid "{room} can't be reached right now"
 msgstr ""
 
+msgid "{song} · at {time}"
+msgstr ""
+
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr ""
 
@@ -7944,6 +8491,11 @@ msgstr ""
 
 msgid "{stage}: {completed}"
 msgstr ""
+
+#, fuzzy
+#| msgid "Go to Artist"
+msgid "{title} · {artist}"
+msgstr "Přejít na interpreta"
 
 #, fuzzy
 #| msgid "{count} folder selected"
@@ -8035,6 +8587,36 @@ msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
 
+#, fuzzy
+#~| msgid "Couldn't load this folder"
+#~ msgid "Could not load related tracks"
+#~ msgstr "Nelze načíst tuto složku"
+
+#, fuzzy
+#~| msgid "Loading folders..."
+#~ msgid "Loading related tracks..."
+#~ msgstr "Načítání složek..."
+
+#, fuzzy
+#~| msgid "This isn't available"
+#~ msgid "Lyrics and visualizer"
+#~ msgstr "Toto není dostupné"
+
+#, fuzzy
+#~| msgid "No matching tracks"
+#~ msgid "No related tracks found"
+#~ msgstr "Žádné odpovídající skladby"
+
+#, fuzzy
+#~| msgid "Slate"
+#~ msgid "Related"
+#~ msgstr "Šedá"
+
+#, fuzzy
+#~| msgid "Show sidebar"
+#~ msgid "Sidebar"
+#~ msgstr "Zobrazit postranní panel"
+
 #~ msgid "Close app window"
 #~ msgstr "Zavřít okno aplikace"
 
@@ -8047,9 +8629,6 @@ msgstr ""
 #~| msgid "Play random (play next)"
 #~ msgid "Mix (play next)"
 #~ msgstr "Přehrát náhodně (příště)"
-
-#~ msgid "Next audio device"
-#~ msgstr "Další zvukové zařízení"
 
 #, fuzzy
 #~| msgid "No source"
@@ -8151,11 +8730,6 @@ msgstr ""
 #~| msgid "Auto DJ"
 #~ msgid "Auto"
 #~ msgstr "Auto DJ"
-
-#, fuzzy
-#~| msgid "Preset"
-#~ msgid "Preset name"
-#~ msgstr "Předvolba"
 
 #, fuzzy
 #~| msgid "Saved"
@@ -8292,11 +8866,6 @@ msgstr ""
 
 #~ msgid "Source to use for cover images and song/artist links"
 #~ msgstr "Zdroj pro získání obálky a odkazů na skladbu/interpreta"
-
-#, fuzzy
-#~| msgid "Selection"
-#~ msgid "Select"
-#~ msgstr "Výběr"
 
 #, fuzzy
 #~| msgid "Slate"

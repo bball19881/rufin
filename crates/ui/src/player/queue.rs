@@ -306,6 +306,7 @@ fn install_queue_row_interactions(
     item: &gtk::ListItem,
     cover: Option<ArtworkTileWeak>,
 ) {
+    install_queue_row_pick(root, item);
     let source = gtk::DragSource::builder()
         .actions(gtk::gdk::DragAction::COPY | gtk::gdk::DragAction::MOVE)
         .build();
@@ -353,24 +354,99 @@ fn install_queue_row_interactions(
     crate::widgets::media_drag::style_order_drop_target(&media_drop, true, |_| true);
     root.add_controller(media_drop);
 
+    install_context_menu_openers(root, queue_menu_opener(shell, item));
+}
+
+/// Opens the row's menu: the queue's actions for the row, or for the rows picked with it.
+fn queue_menu_opener(
+    shell: &Rc<crate::player::PlayerUi>,
+    item: &gtk::ListItem,
+) -> crate::widgets::interactions::ContextMenuOpen {
     let context_shell = Rc::downgrade(shell);
     let context_item = item.downgrade();
-    install_context_menu_openers(
-        root,
-        Rc::new(move |target, position| {
-            let Some(shell) = context_shell.upgrade() else {
-                return;
-            };
-            let Some(row) = queue_row_from_item(&context_item) else {
-                return;
-            };
-            let queue_position = row.position;
-            let selection = shell
-                .selected_queue()
-                .and_then(|queue| queue.selected_rows_for(&queue_position));
-            shell.open_queue_menu(target, row, selection, position);
-        }),
-    );
+    Rc::new(move |target, position| {
+        let Some(shell) = context_shell.upgrade() else {
+            return;
+        };
+        let Some(row) = queue_row_from_item(&context_item) else {
+            return;
+        };
+        let queue_position = row.position;
+        let selection = shell
+            .selected_queue()
+            .and_then(|queue| queue.selected_rows_for(&queue_position));
+        shell.open_queue_menu(target, row, selection, position);
+    })
+}
+
+/// In Select mode a click on a row picks it or lets it go, keeping the rest picked.
+fn install_queue_row_pick(root: &gtk::Widget, item: &gtk::ListItem) {
+    let click = gtk::GestureClick::builder()
+        .button(gtk::gdk::BUTTON_PRIMARY)
+        .propagation_phase(gtk::PropagationPhase::Capture)
+        .build();
+    let item = item.downgrade();
+    click.connect_pressed(move |gesture, _, _, _| {
+        let Some(widget) = gesture.widget() else {
+            return;
+        };
+        let selecting = std::iter::successors(widget.parent(), |widget| widget.parent())
+            .find(|widget| widget.has_css_class("queue-panel"))
+            .is_some_and(|panel| panel.has_css_class("selecting"));
+        if !selecting {
+            return;
+        }
+        let Some(item) = item.upgrade() else {
+            return;
+        };
+        let Some(selection) = widget
+            .ancestor(gtk::ColumnView::static_type())
+            .and_downcast::<gtk::ColumnView>()
+            .and_then(|table| table.model())
+        else {
+            return;
+        };
+        let position = item.position();
+        if item.is_selected() {
+            selection.unselect_item(position);
+        } else {
+            selection.select_item(position, false);
+        }
+        gesture.set_state(gtk::EventSequenceState::Claimed);
+    });
+    root.add_controller(click);
+}
+
+/// Select mode's round mark, which shows whether the row is picked.
+fn queue_mark_column(shell: &Rc<crate::player::PlayerUi>) -> gtk::ColumnViewColumn {
+    let factory = gtk::SignalListItemFactory::new();
+    let setup_shell = Rc::downgrade(shell);
+    factory.connect_setup(move |_, item| {
+        let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+            return;
+        };
+        let mark = gtk::CheckButton::builder()
+            .can_target(false)
+            .can_focus(false)
+            .halign(gtk::Align::Center)
+            .valign(gtk::Align::Center)
+            .css_classes(["selection-mode"])
+            .build();
+        item.bind_property("selected", &mark, "active")
+            .sync_create()
+            .build();
+        let cell = gtk::Box::builder().hexpand(true).build();
+        cell.append(&mark);
+        cell.set_halign(gtk::Align::Fill);
+        mark.set_hexpand(true);
+        if let Some(shell) = setup_shell.upgrade() {
+            install_queue_row_interactions(cell.upcast_ref(), &shell, item, None);
+        }
+        item.set_child(Some(&cell));
+    });
+    let column = gtk::ColumnViewColumn::new(None, Some(factory));
+    column.set_fixed_width(40);
+    column
 }
 
 fn queue_row_drop_target(row: &QueueRow, y: f64, height: i32) -> QueueReorderTarget {
@@ -687,27 +763,58 @@ fn queue_room_column(shell: &Rc<crate::player::PlayerUi>) -> gtk::ColumnViewColu
     gtk::ColumnViewColumn::new(None, Some(factory))
 }
 
-fn queue_duration_column(shell: &Rc<crate::player::PlayerUi>) -> gtk::ColumnViewColumn {
+/// The row's duration. In the fullscreen queue the row's hover-only tools (Favorite, the menu)
+/// show over it, so they take no width while hidden.
+fn queue_duration_column(
+    shell: &Rc<crate::player::PlayerUi>,
+    tools: Vec<LibraryField>,
+) -> gtk::ColumnViewColumn {
+    use crate::widgets::recycled_cells::RecycledTextCell;
     let factory = gtk::SignalListItemFactory::new();
     let setup_shell = Rc::downgrade(shell);
     factory.connect_setup(move |_, item| {
         let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
             return;
         };
-        let cell = crate::widgets::recycled_cells::RecycledTextCell::new();
-        if let Some(shell) = setup_shell.upgrade() {
+        let Some(shell) = setup_shell.upgrade() else {
+            return;
+        };
+        let cell = RecycledTextCell::new();
+        if tools.is_empty() {
             install_queue_row_interactions(cell.upcast_ref(), &shell, item, None);
+            item.set_child(Some(&cell));
+            return;
         }
-        item.set_child(Some(&cell));
+        // The duration ends the row, at the count row's tool edge.
+        cell.add_css_class("queue-row-end-duration");
+        cell.label().set_hexpand(true);
+        cell.label().set_halign(gtk::Align::End);
+        cell.label().set_xalign(1.0);
+        let end = gtk::Overlay::new();
+        end.set_child(Some(&cell));
+        let row_tools = queue_end_tools(&tools);
+        for tool in std::iter::successors(row_tools.first_child(), |tool| tool.next_sibling()) {
+            if let Some(button) = tool.downcast_ref::<gtk::Button>() {
+                connect_queue_favorite(button, &shell, item);
+            } else if let Some(actions) =
+                tool.downcast_ref::<crate::widgets::recycled_cells::RowActions>()
+            {
+                let open = queue_menu_opener(&shell, item);
+                actions
+                    .menu()
+                    .connect_clicked(move |button| open(button.upcast_ref(), None));
+            }
+        }
+        end.add_overlay(&row_tools);
+        install_queue_row_interactions(end.upcast_ref(), &shell, item, None);
+        item.set_child(Some(&end));
     });
     connect_row_bind(&factory, |item| {
         let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
             return;
         };
-        let Some(label) = item
-            .child()
-            .and_downcast::<crate::widgets::recycled_cells::RecycledTextCell>()
-        else {
+        let (label, favorite) = queue_duration_parts(item);
+        let Some(label) = label else {
             return;
         };
         let Some(object) = item.item().and_then(|item| item.downcast::<RowItem>().ok()) else {
@@ -723,14 +830,19 @@ fn queue_duration_column(shell: &Rc<crate::player::PlayerUi>) -> gtk::ColumnView
             )
         };
         label.label().set_text(&text);
+        if let Some(favorite) = favorite {
+            set_favorite_button_active(&favorite, row.track.state.favorite);
+        }
     });
     factory.connect_unbind(|_, item| {
-        if let Some(item) = item.downcast_ref::<gtk::ListItem>()
-            && let Some(label) = item
-                .child()
-                .and_downcast::<crate::widgets::recycled_cells::RecycledTextCell>()
-        {
-            label.label().set_text("");
+        if let Some(item) = item.downcast_ref::<gtk::ListItem>() {
+            let (label, favorite) = queue_duration_parts(item);
+            if let Some(label) = label {
+                label.label().set_text("");
+            }
+            if let Some(favorite) = favorite {
+                set_favorite_button_active(&favorite, false);
+            }
         }
     });
     let column = gtk::ColumnViewColumn::new(Some("◷"), Some(factory));
@@ -738,6 +850,68 @@ fn queue_duration_column(shell: &Rc<crate::player::PlayerUi>) -> gtk::ColumnView
         LibraryField::Duration,
     ));
     column
+}
+
+/// The duration cell's label, and the Favorite button that shows over it.
+fn queue_duration_parts(
+    item: &gtk::ListItem,
+) -> (
+    Option<crate::widgets::recycled_cells::RecycledTextCell>,
+    Option<gtk::Button>,
+) {
+    let child = item.child();
+    if let Some(label) = child
+        .clone()
+        .and_downcast::<crate::widgets::recycled_cells::RecycledTextCell>()
+    {
+        return (Some(label), None);
+    }
+    let Some(end) = child.and_downcast::<gtk::Overlay>() else {
+        return (None, None);
+    };
+    let label = end
+        .child()
+        .and_downcast::<crate::widgets::recycled_cells::RecycledTextCell>();
+    let favorite = end.last_child().and_then(|tools| {
+        std::iter::successors(tools.first_child(), |tool| tool.next_sibling())
+            .find_map(|tool| tool.downcast::<gtk::Button>().ok())
+    });
+    (label, favorite)
+}
+
+/// The row's hover-only tools, in the order the row's fields give them.
+fn queue_end_tools(tools: &[LibraryField]) -> gtk::Box {
+    let row_tools = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+    row_tools.set_halign(gtk::Align::End);
+    row_tools.set_valign(gtk::Align::Center);
+    row_tools.add_css_class("queue-row-end-tools");
+    for field in tools {
+        row_tools.append(&crate::widgets::recycled_cells::row_action_cell(
+            *field,
+            "Favorite track",
+        ));
+    }
+    row_tools
+}
+
+/// A click on the row's heart favorites its track, or stops.
+fn connect_queue_favorite(
+    button: &gtk::Button,
+    shell: &Rc<crate::player::PlayerUi>,
+    item: &gtk::ListItem,
+) {
+    let click_item = item.downgrade();
+    let click_shell = Rc::downgrade(shell);
+    button.connect_clicked(move |button| {
+        let Some(click_shell) = click_shell.upgrade() else {
+            return;
+        };
+        let Some(row) = queue_row_from_item(&click_item) else {
+            return;
+        };
+        let favorite = !favorite_button_is_active(button);
+        click_shell.set_track_favorite(row.track.media_uri.clone(), favorite);
+    });
 }
 
 fn queue_actions_column(
@@ -756,21 +930,9 @@ fn queue_actions_column(
         let actions = crate::widgets::recycled_cells::row_action_cell(field, "Favorite track");
         install_queue_row_interactions(&actions, &shell, item, None);
         item.set_child(Some(&actions));
-        let Some(button) = crate::widgets::recycled_cells::row_favorite_button(item) else {
-            return;
-        };
-        let click_item = item.downgrade();
-        let click_shell = Rc::downgrade(&shell);
-        button.connect_clicked(move |button| {
-            let Some(click_shell) = click_shell.upgrade() else {
-                return;
-            };
-            let Some(row) = queue_row_from_item(&click_item) else {
-                return;
-            };
-            let favorite = !favorite_button_is_active(button);
-            click_shell.set_track_favorite(row.track.media_uri.clone(), favorite);
-        });
+        if let Some(button) = crate::widgets::recycled_cells::row_favorite_button(item) {
+            connect_queue_favorite(&button, &shell, item);
+        }
     });
     connect_row_bind(&factory, |item| {
         let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
@@ -937,29 +1099,53 @@ pub(super) fn configure_queue_columns(
     {
         table.remove_column(&column);
     }
-    let mut fields = settings
+    let hover_only =
+        |field: &LibraryField| matches!(field, LibraryField::Favorite | LibraryField::Tools);
+    // The fullscreen queue's rows end with the duration: the hover-only tools show over it.
+    let end_tools = if key == LibraryListKey::FullscreenTracks
+        && settings.row_fields.contains(&LibraryField::Duration)
+    {
+        settings
+            .row_fields
+            .iter()
+            .copied()
+            .filter(hover_only)
+            .collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
+    let row_fields = settings
         .row_fields
         .iter()
         .copied()
-        .map(Some)
+        .filter(|field| end_tools.is_empty() || !hover_only(field))
         .collect::<Vec<_>>();
-    let mut columns: Vec<_> = settings
-        .row_fields
+    let mut fields = row_fields.iter().copied().map(Some).collect::<Vec<_>>();
+    let mut columns: Vec<_> = row_fields
         .iter()
         .map(|field| {
             let column = match field {
                 LibraryField::TitleMerged => queue_title_column(shell),
                 LibraryField::RowIndex => queue_index_column(shell),
-                LibraryField::Duration => queue_duration_column(shell),
+                LibraryField::Duration => queue_duration_column(shell, end_tools.clone()),
                 LibraryField::Favorite | LibraryField::Tools => queue_actions_column(shell, *field),
                 LibraryField::Year => queue_year_column(shell),
                 _ => queue_text_column(shell, *field),
             };
             let width = if key == LibraryListKey::FullscreenTracks {
-                crate::widgets::library_fields::column_fit_width(
+                let width = crate::widgets::library_fields::column_fit_width(
                     *field,
                     crate::widgets::library_fields::column_width(*field),
-                )
+                );
+                if *field == LibraryField::Duration && !end_tools.is_empty() {
+                    width.max(
+                        queue_end_tools(&end_tools)
+                            .measure(gtk::Orientation::Horizontal, -1)
+                            .1,
+                    )
+                } else {
+                    width
+                }
             } else if *field == LibraryField::Tools {
                 crate::widgets::recycled_cells::ROW_ACTIONS_WIDTH
             } else if *field == LibraryField::Year {
@@ -971,12 +1157,23 @@ pub(super) fn configure_queue_columns(
             (column, width)
         })
         .collect();
+    // Select mode's round marks lead the row.
+    let marks = queue_mark_column(shell);
+    let panel = shell.queue_panel(key == LibraryListKey::FullscreenTracks);
+    marks.set_visible(panel.selecting());
+    table.insert_column(0, &marks);
+    columns.insert(0, (marks.clone(), 40));
+    fields.insert(0, None);
+    panel.marks.replace(Some(marks));
     // A room adds who added each song and how many have it, before the row's tools.
     if shell.room.borrow().is_some() {
         let column = queue_room_column(shell);
         let place = fields
             .iter()
-            .position(|field| *field == Some(LibraryField::Tools))
+            .position(|field| {
+                *field == Some(LibraryField::Tools)
+                    || (!end_tools.is_empty() && *field == Some(LibraryField::Duration))
+            })
             .unwrap_or(fields.len());
         table.insert_column(place as u32, &column);
         columns.insert(place, (column, 76));
@@ -1001,11 +1198,9 @@ fn queue_header(
     shell: &crate::player::PlayerUi,
     key: LibraryListKey,
 ) -> &crate::widgets::table_header::ColumnViewHeader {
-    if key == LibraryListKey::FullscreenTracks {
-        &shell.views.fullscreen_player.queue_header
-    } else {
-        &shell.right_panel.queue_header
-    }
+    &shell
+        .queue_panel(key == LibraryListKey::FullscreenTracks)
+        .header
 }
 
 fn queue_text_column(
@@ -1056,14 +1251,14 @@ fn queue_text_column(
 impl crate::player::PlayerUi {
     /// Builds the queue panel's columns again from the queue's list settings.
     pub(crate) fn refresh_queue_columns(self: &Rc<Self>) {
-        let Some(table) = queue_panel_scroller(&self.right_panel.queue_panel)
+        let Some(table) = queue_panel_scroller(&self.right_panel.queue.list)
             .and_then(|scroller| scroller.child())
             .and_downcast::<gtk::ColumnView>()
         else {
             return;
         };
         let columns = configure_queue_columns(self, &table, LibraryListKey::Queue);
-        if let Some(fit) = self.right_panel.queue_width_fit.borrow().as_ref() {
+        if let Some(fit) = self.right_panel.queue.width_fit.borrow().as_ref() {
             fit.replace(columns);
         }
     }
@@ -1156,7 +1351,7 @@ impl crate::player::PlayerUi {
     }
 
     pub(super) fn apply_fullscreen_queue_display(self: &Rc<Self>) {
-        if let Some(table) = queue_panel_scroller(&self.views.fullscreen_player.queue_panel)
+        if let Some(table) = queue_panel_scroller(&self.views.fullscreen_player.queue.list)
             .and_then(|scroller| scroller.child())
             .and_downcast::<gtk::ColumnView>()
         {
@@ -1164,7 +1359,8 @@ impl crate::player::PlayerUi {
             if let Some(fit) = self
                 .views
                 .fullscreen_player
-                .queue_width_fit
+                .queue
+                .width_fit
                 .borrow()
                 .as_ref()
             {
@@ -1245,14 +1441,9 @@ impl crate::player::PlayerUi {
             .as_deref()
             .and_then(|player| player.queue.current_index);
         let Some(queue) = self.selected_queue() else {
-            clear_queue_panel_children(
-                &self.right_panel.queue_panel,
-                &self.right_panel.queue_header,
-            );
-            clear_queue_panel_children(
-                &self.views.fullscreen_player.queue_panel,
-                &self.views.fullscreen_player.queue_header,
-            );
+            for panel in self.queue_panels() {
+                clear_queue_panel_children(&panel.list, &panel.header);
+            }
             return;
         };
         let loading = self
@@ -1272,16 +1463,18 @@ impl crate::player::PlayerUi {
         let selection = queue.selection_model();
         render_panel(
             self,
-            &self.right_panel.queue_panel,
+            &self.right_panel.queue.list,
             &queue.model,
             &selection,
             false,
             reorderable,
         );
-        if self.fullscreen_player_visible() {
+        // The player's queue panel, or the video's Up next pane that borrows it.
+        let fullscreen_list = &self.views.fullscreen_player.queue.list;
+        if self.fullscreen_player_visible() || fullscreen_list.is_mapped() {
             render_panel(
                 self,
-                &self.views.fullscreen_player.queue_panel,
+                fullscreen_list,
                 &queue.model,
                 &selection,
                 true,
@@ -1291,6 +1484,7 @@ impl crate::player::PlayerUi {
     }
 
     pub fn refresh_queue_window(self: &Rc<Self>) {
+        self.show_queue_count();
         let Some(queue) = self.selected_queue() else {
             return;
         };
@@ -1328,8 +1522,8 @@ impl crate::player::PlayerUi {
             queue.activated.set(None);
         }
         let held = [
-            &self.right_panel.queue_panel,
-            &self.views.fullscreen_player.queue_panel,
+            &self.right_panel.queue.list,
+            &self.views.fullscreen_player.queue.list,
         ]
         .map(|panel| {
             queue_panel_scroller(panel)
@@ -1348,26 +1542,17 @@ impl crate::player::PlayerUi {
     }
 
     fn queue_loading_icon(&self, fullscreen: bool) -> &adw::Spinner {
-        if fullscreen {
-            &self.views.fullscreen_player.queue_loading
-        } else {
-            &self.right_panel.queue_loading
-        }
+        &self.queue_panel(fullscreen).loading
     }
 
     fn queue_is_mapped(&self) -> bool {
-        self.right_panel.queue_panel.is_mapped()
-            || self.views.fullscreen_player.queue_panel.is_mapped()
+        self.right_panel.queue.list.is_mapped()
+            || self.views.fullscreen_player.queue.list.is_mapped()
     }
 
     fn set_queue_loading(&self, fullscreen: bool, loading: bool) {
         self.queue_loading_icon(fullscreen).set_visible(loading);
-        let panel = if fullscreen {
-            &self.views.fullscreen_player.queue_panel
-        } else {
-            &self.right_panel.queue_panel
-        };
-        if let Some(scroller) = queue_panel_scroller(panel) {
+        if let Some(scroller) = queue_panel_scroller(&self.queue_panel(fullscreen).list) {
             let replacing = loading && !self.queue_has_current();
             scroller.set_opacity(if replacing { 0.0 } else { 1.0 });
             scroller.set_sensitive(!replacing);
@@ -1443,19 +1628,10 @@ fn render_panel(
         table
     } else {
         let (table, width_fit) = build_queue_table(shell, model, selection, fullscreen);
-        if fullscreen {
-            shell
-                .views
-                .fullscreen_player
-                .queue_width_fit
-                .replace(Some(width_fit.clone()));
-        }
-        if !fullscreen {
-            shell
-                .right_panel
-                .queue_width_fit
-                .replace(Some(width_fit.clone()));
-        }
+        shell
+            .queue_panel(fullscreen)
+            .width_fit
+            .replace(Some(width_fit.clone()));
         crate::widgets::layout::configure_fill_width_clip(&scroller, gtk::PolicyType::Automatic);
         scroller.set_child(Some(&table));
         let overlay = scroller
@@ -1640,24 +1816,11 @@ pub fn clear_queue_panel_children(
 }
 
 impl crate::player::PlayerUi {
-    /// Shows the room this player follows in the queue: its name above the tools, and in each
-    /// row who added the song and how many have it.
+    /// Shows the room this player follows in the queue: its name over what the listener has in
+    /// the count row, its chat's tab, and in each row who added the song and how many have it.
     fn show_room(self: &Rc<Self>, room: Option<rufin_core::room::RoomView>) {
-        let panel = &self.right_panel;
-        panel.queue_room.set_visible(room.is_some());
-        panel.room_chat.show(room.as_ref());
-        // Only the host clears a room's queue.
-        (panel.queue_clear_button).set_sensitive(room.as_ref().is_none_or(|room| room.hosting));
+        self.right_panel.room_chat.show(room.as_ref());
         if let Some(room) = &room {
-            panel.queue_room_undo.set_visible(room.undo);
-            panel.queue_room_name.set_text(&room.name);
-            panel.queue_room_songs.set_text(&tr_with(
-                "You have {have} of {songs} songs",
-                &[
-                    ("have", &room.have.to_string()),
-                    ("songs", &room.songs.to_string()),
-                ],
-            ));
             self.room_cells.borrow_mut().retain(|(cell, position)| {
                 let cell = cell.upgrade();
                 if let Some(cell) = &cell {
@@ -1675,6 +1838,7 @@ impl crate::player::PlayerUi {
         // Entering or leaving a room changes what the queue's rows show.
         let entered = room.is_some();
         let before = self.room.replace(room);
+        self.show_queue_count();
         if ruled(&before) != controls {
             self.update_bottom_player_transport();
         }
@@ -1683,9 +1847,9 @@ impl crate::player::PlayerUi {
         }
         self.update_bottom_player_transport();
         for (panel, key) in [
-            (&self.right_panel.queue_panel, LibraryListKey::Queue),
+            (&self.right_panel.queue.list, LibraryListKey::Queue),
             (
-                &self.views.fullscreen_player.queue_panel,
+                &self.views.fullscreen_player.queue.list,
                 LibraryListKey::FullscreenTracks,
             ),
         ] {
@@ -1696,15 +1860,10 @@ impl crate::player::PlayerUi {
                 continue;
             };
             let columns = configure_queue_columns(self, &table, key);
-            let fit = if key == LibraryListKey::Queue {
-                self.right_panel.queue_width_fit.borrow().clone()
-            } else {
-                self.views
-                    .fullscreen_player
-                    .queue_width_fit
-                    .borrow()
-                    .clone()
-            };
+            let fit = (self.queue_panel(key == LibraryListKey::FullscreenTracks))
+                .width_fit
+                .borrow()
+                .clone();
             if let Some(fit) = fit {
                 fit.replace(columns);
             }
@@ -1729,64 +1888,301 @@ pub fn connect_queue_panel_controls(shell: &Rc<crate::player::PlayerUi>) {
                 }
             }
         });
-        let (room, runtime) = (
-            window.products.room.clone(),
-            window.products.runtime.clone(),
-        );
         crate::player::room_chat::connect(shell, &window);
-        (shell.right_panel.queue_room_undo).connect_clicked(move |_| {
-            let room = room.clone();
-            runtime.spawn(async move {
-                let _ = (room.execute(rufin_core::room::RoomAction::Undo)).await;
-            });
-        });
     }
-    for panel in [
-        &shell.right_panel.queue_panel,
-        &shell.views.fullscreen_player.queue_panel,
-    ] {
+    let selection = shell.queue.borrow().selection_model();
+    let weak = Rc::downgrade(shell);
+    selection.connect_selection_changed(move |_, _, _| {
+        if let Some(shell) = weak.upgrade() {
+            shell.show_queue_selection();
+        }
+    });
+    for fullscreen in [false, true] {
+        let panel = shell.queue_panel(fullscreen);
         let weak = Rc::downgrade(shell);
-        panel.connect_map(move |_| {
+        panel.list.connect_map(move |_| {
             if let Some(shell) = weak.upgrade() {
                 shell.refresh_queue_window();
             }
         });
-    }
-    let weak = Rc::downgrade(shell);
-    shell
-        .right_panel
-        .queue_customize_button
-        .connect_clicked(move |_| {
+        let weak = Rc::downgrade(shell);
+        panel.tabs.connect_active_name_notify(move |_| {
+            if let Some(shell) = weak.upgrade() {
+                shell.show_queue_tab(fullscreen);
+            }
+        });
+        let weak = Rc::downgrade(shell);
+        panel.root.connect_map(move |_| {
+            if let Some(shell) = weak.upgrade() {
+                shell.show_queue_tab(fullscreen);
+            }
+        });
+        if let Some(window) = shell.shell() {
+            let (room, runtime) = (
+                window.products.room.clone(),
+                window.products.runtime.clone(),
+            );
+            panel.undo.connect_clicked(move |_| {
+                let room = room.clone();
+                runtime.spawn(async move {
+                    let _ = (room.execute(rufin_core::room::RoomAction::Undo)).await;
+                });
+            });
+        }
+        let weak = Rc::downgrade(shell);
+        panel.customize_button.connect_clicked(move |_| {
             if let Some(shell) = weak.upgrade() {
                 shell.present_queue_settings();
             }
         });
-    let sidebar_shell = Rc::downgrade(shell);
-    shell
-        .right_panel
-        .queue_search
-        .connect_search_changed(move |entry| {
-            let Some(sidebar_shell) = sidebar_shell.upgrade() else {
+        let weak = Rc::downgrade(shell);
+        panel.search.connect_search_changed(move |entry| {
+            let Some(shell) = weak.upgrade() else {
                 return;
             };
-            if let Some(queue) = sidebar_shell.selected_queue() {
+            if let Some(queue) = shell.selected_queue() {
                 queue.filter.replace(entry.text().trim().to_string());
                 queue.apply_filter();
             }
-            if let Some(scroller) = queue_panel_scroller(&sidebar_shell.right_panel.queue_panel) {
+            if let Some(scroller) = queue_panel_scroller(&shell.queue_panel(fullscreen).list) {
                 scroller.vadjustment().set_value(0.0);
             }
-            sidebar_shell.render_queue_panel();
+            shell.render_queue_panel();
         });
-    let clear_shell = Rc::downgrade(shell);
-    shell
-        .right_panel
-        .queue_clear_button
-        .connect_clicked(move |_| {
-            if let Some(shell) = clear_shell.upgrade() {
+        let weak = Rc::downgrade(shell);
+        panel.clear_button.connect_clicked(move |_| {
+            if let Some(shell) = weak.upgrade() {
                 shell.clear_queue();
             }
         });
+        let weak = Rc::downgrade(shell);
+        panel.select_action.connect_activate(move |_, _| {
+            if let Some(shell) = weak.upgrade() {
+                shell.set_queue_selecting(fullscreen, true);
+            }
+        });
+        let weak = Rc::downgrade(shell);
+        panel.scroll_action.connect_activate(move |_, _| {
+            let Some(shell) = weak.upgrade() else {
+                return;
+            };
+            // The playing row among the rows the panel lists, scrolled into view where they are.
+            let index = shell.selected_queue().and_then(|queue| {
+                let current = (*queue.current.borrow())?;
+                queue
+                    .rows
+                    .borrow()
+                    .iter()
+                    .position(|row| row.position == current)
+            });
+            if let (Some(index), Some(scroller)) = (
+                index,
+                queue_panel_scroller(&shell.queue_panel(fullscreen).list),
+            ) {
+                reveal_queue_current_row(&scroller, index, false);
+            }
+        });
+        let weak = Rc::downgrade(shell);
+        panel.leave_select.connect_clicked(move |_| {
+            if let Some(shell) = weak.upgrade() {
+                shell.set_queue_selecting(fullscreen, false);
+            }
+        });
+        let select_all = selection.downgrade();
+        panel.select_all.connect_clicked(move |_| {
+            if let Some(selection) = select_all.upgrade() {
+                selection.select_all();
+            }
+        });
+        let weak = Rc::downgrade(shell);
+        panel.move_up.connect_clicked(move |_| {
+            if let Some(shell) = weak.upgrade() {
+                shell.move_queue_selection(true);
+            }
+        });
+        let weak = Rc::downgrade(shell);
+        panel.move_down.connect_clicked(move |_| {
+            if let Some(shell) = weak.upgrade() {
+                shell.move_queue_selection(false);
+            }
+        });
+        let weak = Rc::downgrade(shell);
+        panel.add_to.connect_clicked(move |_| {
+            let Some(shell) = weak.upgrade() else {
+                return;
+            };
+            let (Some(window), Some(picked)) = (
+                shell.shell(),
+                shell
+                    .selected_queue()
+                    .and_then(|queue| queue.selected_rows()),
+            ) else {
+                return;
+            };
+            crate::playlists::picker::present(
+                &window,
+                MediaDragSource::media_uris(picked.media_uris.iter().cloned()),
+            );
+        });
+        let weak = Rc::downgrade(shell);
+        panel.remove.connect_clicked(move |_| {
+            let Some(shell) = weak.upgrade() else {
+                return;
+            };
+            let (Some(window), Some(picked)) = (
+                shell.shell(),
+                shell
+                    .selected_queue()
+                    .and_then(|queue| queue.selected_rows()),
+            ) else {
+                return;
+            };
+            window.products.playback.remove_many(picked.selection);
+        });
+    }
+    shell.show_queue_selection();
+}
+
+impl crate::player::PlayerUi {
+    /// The sidebar's queue panel, or the fullscreen player's.
+    pub(crate) fn queue_panel(&self, fullscreen: bool) -> &crate::player::queue_panel::QueuePanel {
+        if fullscreen {
+            &self.views.fullscreen_player.queue
+        } else {
+            &self.right_panel.queue
+        }
+    }
+
+    pub(crate) fn queue_panels(&self) -> [&crate::player::queue_panel::QueuePanel; 2] {
+        [self.queue_panel(false), self.queue_panel(true)]
+    }
+
+    /// Up next, in each panel: where a restored queue shows.
+    pub(crate) fn show_up_next(&self) {
+        for panel in self.queue_panels() {
+            panel.set_tab(crate::player::queue_panel::QueueTab::UpNext);
+        }
+    }
+
+    /// A panel's tab changed or came on screen: the chat and the queues' list, which the panels
+    /// share, move to it, and the queues' list is read anew.
+    fn show_queue_tab(self: &Rc<Self>, fullscreen: bool) {
+        use crate::player::queue_panel::QueueTab;
+        let panel = self.queue_panel(fullscreen);
+        if !panel.root.is_mapped() {
+            return;
+        }
+        let tab = panel.tab();
+        let chat = &self.right_panel.room_chat;
+        match tab {
+            QueueTab::Chat => {
+                panel.host_shared(
+                    chat.chat.upcast_ref(),
+                    self.right_panel.history.root.upcast_ref(),
+                );
+                chat.opened();
+                self.show_queue_count();
+            }
+            QueueTab::Queues => {
+                panel.host_shared(
+                    chat.chat.upcast_ref(),
+                    self.right_panel.history.root.upcast_ref(),
+                );
+                if let Some(window) = self.shell() {
+                    crate::player::queue_history::open(&window);
+                }
+            }
+            QueueTab::UpNext => {}
+        }
+    }
+
+    /// The count row and the chat's tab in each panel.
+    pub(crate) fn show_queue_count(&self) {
+        let total = self
+            .selected_playback()
+            .map_or(0, |player| player.queue.total);
+        let room = self.room.borrow();
+        let unread = self.right_panel.room_chat.unread();
+        for panel in self.queue_panels() {
+            panel.show_count(total, room.as_ref());
+            panel.set_chat(room.is_some(), unread);
+        }
+    }
+
+    /// Select mode in one panel; the other leaves it, and leaving it lets the selection go.
+    fn set_queue_selecting(self: &Rc<Self>, fullscreen: bool, selecting: bool) {
+        self.queue_panel(!fullscreen).set_selecting(false);
+        self.queue_panel(fullscreen).set_selecting(selecting);
+        if !selecting
+            && let Some(selection) = self
+                .selected_queue()
+                .and_then(|queue| queue.selection.borrow().clone())
+        {
+            selection.unselect_all();
+        }
+        self.show_queue_selection();
+    }
+
+    fn show_queue_selection(&self) {
+        let (picked, first, last) = self.selected_queue().map_or((0, false, false), |queue| {
+            let Some(selection) = queue.selection.borrow().clone() else {
+                return (0, false, false);
+            };
+            let positions = selection.selection();
+            let picked = positions.size() as u32;
+            let count = queue.model.n_items();
+            (
+                picked,
+                picked > 0 && positions.minimum() == 0,
+                picked > 0 && count > 0 && positions.maximum() == count - 1,
+            )
+        });
+        for panel in self.queue_panels() {
+            panel.show_selection(picked, first, last);
+        }
+    }
+
+    /// Moves the picked rows one place up or down, past the row before the first or after the
+    /// last of them.
+    fn move_queue_selection(&self, up: bool) {
+        let Some(window) = self.shell() else {
+            return;
+        };
+        let target = {
+            let Some(queue) = self.selected_queue() else {
+                return;
+            };
+            let Some(selection) = queue.selection.borrow().clone() else {
+                return;
+            };
+            let positions = selection.selection();
+            if positions.size() == 0 {
+                return;
+            }
+            let rows = queue.rows.borrow();
+            let neighbour = if up {
+                positions.minimum().checked_sub(1)
+            } else {
+                Some(positions.maximum() + 1)
+            };
+            let Some(row) = neighbour.and_then(|index| rows.get(index as usize)) else {
+                return;
+            };
+            match (row.occurrence_id, up) {
+                (Some(id), true) => QueueReorderTarget::BeforeOccurrence(id),
+                (Some(id), false) => QueueReorderTarget::AfterOccurrence(id),
+                (None, true) => QueueReorderTarget::Before(row.position),
+                (None, false) => QueueReorderTarget::After(row.position),
+            }
+        };
+        let Some(picked) = self
+            .selected_queue()
+            .and_then(|queue| queue.selected_rows())
+        else {
+            return;
+        };
+        window.products.playback.reorder(picked.selection, target);
+    }
 }
 
 #[cfg(test)]
@@ -1877,12 +2273,9 @@ mod tests {
 }
 
 pub(crate) fn connect_queue_playlist_button(shell: &Rc<crate::shell::shell::Shell>) {
-    let weak = Rc::downgrade(shell);
-    shell
-        .player_ui
-        .right_panel
-        .queue_playlist_button
-        .connect_clicked(move |_| {
+    for panel in shell.player_ui.queue_panels() {
+        let weak = Rc::downgrade(shell);
+        panel.playlist_action.connect_activate(move |_, _| {
             let Some(shell) = weak.upgrade() else {
                 return;
             };
@@ -1903,6 +2296,7 @@ pub(crate) fn connect_queue_playlist_button(shell: &Rc<crate::shell::shell::Shel
                 }
             });
         });
+    }
 }
 pub(crate) fn present_queue_selection_context_menu(
     target: &gtk::Widget,

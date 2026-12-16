@@ -38,6 +38,15 @@
     "active-toggle-fg-color": "rgb(0 0 6 / 80%)",
     "overview-bg-color": "#f3f3f5",
     "overview-fg-color": "rgb(0 0 6 / 80%)",
+    "destructive-bg-color": "#e01b24",
+    "destructive-fg-color": "#ffffff",
+    "destructive-color": "oklab(from var(--destructive-bg-color) var(--standalone-color-oklab))",
+    "success-bg-color": "#2ec27e",
+    "success-fg-color": "#ffffff",
+    "success-color": "oklab(from var(--success-bg-color) var(--standalone-color-oklab))",
+    "warning-bg-color": "#e5a50a",
+    "warning-fg-color": "rgb(0 0 0 / 80%)",
+    "warning-color": "oklab(from var(--warning-bg-color) var(--standalone-color-oklab))",
     "standalone-color-oklab": "min(l, 0.5) a b"
   }
 }

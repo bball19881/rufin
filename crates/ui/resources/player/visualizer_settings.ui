@@ -544,8 +544,8 @@
         </child>
         <child>
           <object class="AdwSwitchRow" id="accent">
-            <property name="title" translatable="yes">Use accent color</property>
-            <property name="subtitle" translatable="yes">Follow the app accent with lighter and darker tones</property>
+            <property name="title" translatable="yes">Use the player&apos;s colors</property>
+            <property name="subtitle" translatable="yes">The cover&apos;s color in the fullscreen player, the app accent elsewhere, with lighter and darker tones</property>
           </object>
         </child>
         <child>
@@ -806,7 +806,7 @@
     </child>
     <child>
       <object class="AdwPreferencesGroup">
-        <property name="title" translatable="yes">Lyrics background opacity</property>
+        <property name="title" translatable="yes">Opacity behind content</property>
         <child>
           <object class="AdwPreferencesRow">
             <property name="activatable">false</property>
@@ -824,7 +824,7 @@
                         <property name="spacing">6</property>
                         <child>
                           <object class="GtkLabel" id="sidebar_opacity_label">
-                            <property name="label" translatable="yes">Sidebar</property>
+                            <property name="label" translatable="yes">Sidebar lyrics</property>
                             <property name="xalign">0</property>
                             <property name="wrap">true</property>
                             <property name="hexpand">true</property>
@@ -871,7 +871,7 @@
                         <property name="spacing">6</property>
                         <child>
                           <object class="GtkLabel" id="fullscreen_opacity_label">
-                            <property name="label" translatable="yes">Fullscreen</property>
+                            <property name="label" translatable="yes">Fullscreen player</property>
                             <property name="xalign">0</property>
                             <property name="wrap">true</property>
                             <property name="hexpand">true</property>

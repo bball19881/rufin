@@ -247,9 +247,15 @@ impl SidebarSettings {
                         *source_id = Some(into.clone());
                     }
                 }
-                SidebarPin::SmartPlaylist { .. }
-                | SidebarPin::PlaylistFolder { .. }
-                | SidebarPin::View { .. } => {}
+                SidebarPin::View { page, .. } => {
+                    if let Ok(mut list) = serde_json::from_str::<crate::saved::SavedList>(page)
+                        && &list.source_id == from
+                    {
+                        list.source_id = into.clone();
+                        *page = serde_json::to_string(&list).unwrap_or_default();
+                    }
+                }
+                SidebarPin::SmartPlaylist { .. } | SidebarPin::PlaylistFolder { .. } => {}
             }
             if !pins.contains(&pin) {
                 pins.push(pin);

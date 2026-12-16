@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Write sponsors.svg and translators.svg for the README into the given directory.
 
-Sponsors are the GitHub sponsors of the `github` account in .github/FUNDING.yml, private ones only
-as a count, which needs a token of that user with the read:user scope. Translators are the commit
+Sponsors are the GitHub sponsors of the `github` account in .github/FUNDING.yml, which needs a
+token of that user with the read:user scope in GH_TOKEN, and the Buy Me a Coffee supporters of the
+account whose API token is in BMC_TOKEN, oldest first. Private ones and supporters without a name
+are only a count; refunded ones are left out. Translators are the commit
 authors of each translation file Weblate lists, under Weblate's language names, so the checkout
 needs its full history.
 GitHub serves README images without their external references, so the avatars are embedded.
@@ -25,6 +27,7 @@ query($login: String!) {
       first: 100, activeOnly: false, includePrivate: true, orderBy: {field: CREATED_AT, direction: ASC}
     ) {
       nodes {
+        createdAt
         privacyLevel
         sponsorEntity { ... on Actor { login avatarUrl(size: 128) } }
       }
@@ -33,6 +36,7 @@ query($login: String!) {
 }
 """
 
+BMC_SUPPORTERS = "https://developers.buymeacoffee.com/api/v1/supporters"
 TRANSLATIONS = "https://hosted.weblate.org/api/components/rufin/app/translations/?page_size=1000"
 NOT_TRANSLATORS = {"Hosted Weblate", "Weblate (bot)", "screwy", "screwys"}
 
@@ -61,7 +65,7 @@ def sponsored_login():
     raise SystemExit(f"no github account in {funding}")
 
 
-def sponsors():
+def github_sponsors():
     request = urllib.request.Request(
         "https://api.github.com/graphql",
         data=json.dumps({"query": QUERY, "variables": {"login": sponsored_login()}}).encode(),
@@ -72,8 +76,41 @@ def sponsors():
     if "errors" in reply:
         raise SystemExit(json.dumps(reply["errors"], indent=2))
     nodes = reply["data"]["user"]["sponsorshipsAsMaintainer"]["nodes"]
-    public = [node["sponsorEntity"] for node in nodes if node["privacyLevel"] == "PUBLIC" and node["sponsorEntity"]]
+    public = [
+        (node["createdAt"].replace("T", " ")[:19], node["sponsorEntity"]["login"], node["sponsorEntity"]["avatarUrl"])
+        for node in nodes
+        if node["privacyLevel"] == "PUBLIC" and node["sponsorEntity"]
+    ]
     return public, sum(node["privacyLevel"] == "PRIVATE" for node in nodes)
+
+
+def bmc_supporters():
+    """One entry per payer, dated by their first support; the API pages newest first."""
+    first, private = {}, set()
+    url = BMC_SUPPORTERS
+    while url:
+        request = urllib.request.Request(
+            url, headers={"Authorization": f"Bearer {os.environ['BMC_TOKEN']}", "User-Agent": "rufin-credits"}
+        )
+        with urllib.request.urlopen(request) as response:
+            reply = json.load(response)
+        for support in reply["data"]:
+            if support["is_refunded"]:
+                continue
+            payer = support["payer_email"] or support["supporter_name"]
+            name = (support["supporter_name"] or "").strip()
+            if support["support_visibility"] and not support["support_hidden"] and name:
+                first[payer] = (support["support_created_on"], name, None)
+            else:
+                private.add(payer)
+        url = reply["next_page_url"]
+    return list(first.values()), len(private - first.keys())
+
+
+def sponsors():
+    github, github_private = github_sponsors()
+    bmc, bmc_private = bmc_supporters()
+    return sorted(github + bmc), github_private + bmc_private
 
 
 def data_uri(url):
@@ -97,13 +134,20 @@ def sponsors_svg():
                 f'<text class="b m" x="{x + CELL // 2}" y="{y + AVATAR + 18}">private</text>'
             )
             continue
-        entry = entries[index]
-        body += (
-            f'<clipPath id="a{index}"><rect x="{x + inset}" y="{y}" width="{AVATAR}" height="{AVATAR}" rx="12"/></clipPath>'
-            f'<image x="{x + inset}" y="{y}" width="{AVATAR}" height="{AVATAR}" clip-path="url(#a{index})" '
-            f'href="{data_uri(entry["avatarUrl"])}"/>'
-            f'<text class="b m" x="{x + CELL // 2}" y="{y + AVATAR + 18}">{escape(entry["login"])}</text>'
-        )
+        _, name, avatar = entries[index]
+        if avatar:
+            body += (
+                f'<clipPath id="a{index}"><rect x="{x + inset}" y="{y}" width="{AVATAR}" height="{AVATAR}" rx="12"/></clipPath>'
+                f'<image x="{x + inset}" y="{y}" width="{AVATAR}" height="{AVATAR}" clip-path="url(#a{index})" '
+                f'href="{data_uri(avatar)}"/>'
+            )
+        else:
+            initial = next((c for c in name if c.isalnum()), "?").upper()
+            body += (
+                f'<rect x="{x + inset}" y="{y}" width="{AVATAR}" height="{AVATAR}" rx="12" fill="#808080" fill-opacity=".2"/>'
+                f'<text class="b m" style="font-size:24px" x="{x + CELL // 2}" y="{y + AVATAR // 2 + 8}">{escape(initial)}</text>'
+            )
+        body += f'<text class="b m" x="{x + CELL // 2}" y="{y + AVATAR + 18}">{escape(name)}</text>'
     rows = max(1, -(-cells // COLUMNS))
     return svg(CELL * min(COLUMNS, max(1, cells)), rows * CELL, body)
 

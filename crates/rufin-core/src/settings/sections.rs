@@ -75,6 +75,8 @@ impl Settings {
                 player_display.fullscreen_current_lyrics_line_visible,
                 player_display.fullscreen_visualizer_visible,
                 player_display.fullscreen_lyrics_under_cover,
+                player_display.fullscreen_hide_lyrics_controls,
+                player_display.video_click_toggles_playback,
             ),
             SettingsSection::LyricsDisplay => restore!(
                 self,

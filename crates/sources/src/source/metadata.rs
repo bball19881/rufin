@@ -1267,6 +1267,7 @@ impl Source {
             if playable.cue_path.is_some() {
                 return Err(Error::Unavailable);
             }
+            let video = playable.video;
             if let Implementation::JellyfinEmby(provider) = &self.implementation
                 && provider.kind == crate::ServerKind::Jellyfin
             {
@@ -1321,9 +1322,15 @@ impl Source {
                 super::cache_native_lyrics(catalog, uri, &mut bundle)
                     .await
                     .map_err(failure)?;
-            } else {
+            } else if video {
                 catalog
                     .remove_track_lyrics_by_authority(uri, "source")
+                    .await
+                    .map_err(|error| Error::SavedRefreshFailed(error.to_string()))?;
+            } else {
+                // The server keeps what was written, so Rufin keeps it as the server's lyrics.
+                let mut bundle = ::lyrics::lyrics_from_edited_text(lyrics);
+                super::cache_native_lyrics(catalog, uri, &mut bundle)
                     .await
                     .map_err(|error| Error::SavedRefreshFailed(error.to_string()))?;
             }

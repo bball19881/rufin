@@ -562,10 +562,6 @@ impl Shell {
         );
         self.apply_resolved_layout_for_allocation(resolved, width);
         self.apply_window_size(width, height);
-        if self.fullscreen_player_visible() {
-            self.player_ui
-                .apply_fullscreen_responsive_layout_for_size(width, height);
-        }
     }
 
     /// The widths to lay the sidebars out with now. A sidebar that was toggled moves to its

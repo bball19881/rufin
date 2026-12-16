@@ -25,15 +25,22 @@ use crate::widgets::controls::set_active;
 const CONTROLS_REST: Duration = Duration::from_secs(3);
 /// Below this width the bar's buttons take two rows, the transport on the first.
 const NARROW_WIDTH: i32 = 800;
+/// From this width Up next opens as the queue's pane beside the video.
+const VIDEO_QUEUE_PANE_WIDTH: i32 = 1200;
 /// How far the buttons beside Play step.
 const SEEK_STEP_MILLIS: i64 = 10_000;
 /// The covers and the chapters' pictures in the bar's lists.
 const LIST_COVER_SIZE: i32 = 40;
 
 pub struct VideoParts {
-    /// The buttons on Now Playing's picture, which the pointer over it shows.
+    /// The buttons on the fullscreen player's cover or picture.
     pub(super) osd: gtk::Box,
-    osd_fullscreen: gtk::Button,
+    pub(super) osd_fullscreen: gtk::Button,
+    pub(super) osd_switch: gtk::ToggleButton,
+    /// The Video switch on the bar's cover, which the pointer over it shows.
+    pub(super) bar_switch: gtk::ToggleButton,
+    /// Whether the track has a video, and whether it shows: the Video switches' state.
+    pub(super) toggle: Cell<Option<bool>>,
     /// The subtitles on Now Playing's picture and on the sidebar's.
     pub(super) lines: std::cell::OnceCell<(gtk::Box, gtk::Box)>,
     /// The track whose picture showed last.
@@ -42,7 +49,11 @@ pub struct VideoParts {
 }
 
 struct Fullscreen {
+    /// The video and the queue's pane beside it.
+    view: gtk::Box,
     root: gtk::Overlay,
+    queue: gtk::ToggleButton,
+    queue_pane: adw::Bin,
     picture: gtk::Picture,
     title: gtk::Label,
     artist: gtk::Label,
@@ -55,7 +66,6 @@ struct Fullscreen {
     transport: Transport,
     mute_icon: gtk::Image,
     volume: gtk::Scale,
-    speed: gtk::MenuButton,
     chapters_button: gtk::MenuButton,
     layout: Layout,
     /// The file's chapters, which the seek bar marks.
@@ -104,7 +114,7 @@ impl Layout {
             self.second.append(&self.volume_group);
             self.second.append(&self.tools);
             self.heading_end.append(&self.leave);
-        } else if self.volume_group.parent().is_some() {
+        } else if self.volume_group.parent().as_ref() == Some(self.second.upcast_ref()) {
             self.second.remove(&self.volume_group);
             self.second.remove(&self.tools);
             self.heading_end.remove(&self.leave);
@@ -116,23 +126,73 @@ impl Layout {
     }
 }
 
-/// The button on a picture that plays it over the whole window.
-pub(super) fn build_osd() -> (gtk::Box, gtk::Button) {
+/// The buttons on a picture: the Video switch, and Fullscreen, which opens the video's view.
+/// The sidebar's share the lyrics' bottom row: plain icon buttons at its end, as the lyrics'
+/// tools hold the pane's top.
+pub(super) fn build_osd(sidebar: bool) -> (gtk::Box, gtk::Button, gtk::ToggleButton) {
     let resource = "player/video_osd.ui";
     let builder = crate::ui_resource::builder(resource);
     crate::objects!(builder, resource, {
         osd: gtk::Box,
         fullscreen: gtk::Button,
+        video_switch: gtk::ToggleButton,
     });
-    (osd, fullscreen)
+    configure_video_switch(&video_switch);
+    if sidebar {
+        osd.set_valign(gtk::Align::End);
+        osd.add_css_class("sidebar-video-osd");
+        for button in [
+            fullscreen.upcast_ref::<gtk::Widget>(),
+            video_switch.upcast_ref(),
+        ] {
+            button.remove_css_class("osd");
+            for class in ["icon-button", "flat", "circular"] {
+                button.add_css_class(class);
+            }
+        }
+    }
+    (osd, fullscreen, video_switch)
 }
 
-pub fn build_video_parts(cover: &ArtworkTile) -> VideoParts {
-    let (osd, fullscreen) = build_osd();
+/// The Video switch: the icon of what it switches to, a track's while the video shows, with
+/// its name in the tooltip.
+pub(super) fn configure_video_switch(switch: &gtk::ToggleButton) {
+    let name = |switch: &gtk::ToggleButton| {
+        let (icon, text) = if switch.is_active() {
+            ("rufin-tracks-symbolic", tr("Switch to track"))
+        } else {
+            ("rufin-video-x-generic-symbolic", tr("Switch to video"))
+        };
+        switch.set_icon_name(icon);
+        switch.set_tooltip_text(Some(&text));
+        switch.update_property(&[gtk::accessible::Property::Label(&text)]);
+    };
+    name(switch);
+    switch.connect_active_notify(name);
+    switch.set_focus_on_click(false);
+    switch.add_css_class("video-switch");
+}
+
+pub fn build_video_parts(cover: &ArtworkTile, bar_cover: &ArtworkTile) -> VideoParts {
+    let (osd, fullscreen, osd_switch) = build_osd(false);
     cover.area.add_overlay(&osd);
+    // The bar's cover is small: its switch is the icon alone, in its corner, while the pointer
+    // is over the cover.
+    let bar_switch = gtk::ToggleButton::new();
+    configure_video_switch(&bar_switch);
+    bar_switch.add_css_class("osd");
+    bar_switch.add_css_class("circular");
+    bar_switch.add_css_class("bar-video-switch");
+    bar_switch.set_halign(gtk::Align::End);
+    bar_switch.set_valign(gtk::Align::Start);
+    bar_switch.set_visible(false);
+    bar_cover.area.add_overlay(&bar_switch);
     VideoParts {
         osd,
         osd_fullscreen: fullscreen,
+        osd_switch,
+        bar_switch,
+        toggle: Cell::new(None),
         lines: std::cell::OnceCell::new(),
         track: RefCell::new(None),
         fullscreen: RefCell::new(None),
@@ -152,6 +212,29 @@ pub(crate) fn connect_video_controls(shell: &Rc<super::PlayerUi>) {
             }
         });
     }
+    for switch in [
+        &shell.views.video.osd_switch,
+        &shell.views.video.bar_switch,
+        &shell.right_panel.video_switch,
+    ] {
+        connect_video_switch(shell, switch);
+    }
+    // The bar's switch shows while the pointer is over its cover and the track has a video.
+    let hover = gtk::EventControllerMotion::new();
+    let weak = Rc::downgrade(shell);
+    hover.connect_enter(move |_, _, _| {
+        if let Some(shell) = weak.upgrade() {
+            let video = shell.views.video.toggle.get().is_some();
+            shell.views.video.bar_switch.set_visible(video);
+        }
+    });
+    let weak = Rc::downgrade(shell);
+    hover.connect_leave(move |_| {
+        if let Some(shell) = weak.upgrade() {
+            shell.views.video.bar_switch.set_visible(false);
+        }
+    });
+    shell.views.player_controls.cover.area.add_controller(hover);
     let (stage_line, side_line) = (shell.subtitle(), shell.subtitle());
     for line in [&stage_line, &side_line] {
         line.set_visible(false);
@@ -163,7 +246,7 @@ pub(crate) fn connect_video_controls(shell: &Rc<super::PlayerUi>) {
     shell.right_panel.video.add_overlay(&side_line);
     shell.right_panel.video.set_clip_overlay(&side_line, true);
     let _ = shell.views.video.lines.set((stage_line, side_line));
-    // A click on the picture opens it too.
+    // A click on the fullscreen player's video opens its view too.
     let click = gtk::GestureClick::builder()
         .button(gtk::gdk::BUTTON_PRIMARY)
         .build();
@@ -185,9 +268,29 @@ pub(crate) fn connect_video_controls(shell: &Rc<super::PlayerUi>) {
         .add_controller(click);
 }
 
+/// A Video switch turns the video on and off, keeping the sound.
+fn connect_video_switch(shell: &Rc<super::PlayerUi>, switch: &gtk::ToggleButton) {
+    let weak = Rc::downgrade(shell);
+    switch.connect_clicked(move |switch| {
+        if let Some(shell) = weak.upgrade() {
+            shell.set_video(switch.is_active());
+        }
+    });
+}
+
 impl super::PlayerUi {
     pub(crate) fn video_fullscreen_open(&self) -> bool {
         self.views.video.fullscreen.borrow().is_some()
+    }
+
+    /// Every Video switch: on the pictures and the bar's cover.
+    pub(super) fn video_switches(&self) -> Vec<gtk::ToggleButton> {
+        let video = &self.views.video;
+        vec![
+            video.osd_switch.clone(),
+            video.bar_switch.clone(),
+            self.right_panel.video_switch.clone(),
+        ]
     }
 
     /// The picture the fullscreen view plays, or none so the view gives it up.
@@ -207,7 +310,9 @@ impl super::PlayerUi {
         let resource = "player/video_fullscreen.ui";
         let builder = crate::ui_resource::builder(resource);
         crate::objects!(builder, resource, {
+            view: gtk::Box,
             root: gtk::Overlay,
+            queue_pane: adw::Bin,
             picture: gtk::Picture,
             title: gtk::Label,
             artist: gtk::Label,
@@ -225,18 +330,16 @@ impl super::PlayerUi {
             volume: gtk::Scale,
             transport: gtk::Box,
             tools: gtk::Box,
-            speed: gtk::MenuButton,
+            settings: gtk::MenuButton,
             fill: gtk::ToggleButton,
             chapters: gtk::MenuButton,
-            queue: gtk::MenuButton,
+            queue: gtk::ToggleButton,
             tracks: gtk::MenuButton,
             leave: gtk::Button,
             second: gtk::Box,
             controls: gtk::Box,
         });
         let chapters_button = chapters;
-        // The speed's value is its label, without a menu's arrow.
-        speed.set_child(Some(&gtk::Label::new(None)));
         let buttons = self.build_video_transport(&transport);
         // The track's own menu, as the bottom player's title has it.
         let weak = Rc::downgrade(self);
@@ -286,22 +389,21 @@ impl super::PlayerUi {
                 });
             }
         });
-        let weak = Rc::downgrade(self);
-        speed.set_create_popup_func(move |button| {
-            if let Some(player) = weak.upgrade() {
-                button.set_popover(Some(&player.video_speed_popover()));
-            }
-        });
+        // The bar's playback settings, speed among them, without the sidebar's switches.
+        if let Some(shell) = self.shell() {
+            super::playback_settings::configure_playback_settings_popover(&settings, &shell, false);
+        }
         let weak = Rc::downgrade(self);
         chapters_button.set_create_popup_func(move |button| {
             if let Some(player) = weak.upgrade() {
                 button.set_popover(Some(&player.video_chapters_popover()));
             }
         });
+        // Up next: the queue's pane beside the video in a wide window, a popover otherwise.
         let weak = Rc::downgrade(self);
-        queue.set_create_popup_func(move |button| {
+        queue.connect_clicked(move |queue| {
             if let Some(player) = weak.upgrade() {
-                button.set_popover(Some(&player.video_queue_popover()));
+                player.show_video_queue(queue.is_active());
             }
         });
         // The bar's seeking: a drag previews, the release seeks.
@@ -430,7 +532,7 @@ impl super::PlayerUi {
         // of their lists is open.
         let rest = Rc::new(RefCell::new(None::<glib::SourceId>));
         let menus: Rc<[glib::WeakRef<gtk::Widget>]> = [
-            speed.upcast_ref::<gtk::Widget>(),
+            settings.upcast_ref::<gtk::Widget>(),
             chapters_button.upcast_ref(),
             queue.upcast_ref(),
             tracks.upcast_ref(),
@@ -500,10 +602,12 @@ impl super::PlayerUi {
         });
         root.add_controller(wheel);
         // A list that closes starts the rest again.
-        for menu in [&speed, &chapters_button, &queue, &tracks] {
+        for menu in [&settings, &chapters_button, &tracks] {
             let wake = wake.clone();
             menu.connect_active_notify(move |_| wake());
         }
+        let woken = wake.clone();
+        queue.connect_active_notify(move |_| woken());
         let keys = gtk::EventControllerKey::new();
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         let weak = Rc::downgrade(self);
@@ -521,18 +625,47 @@ impl super::PlayerUi {
             }
         });
         root.add_controller(keys);
-        let leave_twice = gtk::GestureClick::builder()
+        // A click plays or pauses, as the setting says; a double-click leaves. A tap on a
+        // touch screen shows the controls, as there is no pointer to wake them.
+        let click = gtk::GestureClick::builder()
             .button(gtk::gdk::BUTTON_PRIMARY)
             .build();
         let weak = Rc::downgrade(self);
-        leave_twice.connect_pressed(move |_, presses, _, _| {
-            if presses == 2
-                && let Some(shell) = weak.upgrade()
-            {
-                shell.close_video_fullscreen();
+        click.connect_pressed({
+            let wake = wake.clone();
+            move |gesture, presses, _, _| {
+                let Some(player) = weak.upgrade() else {
+                    return;
+                };
+                let Some(shell) = player.shell() else {
+                    return;
+                };
+                let touch = gesture
+                    .current_event_device()
+                    .is_some_and(|device| device.source() == gtk::gdk::InputSource::Touchscreen);
+                let toggles = !touch
+                    && shell
+                        .settings
+                        .current
+                        .borrow()
+                        .player_display
+                        .video_click_toggles_playback;
+                match presses {
+                    1 if touch => wake(),
+                    1 if toggles => shell.products.playback.play_pause(),
+                    2 => {
+                        // The first click of the two played or paused; the second gives that
+                        // back as it leaves.
+                        if toggles {
+                            shell.products.playback.play_pause();
+                        }
+                        player.close_video_fullscreen();
+                    }
+                    _ => {}
+                }
             }
         });
-        picture.add_controller(leave_twice);
+        picture.add_controller(click);
 
         let weak = Rc::downgrade(self);
         let refresh = glib::timeout_add_local(Duration::from_millis(100), move || {
@@ -544,8 +677,8 @@ impl super::PlayerUi {
         });
 
         let overlay = &shell.chrome.app_root_overlay;
-        overlay.add_overlay(&root);
-        overlay.set_measure_overlay(&root, false);
+        overlay.add_overlay(&view);
+        overlay.set_measure_overlay(&view, false);
         // The window's header is not part of the picture.
         shell.chrome.topbar.header.set_visible(false);
         let window = &shell.chrome.window;
@@ -556,7 +689,10 @@ impl super::PlayerUi {
         root.grab_focus();
         wake();
         self.views.video.fullscreen.replace(Some(Fullscreen {
+            view,
             root,
+            queue,
+            queue_pane,
             picture,
             title,
             artist,
@@ -568,7 +704,6 @@ impl super::PlayerUi {
             transport: buttons,
             mute_icon,
             volume,
-            speed,
             chapters_button,
             layout: Layout {
                 narrow: Cell::new(None),
@@ -599,8 +734,11 @@ impl super::PlayerUi {
             timer.remove();
         }
         view.picture.set_paintable(gtk::gdk::Paintable::NONE);
+        // The queue goes back to the fullscreen player.
+        let fullscreen = &self.views.fullscreen_player;
+        super::queue_panel::host(&fullscreen.queue_host, &fullscreen.queue.root);
         if let Some(shell) = self.shell() {
-            shell.chrome.app_root_overlay.remove_overlay(&view.root);
+            shell.chrome.app_root_overlay.remove_overlay(&view.view);
             shell.chrome.topbar.header.set_visible(true);
             if view.took_screen {
                 shell.chrome.window.unfullscreen();
@@ -802,29 +940,6 @@ impl super::PlayerUi {
         transport
     }
 
-    /// Speed and pitch, the two rows the player's playback settings have.
-    fn video_speed_popover(self: &Rc<Self>) -> gtk::Popover {
-        let playback = (self.shell())
-            .map(|shell| shell.settings.current.borrow().playback.clone())
-            .unwrap_or_default();
-        let list = gtk::ListBox::new();
-        list.set_selection_mode(gtk::SelectionMode::None);
-        list.add_css_class("boxed-list");
-        list.append(&super::playback_settings::playback_rate_row(
-            self,
-            playback.playback_rate,
-            180,
-        ));
-        list.append(&super::playback_settings::preserve_pitch_row(
-            self,
-            playback.preserve_pitch,
-        ));
-        let popover = gtk::Popover::new();
-        popover.add_css_class("video-fullscreen-list");
-        popover.set_child(Some(&list));
-        popover
-    }
-
     /// A list under a heading, of rows that each act once activated, in a popover.
     fn video_list_popover(heading: &str, rows: Vec<adw::ActionRow>) -> gtk::Popover {
         let popover = gtk::Popover::new();
@@ -977,6 +1092,40 @@ impl super::PlayerUi {
         Self::video_list_popover(&tr("Up next"), rows)
     }
 
+    /// Shows or hides Up next: as the queue's pane beside the video in a wide window, and as a
+    /// popover over the Up next button otherwise.
+    fn show_video_queue(self: &Rc<Self>, shown: bool) {
+        let guard = self.views.video.fullscreen.borrow();
+        let Some(view) = guard.as_ref() else {
+            return;
+        };
+        let wide = view.view.width() >= VIDEO_QUEUE_PANE_WIDTH;
+        let fullscreen = &self.views.fullscreen_player;
+        if shown && wide {
+            super::queue_panel::host(&view.queue_pane, &fullscreen.queue.root);
+            view.queue_pane.set_visible(true);
+            drop(guard);
+            self.render_queue_panel();
+            return;
+        }
+        view.queue_pane.set_visible(false);
+        if !shown {
+            return;
+        }
+        let popover = self.video_queue_popover();
+        popover.set_parent(&view.queue);
+        popover.set_position(gtk::PositionType::Top);
+        let queue = view.queue.downgrade();
+        popover.connect_closed(move |popover| {
+            if let Some(queue) = queue.upgrade() {
+                queue.set_active(false);
+            }
+            let popover = popover.clone();
+            glib::idle_add_local_once(move || popover.unparent());
+        });
+        popover.popup();
+    }
+
     fn refresh_video_fullscreen(&self) {
         let view = self.views.video.fullscreen.borrow();
         let (Some(view), Some(player)) = (view.as_ref(), self.selected_playback()) else {
@@ -984,6 +1133,11 @@ impl super::PlayerUi {
         };
         let narrow = view.root.width() > 0 && view.root.width() < NARROW_WIDTH;
         view.layout.arrange(&view.volume, narrow);
+        // A window too narrow for the pane closes it.
+        if view.queue_pane.is_visible() && view.view.width() < VIDEO_QUEUE_PANE_WIDTH {
+            view.queue_pane.set_visible(false);
+            view.queue.set_active(false);
+        }
         let transport = &player.transport;
         let live = (transport.current.as_ref()).is_some_and(|current| current.live.is_some());
         if let Some(current) = &transport.current {
@@ -1035,15 +1189,6 @@ impl super::PlayerUi {
                 .and_then(|current| current.stream.as_ref())
                 .is_some_and(|stream| stream.fixed_volume),
         );
-        if let Some(shell) = self.shell() {
-            let rate = shell.settings.current.borrow().playback.playback_rate;
-            let label = super::playback_settings::playback_rate_value(rate);
-            if let Some(shown) = view.speed.child().and_downcast::<gtk::Label>()
-                && shown.label() != label
-            {
-                shown.set_label(&label);
-            }
-        }
         let duration = (transport.duration_millis / 1_000).min(u64::from(u32::MAX)) as u32;
         let chapters = (transport.current.as_ref())
             .and_then(|current| current.stream.as_ref())

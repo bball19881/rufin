@@ -2080,6 +2080,12 @@ async fn a_lost_output_pauses_the_track_until_the_output_returns() {
     fail_current(&mut session, FailureKind::Output);
     assert!(session.current_run().is_none());
     assert!(session.last_error.is_none());
+    assert_eq!(
+        session.notices,
+        [PlaybackNotice::OperationFailed(
+            FailureKind::Output.summary().into()
+        )]
+    );
     assert_eq!(session.status(), TransportStatus::Paused);
     assert_eq!(session.sequence.progress_millis(), 42_000);
 
@@ -2211,31 +2217,61 @@ async fn a_held_output_goes_back_after_a_pause_or_when_another_app_asks() {
     session.check_release(&at(1_000 + RELEASE_AFTER_MILLIS));
     assert_eq!(released(), 1);
     assert_eq!(session.status(), TransportStatus::Paused);
-
-    // Playing again loads the run where it was.
-    session.set_playing(true, &at(20_000));
-    assert!(commands.lock().iter().any(|command| matches!(
-        command,
-        BackendCommand::Start { run: started, start_position_millis: 42_000, .. } if *started == run
-    )));
-    state(&mut session, BackendState::Playing, 20_000);
-
-    // Another application asking while it's paused gets it at once.
-    session.set_playing(false, &at(21_000));
-    state(&mut session, BackendState::Paused, 21_000);
-    session.handle_backend(BackendEvent::ReleaseRequested, &at(21_001));
+    // It went back once, however long the run waits.
+    session.check_release(&at(1_000 + 3 * RELEASE_AFTER_MILLIS));
+    assert_eq!(released(), 1);
+    // Held again while the run waits, as a changed output setting opens it anew, it goes back
+    // again after the grace period.
+    session.handle_backend(
+        BackendEvent::OutputHeld {
+            held: playback::HeldOutput {
+                tuples: Vec::new(),
+                dsd: Vec::new(),
+                own_volume: false,
+                receiver_codecs: Vec::new(),
+                asks_receiver: false,
+                full_mode: None,
+            },
+        },
+        &at(32_000),
+    );
+    session.check_release(&at(32_000));
+    session.check_release(&at(32_000 + RELEASE_AFTER_MILLIS));
     assert_eq!(released(), 2);
 
+    // Playing again plays the run on where it waits, which holds the output again.
+    let starts = || {
+        commands
+            .lock()
+            .iter()
+            .filter(|command| matches!(command, BackendCommand::Start { .. }))
+            .count()
+    };
+    let started = starts();
+    session.set_playing(true, &at(40_000));
+    assert!(matches!(
+        commands.lock().last(),
+        Some(BackendCommand::Play { run: played }) if *played == run
+    ));
+    assert_eq!(starts(), started);
+    state(&mut session, BackendState::Playing, 40_000);
+
+    // Another application asking while it's paused gets it at once.
+    session.set_playing(false, &at(41_000));
+    state(&mut session, BackendState::Paused, 41_000);
+    session.handle_backend(BackendEvent::ReleaseRequested, &at(41_001));
+    assert_eq!(released(), 3);
+
     // Stopped, turning bit-perfect off gives it back at once.
-    session.set_playing(true, &at(30_000));
-    state(&mut session, BackendState::Playing, 30_000);
-    session.stop(&at(31_000), false);
-    session.check_release(&at(31_000));
+    session.set_playing(true, &at(50_000));
+    state(&mut session, BackendState::Playing, 50_000);
+    session.stop(&at(51_000), false);
+    session.check_release(&at(51_000));
     let mut settings = session.settings.clone();
     settings.bit_perfect_outputs.clear();
     session.update_settings(settings);
-    session.check_release(&at(31_001));
-    assert_eq!(released(), 3);
+    session.check_release(&at(51_001));
+    assert_eq!(released(), 4);
 }
 
 fn track_stream(track: i64) -> PreparedStream {

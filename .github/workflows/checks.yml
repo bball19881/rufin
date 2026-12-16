@@ -8,7 +8,6 @@ on:
       - master
     paths:
       - .cargo/**
-      - nextest.toml
       - Cargo.lock
       - Cargo.toml
       - CMakeLists.txt
@@ -26,6 +25,7 @@ on:
       - '!**/resources/**'
       - xtask/**
       - android/**
+      - '!android/app/fastlane/**'
       - .github/workflows/android-build.yml
   workflow_dispatch:
 
@@ -79,7 +79,7 @@ jobs:
 
           select_android() {
             case "$1" in
-              *.md|*.css|*.ui|locales/*|resources/*|*/resources/*)
+              *.md|*.css|*.ui|locales/*|resources/*|*/resources/*|android/app/fastlane/*)
                 ;;
               android/*|*.kt|*.kts|Cargo.toml|Cargo.lock|justfile|.cargo/*|xtask/src/android.rs|xtask/src/main.rs|xtask/src/process.rs|xtask/Cargo.toml|.github/workflows/checks.yml|.github/workflows/android-build.yml)
                 add_jobs android
@@ -165,7 +165,7 @@ jobs:
             for path in "${changed_paths[@]}"; do
               select_android "$path"
               case "$path" in
-                *.rs|*.ui|web/*.html|web/*.js|locales/*.pot|ast-grep/*|sgconfig.yml|Cargo.toml|*/Cargo.toml|Cargo.lock|.cargo/*|.github/workflows/checks.yml)
+                *.rs|*.ui|web/*.html|web/*.js|locales/*.pot|ast-grep/*|sgconfig.yml|Cargo.toml|*/Cargo.toml|Cargo.lock|clippy.toml|.cargo/*|.github/workflows/checks.yml)
                   add_jobs source_checks
                   ;;
               esac
@@ -195,6 +195,9 @@ jobs:
                 Cargo.lock|Cargo.toml|*/Cargo.toml)
                   add_jobs "${workspace_jobs[@]}" cargo-deny
                   ;;
+                clippy.toml)
+                  add_jobs "${workspace_jobs[@]}"
+                  ;;
                 crates/rufin/*|crates/ui/*.rs)
                   add_jobs workspace
                   ;;
@@ -206,9 +209,6 @@ jobs:
                   ;;
                 .github/workflows/container-image.yml|scripts/container|justfile)
                   add_jobs source_checks workspace
-                  ;;
-                nextest.toml)
-                  add_jobs "${workspace_jobs[@]}"
                   ;;
                 .github/workflows/checks.yml)
                   add_jobs "${workspace_jobs[@]}"
@@ -426,29 +426,16 @@ jobs:
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
           cmd-format: bash scripts/container run none {0}
 
-      - name: Check Rust lints
-        if: github.event_name != 'push'
-        run: >-
-          scripts/container run none
-          cargo clippy --workspace --all-targets --locked
-          --features app-identity/development
-
-      - name: Run Rust tests
-        if: github.event_name != 'push'
-        run: >-
-          scripts/container run none
-          cargo nextest run --config-file nextest.toml --workspace --all-targets --locked
-          --features app-identity/development --test-threads 4
-
-      - name: Warm Rust build cache
-        if: github.event_name == 'push'
+      # clippy-driver compiles the workspace's crates for the tests and lints them in the same pass.
+      - name: Lint and test Rust or warm the build cache
         run: |
-          scripts/container run none \
-            cargo check --workspace --all-targets --locked \
-              --features app-identity/development
-          scripts/container run none \
-            cargo test --workspace --all-targets --locked --no-run \
-              --features app-identity/development
+          args=(--workspace --all-targets --locked --features app-identity/development)
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            args+=(--no-run)
+          else
+            args+=(--no-fail-fast)
+          fi
+          scripts/container run none env RUSTC_WORKSPACE_WRAPPER=clippy-driver cargo test "${args[@]}"
 
   workspace_macos:
     name: Workspace (macOS)
@@ -470,7 +457,7 @@ jobs:
       - name: Install test dependencies
         id: packages
         run: |
-          brew install adwaita-icon-theme cargo-nextest cmake gettext game-music-emu gstreamer \
+          brew install adwaita-icon-theme cmake gettext game-music-emu gstreamer \
             gtk4 libadwaita libbs2b libnice-gstreamer libopenmpt libsoup librsvg meson ninja openssl@3 \
             pkgconf shared-mime-info wavpack
           gettext_prefix="$(brew --prefix gettext)"
@@ -510,15 +497,19 @@ jobs:
           shared-key: macos-arm64-${{ steps.packages.outputs.versions }}
           workspaces: ". -> .local/target"
 
-      - name: Test platform packages or warm their cache
+      # clippy-driver compiles the workspace's crates for the tests and lints them in the same pass,
+      # which covers code built only on this platform.
+      - name: Lint and test Rust or warm the build cache
+        env:
+          RUSTC_WORKSPACE_WRAPPER: clippy-driver
         run: |
-          args=(--locked --all-targets
-            -p library -p sources -p secrets -p desktop-integration
-            -p audio-processing -p playback-gstreamer)
+          args=(--workspace --all-targets --locked --features app-identity/development)
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             args+=(--no-run)
+          else
+            args+=(--no-fail-fast)
           fi
-          cargo nextest run --config-file nextest.toml --test-threads 4 "${args[@]}"
+          cargo test "${args[@]}"
 
   workspace_windows:
     name: Workspace (Windows)
@@ -547,7 +538,6 @@ jobs:
           install: >-
             base-devel
             git
-            mingw-w64-ucrt-x86_64-cargo-nextest
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-adwaita-icon-theme
             mingw-w64-ucrt-x86_64-gdk-pixbuf2
@@ -594,16 +584,20 @@ jobs:
           shared-key: windows-ucrt64
           workspaces: ". -> .local/target"
 
-      - name: Test platform packages or warm their cache
+      # clippy-driver compiles the workspace's crates for the tests and lints them in the same pass,
+      # which covers code built only on this platform.
+      - name: Lint and test Rust or warm the build cache
         shell: msys2 {0}
+        env:
+          RUSTC_WORKSPACE_WRAPPER: clippy-driver
         run: |
-          args=(--locked --all-targets
-            -p library -p sources -p secrets -p desktop-integration
-            -p audio-processing -p playback-gstreamer -p windows-updater)
+          args=(--workspace --all-targets --locked --features app-identity/development)
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             args+=(--no-run)
+          else
+            args+=(--no-fail-fast)
           fi
-          cargo nextest run --config-file nextest.toml --test-threads 4 "${args[@]}"
+          cargo test "${args[@]}"
 
   cargo-deny:
     name: cargo-deny

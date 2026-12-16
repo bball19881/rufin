@@ -1,6 +1,6 @@
 use super::audio::{
-    OutputWatch, audio_output_is_available, passthrough_allowed, release_direct_device,
-    selected_output_unavailable, take_release_request,
+    OutputWatch, audio_output_is_available, direct_device, holds, passthrough_allowed,
+    release_direct_device, selected_output_unavailable, take_release_request,
 };
 use super::direct::decoded_format;
 use super::pipeline::{AboutToFinishAction, Join, Picture, PlayerPipeline, SourceClock};
@@ -749,6 +749,20 @@ impl GstEngine {
         bitstream: Option<gst::Caps>,
         join: Join,
     ) -> Result<PipelineId, BackendFailure> {
+        // A held card goes back, or makes way for another hold, only once neither player
+        // refers to it: the other player keeps the one its last track played on. A hold that
+        // outlives its release leaves the card at the level Rufin turned it to, which the next
+        // hold reads as the most its volume may give.
+        if !settings.bit_perfect {
+            self.release_held_output();
+        } else if !holds(
+            settings.audio_output.as_deref(),
+            self.holder(),
+            settings.full_mode,
+        ) {
+            self.primary.release_output();
+            self.secondary.release_output();
+        }
         let id = self.next_pipeline_id();
         let previous_id = self.shared.lock().pipeline_id(slot);
         self.shared.lock().set_pipeline_id(slot, Some(id));
@@ -1014,6 +1028,13 @@ impl GstEngine {
         else {
             return false;
         };
+        // An overlap is set up ahead of its start: the stream that follows takes over once the
+        // output took the frame it joins on.
+        if pending.incoming.item.transition.overlaps()
+            && !self.pipeline_for_slot(slot).reached_output()
+        {
+            return false;
+        }
         let (still_current, target_is_live) = {
             let shared = self.shared.lock();
             let target_is_live = shared.pipeline_is_live(slot, id);
@@ -1411,8 +1432,15 @@ impl GstEngine {
                 Ok(())
             }
             BackendCommand::Release => {
-                self.retire_playback();
-                self.release_held_output();
+                if !self.desired_playing
+                    && self.shared.lock().current.is_some()
+                    && self.active_pipeline().has_session()
+                {
+                    self.give_output_back();
+                } else {
+                    self.retire_playback();
+                    self.release_held_output();
+                }
                 Ok(())
             }
             BackendCommand::Play { run } => {
@@ -1459,7 +1487,14 @@ impl GstEngine {
                 run,
                 position_millis,
             } => {
-                if self.run_is_current(run) {
+                if self.run_is_current(run) && self.active_pipeline().released_at().is_some() {
+                    // The run plays on from there once it holds the output again.
+                    let target = self.active_pipeline().physical_seek_target(position_millis);
+                    self.active_pipeline_mut()
+                        .move_released(gst::ClockTime::from_mseconds(target));
+                    self.push_logical_position(position_millis);
+                    Ok(())
+                } else if self.run_is_current(run) {
                     let result = self.start_seek(position_millis);
                     if result.is_ok() {
                         self.prepare_reserved_incoming();
@@ -1689,11 +1724,11 @@ impl GstEngine {
     /// Whether the stream the player in `joining` prepared may play over the one in `playing`.
     fn may_join(&self, joining: Slot, playing: Slot) -> bool {
         self.pipeline_for_slot(joining)
-            .may_join(self.pipeline_for_slot(playing).held_tuple())
+            .may_join(self.pipeline_for_slot(playing).played_layout())
     }
 
-    /// A held output plays two streams together only in one format, and converts none to
-    /// make an overlap: the stream that follows plays in another, so it follows without one.
+    /// An output plays two streams together only in one format, and converts none to make an
+    /// overlap: the stream that follows plays in another, so it follows without one.
     fn refuse_overlap(&mut self) {
         let Some((run, planned)) = self.timing_run_id().zip(self.shared.lock().next.clone()) else {
             return;
@@ -1709,18 +1744,30 @@ impl GstEngine {
     }
 
     /// Tells the player that plays where its stream's sound ends before the stream that
-    /// follows, and where that one's begins, as the join between them plans.
+    /// follows, and where that one's begins when it follows on this player, as the join
+    /// between them plans.
     fn apply_join_bounds(&self) {
-        let (out_end, next_start) = self.shared.lock().next.as_ref().map_or((None, 0), |next| {
+        let pipeline = self.active_pipeline();
+        let one_stream = pipeline.takes_one_stream();
+        let several_streams =
+            (pipeline.gapless()).is_some_and(|gapless| gapless.lock().several_streams);
+        let shared = self.shared.lock();
+        let (out_end, next_start) = shared.next.as_ref().map_or((None, None), |next| {
+            let follows = (shared.current.as_ref()).is_some_and(|current| {
+                follows_on_player(current, next, one_stream, several_streams)
+            });
             // The stream that follows is cut in its file's time, where a track of a
             // longer file does not start at zero.
             (
                 next.transition.out_end_millis,
-                SourceClock::from_stream(&next.stream)
-                    .physical_seek(next.transition.in_start_millis),
+                follows.then(|| {
+                    SourceClock::from_stream(&next.stream)
+                        .physical_seek(next.transition.in_start_millis)
+                }),
             )
         });
-        self.active_pipeline().set_join_bounds(out_end, next_start);
+        drop(shared);
+        pipeline.set_join_bounds(out_end, next_start);
     }
 
     fn prepare_next(&mut self, next: Option<PreparedNext>) {
@@ -1759,7 +1806,12 @@ impl GstEngine {
     /// none: a plan that changes mid-track changes no player, and no second decoder runs for
     /// the length of a track.
     fn prepare_incoming_when_near(&mut self) {
-        if self.incoming().is_some() || self.activating().is_some() || self.overlap().is_some() {
+        // A run that gave its held output back prepares nothing until it holds it again.
+        if self.incoming().is_some()
+            || self.activating().is_some()
+            || self.overlap().is_some()
+            || self.active_pipeline().released_at().is_some()
+        {
             return;
         }
         let Some(next) = self.shared.lock().next.clone() else {
@@ -2092,7 +2144,7 @@ impl GstEngine {
         let Some(format) = self.active_pipeline().bitstream_format() else {
             return Ok(());
         };
-        if self.active_pipeline().direct_device().is_some() {
+        if self.active_pipeline().plays_held() {
             return Ok(());
         }
         let current = self.current_item()?;
@@ -2403,8 +2455,11 @@ impl GstEngine {
             clock_millis(pipeline.joins_at()?),
             clock_millis(pipeline.duration()?),
         );
-        let start = crossfade_start_remaining_millis(overlap, self.playback_rate());
-        // Past the start point, readiness messages drive the start instead.
+        let start = crossfade_start_remaining_millis(
+            overlap + OVERLAP_LEAD.as_millis() as u64,
+            self.playback_rate(),
+        );
+        // Past the point it is set up at, readiness messages drive the start instead.
         let wait = remaining.checked_sub(start).filter(|wait| *wait > 0)?;
         Some(Duration::from_millis(
             (wait as f64 / self.playback_rate()).ceil() as u64,
@@ -3313,6 +3368,9 @@ impl GstEngine {
     }
 
     fn start_status_resume(&mut self) -> Result<(), BackendFailure> {
+        if let Some(at) = self.active_pipeline().released_at() {
+            self.hold_output_again(at)?;
+        }
         self.desired_playing = true;
         let previous_fade = self.status_fade.take();
         let (volume, muted, enabled) = self.status_fade_gain_settings();
@@ -3376,6 +3434,25 @@ impl GstEngine {
                 }
                 self.status_fade = Some(StatusFade::new(slot, StatusFadeTarget::Playing, muted));
             })
+    }
+
+    /// A run that gave its held output back while it waited holds it again, its players play
+    /// to it as before, and it goes back to `at`, what was heard last: what the output took
+    /// and didn't play went with it, and the seek restarts a stream that passes undecoded,
+    /// stopped as its sink left.
+    fn hold_output_again(&mut self, at: gst::ClockTime) -> Result<(), BackendFailure> {
+        let settings = self.settings();
+        let (gain, muted) = self.output_gain_state();
+        let device = direct_device(
+            settings.audio_output.as_deref(),
+            self.holder(),
+            settings.full_mode,
+            if muted { 0.0 } else { gain },
+        )?;
+        self.primary.hold_output_again(&device, &settings)?;
+        self.secondary.hold_output_again(&device, &settings)?;
+        let position = self.active_pipeline().logical_position(clock_millis(at));
+        self.start_seek(position)
     }
 
     fn update_status_fade(&mut self) {
@@ -3452,7 +3529,6 @@ impl GstEngine {
 
     fn tick(&mut self) {
         self.handle_due_messages();
-        self.active_pipeline().sync_picture();
         // The stream that made way is heard no more: the track that waited starts.
         if self.deferred.is_some() {
             let made_way = self.active_pipeline();
@@ -3473,17 +3549,14 @@ impl GstEngine {
         {
             self.continue_segment();
         }
-        if self.active_pipeline().gapless().is_some_and(|gapless| {
-            let gapless = gapless.lock();
-            gapless.about_to_finish_pending && gapless.pending.is_none()
-        }) && self.desired_playing
-            && self.active_pipeline().is_playing()
-            && !self.active_pipeline().is_buffering()
-            && !self.seek_busy()
-            && self
-                .active_pipeline()
-                .position()
-                .is_some_and(|position| position > gst::ClockTime::ZERO)
+        // The stream that follows goes as soon as it is known, paused or not. Not during a
+        // seek: the end of the stream that plays counts as gone from the decoder until the
+        // seek's flush has passed it, and the join would be given up.
+        if !self.seek_busy()
+            && self.active_pipeline().gapless().is_some_and(|gapless| {
+                let gapless = gapless.lock();
+                gapless.about_to_finish_pending && gapless.pending.is_none()
+            })
         {
             let deferred_preload = {
                 let mut shared = self.shared.lock();
@@ -3546,6 +3619,7 @@ impl GstEngine {
         }
         self.prepare_incoming_when_near();
         self.maybe_start_crossfade();
+        self.confirm_reached_overlap();
         // A tail whose fade has rendered is silent; its EOS may still be far off.
         if self
             .overlap()
@@ -3718,8 +3792,9 @@ impl GstEngine {
         self.timing_run_id() == Some(run)
     }
 
-    /// Starts the overlap a join plans, once the stream that plays is that close to its end:
-    /// the one that follows joins the mixer on the frame the overlap starts on.
+    /// Sets up the overlap a join plans once the stream that plays is that close to its end,
+    /// a lead before it starts: the one that follows joins the mixer on the frame the overlap
+    /// starts on, and takes over once the output took that frame.
     fn maybe_start_crossfade(&mut self) {
         if !self.desired_playing || self.seek_busy() || self.overlap().is_some() {
             return;
@@ -3736,6 +3811,10 @@ impl GstEngine {
         let plan = next.transition;
         let crossfade_start_remaining =
             crossfade_start_remaining_millis(plan.overlap_millis, self.playback_rate());
+        let set_up_remaining = crossfade_start_remaining_millis(
+            plan.overlap_millis + OVERLAP_LEAD.as_millis() as u64,
+            self.playback_rate(),
+        );
         // The overlap starts behind what the player has handed on, not at what is heard.
         let Some(position) = self.active_pipeline().joins_at() else {
             return;
@@ -3750,7 +3829,7 @@ impl GstEngine {
         let remaining = self.active_pipeline().remaining(position_ms, duration_ms);
         if logical_duration == 0
             || logical_position >= logical_duration
-            || remaining > crossfade_start_remaining
+            || remaining > set_up_remaining
             || logical_duration <= crossfade_start_remaining.saturating_add(1_000)
         {
             return;
@@ -3777,13 +3856,14 @@ impl GstEngine {
             }
             return;
         }
-        // The overlap starts on the next sample of the stream that plays, and the stream that
-        // follows starts on that very frame: the two fades are one overlap.
+        // The overlap starts where the plan has it, or on the next sample of the stream that
+        // plays once that has passed, and the stream that follows starts on that very frame:
+        // the two fades are one overlap.
         let from = self.active_slot();
         let overlap = Duration::from_millis(plan.overlap_millis);
         let (at, lasts) = self
             .pipeline_for_slot(from)
-            .overlap(overlap, Duration::from_millis(plan.fade_out_millis));
+            .planned_overlap(overlap, Duration::from_millis(plan.fade_out_millis));
         let pipeline = self.pipeline_for_slot(to);
         // An overlap cut short by the stream's end is matched by the fade that comes in.
         if lasts < overlap {
@@ -3800,6 +3880,21 @@ impl GstEngine {
                 self.pipeline_for_slot(from).clear_transition();
                 self.fail_incoming(to, id, error);
             }
+        }
+    }
+
+    /// The stream an overlap was set up for takes over once its player plays and the output
+    /// took the frame it joins on.
+    fn confirm_reached_overlap(&mut self) {
+        let Some((slot, id)) = self
+            .activating()
+            .filter(|pending| pending.incoming.item.transition.overlaps())
+            .map(|pending| (pending.incoming.slot, pending.incoming.id))
+        else {
+            return;
+        };
+        if self.pipeline_for_slot(slot).is_playing() {
+            self.confirm_handoff(slot, id);
         }
     }
 
@@ -4229,6 +4324,21 @@ impl GstEngine {
     }
 
     /// Lets go of the output held here: its sinks stop and the hold ends.
+    /// A run that waits keeps its players, its picture and its place: only the held output
+    /// goes back, and the run holds it again as it plays. What would follow it on the output
+    /// is prepared again then.
+    fn give_output_back(&mut self) {
+        if self.active_pipeline().plays_held() {
+            self.finish_overlap();
+            if let Some(ended) = self.cancel_handoff_for_replan() {
+                self.emit_ended(ended);
+            }
+            self.primary.give_output_back();
+            self.secondary.give_output_back();
+        }
+        release_direct_device(self.holder());
+    }
+
     fn release_held_output(&mut self) {
         self.pipeline_for_slot_mut(Slot::Primary).release_output();
         self.pipeline_for_slot_mut(Slot::Secondary).release_output();
@@ -4286,31 +4396,17 @@ fn run_gstreamer_thread(
     }
     engine.shutdown();
 }
-/// The stream to queue behind the one that ends, when it follows in the same player.
+/// The stream to queue behind the one that ends, when it follows in the same player. It goes
+/// at once, playing or not: playbin takes it only until the stream that ends has left the
+/// decoder, which a short file does while its player still prepares.
 pub(super) fn handle_about_to_finish(
-    pipeline: &gst::Element,
     shared: &Arc<Mutex<SharedBackendState>>,
     gapless: &Arc<Mutex<GaplessPlayback>>,
     slot: Slot,
     id: PipelineId,
 ) -> Option<PreparedStream> {
-    if !about_to_finish_may_query(&shared.lock(), slot, id) {
-        return None;
-    }
-    let has_position = pipeline
-        .query_position::<gst::ClockTime>()
-        .is_some_and(|position| position > gst::ClockTime::ZERO);
-    let can_preload = has_position || {
-        let (_, current, pending) = pipeline.state(gst::ClockTime::ZERO);
-        current == gst::State::Playing || pending == gst::State::Playing
-    };
-    let action = about_to_finish_action_for_pipeline(
-        &mut shared.lock(),
-        &mut gapless.lock(),
-        slot,
-        id,
-        can_preload,
-    );
+    let action =
+        about_to_finish_action_for_pipeline(&mut shared.lock(), &mut gapless.lock(), slot, id);
 
     match action {
         AboutToFinishAction::Preload(next) => {
@@ -4325,22 +4421,13 @@ pub(super) fn handle_about_to_finish(
     }
 }
 
-fn about_to_finish_may_query(shared: &SharedBackendState, slot: Slot, id: PipelineId) -> bool {
-    shared.pipeline_is_current(slot, id) && shared.current.is_some()
-}
-
 fn about_to_finish_action_for_pipeline(
     shared: &mut SharedBackendState,
     gapless: &mut GaplessPlayback,
     slot: Slot,
     id: PipelineId,
-    can_preload: bool,
 ) -> AboutToFinishAction {
-    if !shared.pipeline_is_current(slot, id) {
-        return AboutToFinishAction::Ignore;
-    }
-    if !can_preload {
-        gapless.about_to_finish_pending = true;
+    if !shared.pipeline_is_current(slot, id) || shared.current.is_none() {
         return AboutToFinishAction::Ignore;
     }
     about_to_finish_action(shared, gapless)
@@ -4396,8 +4483,20 @@ fn gapless_preload_should_run(
     let Some(current) = shared.current.as_ref() else {
         return false;
     };
+    current.stream.window().is_none()
+        && follows_on_player(current, next, one_stream, several_streams)
+}
+
+/// Whether `next` plays on the player of `current`, right after it: queued behind it, or as
+/// the next part of its file. Else it plays on the other player, or starts by itself once
+/// `current` ended.
+fn follows_on_player(
+    current: &PreparedRun,
+    next: &PreparedNext,
+    one_stream: bool,
+    several_streams: bool,
+) -> bool {
     (!next.transition.overlaps() || one_stream)
-        && current.stream.window().is_none()
         && !gapless_uses_separate_pipeline(current, next, several_streams)
 }
 
@@ -4431,6 +4530,10 @@ fn gapless_uses_separate_pipeline(
 /// this device is ready within a fraction of a second; a stream from a server first buffers
 /// up to three seconds of audio.
 const PREPARE_LEAD: Duration = Duration::from_secs(10);
+
+/// How long before an overlap starts it is set up: it starts on its planned frame however late
+/// the engine gets to it within that, as a busy system has it.
+const OVERLAP_LEAD: Duration = Duration::from_millis(500);
 
 fn crossfade_start_remaining_millis(crossfade_millis: u64, playback_rate: f64) -> u64 {
     ((crossfade_millis as f64) * sanitize_playback_rate(playback_rate))
@@ -4651,17 +4754,83 @@ mod tests {
             false,
         ));
         assert_eq!(
-            about_to_finish_action_for_pipeline(
-                &mut shared,
-                &mut gapless,
-                Slot::Primary,
-                pipeline,
-                true
-            ),
+            about_to_finish_action_for_pipeline(&mut shared, &mut gapless, Slot::Primary, pipeline),
             AboutToFinishAction::Preload(Box::new(next.clone()))
         );
         assert_eq!(shared.next, Some(next.clone()));
         assert_eq!(gapless.pending, Some(next));
+    }
+
+    #[test]
+    fn held_output_level_follows_the_volume() {
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
+        use super::direct::{TEST_LEVELS, TestDevice};
+        ensure_gstreamer_initialized().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("held.wav");
+        write_silent_mono_wave(&path, 16_000);
+        let uri = gst::glib::filename_to_uri(&path, None).unwrap();
+        *super::audio::TEST_DIRECT_DEVICE.lock() = Some(Arc::new(TestDevice {
+            tuples: vec![OutputTuple {
+                format: SampleFormat::S16,
+                valid_bits: 16,
+                rate: 8_000,
+                channels: 1,
+                channel_mask: None,
+            }],
+            dsd: Vec::new(),
+            paced: true,
+        }));
+        TEST_LEVELS.lock().clear();
+        let events = Arc::new(Mutex::new(EventMailbox::default()));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
+        engine.shared.lock().settings = BackendAudioSettings {
+            bit_perfect: true,
+            ..BackendAudioSettings::default()
+        };
+        engine
+            .play_prepared(
+                PreparedRun {
+                    run: RunId::new(1),
+                    stream: ResolvedStream::new(uri.as_str()).into(),
+                },
+                None,
+                0,
+                Duration::ZERO,
+                Duration::ZERO,
+            )
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut reported = Vec::new();
+        while !reported.iter().any(|event| {
+            matches!(
+                event,
+                BackendEvent::State {
+                    state: BackendState::Playing,
+                    ..
+                }
+            )
+        }) {
+            engine.poll_bus();
+            engine.tick();
+            reported.extend(events.lock().drain());
+            assert!(
+                Instant::now() < deadline,
+                "held output never played: {reported:?}"
+            );
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        for volume in [0.25, 0.75] {
+            engine.handle_command(BackendCommand::SetOutputVolume {
+                volume,
+                volume_scale: VolumeScale::Perceptual,
+                muted: false,
+            });
+            let level = TEST_LEVELS.lock().last().copied();
+            assert_eq!(level, Some(VolumeScale::Perceptual.gain(volume)));
+        }
+        *super::audio::TEST_DIRECT_DEVICE.lock() = None;
+        engine.shutdown();
     }
 
     #[test]
@@ -5270,15 +5439,20 @@ mod tests {
         use super::direct::TestDevice;
         ensure_gstreamer_initialized().unwrap();
         let directory = tempfile::tempdir().unwrap();
+        // Longer than a player reads ahead as it starts. A file read to its end by then asks
+        // for its next while uridecodebin3 still counts the file as unstarted, and the next's
+        // URI replaces the file's instead of following it (GStreamer 1.28 and main).
+        const FRAMES: usize = 32_000;
         // A ramp per file, so the order and every sample show at the output.
-        let write = |name: &str, rate: u32, offset: i16| {
+        let ramp = |offset: i32| (0..FRAMES).map(move |index| (offset + index as i32) as i16);
+        let write = |name: &str, rate: u32, offset: i32| {
             let path = directory.path().join(name);
-            write_silent_mono_wave(&path, 4_000);
+            write_silent_mono_wave(&path, FRAMES as u32);
             let mut wav = std::fs::read(&path).unwrap();
             wav[24..28].copy_from_slice(&rate.to_le_bytes());
             wav[28..32].copy_from_slice(&(rate * 2).to_le_bytes());
-            for (index, bytes) in wav[44..].chunks_exact_mut(2).enumerate() {
-                bytes.copy_from_slice(&(offset + (index % 4_000) as i16).to_le_bytes());
+            for (bytes, sample) in wav[44..].chunks_exact_mut(2).zip(ramp(offset)) {
+                bytes.copy_from_slice(&sample.to_le_bytes());
             }
             std::fs::write(&path, wav).unwrap();
             ResolvedStream::new(gst::glib::filename_to_uri(&path, None).unwrap().as_str())
@@ -5322,7 +5496,7 @@ mod tests {
                 });
                 let (mut samples, mut rates, mut transitions) = (Vec::new(), Vec::new(), 0);
                 let deadline = Instant::now() + Duration::from_secs(10);
-                while samples.len() < 8_000 || transitions == 0 {
+                while samples.len() < 2 * FRAMES || transitions == 0 {
                     assert!(
                         Instant::now() < deadline,
                         "stopped at {} samples in {rates:?} after {transitions} transitions",
@@ -5368,7 +5542,7 @@ mod tests {
 
         let (samples, rates, transitions) = render(&same);
         assert_eq!((rates, transitions), (vec![8_000], 1));
-        let expected = (0..4_000).chain(10_000..14_000).collect::<Vec<i16>>();
+        let expected = ramp(0).chain(ramp(10_000)).collect::<Vec<i16>>();
         assert_eq!(
             difference(&samples, &expected),
             None,
@@ -5378,7 +5552,7 @@ mod tests {
         let (samples, rates, transitions) = render(&faster);
         *super::audio::TEST_DIRECT_DEVICE.lock() = None;
         assert_eq!((rates, transitions), (vec![8_000, 16_000], 1));
-        let expected = (0..4_000).chain(20_000..24_000).collect::<Vec<i16>>();
+        let expected = ramp(0).chain(ramp(20_000)).collect::<Vec<i16>>();
         assert_eq!(
             difference(&samples, &expected),
             None,
@@ -5504,6 +5678,291 @@ mod tests {
         assert!(loudest > 8_192, "the overlap is no sum: {loudest}");
     }
 
+    /// Turning bit-perfect off gives the held output back, though the player the first track
+    /// of an overlap played on is the one that no longer plays.
+    #[test]
+    fn a_held_output_goes_back_after_an_overlap_when_bit_perfect_ends() {
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
+        use super::direct::TestDevice;
+        ensure_gstreamer_initialized().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let first = wave_of(directory.path(), "first.wav", &[8_192; 24_000]);
+        let second = wave_of(directory.path(), "second.wav", &[4_096; 24_000]);
+        let device: Arc<dyn super::direct::DirectDevice> = Arc::new(TestDevice {
+            tuples: vec![OutputTuple {
+                format: SampleFormat::S32,
+                valid_bits: 32,
+                rate: 8_000,
+                channels: 1,
+                channel_mask: None,
+            }],
+            dsd: Vec::new(),
+            paced: true,
+        });
+        *super::audio::TEST_DIRECT_DEVICE.lock() = Some(Arc::clone(&device));
+        let events = Arc::new(Mutex::new(EventMailbox::default()));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
+        let held = BackendAudioSettings {
+            bit_perfect: true,
+            fade_on_status_change: false,
+            ..BackendAudioSettings::default()
+        };
+        engine.handle_command(BackendCommand::ConfigureAudio(held.clone()));
+        engine.handle_command(BackendCommand::Start {
+            run: RunId::new(1),
+            current: first.into(),
+            next: Some(PreparedNext::new(
+                RunId::new(2),
+                second,
+                NextTransition::crossfade(500),
+            )),
+            start_position_millis: 0,
+            playback_rate: 1.0,
+            skip_fade_millis: 0,
+            fade_in_millis: 0,
+        });
+        let mut told = Vec::new();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while told.last() != Some(&(2, false)) {
+            assert!(Instant::now() < deadline, "no overlap, told {told:?}");
+            engine.poll_bus();
+            engine.tick();
+            for event in events.lock().drain() {
+                match event {
+                    BackendEvent::DirectOutput { run, mixed, .. } => {
+                        if told.last() != Some(&(run.get(), mixed)) {
+                            told.push((run.get(), mixed));
+                        }
+                    }
+                    BackendEvent::Error { error, .. } => panic!("{error:?}"),
+                    _ => {}
+                }
+            }
+            if let Some(sink) = engine
+                .active_pipeline()
+                .audio_output()
+                .and_then(|output| output.downcast::<gstreamer_app::AppSink>().ok())
+            {
+                while sink.try_pull_sample(gst::ClockTime::ZERO).is_some() {}
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(told, vec![(1, false), (2, true), (2, false)]);
+        engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+            bit_perfect: false,
+            audio_output: Some("appsink".to_string()),
+            ..held
+        }));
+        *super::audio::TEST_DIRECT_DEVICE.lock() = None;
+        assert_eq!(
+            Arc::strong_count(&device),
+            1,
+            "the held output is still held"
+        );
+        engine.shutdown();
+    }
+
+    /// Plays `stream` to `device` held, pauses once `before` bytes reached it, gives the output
+    /// back while the run waits, and plays on. Returns the bytes the output took before the
+    /// release and after it.
+    fn pause_release_play(
+        stream: ResolvedStream,
+        device: super::direct::TestDevice,
+        before: usize,
+    ) -> (Vec<u8>, Vec<u8>) {
+        ensure_gstreamer_initialized().unwrap();
+        let device: Arc<dyn super::direct::DirectDevice> = Arc::new(device);
+        *super::audio::TEST_DIRECT_DEVICE.lock() = Some(Arc::clone(&device));
+        let events = Arc::new(Mutex::new(EventMailbox::default()));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
+        engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+            bit_perfect: true,
+            fade_on_status_change: false,
+            ..BackendAudioSettings::default()
+        }));
+        let run = RunId::new(1);
+        engine.handle_command(BackendCommand::Start {
+            run,
+            current: stream.into(),
+            next: None,
+            start_position_millis: 0,
+            playback_rate: 1.0,
+            skip_fade_millis: 0,
+            fade_in_millis: 0,
+        });
+        // Runs the engine until `done` says so, taking what reaches the output into `taken`.
+        let run_until =
+            |engine: &mut GstEngine,
+             taken: &mut Vec<u8>,
+             what: &str,
+             done: &mut dyn FnMut(&BackendEvent, usize) -> bool| {
+                let deadline = Instant::now() + Duration::from_secs(10);
+                loop {
+                    assert!(Instant::now() < deadline, "{what}: {} bytes", taken.len());
+                    engine.poll_bus();
+                    engine.tick();
+                    let mut finished = false;
+                    for event in events.lock().drain() {
+                        if let BackendEvent::Error { error, .. } = &event {
+                            panic!("{what}: {error:?}");
+                        }
+                        finished |= done(&event, taken.len());
+                    }
+                    let sink = engine
+                        .active_pipeline()
+                        .audio_output()
+                        .and_then(|output| output.downcast::<gstreamer_app::AppSink>().ok());
+                    while let Some(sample) = sink
+                        .as_ref()
+                        .and_then(|sink| sink.try_pull_sample(gst::ClockTime::ZERO))
+                    {
+                        let map = sample.buffer().unwrap().map_readable().unwrap();
+                        taken.extend_from_slice(&map);
+                    }
+                    if finished || done(&BackendEvent::OutputReturned, taken.len()) {
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            };
+        let (mut first, mut then) = (Vec::new(), Vec::new());
+        run_until(&mut engine, &mut first, "playing", &mut |_, taken| {
+            taken >= before
+        });
+        engine.handle_command(BackendCommand::Pause { run });
+        run_until(&mut engine, &mut first, "pausing", &mut |event, _| {
+            matches!(
+                event,
+                BackendEvent::State {
+                    state: BackendState::Paused,
+                    ..
+                }
+            )
+        });
+        // What reached the output while it paused.
+        let paused_at = Instant::now() + Duration::from_millis(200);
+        run_until(&mut engine, &mut first, "paused", &mut |_, _| {
+            Instant::now() >= paused_at
+        });
+
+        engine.handle_command(BackendCommand::Release);
+        engine.poll_bus();
+        engine.tick();
+        // Only the test and its stand-in for the system hold the output now.
+        assert_eq!(Arc::strong_count(&device), 2, "the output is still held");
+        assert!(
+            engine.active_pipeline().has_session(),
+            "the waiting run left its player"
+        );
+
+        engine.handle_command(BackendCommand::Play { run });
+        assert!(
+            Arc::strong_count(&device) > 2,
+            "the output is not held again"
+        );
+        run_until(
+            &mut engine,
+            &mut then,
+            "playing on",
+            &mut |event, _| matches!(event, BackendEvent::Ended { run: ended } if *ended == run),
+        );
+        engine.shutdown();
+        *super::audio::TEST_DIRECT_DEVICE.lock() = None;
+        (first, then)
+    }
+
+    /// Where what the output took after a release rejoins `expected`, which it plays out, and
+    /// how far that is back from where it was before the release.
+    fn rejoined<T: PartialEq + Copy + std::fmt::Debug>(
+        first: &[T],
+        then: &[T],
+        expected: &[T],
+    ) -> usize {
+        assert_eq!(difference(first, &expected[..first.len()]), None);
+        let rejoins = expected.len().checked_sub(then.len()).unwrap_or_else(|| {
+            panic!(
+                "{} taken after the release of {}",
+                then.len(),
+                expected.len()
+            )
+        });
+        assert_eq!(difference(then, &expected[rejoins..]), None);
+        assert!(
+            rejoins <= first.len(),
+            "{} skipped over the release",
+            rejoins - first.len()
+        );
+        first.len() - rejoins
+    }
+
+    /// A paused run gives a held output back and keeps its player: playing on holds the output
+    /// again and goes on from what it played, without loading the run again.
+    #[test]
+    fn a_paused_run_gives_its_held_output_back_and_plays_on() {
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
+        let directory = tempfile::tempdir().unwrap();
+        let ramp = (0..24_000).map(|i| i as i16).collect::<Vec<_>>();
+        let stream = wave_of(directory.path(), "ramp.wav", &ramp);
+        let (first, then) = pause_release_play(
+            stream,
+            super::direct::TestDevice {
+                tuples: vec![OutputTuple {
+                    format: SampleFormat::S32,
+                    valid_bits: 32,
+                    rate: 8_000,
+                    channels: 1,
+                    channel_mask: None,
+                }],
+                dsd: Vec::new(),
+                paced: true,
+            },
+            4 * 8_000,
+        );
+        let samples = |bytes: &[u8]| {
+            bytes
+                .chunks_exact(4)
+                .map(|bytes| (i32::from_le_bytes(bytes.try_into().unwrap()) >> 16) as i16)
+                .collect::<Vec<_>>()
+        };
+        let again = rejoined(&samples(&first), &samples(&then), &ramp);
+        // What reached the output and wasn't heard yet plays again: no more than it holds.
+        assert!(again <= 800, "{again} samples played again");
+    }
+
+    /// DSD that passes to a held output undecoded keeps its player while the output goes back,
+    /// and its sink is made again as the run plays on.
+    #[test]
+    fn a_paused_dsd_run_gives_its_held_output_back_and_plays_on() {
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
+        let directory = tempfile::tempdir().unwrap();
+        let frames = (0..2 * 86 * 4096_u32)
+            .map(|i| (i * 31 % 251) as u8)
+            .collect::<Vec<_>>();
+        let path = directory.path().join("noise.dff");
+        write_dff(&path, &frames);
+        let (first, then) = pause_release_play(
+            ResolvedStream::new(gst::glib::filename_to_uri(&path, None).unwrap().as_str()),
+            super::direct::TestDevice {
+                tuples: vec![OutputTuple {
+                    format: SampleFormat::S32,
+                    valid_bits: 32,
+                    rate: 352_800,
+                    channels: 2,
+                    channel_mask: None,
+                }],
+                dsd: vec![DsdTuple {
+                    rate: 2_822_400,
+                    channels: 2,
+                }],
+                paced: true,
+            },
+            frames.len() / 3,
+        );
+        let again = rejoined(&first, &then, &frames);
+        // A tenth of a second at most.
+        assert!(again <= 70_560, "{again} bytes played again");
+    }
+
     /// A held output converts no track to make an overlap: a track in another format than
     /// the one that plays follows it whole, after the output played the first one out.
     #[test]
@@ -5567,6 +6026,47 @@ mod tests {
             let expected = (10_000 + 2 * *index as i32) as f32 / 32_768.0;
             (rest[*index] - expected).abs() > 0.002
         });
+        assert_eq!(astray, None, "the second file is not whole");
+    }
+
+    /// A shared output converts no track to make an overlap either: a crossfade into a track
+    /// of another rate plays the first whole, then the second whole in its own rate, so the
+    /// second never keeps the first one's format.
+    #[test]
+    fn a_shared_output_does_not_overlap_two_formats() {
+        let directory = tempfile::tempdir().unwrap();
+        let first = [8_192_i16; 24_000];
+        let faster = {
+            let stream = wave_of(directory.path(), "second.wav", &[4_096; 24_000]);
+            let path = directory.path().join("second.wav");
+            let mut wav = std::fs::read(&path).unwrap();
+            wav[24..28].copy_from_slice(&16_000_u32.to_le_bytes());
+            wav[28..32].copy_from_slice(&32_000_u32.to_le_bytes());
+            std::fs::write(&path, wav).unwrap();
+            stream
+        };
+        let mut rendering = Rendering::new();
+        rendering.start(
+            1,
+            wave_of(directory.path(), "first.wav", &first),
+            Some(PreparedNext::new(
+                RunId::new(2),
+                faster,
+                NextTransition::crossfade(500),
+            )),
+        );
+        rendering.run("a crossfade into another rate", |rendering| {
+            rendering.ended(2)
+        });
+        assert!(rendering.transitioned(2));
+        assert_eq!(
+            difference(&rendering.samples[..24_000], &level(&first)),
+            None
+        );
+        // The test output takes one rate: the second reaches it at half its frames.
+        let rest = &rendering.samples[24_000..];
+        assert_eq!(rest.len(), 12_000);
+        let astray = (64..11_936).find(|index| (rest[*index] - 0.125).abs() > 0.002);
         assert_eq!(astray, None, "the second file is not whole");
     }
 
@@ -7339,7 +7839,6 @@ mod tests {
                 &mut GaplessPlayback::default(),
                 Slot::Primary,
                 old,
-                true
             ),
             AboutToFinishAction::Ignore
         );
@@ -7357,45 +7856,6 @@ mod tests {
             Slot::Primary,
             current,
             current_run,
-        ));
-    }
-
-    #[test]
-    fn about_to_finish_before_playback_does_not_consume_the_next_track() {
-        let mut gapless = GaplessPlayback::default();
-        let pipeline = PipelineId(5);
-        let current_run = RunId::new(10);
-        let next = PreparedNext::new(
-            RunId::new(11),
-            ResolvedStream::new("file:///music/next.flac"),
-            NextTransition::GAPLESS,
-        );
-        let mut shared = SharedBackendState::new();
-        shared.active = Slot::Primary;
-        shared.current = Some(PreparedRun {
-            run: current_run,
-            stream: ResolvedStream::new("file:///music/current.mod").into(),
-        });
-        shared.next = Some(next.clone());
-        shared.set_pipeline_id(Slot::Primary, Some(pipeline));
-
-        assert!(about_to_finish_may_query(&shared, Slot::Primary, pipeline));
-        assert_eq!(
-            about_to_finish_action_for_pipeline(
-                &mut shared,
-                &mut gapless,
-                Slot::Primary,
-                pipeline,
-                false
-            ),
-            AboutToFinishAction::Ignore
-        );
-        assert_eq!(shared.next, Some(next.clone()));
-        assert!(gapless.pending.is_none());
-
-        assert!(matches!(
-            about_to_finish_action_for_pipeline(&mut shared, &mut gapless, Slot::Primary, pipeline, true),
-            AboutToFinishAction::Preload(preloaded) if *preloaded == next
         ));
     }
 
@@ -7696,20 +8156,13 @@ mod tests {
             std::fs::write(&path, frames.repeat(repeats)).unwrap();
             ResolvedStream::new(gst::glib::filename_to_uri(&path, None).unwrap().as_str())
         };
-        // The short ones end before their session plays, so the queued item fails at startup.
         for (current, expected, bitstream) in [
             (
                 constant_tone(directory.path(), "long.wav", 48_000),
                 48_000,
                 false,
             ),
-            (
-                constant_tone(directory.path(), "short.wav", 2_400),
-                2_400,
-                false,
-            ),
             (passed_through("long.eac3", 4), 48, true),
-            (passed_through("short.eac3", 1), 12, true),
         ] {
             let events = Arc::new(Mutex::new(EventMailbox::default()));
             let mut engine = GstEngine::new(Arc::clone(&events), None);
@@ -7734,10 +8187,15 @@ mod tests {
                 skip_fade_millis: 0,
                 fade_in_millis: 0,
             });
-            // Decoded samples, or passed-through frames.
-            let rendered = Arc::new(Mutex::new(0_usize));
+            // Decoded samples, or passed-through frames, that the output that plays now took,
+            // and how long one lasts.
+            let rendered = Arc::new(Mutex::new((0_usize, None::<gst::ClockTime>)));
             let mut recording = None::<gstreamer_app::AppSink>;
             let (mut failed, mut passed, mut ended) = (false, false, false);
+            // Where the track continues on an output opened anew, as the engine says once it
+            // started the session there: an output that is replaced plays no further, so
+            // what it took beyond that was never heard.
+            let (mut continued, mut starting, mut resumed) = (0_u64, false, 0_u64);
             let deadline = Instant::now() + Duration::from_secs(12);
             while Instant::now() < deadline && !ended {
                 if let Some(sink) = engine
@@ -7755,11 +8213,20 @@ mod tests {
                                 let raw = sample.caps().unwrap().structure(0).unwrap().name()
                                     == "audio/x-raw";
                                 if raw != bitstream {
-                                    *rendered.lock() += if raw {
-                                        sample.buffer().unwrap().size() / 4
+                                    let buffer = sample.buffer().unwrap();
+                                    let rate = (sample.caps().unwrap().structure(0).unwrap())
+                                        .get::<i32>("rate")
+                                        .ok();
+                                    let mut rendered = rendered.lock();
+                                    if raw {
+                                        rendered.0 += buffer.size() / 4;
+                                        rendered.1 = rate.map(|rate| {
+                                            gst::ClockTime::SECOND / u64::from(rate.unsigned_abs())
+                                        });
                                     } else {
-                                        1
-                                    };
+                                        rendered.0 += 1;
+                                        rendered.1 = buffer.duration();
+                                    }
                                 }
                             }
                         }
@@ -7773,6 +8240,10 @@ mod tests {
                             })
                             .build(),
                     );
+                    if recording.is_some() {
+                        rendered.lock().0 = 0;
+                        resumed = continued;
+                    }
                     count(&sink);
                     recording = Some(sink);
                 }
@@ -7780,7 +8251,14 @@ mod tests {
                 engine.tick();
                 for event in events.lock().drain() {
                     match event {
-                        BackendEvent::Bitstream { active: true, .. } => passed = true,
+                        BackendEvent::Bitstream { active, .. } => {
+                            passed |= active;
+                            starting = true;
+                        }
+                        BackendEvent::Position { millis, .. } if starting => {
+                            continued = millis;
+                            starting = false;
+                        }
                         BackendEvent::NextPreparationFailed { error, .. } => {
                             assert_eq!(error.kind(), FailureKind::UnavailableMedia);
                             failed = true;
@@ -7800,7 +8278,11 @@ mod tests {
             assert!(failed, "the queued URI did not fail: {case:?}");
             assert!(ended, "the current track never ended: {case:?}");
             assert_eq!(passed, bitstream);
-            assert_eq!(*rendered.lock(), expected, "{case:?}");
+            let (taken, unit) = *rendered.lock();
+            let before = unit.map_or(0, |unit| {
+                (gst::ClockTime::from_mseconds(resumed).nseconds() / unit.nseconds()) as usize
+            });
+            assert_eq!(before + taken, expected, "{case:?}");
         }
     }
 
@@ -7973,19 +8455,421 @@ mod tests {
         ResolvedStream::new(gst::glib::filename_to_uri(&path, None).unwrap().as_str())
     }
 
+    /// A video of these samples at the test rate beside a picture as long. Its player shows
+    /// the picture on a sink synced to the clock, as the app's sink is, so it decodes the
+    /// file no faster than it plays.
+    fn clip_of(directory: &std::path::Path, name: &str, samples: &[i16]) -> PreparedStream {
+        ensure_gstreamer_initialized().unwrap();
+        let path = directory.join(name);
+        let producer = gst::parse::launch(
+            "matroskamux name=mux ! filesink name=output \
+             appsrc name=sound format=time \
+               ! audio/x-raw,format=S16LE,layout=interleaved,rate=8000,channels=1 ! mux. \
+             videotestsrc name=picture ! video/x-raw,width=16,height=16,framerate=25/1 ! mux.",
+        )
+        .unwrap()
+        .downcast::<gst::Bin>()
+        .unwrap();
+        producer
+            .by_name("output")
+            .unwrap()
+            .set_property("location", &path);
+        let pictures = (samples.len() as u64 * 25).div_ceil(8_000);
+        producer
+            .by_name("picture")
+            .unwrap()
+            .set_property("num-buffers", i32::try_from(pictures).unwrap());
+        let sound = producer
+            .by_name("sound")
+            .unwrap()
+            .downcast::<gstreamer_app::AppSrc>()
+            .unwrap();
+        sound.set_caps(Some(
+            &gst::Caps::builder("audio/x-raw")
+                .field("format", "S16LE")
+                .field("layout", "interleaved")
+                .field("rate", 8_000_i32)
+                .field("channels", 1_i32)
+                .build(),
+        ));
+        producer.set_state(gst::State::Playing).unwrap();
+        let time = |frames: usize| gst::ClockTime::from_nseconds(frames as u64 * 125_000);
+        for (index, block) in samples.chunks(800).enumerate() {
+            let bytes = block.iter().flat_map(|sample| sample.to_le_bytes());
+            let mut buffer = gst::Buffer::from_slice(bytes.collect::<Vec<u8>>());
+            let buffer_ref = buffer.get_mut().unwrap();
+            buffer_ref.set_pts(time(index * 800));
+            buffer_ref.set_duration(time(block.len()));
+            sound.push_buffer(buffer).unwrap();
+        }
+        sound.end_of_stream().unwrap();
+        let done = producer
+            .bus()
+            .unwrap()
+            .timed_pop_filtered(
+                gst::ClockTime::from_seconds(10),
+                &[gst::MessageType::Eos, gst::MessageType::Error],
+            )
+            .unwrap();
+        producer.set_state(gst::State::Null).unwrap();
+        assert!(matches!(done.view(), gst::MessageView::Eos(_)), "{done:?}");
+        PreparedStream {
+            video: true,
+            ..ResolvedStream::new(gst::glib::filename_to_uri(&path, None).unwrap().as_str()).into()
+        }
+    }
+
+    /// How long a picture's decoder takes to start, as a hardware one does: the first picture
+    /// is ready this long after the sound.
+    const PICTURE_STARTS: Duration = Duration::from_millis(500);
+
+    /// How long after a device takes sound it is heard.
+    const OUTPUT_HOLDS: gst::ClockTime = gst::ClockTime::from_mseconds(200);
+
+    /// Shows each player's picture on a sink that times pictures as the app's do, and keeps
+    /// the sinks to tell what reached them.
+    struct DrawnPictures {
+        sinks: Mutex<Vec<DrawnPicture>>,
+    }
+
+    impl PictureHost for DrawnPictures {
+        fn sink(&self) -> Result<gst::Element, String> {
+            let sink = glib::Object::new::<DrawnPicture>();
+            self.sinks.lock().push(sink.clone());
+            Ok(sink.upcast())
+        }
+
+        fn show(&self, _: Option<&gst::Element>) {}
+    }
+
+    /// A picture as it reached its sink while the sink played, once its player timed it.
+    #[derive(Clone, Copy)]
+    struct Arrived {
+        /// Its time in its stream, and the segment that came with the stream or its last seek.
+        stream: gst::ClockTime,
+        segment: gst::Seqnum,
+        /// The clock's time the sink shows it at.
+        due: gst::ClockTime,
+    }
+
+    /// What reached the picture sink of one player.
+    struct Shown {
+        player: String,
+        /// The pictures, a list for each stream the player showed.
+        streams: Vec<Vec<Arrived>>,
+    }
+
+    impl DrawnPictures {
+        fn shown(&self) -> Vec<Shown> {
+            use gst::subclass::prelude::ObjectSubclassIsExt;
+            (self.sinks.lock().iter())
+                .map(|sink| {
+                    let imp = sink.imp();
+                    let mut streams = Vec::<Vec<Arrived>>::new();
+                    for picture in imp.pictures.lock().iter().copied() {
+                        // A stream that follows on the same player starts its time over, and a
+                        // seek starts it anew.
+                        match streams.last_mut() {
+                            Some(stream)
+                                if stream.last().is_some_and(|last| {
+                                    picture.segment == last.segment && picture.stream > last.stream
+                                }) =>
+                            {
+                                stream.push(picture);
+                            }
+                            _ => streams.push(vec![picture]),
+                        }
+                    }
+                    Shown {
+                        player: imp.player.lock().clone().unwrap_or_default(),
+                        streams,
+                    }
+                })
+                .collect()
+        }
+
+        /// The player called `name`, while it plays.
+        fn player(&self, name: &str) -> Option<gst::Bin> {
+            (self.sinks.lock().iter())
+                .filter_map(|sink| top_of(sink.upcast_ref()).downcast::<gst::Bin>().ok())
+                .find(|player| player.name() == name)
+        }
+    }
+
+    /// The element at the top of the bins `element` is in: its pipeline.
+    fn top_of(element: &gst::Element) -> gst::Object {
+        let mut top = element.clone().upcast::<gst::Object>();
+        while let Some(parent) = top.parent() {
+            top = parent;
+        }
+        top
+    }
+
+    glib::wrapper! {
+        /// A picture sink as the app's are to the base class that times them: synced to the
+        /// clock, so that its player decodes no faster than it plays, and telling what is
+        /// upstream of it when it showed a picture late. Its first picture is ready well after
+        /// the sound, as a hardware decoder that starts has it.
+        struct DrawnPicture(ObjectSubclass<drawn::DrawnPicture>)
+            @extends gstreamer_app::gst_base::BaseSink, gst::Element, gst::Object;
+    }
+
+    mod drawn {
+        use super::*;
+        use gstreamer_app::gst_base::prelude::*;
+        use gstreamer_app::gst_base::subclass::prelude::*;
+
+        #[derive(Default)]
+        pub(super) struct DrawnPicture {
+            /// Each picture that reached the sink while it played.
+            pub(super) pictures: Mutex<Vec<Arrived>>,
+            /// The player the sink shows the picture of.
+            pub(super) player: Mutex<Option<String>>,
+            /// The sink started, and its first picture is not ready yet.
+            starting: std::sync::atomic::AtomicBool,
+            /// What reaches the sink is kept.
+            watched: std::sync::atomic::AtomicBool,
+        }
+
+        #[glib::object_subclass]
+        impl ObjectSubclass for DrawnPicture {
+            const NAME: &'static str = "RufinTestDrawnPicture";
+            type Type = super::DrawnPicture;
+            type ParentType = gstreamer_app::gst_base::BaseSink;
+        }
+
+        impl ObjectImpl for DrawnPicture {
+            fn constructed(&self) {
+                self.parent_constructed();
+                let sink = self.obj();
+                sink.set_sync(true);
+                sink.set_max_lateness(-1);
+                sink.set_property("qos", true);
+            }
+        }
+
+        impl GstObjectImpl for DrawnPicture {}
+
+        impl ElementImpl for DrawnPicture {
+            fn pad_templates() -> &'static [gst::PadTemplate] {
+                static TEMPLATES: std::sync::LazyLock<Vec<gst::PadTemplate>> =
+                    std::sync::LazyLock::new(|| {
+                        vec![
+                            gst::PadTemplate::new(
+                                "sink",
+                                gst::PadDirection::Sink,
+                                gst::PadPresence::Always,
+                                &gst::Caps::builder("video/x-raw").build(),
+                            )
+                            .unwrap(),
+                        ]
+                    });
+                &TEMPLATES
+            }
+        }
+
+        impl BaseSinkImpl for DrawnPicture {
+            fn start(&self) -> Result<(), gst::ErrorMessage> {
+                self.starting.store(true, Ordering::Release);
+                // The player times each picture as it reaches the sink, before what is kept
+                // of it here: it watched the sink before the sink started.
+                if !self.watched.swap(true, Ordering::AcqRel) {
+                    let weak = self.obj().downgrade();
+                    self.obj().static_pad("sink").unwrap().add_probe(
+                        gst::PadProbeType::BUFFER,
+                        move |pad, info| {
+                            if let (Some(sink), Some(time)) = (
+                                weak.upgrade(),
+                                info.buffer().and_then(|buffer| buffer.pts()),
+                            ) {
+                                sink.imp().arrived(pad, time);
+                            }
+                            gst::PadProbeReturn::Ok
+                        },
+                    );
+                }
+                Ok(())
+            }
+
+            fn prepare(&self, _: &gst::Buffer) -> Result<gst::FlowSuccess, gst::FlowError> {
+                // The sink prerolls with the first picture once it is ready.
+                if self.starting.swap(false, Ordering::AcqRel) {
+                    std::thread::sleep(PICTURE_STARTS);
+                }
+                Ok(gst::FlowSuccess::Ok)
+            }
+        }
+
+        impl DrawnPicture {
+            /// The picture at `time` reached the sink, with the segment its player handed on.
+            fn arrived(&self, pad: &gst::Pad, time: gst::ClockTime) {
+                let sink = self.obj();
+                let Some(event) = pad.sticky_event::<gst::event::Segment>(0) else {
+                    return;
+                };
+                let Some(segment) = event.segment().downcast_ref::<gst::ClockTime>().cloned()
+                else {
+                    return;
+                };
+                let (Some(stream), Some(running), Some(base)) = (
+                    segment.to_stream_time(time),
+                    segment.to_running_time(time),
+                    sink.base_time(),
+                ) else {
+                    return;
+                };
+                // A player tries its sink before it takes it in, and is torn down once its run
+                // ends: it is the sink's own while pictures reach it.
+                self.player
+                    .lock()
+                    .get_or_insert_with(|| top_of(sink.upcast_ref()).name().to_string());
+                // One a sink that does not play yet prerolls with is due nowhere yet.
+                if sink.current_state() != gst::State::Playing {
+                    return;
+                }
+                self.pictures.lock().push(Arrived {
+                    stream,
+                    segment: event.seqnum(),
+                    due: base + running + sink.latency(),
+                });
+            }
+        }
+    }
+
+    /// What the output's mixer took of one stream, on one of its inputs.
+    struct Mixed {
+        pad: gst::Pad,
+        /// The player the stream came from.
+        player: String,
+        /// The output's base time once it played, and its running times where the first block
+        /// the mixer took of the stream starts and the last one ends.
+        base: gst::ClockTime,
+        from: gst::ClockTime,
+        until: gst::ClockTime,
+        /// When the stream left the mixer: its end reached it, or its feed let go of it.
+        left: Arc<Mutex<Option<Instant>>>,
+        /// When the player's sound reached its own end.
+        player_ended: Arc<Mutex<Option<Instant>>>,
+    }
+
+    /// Keeps what the mixer's input `pad` takes of each stream. A feed hands its player's
+    /// blocks on in a thread named after the player.
+    fn watch_mixer_input(
+        pad: &gst::Pad,
+        mixed: &Arc<Mutex<Vec<Mixed>>>,
+        pictures: &Option<Arc<DrawnPictures>>,
+    ) {
+        let (mixed, pictures) = (Arc::clone(mixed), pictures.clone());
+        pad.add_probe(
+            gst::PadProbeType::BUFFER | gst::PadProbeType::EVENT_DOWNSTREAM,
+            move |pad, info| {
+                let mut mixed = mixed.lock();
+                let known = mixed.iter().rposition(|input| &input.pad == pad);
+                if let Some(event) = info.event() {
+                    if event.type_() == gst::EventType::Eos
+                        && let Some(known) = known
+                    {
+                        mixed[known].left.lock().get_or_insert_with(Instant::now);
+                    }
+                    return gst::PadProbeReturn::Ok;
+                }
+                let times = (pad.sticky_event::<gst::event::Segment>(0))
+                    .and_then(|event| event.segment().downcast_ref::<gst::ClockTime>().cloned())
+                    .zip(info.buffer())
+                    .and_then(|(segment, buffer)| {
+                        let start = buffer.pts()?;
+                        Some((
+                            segment.to_running_time(start)?,
+                            segment.to_running_time(start + buffer.duration()?)?,
+                        ))
+                    });
+                let Some((from, until)) = times else {
+                    return gst::PadProbeReturn::Ok;
+                };
+                // The output has its base time once it plays, after it prerolled.
+                let base = (pad.parent_element())
+                    .and_then(|mixer| mixer.base_time())
+                    .unwrap_or_default();
+                if let Some(known) = known {
+                    mixed[known].until = until;
+                    mixed[known].base = base;
+                    return gst::PadProbeReturn::Ok;
+                }
+                let player = (std::thread::current().name())
+                    .and_then(|name| name.strip_suffix("-feed"))
+                    .unwrap_or_default()
+                    .to_string();
+                let player_ended = Arc::<Mutex<Option<Instant>>>::default();
+                if let Some(feed) = (pictures.as_ref())
+                    .and_then(|pictures| pictures.player(&player))
+                    .and_then(|bin| bin.by_name(&format!("{player}-feed")))
+                    .and_then(|feed| feed.static_pad("sink"))
+                {
+                    let ended = Arc::clone(&player_ended);
+                    feed.add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, move |_, info| {
+                        if info
+                            .event()
+                            .is_some_and(|event| event.type_() == gst::EventType::Eos)
+                        {
+                            ended.lock().get_or_insert_with(Instant::now);
+                        }
+                        gst::PadProbeReturn::Ok
+                    });
+                }
+                let left = Arc::<Mutex<Option<Instant>>>::default();
+                let unlinked = Arc::clone(&left);
+                pad.connect_unlinked(move |_, _| {
+                    unlinked.lock().get_or_insert_with(Instant::now);
+                });
+                mixed.push(Mixed {
+                    pad: pad.clone(),
+                    player,
+                    base,
+                    from,
+                    until,
+                    left,
+                    player_ended,
+                });
+                gst::PadProbeReturn::Ok
+            },
+        );
+    }
+
     /// An engine that plays to a test output, and what that output took.
     struct Rendering {
         engine: GstEngine,
         events: Arc<Mutex<EventMailbox>>,
         samples: Vec<f32>,
         seen: Vec<BackendEvent>,
+        /// What the output's mixer took of each stream, in the order it took them.
+        mixed: Arc<Mutex<Vec<Mixed>>>,
+        /// The output those are taken at.
+        watched: Option<gst::Element>,
+        /// Where the players show a video's picture.
+        pictures: Option<Arc<DrawnPictures>>,
     }
 
     impl Rendering {
         fn new() -> Self {
+            Self::with_picture_host(None)
+        }
+
+        /// An engine that shows a video's picture, on sinks that time it as the app's do and
+        /// have each first picture ready well after the sound. Its output plays what it takes
+        /// a while later, as a device does: a player in the mixer runs as far ahead of what is
+        /// heard of it, and its picture is timed by what is heard.
+        fn showing_pictures() -> Self {
+            Self::with_picture_host(Some(Arc::new(DrawnPictures {
+                sinks: Mutex::default(),
+            })))
+        }
+
+        fn with_picture_host(pictures: Option<Arc<DrawnPictures>>) -> Self {
             ensure_gstreamer_initialized().unwrap();
             let events = Arc::new(Mutex::new(EventMailbox::default()));
-            let mut engine = GstEngine::new(Arc::clone(&events), None);
+            let shows = pictures.is_some();
+            let host = pictures.clone().map(|host| host as Arc<dyn PictureHost>);
+            let mut engine = GstEngine::new(Arc::clone(&events), host);
             engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
                 audio_output: Some("appsink".into()),
                 volume: 1.0,
@@ -7993,11 +8877,15 @@ mod tests {
                 fade_on_status_change: false,
                 ..BackendAudioSettings::default()
             }));
+            engine.handle_command(BackendCommand::SetPictureEnabled(shows));
             Self {
                 engine,
                 events,
                 samples: Vec::new(),
                 seen: Vec::new(),
+                mixed: Arc::default(),
+                watched: None,
+                pictures,
             }
         }
 
@@ -8008,7 +8896,7 @@ mod tests {
         fn start_at(
             &mut self,
             run: u64,
-            current: ResolvedStream,
+            current: impl Into<PreparedStream>,
             next: Option<PreparedNext>,
             start_position_millis: u64,
             skip_fade_millis: u64,
@@ -8022,6 +8910,16 @@ mod tests {
                 skip_fade_millis,
                 fade_in_millis: 0,
             });
+            // The output opened for the stream, and plays once a player's first block reaches
+            // it.
+            if self.pictures.is_some() {
+                let output =
+                    (self.engine.session.output()).expect("the output opens as the stream starts");
+                top_of(&output)
+                    .downcast::<gst::Pipeline>()
+                    .expect("the output plays in a pipeline")
+                    .set_latency(OUTPUT_HOLDS);
+            }
         }
 
         /// Runs the engine until `done` says so, taking what the output is handed.
@@ -8036,6 +8934,9 @@ mod tests {
                     .output()
                     .and_then(|output| output.downcast::<gstreamer_app::AppSink>().ok())
                 {
+                    if self.watched.as_ref() != Some(sink.upcast_ref()) {
+                        self.watch(sink.upcast_ref());
+                    }
                     while let Some(sample) = sink.try_pull_sample(gst::ClockTime::ZERO) {
                         let map = sample.buffer().unwrap().map_readable().unwrap();
                         self.samples.extend(
@@ -8058,6 +8959,33 @@ mod tests {
                 );
                 std::thread::sleep(Duration::from_millis(1));
             }
+        }
+
+        /// Keeps what reaches `output` and its mixer.
+        fn watch(&mut self, output: &gst::Element) {
+            let mixer = (top_of(output).downcast::<gst::Bin>().ok()).and_then(|session| {
+                session
+                    .iterate_recurse()
+                    .into_iter()
+                    .flatten()
+                    .find(|element| {
+                        element
+                            .factory()
+                            .is_some_and(|factory| factory.name() == "audiomixer")
+                    })
+            });
+            if let Some(mixer) = mixer {
+                for pad in mixer.sink_pads() {
+                    watch_mixer_input(&pad, &self.mixed, &self.pictures);
+                }
+                let (mixed, pictures) = (Arc::clone(&self.mixed), self.pictures.clone());
+                mixer.connect_pad_added(move |_, pad| {
+                    if pad.direction() == gst::PadDirection::Sink {
+                        watch_mixer_input(pad, &mixed, &pictures);
+                    }
+                });
+            }
+            self.watched = Some(output.clone());
         }
 
         fn ended(&self, run: u64) -> bool {
@@ -8270,6 +9198,68 @@ mod tests {
         assert_eq!(wrong, None, "the join changed or moved a sample");
     }
 
+    /// A track added while the one that plays is paused near its end, once its file was read
+    /// to the end, follows it without a gap once it plays on: every frame of both, in order.
+    #[test]
+    fn a_track_added_while_paused_near_the_end_joins_without_a_gap() {
+        let directory = tempfile::tempdir().unwrap();
+        // Another value at each frame, so a frame lost, doubled or moved shows.
+        let ramp = |from: i32, frames: i32| {
+            (from..from + frames)
+                .map(|frame| (frame * 7) as i16)
+                .collect::<Vec<_>>()
+        };
+        let (first, second) = (ramp(0, 40_000), ramp(40_000, 8_000));
+        let mut rendering = Rendering::new();
+        rendering.start(1, wave_of(directory.path(), "first.wav", &first), None);
+        // The file was read to its end and nothing follows yet. Its end is still before the
+        // decoder's output, which takes the stream that follows until it has passed.
+        rendering.run("the first track", |rendering| {
+            (rendering.seen.iter())
+                .any(|event| matches!(event, BackendEvent::NextNeeded { run } if run.get() == 1))
+        });
+        let heard = rendering.samples.len();
+        rendering
+            .engine
+            .handle_command(BackendCommand::Pause { run: RunId::new(1) });
+        rendering.run("the pause", |rendering| {
+            !rendering.engine.primary.is_playing()
+        });
+        rendering
+            .engine
+            .handle_command(BackendCommand::PrepareNext {
+                current_run: RunId::new(1),
+                next: Some(PreparedNext::new(
+                    RunId::new(2),
+                    wave_of(directory.path(), "second.wav", &second),
+                    NextTransition::GAPLESS,
+                )),
+            });
+        let paused = Instant::now();
+        rendering.run("the paused track", |_| {
+            paused.elapsed() >= Duration::from_millis(300)
+        });
+        rendering
+            .engine
+            .handle_command(BackendCommand::Play { run: RunId::new(1) });
+        rendering.run("the join", |rendering| {
+            rendering.ended(2) || rendering.ended(1)
+        });
+        assert!(
+            rendering.transitioned(2) && !rendering.ended(1),
+            "the first track ended by itself, paused {heard} frames in: {:?}",
+            rendering.seen
+        );
+        let played = (rendering.samples.iter())
+            .map(|sample| (sample * 32_768.0).round() as i16)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            difference(&played, &[first, second].concat()),
+            None,
+            "the join lost, doubled or moved a frame"
+        );
+    }
+
     /// A join that overlaps, as a plan for two tracks with silence around their sound says:
     /// the second starts where its sound does, over the end of the first one's sound, and the
     /// first is left as it is.
@@ -8331,6 +9321,378 @@ mod tests {
             "{} frames played, the two sounds joined are {whole}",
             samples.len()
         );
+    }
+
+    /// The level of the sound in the streams of a join.
+    const JOIN_SOUND: i16 = 8_192;
+    /// The first stream of a join: three seconds of sound, then a second and a half of
+    /// silence, as a video's credits or a track's run-out have.
+    const FIRST_SOUND: usize = 24_000;
+    const FIRST_LENGTH: usize = 36_000;
+    /// Where the first stream starts: far enough from its join that the stream that follows
+    /// has started by then, picture and all, as the engine starts it well ahead of a join.
+    /// Its sound ends inside one of the output's blocks, as a track's does: the mixer waits
+    /// there for the rest of that block.
+    const FIRST_START_MILLIS: u64 = 610;
+    /// The second: half a second of silence, then a second of sound.
+    const SECOND_SILENCE: usize = 4_000;
+    const SECOND_LENGTH: usize = 12_000;
+    /// Every pairing of a video and a sound file, as the first and the second stream.
+    const JOIN_PAIRS: [(bool, bool); 4] =
+        [(true, true), (true, false), (false, true), (false, false)];
+
+    /// The two streams of a join, each a video or a sound file as `videos` says.
+    fn join_streams(
+        directory: &std::path::Path,
+        videos: (bool, bool),
+    ) -> (PreparedStream, PreparedStream) {
+        let first = (0..FIRST_LENGTH)
+            .map(|index| if index < FIRST_SOUND { JOIN_SOUND } else { 0 })
+            .collect::<Vec<_>>();
+        let second = (0..SECOND_LENGTH)
+            .map(|index| {
+                if index < SECOND_SILENCE {
+                    0
+                } else {
+                    JOIN_SOUND
+                }
+            })
+            .collect::<Vec<_>>();
+        let file = |video: bool, name: &str, samples: &[i16]| {
+            if video {
+                clip_of(directory, &format!("{name}.mkv"), samples)
+            } else {
+                wave_of(directory, &format!("{name}.wav"), samples).into()
+            }
+        };
+        (
+            file(videos.0, "first", &first),
+            file(videos.1, "second", &second),
+        )
+    }
+
+    /// `plan` cut to the sound of the streams of a join, as a plan for analysed tracks is.
+    fn cut_to_sound(plan: NextTransition) -> NextTransition {
+        NextTransition {
+            out_end_millis: Some(FIRST_SOUND as u64 / 8),
+            in_start_millis: SECOND_SILENCE as u64 / 8,
+            ..plan
+        }
+    }
+
+    /// What every output is owed of a join: `planned` frames, as much of each stream as the
+    /// join plays; where the plan cuts the silence around their sound, none of it, and the
+    /// stream cut leaving the mixer before its player ends; and each video's pictures.
+    /// `starts` says where in its stream each stream the mixer takes starts, in the order it
+    /// takes them.
+    fn join_played_as_owed(
+        rendering: &Rendering,
+        planned: Option<usize>,
+        cut: bool,
+        starts: &[u64],
+    ) -> Result<(), String> {
+        let mut problems = Vec::new();
+        let played = rendering.samples.len();
+        if let Some(planned) = planned
+            && played.abs_diff(planned) > 800
+        {
+            problems.push(format!("{played} frames played, the join plays {planned}"));
+        }
+        let level = f32::from(JOIN_SOUND) / 32_768.0;
+        if cut
+            && let Some(at) = rendering
+                .samples
+                .iter()
+                .position(|sample| *sample < level / 2.0)
+        {
+            problems.push(format!("silence played at frame {at} of {played}"));
+        }
+        if cut {
+            problems.extend(cut_left_the_mixer(rendering));
+        }
+        problems.extend(pictures_shown_as_owed(rendering, starts));
+        if problems.is_empty() {
+            Ok(())
+        } else {
+            Err(problems.join("; "))
+        }
+    }
+
+    /// A stream cut where nothing follows it on its player leaves the mixer before its player
+    /// gets to its own end: the mixer waits for every stream in it, and what the player
+    /// decodes after the cut comes no faster than it plays where a picture holds the player to
+    /// the clock. It leaves by its end where its sound ends, or as the engine lets go of its
+    /// player. A stream that follows on the same player continues on its input.
+    fn cut_left_the_mixer(rendering: &Rendering) -> Option<String> {
+        let mixed = rendering.mixed.lock();
+        let [cut, _, ..] = mixed.as_slice() else {
+            return None;
+        };
+        let (left, player_ended) = (*cut.left.lock(), *cut.player_ended.lock());
+        match (left, player_ended) {
+            (Some(left), player_ended) if player_ended.is_none_or(|player| left < player) => None,
+            (Some(_), _) => {
+                Some("the stream cut stayed in the mixer until its player ended".into())
+            }
+            (None, _) => Some("the stream cut never left the mixer".into()),
+        }
+    }
+
+    /// How far from its sound a picture may be due: well past how long a machine busy with
+    /// other work holds a thread back, and well short of a picture that holds while the
+    /// sound goes on.
+    const PICTURE_DRIFT: gst::ClockTime = gst::ClockTime::from_mseconds(500);
+
+    /// What each video's pictures are owed where it plays: each one shown while its sink
+    /// plays is due within `PICTURE_DRIFT` of its sound, and one whose sound is cut has none
+    /// to meet. `starts` says where in its stream each stream the mixer takes starts.
+    fn pictures_shown_as_owed(rendering: &Rendering, starts: &[u64]) -> Vec<String> {
+        let Some(pictures) = &rendering.pictures else {
+            return Vec::new();
+        };
+        let (shown, mixed) = (pictures.shown(), rendering.mixed.lock());
+        let latency = (rendering.watched.as_ref())
+            .and_then(|output| output.downcast_ref::<gstreamer_app::gst_base::BaseSink>())
+            .map(|output| {
+                use gstreamer_app::gst_base::prelude::*;
+                output.latency()
+            })
+            .unwrap_or_default();
+        let mut problems = Vec::new();
+        for sink in &shown {
+            for stream in &sink.streams {
+                let first = stream[0].stream;
+                let off = (stream.iter())
+                    .filter_map(|picture| {
+                        let (input, start) =
+                            (mixed.iter().zip(starts)).find_map(|(input, start)| {
+                                let start = gst::ClockTime::from_mseconds(*start);
+                                (input.player == sink.player
+                                    && picture.stream >= start
+                                    && picture.stream < start + (input.until - input.from))
+                                    .then_some((input, start))
+                            })?;
+                        let sound = input.base + input.from + (picture.stream - start) + latency;
+                        let off = picture.due.nseconds() as i64 - sound.nseconds() as i64;
+                        (off.unsigned_abs() > PICTURE_DRIFT.nseconds())
+                            .then(|| format!("{} ({}ms)", picture.stream, off / 1_000_000))
+                    })
+                    .collect::<Vec<_>>();
+                if !off.is_empty() {
+                    problems.push(format!(
+                        "the pictures of the stream from {first} were due away from their sound \
+                         at {} (how much later)",
+                        off.join(", ")
+                    ));
+                }
+            }
+        }
+        problems
+    }
+
+    /// Plays the join `plan` asks for between streams that are videos or not as `videos`
+    /// says, and holds the output to what it is owed.
+    fn join_plays_through(plan: NextTransition, videos: (bool, bool)) -> Result<(), String> {
+        let directory = tempfile::tempdir().unwrap();
+        let (first, second) = join_streams(directory.path(), videos);
+        let mut rendering = Rendering::showing_pictures();
+        rendering.start_at(
+            1,
+            first,
+            Some(PreparedNext::new(RunId::new(2), second, plan)),
+            FIRST_START_MILLIS,
+            0,
+        );
+        rendering.run("the join", |rendering| rendering.ended(2));
+        let first_end = plan
+            .out_end_millis
+            .map_or(FIRST_LENGTH, |end| end as usize * 8);
+        let planned = first_end - FIRST_START_MILLIS as usize * 8 + SECOND_LENGTH
+            - plan.in_start_millis as usize * 8
+            - plan.overlap_millis as usize * 8;
+        join_played_as_owed(
+            &rendering,
+            Some(planned),
+            plan.out_end_millis.is_some(),
+            &[FIRST_START_MILLIS, plan.in_start_millis],
+        )
+    }
+
+    /// Runs `case` for every pairing of a video and a sound file, and fails with each pairing
+    /// that does not play through.
+    fn every_join_pair(what: &str, case: impl Fn((bool, bool)) -> Result<(), String>) {
+        let kind = |video: bool| if video { "a video" } else { "a sound file" };
+        let failures = JOIN_PAIRS
+            .into_iter()
+            .filter_map(|videos| {
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| case(videos)))
+                    .unwrap_or_else(|panic| {
+                        Err((panic.downcast_ref::<String>().cloned())
+                            .or_else(|| panic.downcast_ref::<&str>().map(|text| text.to_string()))
+                            .unwrap_or_default())
+                    })
+                    .err()
+                    .map(|problem| format!("{} to {}: {problem}", kind(videos.0), kind(videos.1)))
+            })
+            .collect::<Vec<_>>();
+        assert!(failures.is_empty(), "{what}:\n{}", failures.join("\n"));
+    }
+
+    #[test]
+    fn a_gapless_join_plays_through_between_videos_and_sound_files() {
+        every_join_pair("a gapless join", |videos| {
+            join_plays_through(NextTransition::GAPLESS, videos)
+        });
+    }
+
+    #[test]
+    fn a_gapless_join_cut_to_the_sound_plays_through_between_videos_and_sound_files() {
+        every_join_pair("a gapless join cut to the sound", |videos| {
+            join_plays_through(cut_to_sound(NextTransition::GAPLESS), videos)
+        });
+    }
+
+    #[test]
+    fn a_crossfade_plays_through_between_videos_and_sound_files() {
+        every_join_pair("a crossfade", |videos| {
+            join_plays_through(NextTransition::crossfade(500), videos)
+        });
+    }
+
+    #[test]
+    fn a_crossfade_cut_to_the_sound_plays_through_between_videos_and_sound_files() {
+        every_join_pair("a crossfade cut to the sound", |videos| {
+            join_plays_through(cut_to_sound(NextTransition::crossfade(500)), videos)
+        });
+    }
+
+    /// The engine gets to a crossfade late, as a busy system has it, over the moment its
+    /// overlap starts: the overlap still starts where the plan has it, and plays whole.
+    #[test]
+    fn a_crossfade_plays_its_whole_overlap_when_the_engine_is_late() {
+        let directory = tempfile::tempdir().unwrap();
+        let (first, second) = join_streams(directory.path(), (false, false));
+        let plan = NextTransition::crossfade(500);
+        let mut rendering = Rendering::new();
+        rendering.start_at(
+            1,
+            first,
+            Some(PreparedNext::new(RunId::new(2), second, plan)),
+            FIRST_START_MILLIS,
+            0,
+        );
+        // The engine sets an overlap up by what its player has handed on, which runs ahead of
+        // what is heard: it is late from just before that reaches where the overlap starts.
+        let overlap_starts =
+            gst::ClockTime::from_mseconds(FIRST_LENGTH as u64 / 8 - plan.overlap_millis);
+        rendering.run("the first stream", |rendering| {
+            (rendering.engine.active_pipeline().joins_at())
+                .is_some_and(|handed| handed + gst::ClockTime::from_mseconds(100) >= overlap_starts)
+        });
+        std::thread::sleep(Duration::from_millis(400));
+        rendering.run("the join", |rendering| rendering.ended(2));
+        let planned = FIRST_LENGTH - FIRST_START_MILLIS as usize * 8 + SECOND_LENGTH
+            - plan.overlap_millis as usize * 8;
+        if let Err(problem) =
+            join_played_as_owed(&rendering, Some(planned), false, &[FIRST_START_MILLIS, 0])
+        {
+            panic!("{problem}");
+        }
+    }
+
+    /// A video played from its start or from further on, whose picture is ready well after
+    /// its sound: its pictures keep to its sound.
+    #[test]
+    fn a_video_plays_through_from_where_it_starts() {
+        let failures = [0, FIRST_START_MILLIS]
+            .into_iter()
+            .filter_map(|start| {
+                let directory = tempfile::tempdir().unwrap();
+                let (video, _) = join_streams(directory.path(), (true, false));
+                let mut rendering = Rendering::showing_pictures();
+                rendering.start_at(1, video, None, start, 0);
+                rendering.run("the video", |rendering| rendering.samples.len() >= 8_000);
+                join_played_as_owed(&rendering, None, false, &[start])
+                    .err()
+                    .map(|problem| format!("from {start} ms: {problem}"))
+            })
+            .collect::<Vec<_>>();
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    /// Another track is asked for just before the sound of the one that plays ends, where
+    /// the join that was planned cuts it: the fade it makes way with is cut short there. The
+    /// track asked for fades in from silence once its player is ready, which can be after
+    /// the cut: the sound is owed until it is asked for, and from where it has faded in.
+    #[test]
+    fn a_skip_just_before_the_sound_is_cut_plays_through_between_videos_and_sound_files() {
+        every_join_pair("a skip just before the sound is cut", |videos| {
+            let directory = tempfile::tempdir().unwrap();
+            let (first, second) = join_streams(directory.path(), videos);
+            let mut rendering = Rendering::showing_pictures();
+            rendering.start_at(
+                1,
+                first,
+                Some(PreparedNext::new(
+                    RunId::new(2),
+                    second.clone(),
+                    cut_to_sound(NextTransition::GAPLESS),
+                )),
+                FIRST_START_MILLIS,
+                0,
+            );
+            let asked_at = (FIRST_SOUND as u64 / 8 - FIRST_START_MILLIS - 250) as usize * 8;
+            rendering.run("the first stream", |rendering| {
+                rendering.samples.len() >= asked_at
+            });
+            rendering.engine.handle_command(BackendCommand::Start {
+                run: RunId::new(3),
+                current: second,
+                next: None,
+                start_position_millis: SECOND_SILENCE as u64 / 8,
+                playback_rate: 1.0,
+                skip_fade_millis: 500,
+                fade_in_millis: 0,
+            });
+            rendering.run("the track asked for", |rendering| rendering.ended(3));
+            // What the mixer took of the track asked for, which plays last; an output that
+            // played out before it joined starts its time over.
+            let (played, owed) = (
+                (rendering.mixed.lock().last()).map_or(0, |asked| {
+                    ((asked.until - asked.from).nseconds() / 125_000) as usize
+                }),
+                SECOND_LENGTH - SECOND_SILENCE,
+            );
+            let faded_in = rendering.samples.len().saturating_sub(played) + 4_000;
+            let level = f32::from(JOIN_SOUND) / 32_768.0;
+            let mut problems = (rendering.samples.iter().enumerate())
+                .find(|(at, sample)| !(asked_at..faded_in).contains(at) && **sample < level / 2.0)
+                .map(|(at, _)| {
+                    format!(
+                        "silence played at frame {at}, the track asked for faded in by {faded_in}"
+                    )
+                })
+                .into_iter()
+                .chain((played.abs_diff(owed) > 800).then(|| {
+                    format!("{played} frames of the track asked for played, from its sound {owed}")
+                }))
+                .chain(cut_left_the_mixer(&rendering))
+                .collect::<Vec<_>>();
+            problems.extend(
+                join_played_as_owed(
+                    &rendering,
+                    None,
+                    false,
+                    &[FIRST_START_MILLIS, SECOND_SILENCE as u64 / 8],
+                )
+                .err(),
+            );
+            if problems.is_empty() {
+                Ok(())
+            } else {
+                Err(problems.join("; "))
+            }
+        });
     }
 
     /// A track that starts by itself where its beginning is cut fades in over what it was

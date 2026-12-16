@@ -490,6 +490,7 @@ impl AndroidPlayer {
             width,
             appearance.bar_count.clamp(8, 256) as usize,
             appearance.spacing,
+            rufin_core::settings::visualizer::VISUALIZER_SIDE_MARGIN,
         );
         let (main_height, shadow_height) = visualizer_shadow_geometry(height, &appearance);
         let (inward_shadow_scale, inward_shadow_limit) = if matches!(
@@ -606,6 +607,32 @@ impl AndroidPlayer {
             .map_err(error)?
     }
 
+    /// The cover as an image file, for readers in other processes (the media session, Android Auto).
+    pub async fn artwork_file(
+        &self,
+        identity: Vec<u8>,
+        size: u32,
+    ) -> Result<Option<Vec<u8>>, AndroidError> {
+        let request = self.artwork_request(&identity, size);
+        let artwork = self.products.artwork.clone();
+        self.products
+            .runtime
+            .spawn(async move {
+                let image = match artwork.load(request).finish().await {
+                    rufin_core::artwork::ArtworkOutcome::Ready(image) => image,
+                    rufin_core::artwork::ArtworkOutcome::Missing => {
+                        return Ok(None);
+                    }
+                    rufin_core::artwork::ArtworkOutcome::Failed(message) => {
+                        return Err(error(message));
+                    }
+                };
+                image.pixels().encode().map(Some).map_err(error)
+            })
+            .await
+            .map_err(error)?
+    }
+
     /// The cover's frames when it is an animated image, read from the original.
     pub async fn artwork_animation(
         &self,
@@ -717,6 +744,11 @@ impl AndroidPlayer {
         self.on_runtime(async move { rufin_core::queue_history::restore(&products, id).await })
             .await?
             .map_err(error)
+    }
+
+    /// The choices and text of the Queue preferences' "When Rufin starts" group.
+    pub fn start_settings(&self) -> rufin_core::queue_history::StartSettings {
+        rufin_core::queue_history::start_settings(&self.products)
     }
 
     /// Saves this player's queue as the one the server `source` keeps.

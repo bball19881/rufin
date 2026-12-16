@@ -395,7 +395,10 @@ impl PlaylistPageEdit {
                         .await
                         .map_err(|error| error.to_string())??
                 };
-                Ok::<_, String>((settings, artwork, public))
+                let smart = rufin_core::playlists::server_smart_playlist(owner, playlist)
+                    .await
+                    .map_err(|error| error.to_string())?;
+                Ok::<_, String>((settings, artwork, public, smart))
             }
             .await;
             let Some(edit) = weak.upgrade() else {
@@ -403,7 +406,32 @@ impl PlaylistPageEdit {
             };
             edit.entering.set(false);
             match read {
-                Ok((settings, artwork, public)) => edit.begin(&shell, settings, artwork, public),
+                // A server's smart playlist edits its rules, which pick its tracks.
+                Ok((_, artwork, public, Some(smart))) => {
+                    let source = shell
+                        .products
+                        .library
+                        .playlists(&[playlist], &library::ReadCancellation::new())
+                        .await
+                        .ok()
+                        .and_then(|rows| rows.into_iter().next())
+                        .and_then(|row| row.source_id);
+                    if let Some(source) = source {
+                        shell.server_smart_playlist_dialog(
+                            library::SourceId::new(source),
+                            edit.showcase.title_text(),
+                            public,
+                            smart,
+                            crate::editors::server_smart_playlist::ServerTarget::Edit {
+                                key: playlist,
+                                artwork,
+                            },
+                        );
+                    }
+                }
+                Ok((settings, artwork, public, None)) => {
+                    edit.begin(&shell, settings, artwork, public)
+                }
                 Err(error) => shell.control_feedback.show_feedback_toast(error),
             }
         });
@@ -560,6 +588,7 @@ impl PlaylistPageEdit {
                         changed_name.then(|| name.clone()),
                         changed_public,
                         change,
+                        None,
                     )
                     .await
                     .map_err(|error| error.to_string())?;

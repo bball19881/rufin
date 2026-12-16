@@ -91,6 +91,179 @@ impl PlexSource {
             .map(|id| plex_id("playlist", &id))
             .ok_or(SourceError::NotFound)
     }
+    /// The fields a section's tracks are filtered by, as Plex lists them.
+    async fn section_meta(&self, section: &str) -> SourceResult<Value> {
+        let response = self
+            .get(
+                &format!("/library/sections/{section}/all"),
+                &[
+                    ("includeMeta", "1".into()),
+                    ("type", "10".into()),
+                    ("X-Plex-Container-Start", "0".into()),
+                    ("X-Plex-Container-Size", "0".into()),
+                ],
+            )
+            .await?;
+        Ok(response["MediaContainer"]["Meta"].clone())
+    }
+
+    /// The editor's fields for `section`, with the choices of its tags, for `rules`.
+    async fn smart_catalog(
+        &self,
+        section: &str,
+        rules: impl FnOnce(
+            &dyn Fn(&str) -> Option<String>,
+        ) -> SourceResult<crate::smart_rules::ServerSmartRules>,
+    ) -> SourceResult<(
+        crate::smart_rules::ServerSmartCatalog,
+        crate::smart_rules::ServerSmartRules,
+    )> {
+        let meta = self.section_meta(section).await?;
+        let kinds = smart_rules::field_kinds(&meta);
+        let kind = |field: &str| {
+            kinds
+                .iter()
+                .find(|(key, _)| key == field)
+                .map(|(_, kind)| kind.clone())
+        };
+        let rules = rules(&kind)?;
+        let tags = smart_rules::choice_paths(&meta)
+            .into_iter()
+            .filter(|(field, _)| {
+                kind(field).is_some_and(|kind| {
+                    !matches!(kind.as_str(), "string" | "integer" | "date" | "boolean")
+                })
+            })
+            .collect::<Vec<_>>();
+        let lists = futures_util::future::join_all(tags.iter().map(|(_, path)| async move {
+            let (path, query) = path.split_once('?').unwrap_or((path.as_str(), ""));
+            let parameters = url::form_urlencoded::parse(query.as_bytes())
+                .map(|(key, value)| (key.into_owned(), value.into_owned()))
+                .collect::<Vec<_>>();
+            let parameters = parameters
+                .iter()
+                .map(|(key, value)| (key.as_str(), value.clone()))
+                .collect::<Vec<_>>();
+            self.get(path, &parameters).await
+        }))
+        .await;
+        let mut choices = Vec::new();
+        for ((field, _), list) in tags.into_iter().zip(lists) {
+            let list = list?;
+            choices.push((
+                field,
+                items(&list["MediaContainer"]["Directory"])
+                    .iter()
+                    .filter_map(|choice| {
+                        Some(crate::smart_rules::RuleChoice {
+                            key: id(&choice["key"])?,
+                            title: choice["title"].as_str()?.to_owned(),
+                        })
+                    })
+                    .collect(),
+            ));
+        }
+        Ok((smart_rules::catalog(&meta, &choices, &rules), rules))
+    }
+
+    pub async fn smart_playlist(
+        &self,
+        playlist: &str,
+    ) -> SourceResult<Option<crate::smart_rules::ServerSmartPlaylist>> {
+        let response = self
+            .get(&format!("/playlists/{}", raw_item_id(playlist)), &[])
+            .await?;
+        let Some(item) = items(&response["MediaContainer"]["Metadata"]).first() else {
+            return Err(SourceError::NotFound);
+        };
+        let Some(content) = item["content"].as_str().filter(|_| item::smart(item)) else {
+            return Ok(None);
+        };
+        let section = smart_rules::section(content).ok_or(SourceError::Other(
+            "Plex smart playlist names no section".into(),
+        ))?;
+        let (catalog, rules) = self
+            .smart_catalog(&section, |kind| smart_rules::read(content, kind))
+            .await?;
+        Ok(Some(crate::smart_rules::ServerSmartPlaylist {
+            server: crate::smart_rules::SmartServer::Plex,
+            catalog,
+            rules,
+            editable: true,
+        }))
+    }
+
+    /// A new smart playlist's editor, searching the first music section.
+    pub async fn new_smart_playlist(
+        &self,
+    ) -> SourceResult<crate::smart_rules::ServerSmartPlaylist> {
+        let sections = self.get("/library/sections", &[]).await?;
+        let section = items(&sections["MediaContainer"]["Directory"])
+            .iter()
+            .find(|section| section["type"].as_str() == Some("artist"))
+            .and_then(|section| id(&section["key"]))
+            .ok_or(SourceError::Other("Plex has no music library".into()))?;
+        let (catalog, rules) = self
+            .smart_catalog(&section, |_| Ok(smart_rules::new_rules(&section)))
+            .await?;
+        Ok(crate::smart_rules::ServerSmartPlaylist {
+            server: crate::smart_rules::SmartServer::Plex,
+            catalog,
+            rules,
+            editable: true,
+        })
+    }
+
+    fn search_uri(&self, rules: &crate::smart_rules::ServerSmartRules) -> SourceResult<String> {
+        Ok(format!(
+            "server://{}/com.plexapp.plugins.library{}",
+            self.config.server_id,
+            smart_rules::write(rules)?
+        ))
+    }
+
+    pub async fn save_smart_rules(
+        &self,
+        playlist: &str,
+        rules: &crate::smart_rules::ServerSmartRules,
+    ) -> SourceResult<()> {
+        self.unit(
+            Method::PUT,
+            &format!("/playlists/{}/items", raw_item_id(playlist)),
+            &[("uri", self.search_uri(rules)?)],
+        )
+        .await
+    }
+
+    /// Makes a smart playlist on the server; its object id.
+    pub async fn create_smart_playlist(
+        &self,
+        name: &str,
+        rules: &crate::smart_rules::ServerSmartRules,
+    ) -> SourceResult<String> {
+        let response: Value = remote_http::json(
+            self.request(
+                Method::POST,
+                "/playlists",
+                &[
+                    ("type", "audio".into()),
+                    ("smart", "1".into()),
+                    ("title", name.trim().into()),
+                    ("uri", self.search_uri(rules)?),
+                ],
+            )
+            .await?,
+            HTTP,
+            RESPONSE,
+        )
+        .await?;
+        items(&response["MediaContainer"]["Metadata"])
+            .first()
+            .and_then(|item| id(&item["ratingKey"]))
+            .map(|id| plex_id("playlist", &id))
+            .ok_or(SourceError::NotFound)
+    }
+
     pub async fn rename_playlist(&self, playlist: &str, name: &str) -> SourceResult<()> {
         self.unit(
             Method::PUT,
@@ -172,13 +345,7 @@ impl PlexSource {
             return Ok(Vec::new());
         }
         let response = match seed {
-            crate::SourceRadioSeed::Track(track) => {
-                self.get(
-                    &format!("/library/metadata/{}/nearest", raw_item_id(track)),
-                    &[("limit", limit.to_string())],
-                )
-                .await?
-            }
+            crate::SourceRadioSeed::Track(track) => self.nearest(track, limit).await?,
             crate::SourceRadioSeed::Artist(artist) => {
                 let metadata = self.metadata(artist).await?;
                 let station = items(&metadata["Stations"]["Metadata"])
@@ -202,25 +369,23 @@ impl PlexSource {
                 )
                 .await?
             }
-            crate::SourceRadioSeed::Playlist(playlist) => {
-                self.get(
-                    &format!("/playlists/{}/items", raw_item_id(playlist)),
-                    &[
-                        ("X-Plex-Container-Start", "0".into()),
-                        ("X-Plex-Container-Size", limit.to_string()),
-                    ],
-                )
-                .await?
+            // Plex has no radio of a playlist: its tracks' sonic neighbours stand for one.
+            crate::SourceRadioSeed::Playlist { tracks, .. } => {
+                return crate::source::merged_picks(tracks, limit, |track| async move {
+                    Ok(tracks_of(&self.nearest(track, limit).await?, limit))
+                })
+                .await;
             }
             crate::SourceRadioSeed::Genre(_) => return Ok(Vec::new()),
         };
-        Ok(items(&response["MediaContainer"]["Metadata"])
-            .iter()
-            .filter(|item| item["type"] == "track")
-            .filter_map(|item| id(&item["ratingKey"]))
-            .take(limit)
-            .map(|id| plex_id("track", &id))
-            .collect())
+        Ok(tracks_of(&response, limit))
+    }
+    async fn nearest(&self, track: &str, limit: usize) -> SourceResult<serde_json::Value> {
+        self.get(
+            &format!("/library/metadata/{}/nearest", raw_item_id(track)),
+            &[("limit", limit.to_string())],
+        )
+        .await
     }
     pub(crate) async fn acquire_collection(
         &self,
@@ -386,6 +551,17 @@ impl PlexSource {
     }
 }
 
+/// The tracks of a Plex answer, by object id.
+fn tracks_of(response: &serde_json::Value, limit: usize) -> Vec<String> {
+    items(&response["MediaContainer"]["Metadata"])
+        .iter()
+        .filter(|item| item["type"] == "track")
+        .filter_map(|item| id(&item["ratingKey"]))
+        .take(limit)
+        .map(|id| plex_id("track", &id))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     #[tokio::test]
@@ -413,6 +589,37 @@ mod tests {
     }
     use wiremock::matchers::{method, path, query_param};
     use wiremock::{Mock, MockServer, ResponseTemplate};
+    #[tokio::test]
+    async fn playlist_radio_takes_its_tracks_sonic_neighbours_in_turn() {
+        let server = MockServer::start().await;
+        let source = super::super::catalog::tests::source(&server);
+        for (track, near) in [("one", ["a", "b"]), ("two", ["b", "c"])] {
+            let metadata = near.map(|id| serde_json::json!({"ratingKey": id, "type": "track"}));
+            Mock::given(method("GET"))
+                .and(path(format!("/library/metadata/{track}/nearest")))
+                .respond_with(
+                    ResponseTemplate::new(200).set_body_json(
+                        serde_json::json!({"MediaContainer": {"Metadata": metadata}}),
+                    ),
+                )
+                .expect(1)
+                .mount(&server)
+                .await;
+        }
+        assert_eq!(
+            source
+                .generated_track_object_ids(
+                    &crate::SourceRadioSeed::Playlist {
+                        id: Some("plex:playlist:list".into()),
+                        tracks: vec!["plex:track:one".into(), "plex:track:two".into()],
+                    },
+                    10,
+                )
+                .await
+                .unwrap(),
+            ["plex:track:a", "plex:track:b", "plex:track:c"]
+        );
+    }
     #[tokio::test]
     async fn playlist_writes_address_occurrences_and_keep_track_order() {
         let server = MockServer::start().await;

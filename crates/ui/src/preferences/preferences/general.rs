@@ -18,7 +18,10 @@ use rufin_core::settings::app::{
     MAX_VOLUME_STEP, MIN_VOLUME_STEP, SERVER_RECOMMENDATION_SHARE_MARKS,
     SERVER_RECOMMENDATION_SHARE_STEP,
 };
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use crate::shell::shell::Shell;
 use adw::prelude::*;
@@ -36,6 +39,7 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
     let app_settings = shell.settings.current.borrow().clone();
     let settings = app_settings.playback.clone();
     crate::objects!(builder, resource, {
+        start_group: adw::PreferencesGroup,
         transition_group: adw::PreferencesGroup,
         audio_fade_row: adw::SwitchRow,
         skip_unplayable_row: adw::SwitchRow,
@@ -70,6 +74,7 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
         bit_perfect_group: adw::PreferencesGroup,
     });
 
+    bind_start_group(shell, &start_group);
     for row in transition_rows(shell, 220, true) {
         transition_group.add(&row);
     }
@@ -656,4 +661,134 @@ pub fn loudness_scope_from_index(index: u32) -> LoudnessNormalizationScope {
         0 => LoudnessNormalizationScope::Track,
         _ => LoudnessNormalizationScope::Album,
     }
+}
+
+/// "When Rufin starts": whether the queue is restored by asking, by itself or not at all, whose
+/// queue, and the servers this device's queue is saved to. Core decides the choices and their text.
+fn bind_start_group(shell: &Rc<Shell>, group: &adw::PreferencesGroup) {
+    let shown = Rc::new(RefCell::new((None, Vec::<gtk::Widget>::new())));
+    let fill: Rc<dyn Fn()> = {
+        let (weak, group) = (Rc::downgrade(shell), group.downgrade());
+        Rc::new(move || {
+            let (Some(shell), Some(group)) = (weak.upgrade(), group.upgrade()) else {
+                return;
+            };
+            let start = rufin_core::queue_history::start_settings(&shell.products);
+            let mut shown = shown.borrow_mut();
+            if shown.0.as_ref() == Some(&start) {
+                return;
+            }
+            for row in shown.1.drain(..) {
+                group.remove(&row);
+            }
+            group.set_title(&start.title);
+            for row in start_rows(&shell, &start) {
+                group.add(&row);
+                shown.1.push(row);
+            }
+            shown.0 = Some(start);
+        })
+    };
+    fill();
+    let refill = Rc::clone(&fill);
+    group.connect_map(move |_| refill());
+    shell.settings.refresh_while_mapped(group, move |_| fill());
+}
+
+fn start_rows(
+    shell: &Rc<Shell>,
+    start: &rufin_core::queue_history::StartSettings,
+) -> Vec<gtk::Widget> {
+    use crate::widgets::source_labels::PickerItem;
+    let items = (start.choices.iter())
+        .map(|choice| PickerItem {
+            title: choice.label.clone(),
+            icon: rufin_core::runtime::source::source_kind_icon_name(&choice.kind)
+                .unwrap_or("rufin-network-server-symbolic"),
+            heading: choice.heading.clone(),
+        })
+        .collect::<Vec<_>>();
+    let queue = adw::ActionRow::builder().title(&start.queue_title).build();
+    let button = gtk::MenuButton::builder()
+        .valign(gtk::Align::Center)
+        .build();
+    let selection =
+        crate::widgets::source_labels::bind_icon_picker(&button, items.into(), start.selected);
+    let weak = Rc::downgrade(shell);
+    let values = (start.choices.iter())
+        .map(|choice| choice.value.clone())
+        .collect::<Vec<_>>();
+    selection.connect_selected_notify(move |selection| {
+        if let (Some(shell), Some(value)) =
+            (weak.upgrade(), values.get(selection.selected() as usize))
+        {
+            shell
+                .settings
+                .set_app_setting("start queue setting", value.clone(), |settings| {
+                    &mut settings.application.start_queue
+                });
+        }
+    });
+    queue.add_suffix(&button);
+    queue.set_activatable_widget(Some(&button));
+
+    queue.set_sensitive(start.queue_enabled);
+
+    let weak = Rc::downgrade(shell);
+    let values = (start.restore_choices.iter())
+        .map(|choice| choice.value)
+        .collect::<Vec<_>>();
+    let labels = (start.restore_choices.iter())
+        .map(|choice| choice.label.clone())
+        .collect::<Vec<_>>();
+    let restore = selection_row(
+        &start.restore_title,
+        &labels,
+        values
+            .iter()
+            .position(|value| *value == start.restore)
+            .unwrap_or(1) as u32,
+        move |selected| {
+            if let (Some(shell), Some(restore)) = (weak.upgrade(), values.get(selected as usize)) {
+                shell
+                    .settings
+                    .set_app_setting("start restore setting", *restore, |settings| {
+                        &mut settings.application.start_restore
+                    });
+            }
+        },
+    );
+    restore.set_subtitle(&start.restore_subtitle);
+
+    let mut rows = vec![restore.upcast::<gtk::Widget>(), queue.upcast()];
+    for save in &start.saves {
+        let row = adw::SwitchRow::builder()
+            .title(&save.title)
+            .subtitle(&start.save_subtitle)
+            .active(save.enabled)
+            .build();
+        let weak = Rc::downgrade(shell);
+        let source = save.source.clone();
+        row.connect_active_notify(move |row| {
+            let Some(shell) = weak.upgrade() else {
+                return;
+            };
+            let enabled = row.is_active();
+            shell
+                .settings
+                .update_app_settings("server queue save setting", |settings| {
+                    let saves = &mut settings.application.server_queue_saves;
+                    if saves.contains(&source) == enabled {
+                        return false;
+                    }
+                    saves.retain(|saved| *saved != source);
+                    if enabled {
+                        saves.push(source.clone());
+                    }
+                    true
+                });
+        });
+        rows.push(row.upcast());
+    }
+    rows
 }

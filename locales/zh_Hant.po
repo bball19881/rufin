@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-15 20:27+0000\n"
+"PO-Revision-Date: 2026-12-16 14:20+0000\n"
 "Last-Translator: ByronJY <byronjy@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hant/>\n"
@@ -82,7 +82,7 @@ msgstr "從這個來源所下載的內容將被移除，且自動化規則會被
 msgid ""
 "Drag a marker on the waveform to move its line, or pick a line to time it "
 "word by word"
-msgstr ""
+msgstr "在波形圖上拖曳標記以移動該行歌詞，或選取一行歌詞逐字標時"
 
 msgid ""
 "Each fade follows the music. The next track comes in where the current one "
@@ -184,7 +184,7 @@ msgstr "優先選擇與前一首曲目節拍相近者；未標示節拍的曲目
 
 msgid ""
 "Press Time word as each word starts; a word ends where the next one starts"
-msgstr ""
+msgstr "在每個單字開始時按下「標時」；一個單字結束於下一個單字開始之處"
 
 msgid ""
 "Profiles come from AutoEQ, which picks the best measurement of each "
@@ -1324,7 +1324,7 @@ msgid "Clear lyrics cache"
 msgstr "清除歌詞快取"
 
 msgid "Clear queue"
-msgstr "清除播放佇列"
+msgstr "清空播放佇列"
 
 msgid "Clear selection"
 msgstr "清除選擇"
@@ -2712,7 +2712,7 @@ msgid "Hours"
 msgstr "小時"
 
 msgid "Hovering the lyrics shows only the scrollbar"
-msgstr ""
+msgstr "遊標懸停於歌詞上時，僅顯示捲軸"
 
 msgid "How bit-perfect playback works"
 msgstr "Bit-perfect 播放的運作原理"
@@ -4986,7 +4986,7 @@ msgid "Scrobbling"
 msgstr "播放紀錄"
 
 msgid "Scroll to current item"
-msgstr ""
+msgstr "捲動至當前項目"
 
 msgid "Search Again"
 msgstr "重新搜尋"
@@ -5893,7 +5893,7 @@ msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr "此房間使用不同版本 Rufin，請更新 Rufin。"
 
 msgid "This source cannot edit this field"
-msgstr ""
+msgstr "此來源無法編輯此欄位"
 
 msgid "This time last year"
 msgstr "去年今日"
@@ -5914,10 +5914,10 @@ msgid "Time line"
 msgstr "時間軸"
 
 msgid "Time the next line or word"
-msgstr ""
+msgstr "為下一行或下一個單字標時"
 
 msgid "Time word"
-msgstr ""
+msgstr "標時"
 
 msgid "Time"
 msgstr "時間"
@@ -6118,7 +6118,7 @@ msgid "Untitled"
 msgstr "無標題"
 
 msgid "Up next"
-msgstr ""
+msgstr "後續曲目"
 
 msgid "Update check interval"
 msgstr "更新檢查間隔"

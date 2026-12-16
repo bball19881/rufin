@@ -9964,9 +9964,9 @@ dependencies = [
 
 [[package]]
 name = "wana_kana"
-version = "5.0.0"
+version = "5.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "377032e42ca0992cc94e7fa7ee6645a125978019a4961f933e3cf5eceb9c4ae0"
+checksum = "665e3efdfda4b46b7901023b2f2c4b778792822db5083221698e0678a2d6531b"
 dependencies = [
  "fnv",
  "lazy_static",

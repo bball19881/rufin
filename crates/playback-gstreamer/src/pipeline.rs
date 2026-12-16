@@ -1503,8 +1503,9 @@ impl PlayerPipeline {
         let playbin = &self.native()?.0;
         playbin.set_property("audio-sink", output.element());
         self.set_undecoded_format(Some(format))?;
-        // Bursts are packed for one stream; DSD goes on into a stream of the same DSD.
-        self.gapless.lock().ends_with_stream = matches!(undecoded, Undecoded::Bursts(_));
+        // Bursts and DSD go on into a stream of the same bursts or DSD (see
+        // watch_stream_boundaries); another stream ends the session there.
+        self.gapless.lock().ends_with_stream = false;
         self.direct_output = Some(output);
         Ok(())
     }
@@ -1625,6 +1626,12 @@ impl PlayerPipeline {
                         // DSD goes on in the session that plays the same DSD.
                         (Some(Undecoded::Dsd(_)), Some(playing)) => {
                             dsd_format(playing) != dsd_format(format)
+                        }
+                        // Compressed audio goes on in the session that packs it into the same
+                        // bursts: the receiver keeps its lock, and the next song starts gapless.
+                        (Some(Undecoded::Bursts(next)), Some(playing)) => {
+                            audio_processing::iec61937_caps(playing)
+                                .is_none_or(|bursts| &bursts != next)
                         }
                         // Anything else undecoded starts a session, and a decoded stream ends
                         // an undecoded one.

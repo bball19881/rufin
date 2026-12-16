@@ -4945,6 +4945,28 @@ mod tests {
         )));
     }
 
+    /// `path`'s AC-3 or E-AC-3 frames as Rufin's framer packs them into IEC 61937 bursts.
+    fn iec61937_framed(path: &std::path::Path) -> Vec<u8> {
+        let pipeline = gst::Pipeline::new();
+        let source = gst::ElementFactory::make("filesrc")
+            .property("location", path)
+            .build()
+            .unwrap();
+        let parser = gst::ElementFactory::make("ac3parse").build().unwrap();
+        let framer = audio_processing::Iec61937Framer::new().upcast::<gst::Element>();
+        let sink = gstreamer_app::AppSink::builder().sync(false).build();
+        let chain = [&source, &parser, &framer, sink.upcast_ref()];
+        pipeline.add_many(chain).unwrap();
+        gst::Element::link_many(chain).unwrap();
+        pipeline.set_state(gst::State::Playing).unwrap();
+        let mut framed = Vec::new();
+        while let Ok(sample) = sink.pull_sample() {
+            framed.extend_from_slice(&sample.buffer().unwrap().map_readable().unwrap());
+        }
+        pipeline.set_state(gst::State::Null).unwrap();
+        framed
+    }
+
     #[test]
     fn held_output_passes_what_the_receiver_decodes_as_iec61937_bursts() {
         let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
@@ -4960,26 +4982,7 @@ mod tests {
             channels: 2,
             channel_mask: None,
         };
-        let framed = {
-            let pipeline = gst::Pipeline::new();
-            let source = gst::ElementFactory::make("filesrc")
-                .property("location", &path)
-                .build()
-                .unwrap();
-            let parser = gst::ElementFactory::make("ac3parse").build().unwrap();
-            let framer = audio_processing::Iec61937Framer::new().upcast::<gst::Element>();
-            let sink = gstreamer_app::AppSink::builder().sync(false).build();
-            let chain = [&source, &parser, &framer, sink.upcast_ref()];
-            pipeline.add_many(chain).unwrap();
-            gst::Element::link_many(chain).unwrap();
-            pipeline.set_state(gst::State::Playing).unwrap();
-            let mut framed = Vec::new();
-            while let Ok(sample) = sink.pull_sample() {
-                framed.extend_from_slice(&sample.buffer().unwrap().map_readable().unwrap());
-            }
-            pipeline.set_state(gst::State::Null).unwrap();
-            framed
-        };
+        let framed = iec61937_framed(&path);
         *super::audio::TEST_DIRECT_DEVICE.lock() = Some(Arc::new(TestDevice {
             tuples: vec![bursts],
             dsd: Vec::new(),
@@ -5072,26 +5075,7 @@ mod tests {
             .unwrap()
             .timed_pop_filtered(gst::ClockTime::from_seconds(10), &[gst::MessageType::Eos]);
         encode.set_state(gst::State::Null).unwrap();
-        let framed = {
-            let pipeline = gst::Pipeline::new();
-            let source = gst::ElementFactory::make("filesrc")
-                .property("location", &path)
-                .build()
-                .unwrap();
-            let parser = gst::ElementFactory::make("ac3parse").build().unwrap();
-            let framer = audio_processing::Iec61937Framer::new().upcast::<gst::Element>();
-            let sink = gstreamer_app::AppSink::builder().sync(false).build();
-            let chain = [&source, &parser, &framer, sink.upcast_ref()];
-            pipeline.add_many(chain).unwrap();
-            gst::Element::link_many(chain).unwrap();
-            pipeline.set_state(gst::State::Playing).unwrap();
-            let mut framed = Vec::new();
-            while let Ok(sample) = sink.pull_sample() {
-                framed.extend_from_slice(&sample.buffer().unwrap().map_readable().unwrap());
-            }
-            pipeline.set_state(gst::State::Null).unwrap();
-            framed
-        };
+        let framed = iec61937_framed(&path);
         let events = Arc::new(Mutex::new(EventMailbox::default()));
         let mut engine = GstEngine::new(Arc::clone(&events), None);
         engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
@@ -5353,6 +5337,123 @@ mod tests {
             !reported
                 .iter()
                 .any(|event| matches!(event, BackendEvent::Bitstream { active: true, .. }))
+        );
+    }
+
+    #[test]
+    fn held_output_goes_on_into_the_same_iec61937_bursts() {
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
+        use super::direct::TestDevice;
+        ensure_gstreamer_initialized().unwrap();
+        // 12 E-AC3 5.1 frames at 48 kHz each: both pack into bursts at 192 kHz.
+        let fixture = |name: &str| {
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures")
+                .join(name)
+        };
+        let stream = |path: &std::path::Path| {
+            ResolvedStream::new(gst::glib::filename_to_uri(path, None).unwrap().as_str())
+        };
+        let (first, second) = (fixture("surround-a.eac3"), fixture("surround-b.eac3"));
+        let bursts = OutputTuple {
+            format: SampleFormat::S16,
+            valid_bits: 16,
+            rate: 192_000,
+            channels: 2,
+            channel_mask: None,
+        };
+        let mut expected = iec61937_framed(&first);
+        expected.extend(iec61937_framed(&second));
+        *super::audio::TEST_DIRECT_DEVICE.lock() = Some(Arc::new(TestDevice {
+            tuples: vec![bursts],
+            dsd: Vec::new(),
+            paced: false,
+        }));
+        let events = Arc::new(Mutex::new(EventMailbox::default()));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
+        engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+            bit_perfect: true,
+            fade_on_status_change: false,
+            ..BackendAudioSettings::default()
+        }));
+        engine.handle_command(BackendCommand::Start {
+            run: RunId::new(1),
+            current: stream(&first).into(),
+            next: Some(PreparedNext::new(
+                RunId::new(2),
+                stream(&second),
+                NextTransition::GAPLESS,
+            )),
+            start_position_millis: 0,
+            playback_rate: 1.0,
+            skip_fade_millis: 0,
+            fade_in_millis: 0,
+        });
+        // Each burst's running time: an output plays the bursts by these, not by their order.
+        let (mut output, mut reported, mut played) = (Vec::new(), Vec::new(), Vec::new());
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while output.len() < expected.len() {
+            engine.poll_bus();
+            engine.tick();
+            reported.extend(events.lock().drain());
+            if let Some(error) = reported
+                .iter()
+                .find(|event| matches!(event, BackendEvent::Error { .. }))
+            {
+                panic!("the held output failed: {error:?}");
+            }
+            let sink = engine
+                .active_pipeline()
+                .audio_output()
+                .and_then(|output| output.downcast::<gstreamer_app::AppSink>().ok());
+            while let Some(sample) = sink
+                .as_ref()
+                .and_then(|sink| sink.try_pull_sample(gst::ClockTime::ZERO))
+            {
+                let buffer = sample.buffer().unwrap();
+                let segment = sample.segment().unwrap();
+                let segment = segment.downcast_ref::<gst::ClockTime>().unwrap();
+                let start = segment.to_running_time(buffer.pts().unwrap()).unwrap();
+                played.push((start, start + buffer.duration().unwrap()));
+                output.extend_from_slice(&buffer.map_readable().unwrap());
+            }
+            assert!(
+                Instant::now() < deadline,
+                "the held output stopped at {} of {} bytes",
+                output.len(),
+                expected.len()
+            );
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        engine.poll_bus();
+        reported.extend(events.lock().drain());
+        engine.shutdown();
+        *super::audio::TEST_DIRECT_DEVICE.lock() = None;
+
+        assert_eq!(
+            output, expected,
+            "the bursts of both files reached the output changed"
+        );
+        // Each burst plays where the one before it ended, across the files too: else the output
+        // waits for the next file's bursts, or drops them, and plays silence in their place.
+        let largest_step = played
+            .windows(2)
+            .map(|pair| pair[1].0.nseconds().abs_diff(pair[0].1.nseconds()))
+            .max()
+            .unwrap();
+        assert!(
+            largest_step < 1_000_000,
+            "the bursts' running time jumps by {largest_step} ns"
+        );
+        // One session carried both files: the receiver keeps its lock between them.
+        assert!(reported.iter().any(|event| matches!(
+            event,
+            BackendEvent::Transitioned { new_run, .. } if *new_run == RunId::new(2)
+        )));
+        assert!(
+            !reported
+                .iter()
+                .any(|event| matches!(event, BackendEvent::Ended { run } if *run == RunId::new(1)))
         );
     }
 

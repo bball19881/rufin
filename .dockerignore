@@ -1,0 +1,3 @@
+# The build context of the Dockerfile beside it (Docker and Podman read this):
+# nothing but what the image is built from.
+*

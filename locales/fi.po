@@ -110,6 +110,11 @@ msgstr ""
 "salasana on API-avain."
 
 msgid ""
+"Gapless, crossfades and the equalizer play as here; the renderer shows one "
+"title and starts again after a skip"
+msgstr ""
+
+msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
 "Rufin. If it is installed as a flatpak, this is not needed."
 msgstr ""
@@ -145,6 +150,16 @@ msgstr ""
 
 msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
+msgstr ""
+
+msgid ""
+"Names ending in .local only resolve on the renderer’s own network, so paired "
+"devices elsewhere may not reach it."
+msgstr ""
+
+msgid ""
+"No browser has signed in to this Rufin yet. The first one needs no access "
+"token."
 msgstr ""
 
 msgid "No results ¯\\_(°╭╮°)_/¯"
@@ -329,6 +344,12 @@ msgid ""
 msgstr ""
 
 msgid ""
+"UPnP renderers and Cast devices Rufin reaches directly, for ones on another "
+"network that discovery can't find. Shared with devices paired through Rufin "
+"Connect."
+msgstr ""
+
+msgid ""
 "While Rufin plays, calls, notifications and alarms aren't heard on this "
 "output."
 msgstr ""
@@ -509,6 +530,11 @@ msgstr "Lisää lähde"
 msgid "Add Station"
 msgstr "Lisää kanava"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add This Folder"
+msgstr "Lisää kansio"
+
 msgid "Add WebDAV folder"
 msgstr "Lisää WebDAV-kansio"
 
@@ -549,6 +575,14 @@ msgstr "Lisää kuva"
 
 msgid "Add music"
 msgstr "Lisää musiikkia"
+
+msgid "Add renderer by address"
+msgstr ""
+
+#, fuzzy
+#| msgid "Add server"
+msgid "Add renderer"
+msgstr "Lisää palvelin"
 
 msgid "Add rule"
 msgstr "Lisää sääntö"
@@ -613,6 +647,11 @@ msgstr ""
 
 msgid "Added"
 msgstr "Lisätty"
+
+#, fuzzy
+#| msgid "Local Address"
+msgid "Address"
+msgstr "Paikallinen osoite"
 
 msgid "Advanced"
 msgstr "Lisäasetukset"
@@ -1219,8 +1258,18 @@ msgstr "Kirkkaus (%)"
 msgid "Brightness {}"
 msgstr "Kirkkaus (%)"
 
+#, fuzzy
+#| msgid "Choose..."
+msgid "Browse..."
+msgstr "Valitse…"
+
 msgid "Browser keeps this"
 msgstr ""
+
+#, fuzzy
+#| msgid "This browser"
+msgid "Browser"
+msgstr "Tämä selain"
 
 msgid "Built in"
 msgstr ""
@@ -1370,11 +1419,21 @@ msgstr "Yhdistetään musiikkipalvelimeen..."
 msgid "Checking with a test tone..."
 msgstr "Yhdistetään musiikkipalvelimeen..."
 
+#, fuzzy
+#| msgid "Connecting..."
+msgid "Checking..."
+msgstr "Yhdistetään…"
+
 msgid "Choose Folder"
 msgstr "Valitse kansio"
 
 msgid "Choose Server"
 msgstr "Valitse palvelin"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a Folder"
+msgstr "Valitse kansio"
 
 msgid "Choose a device for bit-perfect playback"
 msgstr ""
@@ -2346,6 +2405,11 @@ msgstr "Muokkaa sanoituksia"
 msgid "Edit metadata"
 msgstr "Muokkaa metatietoja"
 
+#, fuzzy
+#| msgid "Edit theme"
+msgid "Edit renderer"
+msgstr "Muokkaa teemaa"
+
 msgid "Edit saved filter"
 msgstr ""
 
@@ -2464,6 +2528,9 @@ msgid "Enter a server address, username, and password"
 msgstr "Syötä palvelimen osoite, käyttäjätunnus ja salasana"
 
 msgid "Enter the code shown on the new device."
+msgstr ""
+
+msgid "Enter the renderer’s IP address, hostname or description URL."
 msgstr ""
 
 msgid "Enter this code in Rufin on a device that is already signed in."
@@ -2713,6 +2780,9 @@ msgid "Finish the last track"
 msgstr ""
 
 msgid "Finishes the track playing at {time}"
+msgstr ""
+
+msgid "First visit"
 msgstr ""
 
 msgid "Fit to height"
@@ -3529,6 +3599,9 @@ msgstr "Ristihäivytys"
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
 
+msgid "Looking for a renderer at {address}..."
+msgstr ""
+
 msgid "Lookup"
 msgstr ""
 
@@ -4119,6 +4192,11 @@ msgstr "Ei suosikkeja vielä"
 msgid "No file linked"
 msgstr "Kansiota ei ole valittu"
 
+#, fuzzy
+#| msgid "No folders selected"
+msgid "No folders here"
+msgstr "Kansioita ei ole valittu"
+
 msgid "No folders selected"
 msgstr "Kansioita ei ole valittu"
 
@@ -4255,6 +4333,14 @@ msgstr "Ei tarvita useimpien palvelinten kanssa"
 #| msgid "Nothing played yet"
 msgid "Not played recently"
 msgstr "Mitään ei ole vielä toistettu"
+
+msgid "Not reachable from the host"
+msgstr ""
+
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Not reachable from this device"
+msgstr "Seuraava äänilaite"
 
 #, fuzzy
 #| msgid "Not connected"
@@ -4567,6 +4653,11 @@ msgstr "Kirjaudu sisään Nextcloudilla"
 msgid "Parametric"
 msgstr ""
 
+#, fuzzy
+#| msgid "Open Folder"
+msgid "Parent Folder"
+msgstr "Avaa kansio"
+
 msgid "Password or token"
 msgstr "Salasana tai poletti"
 
@@ -4687,6 +4778,9 @@ msgid "Play radio"
 msgstr ""
 
 msgid "Play the song and press Time line as the line marked Next starts"
+msgstr ""
+
+msgid "Play through Rufin"
 msgstr ""
 
 msgid "Play track"
@@ -5293,6 +5387,11 @@ msgstr "Nimeä huone uudelleen"
 msgid "Rename"
 msgstr "Nimeä uudelleen"
 
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Renderers by address"
+msgstr "Valitse kansio"
+
 msgid "Repeat all"
 msgstr "Kertaa kaikki"
 
@@ -5479,6 +5578,11 @@ msgstr ""
 
 msgid "Rufin can't have this output to itself now."
 msgstr ""
+
+#, fuzzy
+#| msgid "Couldn't load this folder"
+msgid "Rufin can't read this folder"
+msgstr "Tätä kansiota ei voitu ladata"
 
 msgid "Rufin data folder"
 msgstr "Rufin-datakansio"
@@ -6676,6 +6780,9 @@ msgid "These emoji match"
 msgstr "Nämä emojit vastaavat"
 
 msgid "They go at the end of the queue."
+msgstr ""
+
+msgid "This browser can't play Rufin's stream"
 msgstr ""
 
 msgid "This browser"

@@ -133,6 +133,11 @@ msgstr ""
 "API-nyckel."
 
 msgid ""
+"Gapless, crossfades and the equalizer play as here; the renderer shows one "
+"title and starts again after a skip"
+msgstr ""
+
+msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
 "Rufin. If it is installed as a flatpak, this is not needed."
 msgstr ""
@@ -186,6 +191,16 @@ msgid ""
 msgstr ""
 "Musik skickas aldrig via en offentlig reläserver. Den kan skickas via en "
 "reläserver som du själv driver."
+
+msgid ""
+"Names ending in .local only resolve on the renderer’s own network, so paired "
+"devices elsewhere may not reach it."
+msgstr ""
+
+msgid ""
+"No browser has signed in to this Rufin yet. The first one needs no access "
+"token."
+msgstr ""
 
 msgid "No results ¯\\_(°╭╮°)_/¯"
 msgstr "Inga resultat 302257\\_(302260342225255342225256302260)_/302257"
@@ -419,6 +434,12 @@ msgstr ""
 "volymskillnaderna inom varje album"
 
 msgid ""
+"UPnP renderers and Cast devices Rufin reaches directly, for ones on another "
+"network that discovery can't find. Shared with devices paired through Rufin "
+"Connect."
+msgstr ""
+
+msgid ""
 "While Rufin plays, calls, notifications and alarms aren't heard on this "
 "output."
 msgstr ""
@@ -601,6 +622,11 @@ msgstr "Lägg till källa"
 msgid "Add Station"
 msgstr "Lägg till station"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add This Folder"
+msgstr "Lägg till mapp"
+
 msgid "Add WebDAV folder"
 msgstr "Lägg till WebDAV-mapp"
 
@@ -639,6 +665,14 @@ msgstr "Lägg till bild"
 
 msgid "Add music"
 msgstr "Lägg till musik"
+
+msgid "Add renderer by address"
+msgstr ""
+
+#, fuzzy
+#| msgid "Add server"
+msgid "Add renderer"
+msgstr "Lägg till server"
 
 msgid "Add rule"
 msgstr "Lägg till regel"
@@ -699,6 +733,11 @@ msgstr "Tillagd i"
 
 msgid "Added"
 msgstr "Tillagd"
+
+#, fuzzy
+#| msgid "Local Address"
+msgid "Address"
+msgstr "Lokal adress"
 
 msgid "Advanced"
 msgstr "Avancerat"
@@ -1022,6 +1061,9 @@ msgstr "{count} uppspelning"
 msgid "Ascending"
 msgstr "Stigande"
 
+msgid "Ask"
+msgstr ""
+
 msgid "Asked in this order."
 msgstr "Frågades i den här ordningen."
 
@@ -1098,6 +1140,11 @@ msgstr "Automatisk"
 #| msgid "Write ratings to files"
 msgid "Automatically write tags to files"
 msgstr "Skriv betyg till filer"
+
+#, fuzzy
+#| msgid "Automatic"
+msgid "Automatically"
+msgstr "Automatisk"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1244,8 +1291,18 @@ msgstr "Ljusstyrka (%)"
 msgid "Brightness {}"
 msgstr "Ljusstyrka {}"
 
+#, fuzzy
+#| msgid "Choose..."
+msgid "Browse..."
+msgstr "Välj …"
+
 msgid "Browser keeps this"
 msgstr ""
+
+#, fuzzy
+#| msgid "This browser"
+msgid "Browser"
+msgstr "Den här webbläsaren"
 
 msgid "Built in"
 msgstr "Inbyggd"
@@ -1382,11 +1439,21 @@ msgstr "Kontrollerar användartoken …"
 msgid "Checking with a test tone..."
 msgstr "Kontrollerar med en testton …"
 
+#, fuzzy
+#| msgid "Connecting..."
+msgid "Checking..."
+msgstr "Ansluter …"
+
 msgid "Choose Folder"
 msgstr "Välj mapp"
 
 msgid "Choose Server"
 msgstr "Välj server"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a Folder"
+msgstr "Välj mapp"
 
 msgid "Choose a device for bit-perfect playback"
 msgstr "Välj en enhet för bitperfekt uppspelning"
@@ -1717,6 +1784,11 @@ msgstr "Innehåll"
 msgid "Continue from {device}"
 msgstr "Fortsätt från {device}"
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "Fortsätt"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr "Fortsätt där en annan enhet slutade eller styr vad den spelar upp"
 
@@ -1754,6 +1826,11 @@ msgstr "Kopiera inbjudan"
 
 msgid "Copy link"
 msgstr "Kopiera länk"
+
+#, fuzzy
+#| msgid "Select Download Folder"
+msgid "Copy lyrics to download folders"
+msgstr "Välj nedladdningsmapp"
 
 msgid "Copy"
 msgstr "Kopiera"
@@ -2069,6 +2146,11 @@ msgstr "Enhetsnamn"
 msgid "Device"
 msgstr "Enhet"
 
+#, fuzzy
+#| msgid "Device"
+msgid "Devices"
+msgstr "Enhet"
+
 msgid "Diagnostic log saved"
 msgstr "Diagnostikloggen har sparats"
 
@@ -2285,6 +2367,11 @@ msgstr "Redigera låttext"
 msgid "Edit metadata"
 msgstr "Redigera metadata"
 
+#, fuzzy
+#| msgid "Edit theme"
+msgid "Edit renderer"
+msgstr "Redigera tema"
+
 msgid "Edit saved filter"
 msgstr "Redigera sparat filter"
 
@@ -2386,6 +2473,9 @@ msgstr "Ange en serveradress, ett användarnamn och ett lösenord"
 
 msgid "Enter the code shown on the new device."
 msgstr "Ange koden som visas på den nya enheten."
+
+msgid "Enter the renderer’s IP address, hostname or description URL."
+msgstr ""
 
 msgid "Enter this code in Rufin on a device that is already signed in."
 msgstr "Ange den här koden i Rufin på en enhet där du redan är inloggad."
@@ -2626,6 +2716,9 @@ msgstr "Spela klart det sista spåret"
 
 msgid "Finishes the track playing at {time}"
 msgstr "Spåret som spelas upp avslutas vid {time}"
+
+msgid "First visit"
+msgstr ""
 
 msgid "Fit to height"
 msgstr "Anpassa till höjden"
@@ -3380,6 +3473,9 @@ msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
 "Sök efter artister som lyssnare spelar tillsammans med den aktuella artisten"
 
+msgid "Looking for a renderer at {address}..."
+msgstr ""
+
 msgid "Lookup"
 msgstr "Sökning"
 
@@ -3469,6 +3565,9 @@ msgstr "Mars {year}"
 
 msgid "Match"
 msgstr "Matcha"
+
+msgid "Match: {have}/{songs}"
+msgstr ""
 
 msgid "Matched"
 msgstr "Matchad"
@@ -3880,6 +3979,11 @@ msgstr "Ny inbjudningslänk"
 msgid "New playlist"
 msgstr "Ny spellista"
 
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Newest from any device"
+msgstr "Nästa ljudenhet"
+
 msgid "Newly added"
 msgstr "Nyligen tillagda"
 
@@ -3927,6 +4031,11 @@ msgstr "Inga favoriter ännu"
 
 msgid "No file linked"
 msgstr "Ingen länkad fil"
+
+#, fuzzy
+#| msgid "No folders selected"
+msgid "No folders here"
+msgstr "Inga mappar valda"
 
 msgid "No folders selected"
 msgstr "Inga mappar valda"
@@ -4045,6 +4154,14 @@ msgstr "Behövs inte för de flesta servrar"
 msgid "Not played recently"
 msgstr "Inte spelad nyligen"
 
+msgid "Not reachable from the host"
+msgstr ""
+
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Not reachable from this device"
+msgstr "Nästa ljudenhet"
+
 msgid "Not set"
 msgstr "Inte inställd"
 
@@ -4122,6 +4239,9 @@ msgstr "Av: de kan lägga till upp till 50 låtar och rösta om att hoppa över"
 
 msgid "Offline"
 msgstr "Offline"
+
+msgid "On each track change and on quit, for other players to resume"
+msgstr ""
 
 msgid "On other devices"
 msgstr "På andra enheter"
@@ -4328,6 +4448,11 @@ msgstr "Parkoppla med en video"
 msgid "Parametric"
 msgstr "Parametrisk"
 
+#, fuzzy
+#| msgid "Open Folder"
+msgid "Parent Folder"
+msgstr "Öppna mappen"
+
 msgid "Password or token"
 msgstr "Lösenord eller token"
 
@@ -4437,6 +4562,11 @@ msgstr "Spela upp radio"
 
 msgid "Play the song and press Time line as the line marked Next starts"
 msgstr "Spela upp låten och tryck på Tidsätt rad när raden märkt Nästa börjar"
+
+#, fuzzy
+#| msgid "Proxy casting through Rufin"
+msgid "Play through Rufin"
+msgstr "Strömning via Rufins proxy"
 
 msgid "Play track"
 msgstr "Spela upp spår"
@@ -4653,6 +4783,11 @@ msgstr "Kvalitet"
 #| msgid "Clear selection"
 msgid "Queue and selection"
 msgstr "Rensa markeringen"
+
+#, fuzzy
+#| msgid "Queue history"
+msgid "Queue source"
+msgstr "Köhistorik"
 
 msgid "Queue tracks to show"
 msgstr "Antal köspår som visas"
@@ -4953,8 +5088,18 @@ msgstr "Byt namn på mapp"
 msgid "Rename preset"
 msgstr "Byt namn på förinställning"
 
+#, fuzzy
+#| msgid "Leave room"
+msgid "Rename room"
+msgstr "Lämna rummet"
+
 msgid "Rename"
 msgstr "Byt namn"
+
+#, fuzzy
+#| msgid "Relay address"
+msgid "Renderers by address"
+msgstr "Reläserveradress"
 
 msgid "Repeat all"
 msgstr "Upprepa alla"
@@ -5048,11 +5193,19 @@ msgstr "Återställ standardvärden utan att ta bort sparade förinställningar"
 msgid "Restore queue from server"
 msgstr "Återställ kön från servern"
 
+#, fuzzy
+#| msgid "Restore"
+msgid "Restore queue"
+msgstr "Återställ"
+
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr "Återställ uttal, karaoke, teckensnitt och layout; lagringen behålls"
 
 msgid "Restore"
 msgstr "Återställ"
+
+msgid "Restoring by itself always loads it paused"
+msgstr ""
 
 msgid "Results from radio-browser.info."
 msgstr "Resultat från radio-browser.info."
@@ -5087,6 +5240,11 @@ msgstr "Rock"
 msgid "Romanization"
 msgstr "Romanisering"
 
+#, fuzzy
+#| msgid "Sort name"
+msgid "Room name"
+msgstr "Sorteringsnamn"
+
 msgid "Room"
 msgstr "Rum"
 
@@ -5120,6 +5278,11 @@ msgstr "Rufin-JSON"
 msgid "Rufin can't have this output to itself now."
 msgstr "Rufin kan inte använda den här ljudutgången till sig själv just nu."
 
+#, fuzzy
+#| msgid "Couldn't load this folder"
+msgid "Rufin can't read this folder"
+msgstr "Det gick inte att läsa in den här mappen"
+
 msgid "Rufin data folder"
 msgstr "Rufins datamapp"
 
@@ -5137,6 +5300,9 @@ msgstr "Rufin släpper den efter 10 sekunders paus."
 
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin behöver lokal åtkomst till {path}"
+
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
+msgstr ""
 
 msgid "Rufin's volume sets this device's own level."
 msgstr "Rufins volym ställer in enhetens egen nivå."
@@ -5196,6 +5362,11 @@ msgid "Save preset"
 msgstr "Spara förinställning"
 
 msgid "Save queue to server"
+msgstr "Spara kön på servern"
+
+#, fuzzy
+#| msgid "Save queue to server"
+msgid "Save the queue to {server}"
 msgstr "Spara kön på servern"
 
 msgid "Save"
@@ -5475,6 +5646,11 @@ msgid "Server recommendations"
 msgstr "Åsidosätt serverns rekommendationer"
 
 msgid "Server"
+msgstr "Server"
+
+#, fuzzy
+#| msgid "Server"
+msgid "Servers"
 msgstr "Server"
 
 msgid "Service icons on album and artist pages"
@@ -6152,6 +6328,9 @@ msgstr "De här emojierna matchar"
 msgid "They go at the end of the queue."
 msgstr "De läggs sist i kön."
 
+msgid "This browser can't play Rufin's stream"
+msgstr ""
+
 msgid "This browser"
 msgstr "Den här webbläsaren"
 
@@ -6168,6 +6347,11 @@ msgid "This device was removed from the profile"
 msgstr "Den här enheten togs bort från profilen"
 
 msgid "This device"
+msgstr "Den här enheten"
+
+#, fuzzy
+#| msgid "This device"
+msgid "This device's queue"
 msgstr "Den här enheten"
 
 msgid "This invite is no longer valid"
@@ -6324,6 +6508,9 @@ msgstr "Spår som du favoritmarkerat"
 
 msgid "Tracks"
 msgstr "Spår"
+
+msgid "Trademarks"
+msgstr ""
 
 msgid "Transcoded"
 msgstr "Omkodad"
@@ -6653,6 +6840,11 @@ msgstr "Vad Automatisk DJ och radio väljer"
 msgid "What plays and what comes next"
 msgstr "Vad som spelas och vad som kommer härnäst"
 
+#, fuzzy
+#| msgid "Open room when Rufin starts"
+msgid "When Rufin starts"
+msgstr "Öppna rummet när Rufin startar"
+
 msgid "Where are your devices?"
 msgstr "Var finns dina enheter?"
 
@@ -6945,6 +7137,14 @@ msgid_plural "{count} days ago"
 msgstr[0] "för {count} dag sedan"
 msgstr[1] "för {count} dagar sedan"
 
+#, fuzzy
+#| msgid "{count} video"
+#| msgid_plural "{count} videos"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "{count} video"
+msgstr[1] "{count} videor"
+
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
 msgstr[0] "{count} post matchar inget spår i biblioteket."
@@ -7043,6 +7243,9 @@ msgid_plural "{count} years ago"
 msgstr[0] "för {count} år sedan"
 msgstr[1] "för {count} år sedan"
 
+msgid "{device} · {state}"
+msgstr ""
+
 msgid "{dsd} as DoP"
 msgstr ""
 
@@ -7112,6 +7315,11 @@ msgstr "{position} av {total}"
 msgid "{room} can't be reached right now"
 msgstr "Det går inte att nå {room} just nu"
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "{song} · at {time}"
+msgstr "Slutar ungefär {time}"
+
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({completed} av {total}, {cached} cachade)"
 
@@ -7123,6 +7331,11 @@ msgstr "{stage}: {completed} / {total}"
 
 msgid "{stage}: {completed}"
 msgstr "{stage}: {completed}"
+
+#, fuzzy
+#| msgid "Go to {artist}"
+msgid "{title} · {artist}"
+msgstr "Gå till {artist}"
 
 msgid "{title} and {count} more song"
 msgid_plural "{title} and {count} more songs"
@@ -7236,9 +7449,6 @@ msgstr "Välkommen till Rufin-installationen"
 #~ msgid "No related tracks found"
 #~ msgstr "Inga relaterade spår hittades"
 
-#~ msgid "Queue history"
-#~ msgstr "Köhistorik"
-
 #~ msgid "Related"
 #~ msgstr "Relaterade"
 
@@ -7262,9 +7472,6 @@ msgstr "Välkommen till Rufin-installationen"
 
 #~ msgid "Mix (play next)"
 #~ msgstr "Blanda (spela upp härnäst)"
-
-#~ msgid "Next audio device"
-#~ msgstr "Nästa ljudenhet"
 
 #~ msgid "Next source"
 #~ msgstr "Nästa källa"

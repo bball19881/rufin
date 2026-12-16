@@ -4,7 +4,7 @@ use std::path::{self, MAIN_SEPARATOR, Path};
 use crate::Result;
 use crate::process::{repo_root, run_command, temp_path, write_string};
 
-const INSTALLER_USAGE: &str = "Usage: cargo run --locked -p xtask -- generate windows-installer STAGE_DIR LOCALE_DIR MAKENSIS OUTPUT_DIR VERSION PROJECT_NAME DISPLAY_NAME APP_ID COMMAND_NAME";
+const INSTALLER_USAGE: &str = "Usage: cargo run --locked -p xtask -- generate windows-installer STAGE_DIR LOCALE_DIR MAKENSIS OUTPUT_FILE VERSION PROJECT_NAME DISPLAY_NAME APP_ID COMMAND_NAME";
 const UNINSTALLER_USAGE: &str = "Usage: cargo run --locked -p xtask -- generate windows-uninstaller STAGE_DIR LOCALE_DIR MAKENSIS VERSION PROJECT_NAME DISPLAY_NAME APP_ID COMMAND_NAME";
 const UNINSTALLER: &str = "Uninstall.exe";
 
@@ -19,13 +19,13 @@ struct Installer<'a> {
     command_name: &'a str,
 }
 
-/// Packs the stage, which holds the Uninstall.exe of `windows-uninstaller`, into OUTPUT_DIR.
+/// Packs the stage, which holds the Uninstall.exe of `windows-uninstaller`, into OUTPUT_FILE.
 pub(crate) fn installer_command(args: Vec<String>) -> Result<()> {
-    let [stage, locale_dir, compiler, output_dir, identity @ ..] = args.as_slice() else {
+    let [stage, locale_dir, compiler, output_file, identity @ ..] = args.as_slice() else {
         return Err(INSTALLER_USAGE.into());
     };
     Installer::new(stage, locale_dir, compiler, identity, INSTALLER_USAGE)?
-        .run(Some(Path::new(output_dir)))
+        .run(Some(Path::new(output_file)))
 }
 
 /// Writes the stage's Uninstall.exe, so it can be signed before the installer packs it.
@@ -95,16 +95,24 @@ impl<'a> Installer<'a> {
                     )
                     .into());
                 }
-                fs::create_dir_all(output)?;
+                if let Some(directory) = output.parent() {
+                    fs::create_dir_all(directory)?;
+                }
                 vec![
                     ("RUFIN_STAGE_FILES", format!("{stage}{MAIN_SEPARATOR}*")),
-                    ("RUFIN_OUTPUT_DIR", native(output)?),
+                    ("RUFIN_OUTPUT_FILE", native(output)?),
                 ]
             }
             // The uninstaller is all this pass keeps, so its installer packs only the license.
             None => vec![
                 ("RUFIN_STAGE_FILES", native(&self.stage.join("LICENSE"))?),
-                ("RUFIN_OUTPUT_DIR", native(work)?),
+                // NSIS refuses a bare setup.exe as an unsafe name.
+                (
+                    "RUFIN_OUTPUT_FILE",
+                    native(
+                        &work.join(format!("{}-{}-setup.exe", self.project_name, self.version)),
+                    )?,
+                ),
                 ("RUFIN_UNINSTALLER", native(&uninstaller)?),
             ],
         };

@@ -1148,6 +1148,9 @@ fn same_approved_root(left: &Path, right: &Path) -> bool {
 
 pub(super) async fn remove_download_files(paths: &DownloadPaths) -> Result<bool, String> {
     let mut present = paths.audio.remove().await?;
+    if let Err(error) = super::lyrics_copy::remove(&paths.audio).await {
+        warn!(%error, "could not remove the lyrics file of a download");
+    }
     for path in [&paths.audio_part, &paths.checkpoint] {
         match tokio::fs::remove_file(path).await {
             Ok(()) => present = true,
@@ -1155,18 +1158,8 @@ pub(super) async fn remove_download_files(paths: &DownloadPaths) -> Result<bool,
             Err(error) => return Err(format!("could not remove {}: {error}", path.display())),
         }
     }
-    if let DownloadAudio::Native {
-        root: Some(root),
-        path,
-    } = &paths.audio
-        && let Some(album) = path.parent()
-        && let Some(artist) = album.parent()
-    {
-        for directory in [album, artist] {
-            if directory == root || tokio::fs::remove_dir(directory).await.is_err() {
-                break;
-            }
-        }
+    if let Err(error) = paths.audio.remove_emptied_folders().await {
+        warn!(%error, "could not remove the emptied folders of a download");
     }
     Ok(present)
 }
@@ -1269,7 +1262,10 @@ pub(super) fn new_download_paths(
         .map(Path::to_path_buf)
         .unwrap_or_else(|| source_directory(root, source_id));
     let names = media.map(|media| &media.names);
-    let artist = safe_path_component(names.map_or("", |names| &names.artist), "Unknown Artist");
+    let artist = safe_path_component(
+        names.map_or("", |names| &names.album_artist),
+        "Unknown Artist",
+    );
     let album = safe_path_component(names.map_or("", |names| &names.album), "Unknown Album");
     let title = safe_path_component(names.map_or("", |names| &names.title), "Untitled");
     let id = hash_id(media_uri);

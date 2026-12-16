@@ -124,9 +124,9 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "alsa"
-version = "0.12.1"
+version = "0.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d3f93573e7ddb15145d27c58c0fa0a452faad9f5452ac17ed4554ea035ea9b71"
+checksum = "a9ac1191fb06551d826553d32e4eed845bf1a1f94868925580256217364ce001"
 dependencies = [
  "alsa-sys",
  "bitflags 2.13.2",
@@ -212,7 +212,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "app-identity"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "directories",
  "tempfile",
@@ -261,7 +261,7 @@ dependencies = [
 
 [[package]]
 name = "artwork"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "blurhash",
  "fast_image_resize",
@@ -527,7 +527,7 @@ checksum = "21e4227379beff4205943696e6c3e0cd809bacdf3f0edd6e3dd153e2269571a4"
 
 [[package]]
 name = "audio-processing"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "base64 0.23.1",
  "blake3",
@@ -755,6 +755,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "bitstream-io"
+version = "4.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7eff00be299a18769011411c9def0d827e8f2d7bf0c3dbf53633147a8867fd1f"
+dependencies = [
+ "no_std_io2",
+]
+
+[[package]]
 name = "blake3"
 version = "1.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -871,7 +880,7 @@ dependencies = [
 
 [[package]]
 name = "build-info"
-version = "0.21.0"
+version = "0.22.0"
 
 [[package]]
 name = "bumpalo"
@@ -1182,7 +1191,7 @@ checksum = "1c133bc6a41be0d194c306b5506d15e6feeea7b1d6604bd3f8310dfb2ca96486"
 
 [[package]]
 name = "cli"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "app-identity",
  "serde_json",
@@ -1726,7 +1735,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-integration"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "app-identity",
  "artwork",
@@ -3001,6 +3010,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "gst-plugin-isobmff"
+version = "0.15.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f98fa6f5cc98e9274196e825005468244a682fe9b2ce7a0569476daeb290034b"
+dependencies = [
+ "anyhow",
+ "bitstream-io",
+ "gst-plugin-version-helper",
+ "gstreamer",
+ "gstreamer-audio",
+ "gstreamer-base",
+ "gstreamer-pbutils",
+ "gstreamer-tag",
+ "gstreamer-video",
+ "num-integer",
+]
+
+[[package]]
 name = "gst-plugin-version-helper"
 version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3289,6 +3316,31 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps 7.0.8",
+]
+
+[[package]]
+name = "gstreamer-tag"
+version = "0.25.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "790d1c673da71c87e9648d98e96cdd785784ae948a9728b95b2c7c10f6f4ee61"
+dependencies = [
+ "glib",
+ "gstreamer",
+ "gstreamer-tag-sys",
+ "libc",
+]
+
+[[package]]
+name = "gstreamer-tag-sys"
+version = "0.25.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ae01f8c50fca5b69d7002337a4aefc81a3c5574da9232c80b5aaf2301b641647"
+dependencies = [
+ "glib-sys",
+ "gobject-sys",
+ "gstreamer-sys",
+ "libc",
+ "system-deps 9.0.0",
 ]
 
 [[package]]
@@ -4607,7 +4659,7 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
 name = "library"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "blake3",
  "bytemuck",
@@ -4775,7 +4827,7 @@ dependencies = [
 
 [[package]]
 name = "localization"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "gettext-rs",
  "parking_lot",
@@ -4928,7 +4980,7 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
 name = "lyrics"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "futures-util",
  "lindera",
@@ -5081,7 +5133,7 @@ dependencies = [
 
 [[package]]
 name = "metadata-lookup"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "blake3",
  "library",
@@ -5376,7 +5428,7 @@ dependencies = [
 
 [[package]]
 name = "names"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "icu_normalizer",
  "icu_properties",
@@ -5509,6 +5561,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "no_std_io2"
+version = "0.9.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "418abd1b6d34fbf6cae440dc874771b0525a604428704c76e48b29a5e67b8003"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "nom"
 version = "7.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5626,7 +5687,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6433,7 +6494,7 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "playback"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "audio-processing",
  "library",
@@ -6447,7 +6508,7 @@ dependencies = [
 
 [[package]]
 name = "playback-cast"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "audio-processing",
  "axum",
@@ -6462,6 +6523,7 @@ dependencies = [
  "reqwest 0.13.5",
  "roxmltree 0.21.2",
  "rustls",
+ "serde_json",
  "socket2",
  "sources",
  "tempfile",
@@ -6475,13 +6537,14 @@ dependencies = [
 
 [[package]]
 name = "playback-gstreamer"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "alsa",
  "alsa-sys",
  "audio-processing",
  "gio",
  "glib-unix",
+ "gst-plugin-isobmff",
  "gstreamer",
  "gstreamer-app",
  "gstreamer-audio",
@@ -6700,7 +6763,7 @@ dependencies = [
 
 [[package]]
 name = "process-memory"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "libc",
  "tracing",
@@ -7392,7 +7455,7 @@ dependencies = [
 
 [[package]]
 name = "rufin"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "app-identity",
  "build-info",
@@ -7414,7 +7477,7 @@ dependencies = [
 
 [[package]]
 name = "rufin-connect"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -7441,7 +7504,7 @@ dependencies = [
 
 [[package]]
 name = "rufin-controller"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "app-identity",
  "build-info",
@@ -7457,7 +7520,7 @@ dependencies = [
 
 [[package]]
 name = "rufin-core"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "age",
  "app-identity",
@@ -7824,7 +7887,7 @@ dependencies = [
 
 [[package]]
 name = "secrets"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "app-identity",
  "apple-native-keyring-store",
@@ -8353,7 +8416,7 @@ dependencies = [
 
 [[package]]
 name = "sources"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-channel",
  "audio-processing",
@@ -9051,9 +9114,9 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tokio"
-version = "1.54.1"
+version = "1.54.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b52fd3255258d26fac7264ab5a76b53c13367136dc011d3d6ad4f8ed070396a3"
+checksum = "f7702d3d4e86c25d85d951165f46c3ca888d603a63ed730268bec62f60d67312"
 dependencies = [
  "bytes",
  "libc",
@@ -9147,9 +9210,9 @@ dependencies = [
 
 [[package]]
 name = "tokio-websockets"
-version = "0.13.3"
+version = "0.13.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d52efb639344a7c6adb8e62c6f3d2c19c001ff1b79a5041ba1c6ed42e19c6aa5"
+checksum = "9c0b2bf81da5942ea4a3754b29770ad29a37c37b87de363977814d1c8773cee8"
 dependencies = [
  "aws-lc-rs",
  "base64 0.22.1",
@@ -9434,17 +9497,17 @@ dependencies = [
 
 [[package]]
 name = "ui"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "app-identity",
  "ashpd 0.14.3",
  "async-channel",
  "audio-processing",
- "cli",
  "desktop-integration",
  "futures-util",
  "gdk4-win32",
  "glib-build-tools",
+ "glib-unix",
  "global-hotkey",
  "gtk4",
  "libadwaita",
@@ -9857,9 +9920,9 @@ dependencies = [
 
 [[package]]
 name = "wana_kana"
-version = "5.0.0"
+version = "5.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "377032e42ca0992cc94e7fa7ee6645a125978019a4961f933e3cf5eceb9c4ae0"
+checksum = "665e3efdfda4b46b7901023b2f2c4b778792822db5083221698e0678a2d6531b"
 dependencies = [
  "fnv",
  "lazy_static",
@@ -9959,7 +10022,7 @@ dependencies = [
 
 [[package]]
 name = "web"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "askama",
  "async-channel",
@@ -10346,7 +10409,7 @@ dependencies = [
 
 [[package]]
 name = "windows-updater"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "app-identity",
  "directories",

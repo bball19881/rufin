@@ -49,15 +49,11 @@ pub fn run(arguments: impl Iterator<Item = std::ffi::OsString>) -> ExitCode {
 
 fn run_inner(arguments: impl Iterator<Item = std::ffi::OsString>) -> Result<(), String> {
     localization::initialize()?;
-    const USAGE: &str = "Usage: rufin --headless [--listen [ADDRESS:PORT]] [--] [FILE_OR_URI ...]\n       rufin-controller [--listen [ADDRESS:PORT]] [--] [FILE_OR_URI ...]\nOpen audio files or M3U, PLS and XSPF playlists. Press Ctrl+C to stop.\nTo enable web and API access, pass --listen and set RUFIN_API_TOKEN.\nDefault address: 127.0.0.1:1717. GET /api lists the available commands.";
     let mut arguments = arguments.peekable();
     let mut address: Option<SocketAddr> = None;
     let mut files = Vec::new();
     while let Some(option) = arguments.next() {
-        if option == "--help" {
-            let _ = writeln!(io::stdout().lock(), "{USAGE}\n\n{}", cli::usage());
-            return Ok(());
-        } else if option == "--listen" {
+        if option == "--listen" {
             address = Some(
                 match arguments
                     .peek()
@@ -76,23 +72,17 @@ fn run_inner(arguments: impl Iterator<Item = std::ffi::OsString>) -> Result<(), 
             break;
         } else if option.to_string_lossy().starts_with('-') {
             return Err(format!(
-                "Unknown option: {}\n{USAGE}",
+                "Unknown option: {}; see rufin --help",
                 option.to_string_lossy()
             ));
         } else {
             files.push(option);
         }
     }
-    let token = if address.is_some() {
-        Some(
-            std::env::var("RUFIN_API_TOKEN")
-                .ok()
-                .filter(|token| !token.is_empty())
-                .ok_or("Set RUFIN_API_TOKEN before enabling HTTP access")?,
-        )
-    } else {
-        None
-    };
+    // Else the profile's controller token, made if it has none.
+    let given = std::env::var("RUFIN_API_TOKEN")
+        .ok()
+        .filter(|token| !token.is_empty());
     let paths = paths::roots();
     let settings = app::startup_settings(&paths);
     let (diagnostics, _stderr) = Diagnostics::install(
@@ -114,8 +104,6 @@ fn run_inner(arguments: impl Iterator<Item = std::ffi::OsString>) -> Result<(), 
             |processing| playback_gstreamer::start_backend(processing, None),
             playback_gstreamer::available_audio_outputs,
         ))?;
-        // An unattached presentation has no event backlog to retain.
-        inputs.receivers.visualizer.close();
         drop(inputs.receivers);
         let _commands = web::Local::start(inputs.products.clone(), {
             let products = inputs.products.clone();
@@ -146,14 +134,36 @@ fn run_inner(arguments: impl Iterator<Item = std::ffi::OsString>) -> Result<(), 
                 .map_err(io::Error::other)?;
             }
             if let Some(address) = address {
+                let first_visit = given.is_none();
+                let token = match given {
+                    Some(token) => token,
+                    None => {
+                        // Printed every start: a recreated container has no log of the first.
+                        let token = inputs
+                            .products
+                            .settings
+                            .web_controller_token(false)
+                            .map_err(io::Error::other)?;
+                        let _ =
+                            writeln!(io::stdout().lock(), "Sign in with the access token {token}");
+                        token
+                    }
+                };
                 let listener = tokio::net::TcpListener::bind(address).await?;
-                let _ = writeln!(io::stdout().lock(), "Rufin API listening on http://{}", listener.local_addr()?);
+                let _ = writeln!(
+                    io::stdout().lock(),
+                    "Rufin API listening on http://{}",
+                    listener.local_addr()?
+                );
                 tokio::select! {
-                    result = web::serve(listener, inputs.products.clone(), token.unwrap()) => result,
+                    result = web::serve(listener, inputs.products.clone(), token, first_visit) => result,
                     result = wait_for_shutdown() => result,
                 }
             } else {
-                let _ = writeln!(io::stdout().lock(), "Rufin is running without a UI. Press Ctrl+C to stop.");
+                let _ = writeln!(
+                    io::stdout().lock(),
+                    "Rufin is running without a UI. Press Ctrl+C to stop."
+                );
                 wait_for_shutdown().await
             }
         });

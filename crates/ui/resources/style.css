@@ -109,11 +109,11 @@ columnview > header {
   border-left: 1px solid transparent;
 }
 
-listview.artist-release-list row:hover .artist-album-table-row {
+listview.artist-release-list > row:hover .artist-album-table-row {
   background: color-mix(in srgb, var(--window-fg-color) 7%, transparent);
 }
 
-listview.artist-release-list row:selected .artist-album-table-row {
+listview.artist-release-list > row:selected .artist-album-table-row {
   background: color-mix(in srgb, var(--accent-bg-color) 25%, transparent);
 }
 
@@ -162,6 +162,17 @@ popover.control-feedback-toast.operation > contents {
 
 popover.control-feedback-toast > contents > box {
   min-width: 0;
+}
+
+/* An offer to take up: its filled action and close button sit at the card's end. */
+popover.control-feedback-toast.offer > contents {
+  min-width: 380px;
+  padding: 8px 8px 8px 8px;
+}
+
+popover.control-feedback-toast.offer button.suggested-action {
+  border-radius: 999px;
+  padding: 4px 14px;
 }
 
 popover.control-feedback-toast button.flat {
@@ -527,13 +538,13 @@ scrolledwindow.sidebar-scroller overshoot,
 
 columnview.display-striped > listview > row:nth-child(even):not(:selected):not(:hover),
 .display-striped .album-detail-track-row.display-even:not(.album-detail-track-hover),
-listview.artist-release-list row:not(:selected) .display-striped.artist-album-table-row.display-even:not(:hover) {
+listview.artist-release-list > row:not(:selected) .display-striped.artist-album-table-row.display-even:not(:hover) {
   background-color: color-mix(in srgb, currentColor 4%, transparent);
 }
 
 columnview.display-striped:not(.display-no-hover) > listview > row:hover:not(:selected),
 .display-striped:not(.display-no-hover) .album-detail-track-row.album-detail-track-hover,
-listview.artist-release-list row:not(:selected) .display-striped:not(.display-no-hover).artist-album-table-row:hover {
+listview.artist-release-list > row:not(:selected) .display-striped:not(.display-no-hover).artist-album-table-row:hover {
   background-color: color-mix(in srgb, currentColor 8%, transparent);
 }
 
@@ -546,11 +557,11 @@ listview.artist-release-list row:not(:selected) .display-striped:not(.display-no
 
 columnview.display-no-hover > listview > row:hover:not(:selected),
 .display-no-hover .album-detail-track-row.album-detail-track-hover,
-listview.artist-release-list row:not(:selected) .display-no-hover.artist-album-table-row:hover { background-color: transparent; }
+listview.artist-release-list > row:not(:selected) .display-no-hover.artist-album-table-row:hover { background-color: transparent; }
 
 columnview.display-no-hover.display-striped > listview > row:nth-child(even):hover:not(:selected),
 .display-no-hover.display-striped .album-detail-track-row.display-even.album-detail-track-hover,
-listview.artist-release-list row:not(:selected) .display-no-hover.display-striped.artist-album-table-row.display-even:hover {
+listview.artist-release-list > row:not(:selected) .display-no-hover.display-striped.artist-album-table-row.display-even:hover {
   background-color: color-mix(in srgb, currentColor 4%, transparent);
 }
 
@@ -565,13 +576,13 @@ listview.artist-release-list row:not(:selected) .display-no-hover.display-stripe
 }
 
 listview.artist-release-list,
-listview.artist-release-list row,
-listview.artist-release-list row:hover,
-listview.artist-release-list row:selected {
+listview.artist-release-list > row,
+listview.artist-release-list > row:hover,
+listview.artist-release-list > row:selected {
   background: transparent;
 }
 
-listview.artist-release-list row {
+listview.artist-release-list > row {
   padding: 0;
 }
 
@@ -3895,21 +3906,21 @@ overlay:hover > .video-osd,
   opacity: 1;
 }
 
-/* The Video switch over a picture: a pill naming what it switches to while the video shows, the
-   icon alone over a cover. The sidebar's is a plain icon button like the lyrics' tools. */
-button.video-switch.osd {
-  min-height: 34px;
-  padding: 0 12px;
-  border-radius: 999px;
-  font-weight: 600;
-}
-
+/* The Video switch's icon says what it switches to, so on or off it is filled like the
+   Fullscreen button beside it. The sidebar's is a plain icon button like the lyrics' tools. */
 button.video-switch.osd:checked {
-  background: color-mix(in srgb, white 22%, rgba(0, 0, 0, 0.55));
-  color: white;
+  background-color: RGB(0 0 0 / 65%);
 }
 
-/* The bar cover's switch is small: it overrides the pill above, so it is as specific. */
+button.video-switch.osd:checked:hover {
+  background-color: color-mix(in srgb, black calc(0.85 * 65%), currentColor calc(0.15 * 65%));
+}
+
+button.video-switch.osd:checked:active {
+  background-color: color-mix(in srgb, black calc(0.75 * 65%), currentColor calc(0.25 * 65%));
+}
+
+/* The bar cover's switch is small: it overrides the circular button's size. */
 button.video-switch.bar-video-switch {
   min-height: 22px;
   min-width: 22px;
@@ -4208,6 +4219,24 @@ preferencespage.backup-settings row:not(.entry):not(.spin) > box.header {
 
 
 .connect-device-online .subtitle { color: var(--success-color); }
+
+/* The Controller popover's devices: a dot on the cover of one that plays. */
+.connect-session-cover { border-radius: 6px; }
+.connect-live-dot {
+  min-width: 12px;
+  min-height: 12px;
+  margin: -3px;
+  border-radius: 999px;
+  background: var(--accent-bg-color);
+  box-shadow: 0 0 0 2px var(--popover-bg-color);
+}
+row.connect-session-row .title { font-weight: 700; }
+row.connect-session-row.offline .connect-session-cover,
+row.connect-session-row.offline box.title { opacity: 0.55; }
+button.connect-continue {
+  border-radius: 999px;
+  padding: 4px 12px;
+}
 .bit-perfect-unchanged .subtitle { color: var(--success-color); }
 .bit-perfect-altered .subtitle { color: var(--warning-color); }
 .connect-device-offline .subtitle { color: var(--error-color); }

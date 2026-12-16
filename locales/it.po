@@ -110,6 +110,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Gapless, crossfades and the equalizer play as here; the renderer shows one "
+"title and starts again after a skip"
+msgstr ""
+
+msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
 "Rufin. If it is installed as a flatpak, this is not needed."
 msgstr ""
@@ -157,6 +162,16 @@ msgstr ""
 
 msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
+msgstr ""
+
+msgid ""
+"Names ending in .local only resolve on the renderer’s own network, so paired "
+"devices elsewhere may not reach it."
+msgstr ""
+
+msgid ""
+"No browser has signed in to this Rufin yet. The first one needs no access "
+"token."
 msgstr ""
 
 msgid "No results ¯\\_(°╭╮°)_/¯"
@@ -362,6 +377,12 @@ msgid ""
 msgstr ""
 
 msgid ""
+"UPnP renderers and Cast devices Rufin reaches directly, for ones on another "
+"network that discovery can't find. Shared with devices paired through Rufin "
+"Connect."
+msgstr ""
+
+msgid ""
 "While Rufin plays, calls, notifications and alarms aren't heard on this "
 "output."
 msgstr ""
@@ -553,6 +574,11 @@ msgstr "Aggiungi un titolo"
 
 #, fuzzy
 #| msgid "Add folder"
+msgid "Add This Folder"
+msgstr "Aggiungi cartella"
+
+#, fuzzy
+#| msgid "Add folder"
 msgid "Add WebDAV folder"
 msgstr "Aggiungi cartella"
 
@@ -597,6 +623,14 @@ msgstr "Aggiungi un titolo"
 #| msgid "Add a music folder"
 msgid "Add music"
 msgstr "Aggiungi una cartella con la musica"
+
+msgid "Add renderer by address"
+msgstr ""
+
+#, fuzzy
+#| msgid "Add Rule"
+msgid "Add renderer"
+msgstr "Aggiungi Regola"
 
 #, fuzzy
 #| msgid "Add Rule"
@@ -672,6 +706,11 @@ msgstr "Aggiunto a"
 #| msgid "Added to"
 msgid "Added"
 msgstr "Aggiunto a"
+
+#, fuzzy
+#| msgid "Add folder"
+msgid "Address"
+msgstr "Aggiungi cartella"
 
 #, fuzzy
 #| msgid "Dance"
@@ -1028,6 +1067,9 @@ msgstr ""
 msgid "Ascending"
 msgstr "Discendente"
 
+msgid "Ask"
+msgstr ""
+
 msgid "Asked in this order."
 msgstr ""
 
@@ -1108,6 +1150,11 @@ msgstr "Automatico"
 
 msgid "Automatically write tags to files"
 msgstr ""
+
+#, fuzzy
+#| msgid "Automatic"
+msgid "Automatically"
+msgstr "Automatico"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1263,7 +1310,15 @@ msgstr ""
 msgid "Brightness {}"
 msgstr ""
 
+#, fuzzy
+#| msgid "Choose"
+msgid "Browse..."
+msgstr "Seleziona"
+
 msgid "Browser keeps this"
+msgstr ""
+
+msgid "Browser"
 msgstr ""
 
 msgid "Built in"
@@ -1425,11 +1480,21 @@ msgstr "Connettendo al server musicale..."
 msgid "Checking with a test tone..."
 msgstr "Connettendo al server musicale..."
 
+#, fuzzy
+#| msgid "Connecting"
+msgid "Checking..."
+msgstr "Connettendo"
+
 msgid "Choose Folder"
 msgstr "Seleziona una Cartella"
 
 msgid "Choose Server"
 msgstr "Seleziona un Server"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a Folder"
+msgstr "Seleziona una Cartella"
 
 msgid "Choose a device for bit-perfect playback"
 msgstr ""
@@ -1823,6 +1888,11 @@ msgstr "Contenuti"
 msgid "Continue from {device}"
 msgstr "Connettendo a {device}..."
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "Continua"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr ""
 
@@ -1864,6 +1934,9 @@ msgstr "Copia link"
 
 msgid "Copy link"
 msgstr "Copia link"
+
+msgid "Copy lyrics to download folders"
+msgstr ""
 
 msgid "Copy"
 msgstr "Copia"
@@ -2250,6 +2323,9 @@ msgstr ""
 msgid "Device"
 msgstr ""
 
+msgid "Devices"
+msgstr ""
+
 msgid "Diagnostic log saved"
 msgstr "Log di diagnostica salvati"
 
@@ -2486,6 +2562,9 @@ msgstr ""
 msgid "Edit metadata"
 msgstr ""
 
+msgid "Edit renderer"
+msgstr ""
+
 msgid "Edit saved filter"
 msgstr ""
 
@@ -2592,6 +2671,9 @@ msgid "Enter a server address, username, and password"
 msgstr ""
 
 msgid "Enter the code shown on the new device."
+msgstr ""
+
+msgid "Enter the renderer’s IP address, hostname or description URL."
 msgstr ""
 
 msgid "Enter this code in Rufin on a device that is already signed in."
@@ -2845,6 +2927,9 @@ msgid "Finish the last track"
 msgstr ""
 
 msgid "Finishes the track playing at {time}"
+msgstr ""
+
+msgid "First visit"
 msgstr ""
 
 msgid "Fit to height"
@@ -3634,6 +3719,9 @@ msgstr "Dissolvenza incrociata"
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
 
+msgid "Looking for a renderer at {address}..."
+msgstr ""
+
 msgid "Lookup"
 msgstr ""
 
@@ -3723,6 +3811,9 @@ msgstr ""
 #| msgid "Cached"
 msgid "Match"
 msgstr "In cache"
+
+msgid "Match: {have}/{songs}"
+msgstr ""
 
 #, fuzzy
 #| msgid "Cached"
@@ -4116,6 +4207,9 @@ msgstr ""
 msgid "New playlist"
 msgstr "Cancella Playlist"
 
+msgid "Newest from any device"
+msgstr ""
+
 msgid "Newly added"
 msgstr ""
 
@@ -4169,6 +4263,11 @@ msgstr ""
 
 msgid "No file linked"
 msgstr ""
+
+#, fuzzy
+#| msgid "Add folder"
+msgid "No folders here"
+msgstr "Aggiungi cartella"
 
 msgid "No folders selected"
 msgstr ""
@@ -4295,6 +4394,14 @@ msgstr ""
 msgid "Not played recently"
 msgstr ""
 
+msgid "Not reachable from the host"
+msgstr ""
+
+#, fuzzy
+#| msgid "Connecting to {device}..."
+msgid "Not reachable from this device"
+msgstr "Connettendo a {device}..."
+
 msgid "Not set"
 msgstr ""
 
@@ -4372,6 +4479,9 @@ msgid "Off: they add up to 50 songs and vote to skip"
 msgstr ""
 
 msgid "Offline"
+msgstr ""
+
+msgid "On each track change and on quit, for other players to resume"
 msgstr ""
 
 #, fuzzy
@@ -4581,6 +4691,11 @@ msgstr ""
 msgid "Parametric"
 msgstr ""
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Parent Folder"
+msgstr "Aggiungi cartella"
+
 msgid "Password or token"
 msgstr ""
 
@@ -4691,6 +4806,9 @@ msgid "Play radio"
 msgstr ""
 
 msgid "Play the song and press Time line as the line marked Next starts"
+msgstr ""
+
+msgid "Play through Rufin"
 msgstr ""
 
 msgid "Play track"
@@ -4914,6 +5032,9 @@ msgstr ""
 #| msgid "Collection"
 msgid "Queue and selection"
 msgstr "Collezione"
+
+msgid "Queue source"
+msgstr ""
 
 msgid "Queue tracks to show"
 msgstr ""
@@ -5246,8 +5367,18 @@ msgstr "Aggiungi cartella"
 msgid "Rename preset"
 msgstr "Cancella Playlist"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Rename room"
+msgstr "Aggiungi cartella"
+
 msgid "Rename"
 msgstr ""
+
+#, fuzzy
+#| msgid "Choose an address"
+msgid "Renderers by address"
+msgstr "Seleziona un indirizzo"
 
 msgid "Repeat all"
 msgstr ""
@@ -5337,10 +5468,18 @@ msgstr ""
 msgid "Restore queue from server"
 msgstr ""
 
+#, fuzzy
+#| msgid "Clear queue"
+msgid "Restore queue"
+msgstr "Rimuovi coda"
+
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
+msgstr ""
+
+msgid "Restoring by itself always loads it paused"
 msgstr ""
 
 msgid "Results from radio-browser.info."
@@ -5382,6 +5521,11 @@ msgstr ""
 msgid "Romanization"
 msgstr "Collezione"
 
+#, fuzzy
+#| msgid "Artist name"
+msgid "Room name"
+msgstr "Nome dell'artista"
+
 msgid "Room"
 msgstr ""
 
@@ -5415,6 +5559,11 @@ msgstr ""
 msgid "Rufin can't have this output to itself now."
 msgstr ""
 
+#, fuzzy
+#| msgid "Couldn't load this folder"
+msgid "Rufin can't read this folder"
+msgstr "Non è stato possibile caricare questa cartella"
+
 msgid "Rufin data folder"
 msgstr ""
 
@@ -5433,6 +5582,9 @@ msgid "Rufin lets go of it after 10 seconds paused."
 msgstr ""
 
 msgid "Rufin needs local access to {path}"
+msgstr ""
+
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
 msgstr ""
 
 msgid "Rufin's volume sets this device's own level."
@@ -5501,6 +5653,9 @@ msgid "Save preset"
 msgstr ""
 
 msgid "Save queue to server"
+msgstr ""
+
+msgid "Save the queue to {server}"
 msgstr ""
 
 msgid "Save"
@@ -5785,6 +5940,11 @@ msgstr ""
 
 msgid "Server"
 msgstr ""
+
+#, fuzzy
+#| msgid "Add Rule"
+msgid "Servers"
+msgstr "Aggiungi Regola"
 
 msgid "Service icons on album and artist pages"
 msgstr ""
@@ -6514,6 +6674,9 @@ msgstr ""
 msgid "They go at the end of the queue."
 msgstr ""
 
+msgid "This browser can't play Rufin's stream"
+msgstr ""
+
 msgid "This browser"
 msgstr ""
 
@@ -6534,6 +6697,9 @@ msgid "This device was removed from the profile"
 msgstr ""
 
 msgid "This device"
+msgstr ""
+
+msgid "This device's queue"
 msgstr ""
 
 #, fuzzy
@@ -6711,6 +6877,9 @@ msgid "Tracks you marked as favorite"
 msgstr ""
 
 msgid "Tracks"
+msgstr ""
+
+msgid "Trademarks"
 msgstr ""
 
 msgid "Transcoded"
@@ -7061,6 +7230,9 @@ msgstr ""
 msgid "What plays and what comes next"
 msgstr ""
 
+msgid "When Rufin starts"
+msgstr ""
+
 msgid "Where are your devices?"
 msgstr ""
 
@@ -7353,6 +7525,13 @@ msgid_plural "{count} days ago"
 msgstr[0] ""
 msgstr[1] ""
 
+#, fuzzy
+#| msgid "Connection failed"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "Connessione fallita"
+msgstr[1] "Connessione fallita"
+
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
 msgstr[0] ""
@@ -7469,6 +7648,9 @@ msgid_plural "{count} years ago"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{device} · {state}"
+msgstr ""
+
 msgid "{dsd} as DoP"
 msgstr ""
 
@@ -7538,6 +7720,9 @@ msgstr "Copertina"
 msgid "{room} can't be reached right now"
 msgstr ""
 
+msgid "{song} · at {time}"
+msgstr ""
+
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr ""
 
@@ -7548,6 +7733,9 @@ msgid "{stage}: {completed} / {total}"
 msgstr ""
 
 msgid "{stage}: {completed}"
+msgstr ""
+
+msgid "{title} · {artist}"
 msgstr ""
 
 #, fuzzy

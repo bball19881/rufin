@@ -82,6 +82,7 @@ enum Local {
     Start(bool),
     /// The listener picked another avatar, or none.
     Avatar(String),
+    Rename(String),
 }
 
 /// What stands in a player's queue for a room's song its library has no copy of.
@@ -152,6 +153,9 @@ pub struct RoomLine {
     pub large: bool,
     /// The sender's avatar, as it was when they said it.
     pub avatar: String,
+    /// When it came, as the time of day on this device's clock.
+    #[serde(default)]
+    pub time: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -230,8 +234,11 @@ pub(crate) fn reach(relay: &IrohRelay) -> String {
 #[serde(tag = "action", rename_all = "snake_case")]
 #[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
 pub enum RoomAction {
+    /// A room called `room`, or after its host where that is empty.
     Create {
         name: String,
+        #[serde(default)]
+        room: String,
     },
     Join {
         invite: String,
@@ -273,6 +280,10 @@ pub enum RoomAction {
     /// The listener's avatar in rooms, `set/avatar`, or none for its initials.
     Avatar {
         avatar: String,
+    },
+    /// The host calls the room `room`, or after itself where that is empty.
+    Rename {
+        room: String,
     },
 }
 
@@ -447,6 +458,10 @@ enum ToGuest {
         host: EndpointAddr,
         key: String,
     },
+    /// The host renamed the room.
+    Renamed {
+        room: String,
+    },
 }
 
 /// Something that happened in the room, for each member to read in its own words.
@@ -526,6 +541,17 @@ fn named(name: &str) -> String {
         localization::tr("Listener")
     } else {
         name
+    }
+}
+
+/// A room's name as the room carries it: `room`, or after its host `me` where that is empty.
+fn titled(room: &str, me: &str) -> String {
+    let room = room.split_whitespace().collect::<Vec<_>>().join(" ");
+    let room = room.chars().take(NAME).collect::<String>();
+    if room.is_empty() {
+        localization::tr_with("{name}'s room", &[("name", me)])
+    } else {
+        room
     }
 }
 
@@ -657,7 +683,6 @@ struct Part {
     session: Arc<Session>,
     /// The room as this device's player mirrors it.
     mirror: Shared,
-    name: String,
     /// What the listener is called here, and its avatar.
     me: String,
     avatar: String,
@@ -722,7 +747,7 @@ impl Part {
         self.session.control.store(can_control, Ordering::Relaxed);
         self.session.hosting.store(self.hosting, Ordering::Relaxed);
         let view = RoomView {
-            name: self.name.clone(),
+            name: self.invite.room.clone(),
             hosting: self.hosting,
             invite: self.invite.link(),
             members: self
@@ -778,6 +803,13 @@ impl Part {
         self.lines += 1;
         let activity = name.is_empty();
         let large = !activity && emoji_alone(&text);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs() as i64);
+        let time = (crate::local_time::at(now))
+            .and_then(|time| time.format("%H:%M").ok())
+            .map(String::from)
+            .unwrap_or_default();
         self.feed.push_back(RoomLine {
             serial: self.lines,
             name,
@@ -786,6 +818,7 @@ impl Part {
             activity,
             large,
             avatar,
+            time,
         });
         while self.feed.len() > FEED {
             self.feed.pop_front();
@@ -1106,7 +1139,6 @@ impl RoomOwner {
     fn part(
         self: &Arc<Self>,
         session: &Arc<Session>,
-        name: String,
         me: String,
         invite: Invite,
         key: [u8; 32],
@@ -1118,7 +1150,6 @@ impl RoomOwner {
             owner: Arc::clone(self),
             session: Arc::clone(session),
             mirror: Shared::default(),
-            name,
             me,
             avatar: self.settings.file().load().room_avatar.clone(),
             invite,
@@ -1173,11 +1204,26 @@ impl RoomOwner {
         });
     }
 
-    async fn create(self: &Arc<Self>, name: String) -> Result<(), String> {
+    async fn create(self: &Arc<Self>, name: String, room: String) -> Result<(), String> {
         let me = named(&name);
-        if let Some(kept) = self.settings.file().load().kept_room.clone() {
+        if let Some(mut kept) = self.settings.file().load().kept_room.clone() {
+            // A name given renames the kept room; none keeps the one it has.
+            if !room.trim().is_empty()
+                && let Ok(mut invite) = Invite::read(&kept.invite)
+            {
+                invite.room = titled(&room, &me);
+                kept.invite = invite.link();
+                let renamed = kept.invite.clone();
+                self.settings.file().update(|stored| {
+                    if let Some(kept) = &mut stored.kept_room {
+                        kept.invite = renamed;
+                    }
+                    Ok(())
+                })?;
+            }
             return self.reopen(kept, me, 1).await;
         }
+        let title = titled(&room, &me);
         let relay = self.settings.iroh_relay();
         let id = random_key("room");
         let secret = random_secret();
@@ -1188,7 +1234,7 @@ impl RoomOwner {
             v: VERSION,
             host: room.address().await,
             key: random_key(&id),
-            room: localization::tr_with("{name}'s room", &[("name", &me)]),
+            room: title,
             id,
             token: relay.token(),
         };
@@ -1227,10 +1273,8 @@ impl RoomOwner {
         let (session, asked) = Self::session(true);
         let (songs, current, millis, playing) =
             self.playback.host_room(Arc::clone(&session)).await?;
-        let title = invite.room.clone();
         let mut part = self.part(
             &session,
-            title,
             me.clone(),
             invite,
             member,
@@ -1385,14 +1429,17 @@ impl RoomOwner {
         let (room, mut link) = (Room::join(read.host.clone(), read.token.clone(), secret).await)
             .map_err(|_| closed(&read.room))?;
         let avatar = self.settings.file().load().room_avatar.clone();
-        let (you, now) = greet(&mut link, &read.key, &me, &avatar)
+        let (you, called, now) = greet(&mut link, &read.key, &me, &avatar)
             .await
             .map_err(|refused| refused.unwrap_or_else(|| closed(&read.room)))?;
         let (session, asked) = Self::session(false);
         self.playback.join_room(Arc::clone(&session));
         let relay = room.relay().clone();
-        let title = read.room.clone();
-        let mut part = self.part(&session, title, me, read, secret, relay, you, false);
+        let read = Invite {
+            room: called,
+            ..read
+        };
+        let mut part = self.part(&session, me, read, secret, relay, you, false);
         part.ahead = now as i64;
         part.show();
         let stop = CancellationToken::new();
@@ -1441,9 +1488,9 @@ impl RoomOwner {
             RoomAction::Create { .. } | RoomAction::Join { .. } if self.playback.casting() => {
                 Err(localization::tr("Stop casting to listen together"))
             }
-            RoomAction::Create { name } => {
+            RoomAction::Create { name, room } => {
                 self.called(&name)?;
-                self.create(name).await
+                self.create(name, room).await
             }
             RoomAction::Join { invite, name } => {
                 self.called(&name)?;
@@ -1458,6 +1505,7 @@ impl RoomOwner {
                 local(Local::Say(text));
             }),
             RoomAction::NewInvite => Ok(local(Local::NewInvite)),
+            RoomAction::Rename { room } => Ok(local(Local::Rename(room))),
             RoomAction::Handover { member, leave } => Ok(local(Local::Handover { member, leave })),
             RoomAction::Keep { on } => Ok(local(Local::Keep(on))),
             RoomAction::Start { on } => Ok(local(Local::Start(on))),
@@ -1549,15 +1597,15 @@ fn unreachable() -> String {
     localization::tr("The room is unreachable")
 }
 
-/// Says hello to the room's host over a new connection. Answers who this member is there
-/// and the room's clock; the host's reason where it refuses, and nothing where it does not
-/// answer.
+/// Says hello to the room's host over a new connection. Answers who this member is there,
+/// what the room is called now and the room's clock; the host's reason where it refuses, and
+/// nothing where it does not answer.
 async fn greet(
     link: &mut Link,
     key: &str,
     name: &str,
     avatar: &str,
-) -> Result<(String, u64), Option<String>> {
+) -> Result<(String, String, u64), Option<String>> {
     let hello = ToHost::Hello {
         version: VERSION,
         key: key.to_owned(),
@@ -1573,26 +1621,27 @@ async fn greet(
         .flatten()
         .and_then(|frame| serde_json::from_value(frame).ok());
     match answer {
-        Some(ToGuest::Welcome { you, now, .. }) => Ok((you, now)),
+        Some(ToGuest::Welcome { you, room, now }) => Ok((you, room, now)),
         Some(ToGuest::Refused { reason }) => Err(Some(reason)),
         _ => Err(None),
     }
 }
 
 /// Finds the way back into a room whose connection ended, as the member this device was
-/// there, for as long as `BACK` lasts. A host that refuses ends the search.
+/// there, for as long as `BACK` lasts. A host that refuses ends the search. Answers what the
+/// room is called now, as well.
 async fn back(
     room: &Room,
     invite: &Invite,
     name: &str,
     avatar: &str,
-) -> Result<(Link, u64), String> {
+) -> Result<(Link, String, u64), String> {
     let until = tokio::time::Instant::now() + BACK;
     loop {
         let tried = async {
             let mut link = (room.reach_host(invite.host.clone()).await).map_err(|_| None)?;
-            let (_, now) = greet(&mut link, &invite.key, name, avatar).await?;
-            Ok((link, now))
+            let (_, called, now) = greet(&mut link, &invite.key, name, avatar).await?;
+            Ok((link, called, now))
         };
         match tokio::time::timeout_at(until, tried).await {
             Ok(Ok(back)) => return Ok(back),
@@ -1846,7 +1895,7 @@ async fn host_room(hosting: Hosting) -> Option<Role> {
                     }
                     let welcome = ToGuest::Welcome {
                         you: id.clone(),
-                        room: part.name.clone(),
+                        room: part.invite.room.clone(),
                         now: part.now(),
                     };
                     let mut sent = tell(&send, &welcome);
@@ -2012,6 +2061,14 @@ async fn host_room(hosting: Hosting) -> Option<Role> {
                 }
                 Local::Start(on) => {
                     part.starts = on && part.kept;
+                    keep(&part, &banned, state.control);
+                    part.show();
+                    continue;
+                }
+                Local::Rename(room) => {
+                    part.invite.room = titled(&room, &part.me);
+                    let renamed = ToGuest::Renamed { room: part.invite.room.clone() };
+                    guests.retain(|(_, send)| tell(send, &renamed));
                     keep(&part, &banned, state.control);
                     part.show();
                     continue;
@@ -2238,11 +2295,12 @@ async fn host_room(hosting: Hosting) -> Option<Role> {
     let followed = async {
         let guest = Room::guest(&part.invite.host, part.invite.token.clone(), part.key).await;
         let guest = guest.map_err(string_error)?;
-        let (link, now) = back(&guest, &part.invite, &part.me, &part.avatar).await?;
-        Ok::<_, String>((guest, link, now))
+        let (link, called, now) = back(&guest, &part.invite, &part.me, &part.avatar).await?;
+        Ok::<_, String>((guest, link, called, now))
     };
     match followed.await {
-        Ok((room, link, now)) => {
+        Ok((room, link, called, now)) => {
+            part.invite.room = called;
             part.ahead = now as i64 - part.here() as i64;
             Some(Role::Guest(Box::new(Guesting {
                 part,
@@ -2310,8 +2368,9 @@ async fn guest_room(guesting: Guesting) -> Option<Role> {
                         found = back(&room, &part.invite, &part.me, &part.avatar) => found,
                     };
                     match found {
-                        Ok((again, now)) => {
+                        Ok((again, called, now)) => {
                             link = again;
+                            part.invite.room = called;
                             part.ahead = now as i64 - part.here() as i64;
                             nearest = u64::MAX;
                             batch.clear();
@@ -2421,8 +2480,9 @@ async fn guest_room(guesting: Guesting) -> Option<Role> {
                             .collect();
                         part.show();
                         match back(&room, &part.invite, &part.me, &part.avatar).await {
-                            Ok((again, now)) => {
+                            Ok((again, called, now)) => {
                                 link = again;
+                                part.invite.room = called;
                                 part.ahead = now as i64 - part.here() as i64;
                                 nearest = u64::MAX;
                                 batch.clear();
@@ -2430,6 +2490,10 @@ async fn guest_room(guesting: Guesting) -> Option<Role> {
                             }
                             Err(reason) => break Ended::Because(reason),
                         }
+                    }
+                    Ok(ToGuest::Renamed { room }) => {
+                        part.invite.room = room;
+                        part.show();
                     }
                     Ok(ToGuest::TakeOver { handed, key, banned, secret, leave }) => {
                         break Ended::Hosts { handed, key, banned, secret, leave };
@@ -2460,7 +2524,8 @@ async fn guest_room(guesting: Guesting) -> Option<Role> {
                 | Local::NewInvite
                 | Local::Handover { .. }
                 | Local::Keep(_)
-                | Local::Start(_) => {}
+                | Local::Start(_)
+                | Local::Rename(_) => {}
             },
             _ = tick.tick() => {
                 tell(&link.send, &ToHost::Ping { sent: part.here() });
@@ -2506,9 +2571,10 @@ async fn guest_room(guesting: Guesting) -> Option<Role> {
             // The last host opens the room again: this device follows it there.
             let guest =
                 (Room::guest(&part.invite.host, part.invite.token.clone(), part.key).await).ok()?;
-            let (link, now) = back(&guest, &part.invite, &part.me, &part.avatar)
+            let (link, called, now) = back(&guest, &part.invite, &part.me, &part.avatar)
                 .await
                 .ok()?;
+            part.invite.room = called;
             part.ahead = now as i64 - part.here() as i64;
             return Some(Role::Guest(Box::new(Guesting {
                 part,

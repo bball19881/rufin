@@ -12,8 +12,9 @@
 <li>Playlists across sources, and smart playlists built on metadata and listening activity</li>
 <li>Synced lyrics with karaoke mode, Japanese readings, search/edit/automatically save lyrics</li>
 <li>Edit song details and artwork for many tracks at once, or recognize songs by their sound and fill in their details from MusicBrainz</li>
-<li>Last.fm, Libre.fm and ListenBrainz integrations</li>
-<li>Casting to UPnP and Chromecast, a Web UI, HTTP API for scripts, and Tasker intents</li>
-<li>Custom themes, widgets, and keyboard shortcuts for tablets</li>
+<li>Last.fm, Libre.fm, ListenBrainz and Discord Rich Presence integrations</li>
+<li>Casting to UPnP and Chromecast, a Web UI, HTTP API for scripts, and CLI commands</li>
+<li>Custom themes, a mini player, and an extensive editable keyboard shortcuts catalog and global shortcuts</li>
 <li>Plays nearly every audio and video format, including albums split by cue sheets</li>
 </ul>
+<p>Plex and the Plex Play logo are trademarks of Plex and used under a license. Other service names and logos are trademarks of their respective owners. Rufin is not affiliated with or endorsed by any of them.</p>

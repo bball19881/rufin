@@ -45,12 +45,15 @@ async fn list(State(products): State<ProductHandles>) -> Result<Response<Body>, 
                 items.push(item);
                 continue;
             }
-            // A saved list is no row either: it opens its list in the selection.
+            // A saved list is no row either: it opens its list in the library it was saved in,
+            // in the music folder chosen there while that library is selected.
             Pinned::View(view) => {
+                let selected = scope.source.as_ref() == Some(&view.list.source_id);
                 let page = page::PageToken {
                     route: view.list.route.clone(),
+                    source: Some(view.list.source_id.clone()),
+                    folder: scope.folder.clone().filter(|_| selected),
                     options: view.list.options(),
-                    ..scope.clone()
                 };
                 let picture = view
                     .picture
@@ -124,7 +127,7 @@ async fn set(
         products.source.forget_saved(&input.pin);
     }
     let settings = products.settings.clone();
-    let changed = tokio::task::spawn_blocking(move || match input.first && input.pinned {
+    let changed = crate::language::blocking(move || match input.first && input.pinned {
         true => settings.pin_first(input.pin),
         false => settings.set_pinned(input.pin, input.pinned),
     })
@@ -146,7 +149,7 @@ async fn reorder(
     let input: Input = body(request).await?;
     let settings = products.settings.clone();
     let changed =
-        tokio::task::spawn_blocking(move || settings.reorder_pin(&input.moved, &input.target))
+        crate::language::blocking(move || settings.reorder_pin(&input.moved, &input.target))
             .await
             .map_err(internal)?
             .map_err(internal)?;
@@ -171,8 +174,10 @@ async fn save(
     if name.is_empty() {
         return Err(bad_request("A saved filter needs a name"));
     }
-    let list = rufin_core::saved::SavedList::of(&input.page.route, &input.page.options)
-        .ok_or_else(|| bad_request("This list has no filter to save"))?;
+    let (source, _) = page::library(&products, input.page.source.clone(), None);
+    let list =
+        rufin_core::saved::SavedList::of(source.as_ref(), &input.page.route, &input.page.options)
+            .ok_or_else(|| bad_request("This list has no filter to save"))?;
     let pin = list.pin(input.id, name.to_owned());
     if let (Some(picture), SidebarPin::View { id, .. }) = (input.picture, &pin) {
         let change = picture.change(&products).await?;
@@ -182,7 +187,7 @@ async fn save(
             .map_err(internal)?;
     }
     let settings = products.settings.clone();
-    tokio::task::spawn_blocking(move || settings.save_view(pin))
+    crate::language::blocking(move || settings.save_view(pin))
         .await
         .map_err(internal)?
         .map_err(internal)?;
@@ -215,7 +220,8 @@ async fn regenerate_picture(
 ) -> Result<Response<Body>, Error> {
     let page: page::PageToken =
         serde_json::from_str(required(&parameters, "page")?).map_err(bad_request)?;
-    let list = rufin_core::saved::SavedList::of(&page.route, &page.options)
+    let (source, _) = page::library(&products, page.source.clone(), None);
+    let list = rufin_core::saved::SavedList::of(source.as_ref(), &page.route, &page.options)
         .ok_or_else(|| bad_request("This list has no filter to save"))?;
     playlists::made_picture(
         completion(rufin_core::playlists::regenerate_saved_artwork(

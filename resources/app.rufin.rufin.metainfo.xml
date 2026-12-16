@@ -37,71 +37,72 @@
       <li>Custom themes, a mini player, and an extensive editable keyboard shortcuts catalog and global shortcuts</li>
       <li>Plays nearly every audio and video format, including albums split by cue sheets</li>
     </ul>
+    <p>Plex and the Plex Play logo are trademarks of Plex and used under a license. Other service names and logos are trademarks of their respective owners. Rufin is not affiliated with or endorsed by any of them.</p>
   </description>
   <screenshots>
     <screenshot type="default">
       <caption>Browse your music library</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/Rufin.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.22.0/resources/screenshots/Rufin.png</image>
     </screenshot>
     <screenshot>
       <caption>View artist details</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/artist_detail.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.22.0/resources/screenshots/artist_detail.png</image>
     </screenshot>
     <screenshot>
       <caption>Browse artists</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/artists.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.22.0/resources/screenshots/artists.png</image>
     </screenshot>
     <screenshot>
       <caption>View an album with the compact sidebar</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/compact_sidebar.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.22.0/resources/screenshots/compact_sidebar.png</image>
     </screenshot>
     <screenshot>
       <caption>Listen to internet radio</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/radio.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.22.0/resources/screenshots/radio.png</image>
     </screenshot>
     <screenshot>
       <caption>Use the fullscreen player</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/fullscreen_player.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.22.0/resources/screenshots/fullscreen_player.png</image>
     </screenshot>
     <screenshot>
       <caption>Browse playlists in a custom theme</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/custom_theme.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.22.0/resources/screenshots/custom_theme.png</image>
     </screenshot>
     <screenshot>
       <caption>Create smart playlists</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/smart_playlists.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.22.0/resources/screenshots/smart_playlists.png</image>
     </screenshot>
     <screenshot>
       <caption>Edit a playlist</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/playlist_settings.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.22.0/resources/screenshots/playlist_settings.png</image>
     </screenshot>
     <screenshot>
       <caption>Edit metadata of several tracks</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/edit_metadata.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.22.0/resources/screenshots/edit_metadata.png</image>
     </screenshot>
     <screenshot>
       <caption>Look up metadata on MusicBrainz</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/edit_metadata_lookup.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.22.0/resources/screenshots/edit_metadata_lookup.png</image>
     </screenshot>
     <screenshot>
       <caption>Find and replace artwork</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/edit_metadata_artwork.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.22.0/resources/screenshots/edit_metadata_artwork.png</image>
     </screenshot>
     <screenshot>
       <caption>Find and sync lyrics</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/edit_metadata_lyrics.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.22.0/resources/screenshots/edit_metadata_lyrics.png</image>
     </screenshot>
     <screenshot>
       <caption>Adjust preferences</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/settings.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.22.0/resources/screenshots/settings.png</image>
     </screenshot>
     <screenshot>
       <caption>Tune Auto DJ and radio picks</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/auto_dj.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.22.0/resources/screenshots/auto_dj.png</image>
     </screenshot>
     <screenshot>
       <caption>Tune the equalizer</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/equalizer_settings.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.22.0/resources/screenshots/equalizer_settings.png</image>
     </screenshot>
   </screenshots>
   <launchable type="desktop-id">app.rufin.rufin.desktop</launchable>
@@ -111,13 +112,44 @@
   <replaces>
     <id>io.github.screwys.Rufin</id>
   </replaces>
-  <content_rating type="oars-1.1" />
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">moderate</content_attribute>
+  </content_rating>
   <supports>
     <control>keyboard</control>
     <control>pointing</control>
     <control>touch</control>
   </supports>
   <releases>
+    <release version="0.22.0" date="2026-12-15">
+      <description>
+        <p>This is the biggest release ever! The leads are bit-perfect playback and video player. There is also more: a new adaptive crossfade mode, a past queues section, CLI for desktop and Tasker intents for Android, editable shortcuts, Android widgets, extended Room controls and chat! Rufin is now also on F-droid! If you want to try changes first and help with the development; you can try the Nightly packages. The documentation is also live on the website.</p>
+        <ul>
+          <li>This release adds new permissions for Flatpak and Android builds. These are required for bit-perfect playback; for Rufin to reserve the sound card for itself.</li>
+          <li>Bit-perfect playback: this works on every desktop system, and on Android with USB DACs and USB-C adapters. Switch is  next to the output selector. Rufin also tries its best to label the output correctly (whether it is really bit-perfect). Enabling it will play a short, low noise for verification; and when this is on your output will be held by Rufin, so you will not be able to use it for daily usage; hence it is not meant to stay always on.</li>
+          <li>Videos: Rufin now plays videos from your folders, Jellyfin, Emby and Plex. A music video in the same folder can pair with a track on its own, or you can manually pair a track witha video. This works cross sources, so you can pair a video with some server track too. Video can play in place of the track, or the vice-versa. Subtitles and lyrics also count for each other. Fullscreen has chapters, subtitle and audio track choices, and previews on the seek bar. On Android, videos can keep playing in picture-in-picture when you leave the app. If you'd rather not have any of this, turning off Show video plays videos as audio.</li>
+          <li>Crossfade: a new Adaptive mode tries to shorten the crossfade according to how tracks end and start instead using a fixed length, based on Liquidsoap's autocue. It uses audio analysis, which also measures each song's tempo and where its sound really starts and ends. Auto DJ can use the tempo to keep a steady pace, and you can now choose how much of Auto DJ comes from your server's own recommendations.</li>
+          <li>Queue history: You can access to queues on other devices (Rufin Connect), servers (works only for Navidrome/Subsonic) and of course the same device. For servers, you can also upload a queue to them.</li>
+          <li>Rooms: the host now controls playback. Everyone else adds songs and votes to skip, unless the host lets members control playback too. Rooms can now also be renamed,  get a chat(!) and avatars, and the host status can be transferred. As Rooms were fully end-to-end encrypted and post-quantum, so is its chat.</li>
+          <li>Command line: <code>rufin toggle</code>, <code>rufin volume +5</code> or <code>rufin play --album kind of blue</code> now control the Rufin that's already running.</li>
+          <li>Shortcuts: keyboard shortcuts can be changed, and there is also global shortcuts! Keyboard shortcuts also work on web and Android (yes, with tablet keyboards).</li>
+          <li>Lyrics: the lyrics view is reworked with a more immersive view, and more ways to style it. There is also a new timing editor lets you sync lyrics line by line or word by word as the song plays; and you can also adjust the offset of each line individually. TTML lyrics are supported, and lyrics in more scripts get romanized.</li>
+          <li>Equalizer: gets a few more QoL and small fixes. You can search AutoEQ database in GitHub from inside the app, and Rufin also automatically recommends a one fitting to your headphone when it detects a matching one.</li>
+          <li>Library: lists can be filtered, and a filtered list can be saved. Playlists can be edited on their own page. Tracks can be sorted by when you favorited them. Compilations and other albums whose tracks have different dates are one album again.</li>
+          <li>Navidrome and Plex smart playlists can be now edited from inside Rufin. They will still appear inside Playlists route instead of Rufin's Smart playlists. You can also create a server smart playlist.</li>
+          <li>Previously, you could set Rufin to write EBUR128 tags or ratings to tracks but these were in separate places. Now, you can set it to write these plus tempo information it calculates to all supported sources.</li>
+          <li>Last.fm scrobbling now needs your own API key, as it requires a Pro plan API key which an open source application can't put it in the codebase.</li>
+          <li>Android: home screen widgets, app icon shortcuts, Quick Settings tiles, and Tasker intents (you need to enable this from Advanced settings). If you restore a backup made before 0.22.0 on Android, you'll need to add your playlist files (.m3u and so on) again.</li>
+          <li>Desktop: Rufin now keeps the computer from sleeping while it plays, and it can be your default player for audio files on Windows and Mac too. Windows gets playback buttons in the taskbar, and macOS a menu bar icon.</li>
+          <li>Themes: panes now sit lighter on a darker frame, and each theme can choose which panes are raised.</li>
+          <li>Rufin Connect's keys are now post-quantum, like its connections already were. Existing keys are re-sealed automatically.</li>
+          <li>Casting to Google speakers now controls their volume and resumes properly after a pause.</li>
+          <li>Fixed Subsonic servers like Bandcamp's failing to show covers and play, thanks @multani!</li>
+          <li>Fixed playback hanging after seeking into a damaged file, gapless stalls on Android, wrong disc numbers in Opus albums, Navidrome playlists not refreshing, and local files with Windows-style names not playing on Linux.</li>
+          <li>Added Swedish translation by Daniel Nylander.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.21.0" date="2026-11-30">
       <description>
         <p>This release brings a massive piece I have been wanting for a long time: Rooms, so you can listen together with friends! I know the app has gotten through visual changes a lot, and this release also brings another big overhaul along with animations, for which I feel finally satisfied (mostly...). There are a lot of new features, fixes and polish in this release, accessibility improvements and Android Auto support(!).</p>

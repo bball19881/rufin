@@ -4,7 +4,7 @@ mod player;
 mod preferences;
 pub use app::{
     AnalysisForm, AppearancePreferences, ApplicationPreferences, ArtistImageProvider,
-    CoverProvider, PlayerDisplayPreferences,
+    CoverProvider, PlayerDisplayPreferences, StartQueue, StartRestore,
 };
 pub(crate) use player::BIT_PERFECT_PROCESSING_OFF;
 pub use player::{

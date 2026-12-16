@@ -70,7 +70,8 @@ private fun Toast(notice: RufinConnection.Notice, model: RufinConnection, player
     Box(modifier.clip(SnackbarDefaults.shape).clickable(onClick = onClick)) {
         val scheme = MaterialTheme.colorScheme
         Snackbar(action = notice.action?.let { action -> {
-            TextButton(onAction, colors = ButtonDefaults.textButtonColors(contentColor = scheme.primary)) { Text(action.label) }
+            if (notice.offer) Button(onAction) { Text(action.label) }
+            else TextButton(onAction, colors = ButtonDefaults.textButtonColors(contentColor = scheme.primary)) { Text(action.label) }
         } }, containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer) {
             val operation = notice.operation
             if (operation == null) Text(notice.message)

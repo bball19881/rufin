@@ -1247,12 +1247,28 @@ impl Feed {
         })
     }
 
-    /// The tuple a held output plays the stream the player decodes in by itself, and whether
-    /// the stream's codec is lossy. None on a shared output, and until a stream started.
-    pub(super) fn own_tuple(&self) -> Option<(OutputTuple, bool)> {
-        let offered = self.session.held_offer()?;
+    /// The rate and channels the stream the player decodes plays in by itself, and whether an
+    /// overlap may convert it anyway: only a lossy one on a held output, which plays no lossy
+    /// stream as it is. None until a stream started.
+    pub(super) fn own_layout(&self) -> Option<((u32, u16), bool)> {
         let (caps, lossy) = self.state.lock().decoded.clone()?;
-        Some((Self::held_tuple_for(&offered, &caps)?, lossy))
+        match self.session.held_offer() {
+            Some(offered) => Self::held_tuple_for(&offered, &caps)
+                .map(|tuple| ((tuple.rate, tuple.channels), lossy)),
+            None => Some((caps_layout(&caps)?, false)),
+        }
+    }
+
+    /// The rate and channels the feed hands its stream on in: those it converts to, else
+    /// those the stream comes in. On a held output, those of the tuple resolved for them.
+    pub(super) fn played_layout(&self) -> Option<(u32, u16)> {
+        if self.session.held_offer().is_some() {
+            return self.held_tuple().map(|tuple| (tuple.rate, tuple.channels));
+        }
+        caps_layout(&self.format.property::<gst::Caps>("caps")).or_else(|| {
+            let handed = self.sink.static_pad("sink")?.current_caps()?;
+            caps_layout(&handed)
+        })
     }
 
     /// Fixes what the player converts to for the stream that starts: the session's format

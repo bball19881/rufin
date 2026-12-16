@@ -120,6 +120,11 @@ msgstr ""
 "API võti."
 
 msgid ""
+"Gapless, crossfades and the equalizer play as here; the renderer shows one "
+"title and starts again after a skip"
+msgstr ""
+
+msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
 "Rufin. If it is installed as a flatpak, this is not needed."
 msgstr ""
@@ -163,6 +168,16 @@ msgstr ""
 
 msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
+msgstr ""
+
+msgid ""
+"Names ending in .local only resolve on the renderer’s own network, so paired "
+"devices elsewhere may not reach it."
+msgstr ""
+
+msgid ""
+"No browser has signed in to this Rufin yet. The first one needs no access "
+"token."
 msgstr ""
 
 msgid "No results ¯\\_(°╭╮°)_/¯"
@@ -386,6 +401,12 @@ msgstr ""
 "puhul säilivad iga albumi sisemised erinevused"
 
 msgid ""
+"UPnP renderers and Cast devices Rufin reaches directly, for ones on another "
+"network that discovery can't find. Shared with devices paired through Rufin "
+"Connect."
+msgstr ""
+
+msgid ""
 "While Rufin plays, calls, notifications and alarms aren't heard on this "
 "output."
 msgstr ""
@@ -560,6 +581,11 @@ msgstr "Lisa allikas"
 msgid "Add Station"
 msgstr "Lisa jaam"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add This Folder"
+msgstr "Lisa kaust"
+
 msgid "Add WebDAV folder"
 msgstr "Lisa WebDAV-i kaust"
 
@@ -598,6 +624,14 @@ msgstr "Lisa pilt"
 
 msgid "Add music"
 msgstr "Lisa muusikat"
+
+msgid "Add renderer by address"
+msgstr ""
+
+#, fuzzy
+#| msgid "Add server"
+msgid "Add renderer"
+msgstr "Lisa server"
 
 msgid "Add rule"
 msgstr "Lisa reegel"
@@ -658,6 +692,11 @@ msgstr "Lisatud asukohta"
 
 msgid "Added"
 msgstr "Lisatud"
+
+#, fuzzy
+#| msgid "Local Address"
+msgid "Address"
+msgstr "Kohalik aadress"
 
 #, fuzzy
 #| msgid "Dance"
@@ -987,6 +1026,9 @@ msgstr "{count} esitamine"
 msgid "Ascending"
 msgstr "Kahanev"
 
+msgid "Ask"
+msgstr ""
+
 msgid "Asked in this order."
 msgstr "Küsitud selles järjestuses."
 
@@ -1063,6 +1105,11 @@ msgstr "Automaatne"
 #| msgid "Write ratings to files"
 msgid "Automatically write tags to files"
 msgstr "Salvesta hinnangud failidesse"
+
+#, fuzzy
+#| msgid "Automatic"
+msgid "Automatically"
+msgstr "Automaatne"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1212,8 +1259,18 @@ msgstr "Eredus (%)"
 msgid "Brightness {}"
 msgstr "Eredus (%)"
 
+#, fuzzy
+#| msgid "Browse"
+msgid "Browse..."
+msgstr "Sirvi"
+
 msgid "Browser keeps this"
 msgstr ""
+
+#, fuzzy
+#| msgid "Browse"
+msgid "Browser"
+msgstr "Sirvi"
 
 msgid "Built in"
 msgstr ""
@@ -1361,11 +1418,21 @@ msgstr "Kontrollin teenusepakkuja serverit: {provider}…"
 msgid "Checking with a test tone..."
 msgstr "Kontrollin teenusepakkuja serverit: {provider}…"
 
+#, fuzzy
+#| msgid "Connecting..."
+msgid "Checking..."
+msgstr "Ühendamisel..."
+
 msgid "Choose Folder"
 msgstr "Vali kaust"
 
 msgid "Choose Server"
 msgstr "Vali server"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a Folder"
+msgstr "Vali kaust"
 
 msgid "Choose a device for bit-perfect playback"
 msgstr ""
@@ -1701,6 +1768,11 @@ msgstr "Sisu"
 msgid "Continue from {device}"
 msgstr "Jätka seadmest „{device}“"
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "Jätka"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr ""
 
@@ -1740,6 +1812,11 @@ msgstr "Kopeeri kutse"
 
 msgid "Copy link"
 msgstr "Kopeeri link"
+
+#, fuzzy
+#| msgid "Select Download Folder"
+msgid "Copy lyrics to download folders"
+msgstr "Vali allalaadimiste kaust"
 
 msgid "Copy"
 msgstr "Kopeeri"
@@ -2076,6 +2153,11 @@ msgstr "Seadme nimi"
 msgid "Device"
 msgstr "Seade"
 
+#, fuzzy
+#| msgid "Device"
+msgid "Devices"
+msgstr "Seade"
+
 msgid "Diagnostic log saved"
 msgstr "Diagnostikalogi on salvestatud"
 
@@ -2294,6 +2376,11 @@ msgstr "Muuda laulusõnu"
 msgid "Edit metadata"
 msgstr "Muuda metateavet"
 
+#, fuzzy
+#| msgid "Edit theme"
+msgid "Edit renderer"
+msgstr "Muuda kujundust"
+
 msgid "Edit saved filter"
 msgstr "Muuda salvestatud filtrit"
 
@@ -2397,6 +2484,9 @@ msgstr "Sisesta serveri aadress, kasutajanimi ja salasõna"
 
 msgid "Enter the code shown on the new device."
 msgstr "Sisesta uues seadmes kuvatud kood."
+
+msgid "Enter the renderer’s IP address, hostname or description URL."
+msgstr ""
 
 msgid "Enter this code in Rufin on a device that is already signed in."
 msgstr ""
@@ -2635,6 +2725,9 @@ msgid "Finish the last track"
 msgstr "Lõpeta viimane lugu"
 
 msgid "Finishes the track playing at {time}"
+msgstr ""
+
+msgid "First visit"
 msgstr ""
 
 msgid "Fit to height"
@@ -3418,6 +3511,9 @@ msgstr "Risthajutamine"
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr "Näita esitajaid, mida teised kuulajad selle esitajaga seoses kuulavad"
 
+msgid "Looking for a renderer at {address}..."
+msgstr ""
+
 msgid "Lookup"
 msgstr "Tuvastus"
 
@@ -3511,6 +3607,9 @@ msgstr "Märts {year}"
 
 msgid "Match"
 msgstr "Vaste"
+
+msgid "Match: {have}/{songs}"
+msgstr ""
 
 msgid "Matched"
 msgstr "Vastav"
@@ -3931,6 +4030,11 @@ msgstr "Kutsu"
 msgid "New playlist"
 msgstr "Uus esitusloend"
 
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Newest from any device"
+msgstr "Järgmine heliseade"
+
 msgid "Newly added"
 msgstr "Äsjalisatud"
 
@@ -3980,6 +4084,11 @@ msgstr "Lemmikuid veel pole"
 
 msgid "No file linked"
 msgstr "Ühtegi faili pole seotud"
+
+#, fuzzy
+#| msgid "No folders selected"
+msgid "No folders here"
+msgstr "Kaustad on valimata"
 
 msgid "No folders selected"
 msgstr "Kaustad on valimata"
@@ -4100,6 +4209,14 @@ msgstr "Pole enamuse serverite puhul vajalik"
 msgid "Not played recently"
 msgstr "Pole hiljuti esitatud"
 
+msgid "Not reachable from the host"
+msgstr ""
+
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Not reachable from this device"
+msgstr "Järgmine heliseade"
+
 msgid "Not set"
 msgstr "Määratlemata"
 
@@ -4174,6 +4291,9 @@ msgstr ""
 
 msgid "Offline"
 msgstr "Pole võrgus"
+
+msgid "On each track change and on quit, for other players to resume"
+msgstr ""
 
 #, fuzzy
 #| msgid "Connected devices"
@@ -4396,6 +4516,11 @@ msgstr "Logi sisse koodiga"
 msgid "Parametric"
 msgstr "Parameetriline"
 
+#, fuzzy
+#| msgid "Open Folder"
+msgid "Parent Folder"
+msgstr "Ava kaust"
+
 msgid "Password or token"
 msgstr "Salasõna või tunnusluba"
 
@@ -4509,6 +4634,11 @@ msgstr "Esita raadiorežiimis"
 
 msgid "Play the song and press Time line as the line marked Next starts"
 msgstr ""
+
+#, fuzzy
+#| msgid "Proxy casting through Rufin"
+msgid "Play through Rufin"
+msgstr "Puhverda meediumilevi läbi Rufini"
 
 msgid "Play track"
 msgstr "Esita lugu"
@@ -4727,6 +4857,11 @@ msgstr "Kvaliteet"
 #| msgid "Queue and transitions"
 msgid "Queue and selection"
 msgstr "Esitusjärjekord ja üleminekud"
+
+#, fuzzy
+#| msgid "Queue history"
+msgid "Queue source"
+msgstr "Esitusloendi ajalugu"
 
 msgid "Queue tracks to show"
 msgstr "Lisa näidatavad lood esitusjärjekorda"
@@ -5037,8 +5172,18 @@ msgstr "Muuda kausta nime"
 msgid "Rename preset"
 msgstr "Muuda eelseadistuse nime"
 
+#, fuzzy
+#| msgid "Leave room"
+msgid "Rename room"
+msgstr "Lahku jututoast"
+
 msgid "Rename"
 msgstr "Muuda nime"
+
+#, fuzzy
+#| msgid "Relay address"
+msgid "Renderers by address"
+msgstr "Edastuse aadress"
 
 msgid "Repeat all"
 msgstr "Korda kõiki"
@@ -5136,11 +5281,19 @@ msgstr "Lähtesta vaikimisi väärtused ilma eelseadistusi kustutamata"
 msgid "Restore queue from server"
 msgstr "Taasta esitusloend serverist"
 
+#, fuzzy
+#| msgid "Restore"
+msgid "Restore queue"
+msgstr "Taasta"
+
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
 msgstr "Taasta"
+
+msgid "Restoring by itself always loads it paused"
+msgstr ""
 
 msgid "Results from radio-browser.info."
 msgstr "Tulemused saidist radio-browser.info."
@@ -5179,6 +5332,11 @@ msgstr "Rokkmuusika"
 msgid "Romanization"
 msgstr "Kohendamine"
 
+#, fuzzy
+#| msgid "Sort name"
+msgid "Room name"
+msgstr "Järjesta nime"
+
 msgid "Room"
 msgstr "Jututuba"
 
@@ -5210,6 +5368,11 @@ msgstr "Rufini JSON-vorming"
 msgid "Rufin can't have this output to itself now."
 msgstr ""
 
+#, fuzzy
+#| msgid "Couldn't load this folder"
+msgid "Rufin can't read this folder"
+msgstr "Selle kausta laadimine ei õnnestunud"
+
 msgid "Rufin data folder"
 msgstr "Rufini andmekaust"
 
@@ -5229,6 +5392,9 @@ msgstr ""
 
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin vajab õigust kohaliku asukoha „{path}“ kasutamiseks"
+
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
+msgstr ""
 
 msgid "Rufin's volume sets this device's own level."
 msgstr ""
@@ -5292,6 +5458,11 @@ msgid "Save preset"
 msgstr "Salvesta eelseadistus"
 
 msgid "Save queue to server"
+msgstr "Salvesta esitusloend serverisse"
+
+#, fuzzy
+#| msgid "Save queue to server"
+msgid "Save the queue to {server}"
 msgstr "Salvesta esitusloend serverisse"
 
 msgid "Save"
@@ -5581,6 +5752,11 @@ msgid "Server recommendations"
 msgstr "Sürjuta/asenda serveri soovutused"
 
 msgid "Server"
+msgstr "Server"
+
+#, fuzzy
+#| msgid "Server"
+msgid "Servers"
 msgstr "Server"
 
 msgid "Service icons on album and artist pages"
@@ -6290,6 +6466,9 @@ msgstr "Need emojid klapivad"
 msgid "They go at the end of the queue."
 msgstr ""
 
+msgid "This browser can't play Rufin's stream"
+msgstr ""
+
 msgid "This browser"
 msgstr "See veebibrauser"
 
@@ -6310,6 +6489,11 @@ msgid "This device was removed from the profile"
 msgstr "See seade on profiilist eemaldatud"
 
 msgid "This device"
+msgstr "See seade"
+
+#, fuzzy
+#| msgid "This device"
+msgid "This device's queue"
 msgstr "See seade"
 
 #, fuzzy
@@ -6484,6 +6668,9 @@ msgstr ""
 
 msgid "Tracks"
 msgstr "Lugusid"
+
+msgid "Trademarks"
+msgstr ""
 
 msgid "Transcoded"
 msgstr "Kodeeritud"
@@ -6835,6 +7022,11 @@ msgstr "Mida automaatne diskor ja raadio peaks valima"
 msgid "What plays and what comes next"
 msgstr ""
 
+#, fuzzy
+#| msgid "Open room when Rufin starts"
+msgid "When Rufin starts"
+msgstr "Rufini käivitamisel ava jututuba"
+
 msgid "Where are your devices?"
 msgstr "Kus on sinu seadmed?"
 
@@ -7136,6 +7328,14 @@ msgid_plural "{count} days ago"
 msgstr[0] "{count} päev tagasi"
 msgstr[1] "{count} päeva tagasi"
 
+#, fuzzy
+#| msgid "{count} folder"
+#| msgid_plural "{count} folders"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "{count} kaust"
+msgstr[1] "{count} kausta"
+
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
 msgstr[0] "{count} kirje ei vasta ühelegi meediumikogu loole."
@@ -7255,6 +7455,9 @@ msgid_plural "{count} years ago"
 msgstr[0] "{count} aasta tagasi"
 msgstr[1] "{count} aastat tagasi"
 
+msgid "{device} · {state}"
+msgstr ""
+
 msgid "{dsd} as DoP"
 msgstr ""
 
@@ -7330,6 +7533,11 @@ msgstr "{stage} ({count} / {total} tracks)"
 msgid "{room} can't be reached right now"
 msgstr "Jututuba „{room}“ pole hetkel leitav"
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "{song} · at {time}"
+msgstr "Lõppeb umbes {time}"
+
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({completed} / {total}, {cached} cached)"
 
@@ -7341,6 +7549,11 @@ msgstr "{stage}: {completed} / {total}"
 
 msgid "{stage}: {completed}"
 msgstr "{stage}: {completed}"
+
+#, fuzzy
+#| msgid "Go to {artist}"
+msgid "{title} · {artist}"
+msgstr "Suundu esitaja juurde: {artist}"
 
 msgid "{title} and {count} more song"
 msgid_plural "{title} and {count} more songs"
@@ -7457,9 +7670,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 #~ msgid "No related tracks found"
 #~ msgstr "Ühtegi seotud lugu ei leidu"
 
-#~ msgid "Queue history"
-#~ msgstr "Esitusloendi ajalugu"
-
 #~ msgid "Related"
 #~ msgstr "Seotud"
 
@@ -7487,9 +7697,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 #~| msgid "Play next"
 #~ msgid "Mix (play next)"
 #~ msgstr "Esita järgmisena"
-
-#~ msgid "Next audio device"
-#~ msgstr "Järgmine heliseade"
 
 #~ msgid "Next source"
 #~ msgstr "Järgmine allikas"
@@ -7861,9 +8068,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 
 #~ msgid "Applying profile"
 #~ msgstr "Rakendan profiili"
-
-#~ msgid "Browse"
-#~ msgstr "Sirvi"
 
 #~ msgid "Checking profile"
 #~ msgstr "Kontrollin profiili"

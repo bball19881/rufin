@@ -104,6 +104,8 @@ pub struct ArtworkTile {
     /// whether a picture follows.
     held: Rc<RefCell<Option<(gtk::Picture, Option<f32>, u64)>>>,
     awaited: Rc<Cell<bool>>,
+    /// The widest shape a video widens the frame to; a wider one fits inside it.
+    widest: Rc<Cell<f32>>,
 }
 
 #[derive(Clone)]
@@ -130,6 +132,8 @@ pub struct ArtworkTileWeak {
     /// whether a picture follows.
     held: Rc<RefCell<Option<(gtk::Picture, Option<f32>, u64)>>>,
     awaited: Rc<Cell<bool>>,
+    /// The widest shape a video widens the frame to; a wider one fits inside it.
+    widest: Rc<Cell<f32>>,
 }
 
 impl ArtworkTile {
@@ -205,6 +209,7 @@ impl ArtworkTile {
             video: Rc::default(),
             held: Rc::default(),
             awaited: Rc::default(),
+            widest: Rc::new(Cell::new(10.0)),
         };
         tile.install_lifecycle();
         tile
@@ -253,7 +258,7 @@ impl ArtworkTile {
         if self.held.borrow().is_some() {
             return;
         }
-        let video = self.video_ratio();
+        let video = self.video_ratio().map(|ratio| ratio.min(self.widest.get()));
         let ratio = video.unwrap_or_else(|| {
             self.image
                 .paintable()
@@ -277,6 +282,12 @@ impl ArtworkTile {
     /// height, or shows the cover again. A picture that is `awaited`, and one that leaves,
     /// keep the tile as it shows now until what follows is there: the awaited picture, or the
     /// cover of what plays next. The cover of a video about to play never shows between.
+    /// Holds a video's frame to `widest` at most, as the bottom bar's cover is.
+    pub fn set_widest(&self, widest: f32) {
+        self.widest.set(widest);
+        self.sync_shape();
+    }
+
     pub fn set_video(&self, video: Option<&gtk::gdk::Paintable>, awaited: bool) {
         let shown = self
             .video
@@ -408,6 +419,7 @@ impl ArtworkTile {
             video: Rc::clone(&self.video),
             held: Rc::clone(&self.held),
             awaited: Rc::clone(&self.awaited),
+            widest: Rc::clone(&self.widest),
         }
     }
 
@@ -977,9 +989,14 @@ impl ArtworkTile {
         self.transition_pending.set(false);
         self.generation.set(self.generation.get().saturating_add(1));
         self.image.set_paintable(Option::<&gtk::gdk::Texture>::None);
-        self.request_complete.set(false);
+        // Settled, as a missing cover is: a picture held over the tile leaves for the
+        // fallback. The request goes, so binding the cover again tries it again.
+        self.request_complete.set(true);
         self.bound_request.borrow_mut().take();
         self.sync_presentation(false, true);
+        if !self.awaited.get() {
+            self.release_held();
+        }
         true
     }
 
@@ -1032,6 +1049,7 @@ impl ArtworkTileWeak {
             video: Rc::clone(&self.video),
             held: Rc::clone(&self.held),
             awaited: Rc::clone(&self.awaited),
+            widest: Rc::clone(&self.widest),
         })
     }
 }

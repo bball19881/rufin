@@ -36,7 +36,7 @@
   font-size: 12px;
 }
 #logs-status.error {
-  color: var(--error, #c01c28);
+  color: var(--error-color);
 }
 /* A row off screen costs its height only; a debug log has thousands. */
 .log-row {
@@ -89,16 +89,16 @@
   user-select: text;
 }
 .log-row.log-warning {
-  background: color-mix(in srgb, var(--yellow, #e5a50a) 14%, transparent);
+  background: color-mix(in srgb, var(--warning-color) 14%, transparent);
 }
 .log-row.log-error {
-  background: color-mix(in srgb, var(--error, #c01c28) 14%, transparent);
+  background: color-mix(in srgb, var(--error-color) 14%, transparent);
 }
 .log-row.log-warning .log-level {
-  color: var(--yellow, #e5a50a);
+  color: var(--warning-color);
 }
 .log-row.log-error .log-level {
-  color: var(--error, #c01c28);
+  color: var(--error-color);
 }
 .log-row:is(.log-debug, .log-trace) :is(.log-level, .log-message) {
   opacity: 0.62;

@@ -9,7 +9,9 @@ use std::f64::consts::PI;
 use std::sync::Arc;
 use svf::{Design, Svf, SvfEqualizer};
 
+mod limiter;
 mod svf;
+pub use limiter::SafetyLimiter;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Enum))]

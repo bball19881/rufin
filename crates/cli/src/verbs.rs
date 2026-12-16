@@ -139,20 +139,38 @@ pub(crate) fn find(name: &str) -> Option<&'static Verb> {
     VERBS.iter().find(|verb| verb.name == name)
 }
 
-/// The commands, as `--help` lists them.
+/// What `rufin --help` prints.
 pub fn usage() -> String {
     let width = VERBS
         .iter()
         .map(|verb| verb.name.len() + verb.arguments.len() + 1)
         .max()
         .unwrap_or_default();
-    let mut text =
-        String::from("Commands for a Rufin that is running; a file opens in it as well:\n");
+    let mut text = String::from(
+        "Usage:
+  rufin [FILE_OR_URI ...]
+  rufin COMMAND [ARGUMENTS]
+  rufin --headless [--listen [ADDRESS:PORT]] [--] [FILE_OR_URI ...]
+  rufin-controller [--listen [ADDRESS:PORT]] [--] [FILE_OR_URI ...]
+
+Files and addresses replace the queue, in the Rufin that is running when there is one. M3U,
+PLS and XSPF playlists are read. A file named like a command opens as ./NAME.
+
+Commands, for the Rufin that is running:
+",
+    );
     for verb in VERBS {
         let command = format!("{} {}", verb.name, verb.arguments);
         text.push_str(&format!("  rufin {command:width$}  {}\n", verb.does));
     }
-    text.push_str("A file named like a command opens as ./NAME.");
+    text.push_str(
+        "
+Options:
+  --headless               Run without a window; it comes first, and Ctrl+C stops it
+  --listen [ADDRESS:PORT]  With --headless, serve the web UI and the HTTP API, on
+                           127.0.0.1:1717 by default. Clients send the profile's
+                           access token, printed at start, or RUFIN_API_TOKEN",
+    );
     text
 }
 

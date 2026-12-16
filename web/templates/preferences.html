@@ -122,6 +122,7 @@
         {% call m::theme_picker() %}{% endcall %}
         <div id="theme-accent-menu" class="media-menu" popover="auto" role="menu" aria-label="{{ localization::tr("Accent color") }}"></div>
         <div id="theme-panes-menu" class="media-menu" popover="auto" role="menu" aria-label="{{ localization::tr("Raised panes") }}"></div>
+        <div id="pref-start-menu" class="media-menu" popover="auto" role="menu" aria-label="{{ localization::tr("Queue source") }}"></div>
       </section>
       <section id="pref-integrations" role="tabpanel" hidden>
         <div class="integrations">
@@ -311,6 +312,10 @@
           {% call m::switch("/clear_queue_includes_current", localization::tr("Clearing queue also clears the current song"), "") %}{% endcall %}
         </div>
         <div data-tabs="playback-tab" data-tab="queue">
+          <h4 id="pref-start-title"></h4>
+          <div class="pref-group" id="pref-start"></div>
+        </div>
+        <div data-tabs="playback-tab" data-tab="queue">
           <h4>{{ localization::tr("Stream quality") }}</h4>
           <div class="pref-group">
             <div class="pref-row pref-quality" id="pref-stream-quality">{% include "audio_quality.html" %}</div>
@@ -412,6 +417,7 @@
         <div class="pref-group">
           <div class="pref-row pref-quality" id="pref-download-quality">{% include "audio_quality.html" %}</div>
           {% call m::switch("/show_downloaded_badges", localization::tr("Show downloaded badge"), "") %}{% endcall %}
+          {% call m::switch("/copy_lyrics_to_downloads", localization::tr("Copy lyrics to download folders"), localization::tr("Rufin stores lyrics in its data folder. This will duplicate the lyrics.")) %}{% endcall %}
         </div>
       </section>
       <section id="pref-controller" role="tabpanel" hidden>
@@ -442,7 +448,11 @@
         <div class="pref-group">
           {% call m::switch("/private_mode", localization::tr("Private mode"), "") %}{% endcall %}
           {% call m::switch("/cast_proxy_enabled", localization::tr("Proxy casting through Rufin"), localization::tr("Route server media through this device instead of sharing provider URLs with the renderer")) %}{% endcall %}
+          <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Casting network") }}</span><small>{{ localization::tr("Network used to send local and proxied media to casting devices") }}</small></span><select id="pref-cast-network" data-setting="/cast_network_interface"></select></label>
         </div>
+        <div class="pref-group-header"><h4 id="pref-renderers-title"></h4></div>
+        <p class="pref-note" id="pref-renderers-description"></p>
+        <div class="pref-group" id="pref-renderers"></div>
       </section>
       <section id="pref-keyboard" role="tabpanel" hidden>
         <h4>{{ localization::tr("Clicks") }}</h4>

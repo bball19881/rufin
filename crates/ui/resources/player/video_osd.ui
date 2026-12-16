@@ -13,6 +13,7 @@
       <object class="GtkToggleButton" id="video_switch">
         <style>
           <class name="osd" />
+          <class name="circular" />
           <class name="video-switch" />
         </style>
       </object>

@@ -7,15 +7,16 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-06 10:58+0000\n"
-"Last-Translator: Arnaud Constantin <ahc@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-15 20:27+0000\n"
+"Last-Translator: Un Féfé Sauvage "
+"<unfefesauvage@users.noreply.hosted.weblate.org>\n"
 "Language-Team: French <https://hosted.weblate.org/projects/rufin/app/fr/>\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
-"X-Generator: Weblate 2026.12.2.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 msgid ""
 "A Japanese dictionary is downloaded for furigana and romaji readings. This "
@@ -80,6 +81,8 @@ msgid ""
 "Copied and saved logs start with Rufin’s version, the system, playback "
 "settings and library size"
 msgstr ""
+"Les logs copiés et sauvegardés débutetn par la version de Rufin, le système, "
+"les réglages de lecture et la taille de la bibliothèque"
 
 msgid ""
 "Devices using Rufin Connect are no longer compatible. Please update Rufin."
@@ -129,6 +132,11 @@ msgid ""
 msgstr ""
 "GNU FM, Maloja et autres serveurs de type Last.fm. Sur Maloja, le mot de "
 "passe est une clé API."
+
+msgid ""
+"Gapless, crossfades and the equalizer play as here; the renderer shows one "
+"title and starts again after a skip"
+msgstr ""
 
 msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
@@ -187,6 +195,16 @@ msgid ""
 msgstr ""
 "La musique ne transite jamais par un relais public. Un relais qui vous "
 "appartient peut la transporter."
+
+msgid ""
+"Names ending in .local only resolve on the renderer’s own network, so paired "
+"devices elsewhere may not reach it."
+msgstr ""
+
+msgid ""
+"No browser has signed in to this Rufin yet. The first one needs no access "
+"token."
+msgstr ""
 
 msgid "No results ¯\\_(°╭╮°)_/¯"
 msgstr "Pas de résultat ¯\\_(°╭╮°)_/¯"
@@ -427,6 +445,12 @@ msgstr ""
 "prévues au sein de chaque album"
 
 msgid ""
+"UPnP renderers and Cast devices Rufin reaches directly, for ones on another "
+"network that discovery can't find. Shared with devices paired through Rufin "
+"Connect."
+msgstr ""
+
+msgid ""
 "While Rufin plays, calls, notifications and alarms aren't heard on this "
 "output."
 msgstr ""
@@ -609,6 +633,11 @@ msgstr "Ajouter une source"
 msgid "Add Station"
 msgstr "Ajouter une station"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add This Folder"
+msgstr "Ajouter un dossier"
+
 msgid "Add WebDAV folder"
 msgstr "Ajouter un dossier WebDAV"
 
@@ -647,6 +676,14 @@ msgstr "Ajouter une image"
 
 msgid "Add music"
 msgstr "Ajouter de la musique"
+
+msgid "Add renderer by address"
+msgstr ""
+
+#, fuzzy
+#| msgid "Add server"
+msgid "Add renderer"
+msgstr "Ajouter un serveur"
 
 msgid "Add rule"
 msgstr "Ajouter une règle"
@@ -709,6 +746,11 @@ msgstr "Ajouté à"
 
 msgid "Added"
 msgstr "Ajouté"
+
+#, fuzzy
+#| msgid "Local Address"
+msgid "Address"
+msgstr "Adresse locale"
 
 msgid "Advanced"
 msgstr "Avancé"
@@ -1040,6 +1082,9 @@ msgstr "{count} lecture"
 msgid "Ascending"
 msgstr "Croissant"
 
+msgid "Ask"
+msgstr ""
+
 msgid "Asked in this order."
 msgstr "Demandé dans cet ordre."
 
@@ -1116,6 +1161,11 @@ msgstr "Automatique"
 #| msgid "Write ratings to files"
 msgid "Automatically write tags to files"
 msgstr "Écrire les notes dans les fichiers"
+
+#, fuzzy
+#| msgid "Automatic"
+msgid "Automatically"
+msgstr "Automatique"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1267,8 +1317,18 @@ msgstr "Luminosité (%)"
 msgid "Brightness {}"
 msgstr "Luminosité {}"
 
+#, fuzzy
+#| msgid "Browse"
+msgid "Browse..."
+msgstr "Parcourir"
+
 msgid "Browser keeps this"
 msgstr ""
+
+#, fuzzy
+#| msgid "Browse"
+msgid "Browser"
+msgstr "Parcourir"
 
 msgid "Built in"
 msgstr "Intégré"
@@ -1407,11 +1467,21 @@ msgstr "Vérification du jeton utilisateur..."
 msgid "Checking with a test tone..."
 msgstr "Vérification du jeton utilisateur..."
 
+#, fuzzy
+#| msgid "Connecting..."
+msgid "Checking..."
+msgstr "Connexion..."
+
 msgid "Choose Folder"
 msgstr "Choisissez un dossier"
 
 msgid "Choose Server"
 msgstr "Choisissez le serveur"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a Folder"
+msgstr "Choisissez un dossier"
 
 msgid "Choose a device for bit-perfect playback"
 msgstr ""
@@ -1745,6 +1815,11 @@ msgstr "Contenu"
 msgid "Continue from {device}"
 msgstr "Continuer depuis {device}"
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "Continuer"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr ""
 "Reprenez là où un autre appareil s’est arrêté, ou contrôlez ce qu’il lit"
@@ -1783,6 +1858,11 @@ msgstr "Copier l’invitation"
 
 msgid "Copy link"
 msgstr "Copier le lien"
+
+#, fuzzy
+#| msgid "Select Download Folder"
+msgid "Copy lyrics to download folders"
+msgstr "Sélectionner le dossier de téléchargement"
 
 msgid "Copy"
 msgstr "Copier"
@@ -2103,6 +2183,11 @@ msgstr "Nom de l’appareil"
 msgid "Device"
 msgstr "Appareil"
 
+#, fuzzy
+#| msgid "Device"
+msgid "Devices"
+msgstr "Appareil"
+
 msgid "Diagnostic log saved"
 msgstr "Journal de diagnostic enregistré"
 
@@ -2322,6 +2407,11 @@ msgstr "Modifier les paroles"
 msgid "Edit metadata"
 msgstr "Modifier les métadonnées"
 
+#, fuzzy
+#| msgid "Edit theme"
+msgid "Edit renderer"
+msgstr "Modifier le thème"
+
 msgid "Edit saved filter"
 msgstr "Modifier le filtre enregistré"
 
@@ -2423,6 +2513,9 @@ msgstr "Saisissez une adresse serveur, nom d'utilisateur et mot de passe"
 
 msgid "Enter the code shown on the new device."
 msgstr "Saisissez le code affiché sur le nouvel appareil."
+
+msgid "Enter the renderer’s IP address, hostname or description URL."
+msgstr ""
 
 msgid "Enter this code in Rufin on a device that is already signed in."
 msgstr "Saisissez ce code dans Rufin sur un appareil déjà connecté."
@@ -2667,6 +2760,9 @@ msgstr "Terminer le dernier morceau"
 
 msgid "Finishes the track playing at {time}"
 msgstr "Termine le morceau en cours à {time}"
+
+msgid "First visit"
+msgstr ""
 
 msgid "Fit to height"
 msgstr "Adapter à la hauteur"
@@ -3432,6 +3528,9 @@ msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
 "Rechercher les artistes que les auditeurs écoutent avec l’artiste en cours"
 
+msgid "Looking for a renderer at {address}..."
+msgstr ""
+
 msgid "Lookup"
 msgstr "Recherche"
 
@@ -3521,6 +3620,9 @@ msgstr "Mars {year}"
 
 msgid "Match"
 msgstr "Correspondance"
+
+msgid "Match: {have}/{songs}"
+msgstr ""
 
 msgid "Matched"
 msgstr "Correspondance"
@@ -3932,6 +4034,11 @@ msgstr "Nouveau lien d’invitation"
 msgid "New playlist"
 msgstr "Nouvelle playlist"
 
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Newest from any device"
+msgstr "Appareil audio suivant"
+
 msgid "Newly added"
 msgstr "Nouvellement ajouté"
 
@@ -3981,6 +4088,11 @@ msgstr "Pas encore de favoris"
 
 msgid "No file linked"
 msgstr "Aucun fichier lié"
+
+#, fuzzy
+#| msgid "No folders selected"
+msgid "No folders here"
+msgstr "Pas de dossiers sélectionnés"
 
 msgid "No folders selected"
 msgstr "Pas de dossiers sélectionnés"
@@ -4101,6 +4213,14 @@ msgstr "Pas nécessaire pour la plupart des serveurs"
 msgid "Not played recently"
 msgstr "Non écouté récemment"
 
+msgid "Not reachable from the host"
+msgstr ""
+
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Not reachable from this device"
+msgstr "Appareil audio suivant"
+
 msgid "Not set"
 msgstr "Non défini"
 
@@ -4181,6 +4301,9 @@ msgstr "Désactivé : ils ajoutent jusqu’à 50 morceaux et votent pour passer
 
 msgid "Offline"
 msgstr "Hors ligne"
+
+msgid "On each track change and on quit, for other players to resume"
+msgstr ""
 
 #, fuzzy
 #| msgid "Connected devices"
@@ -4397,6 +4520,11 @@ msgstr "Associer à une vidéo"
 msgid "Parametric"
 msgstr "Paramétrique"
 
+#, fuzzy
+#| msgid "Open Folder"
+msgid "Parent Folder"
+msgstr "Ouvrir le dossier"
+
 msgid "Password or token"
 msgstr "Mot de passe ou jeton"
 
@@ -4511,6 +4639,11 @@ msgid "Play the song and press Time line as the line marked Next starts"
 msgstr ""
 "Lancez le morceau et appuyez sur « Synchroniser la ligne » au début de la "
 "ligne marquée Suivante"
+
+#, fuzzy
+#| msgid "Proxy casting through Rufin"
+msgid "Play through Rufin"
+msgstr "Relayer la diffusion via Rufin"
 
 msgid "Play track"
 msgstr "Lire le morceau"
@@ -4731,6 +4864,11 @@ msgstr "Qualité"
 #| msgid "Queue and transitions"
 msgid "Queue and selection"
 msgstr "File d’attente et transitions"
+
+#, fuzzy
+#| msgid "History"
+msgid "Queue source"
+msgstr "Historique"
 
 msgid "Queue tracks to show"
 msgstr "Morceaux de la file d’attente à afficher"
@@ -5031,8 +5169,18 @@ msgstr "Renommer le dossier"
 msgid "Rename preset"
 msgstr "Renommer le préréglage"
 
+#, fuzzy
+#| msgid "Leave room"
+msgid "Rename room"
+msgstr "Quitter le salon"
+
 msgid "Rename"
 msgstr "Renommer"
+
+#, fuzzy
+#| msgid "Relay address"
+msgid "Renderers by address"
+msgstr "Adresse de relais"
 
 msgid "Repeat all"
 msgstr "Tout répéter"
@@ -5127,6 +5275,11 @@ msgstr ""
 msgid "Restore queue from server"
 msgstr ""
 
+#, fuzzy
+#| msgid "Restore"
+msgid "Restore queue"
+msgstr "Restaurer"
+
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 "Rétablit les lectures, le karaoké, les polices et la mise en page ; le "
@@ -5134,6 +5287,9 @@ msgstr ""
 
 msgid "Restore"
 msgstr "Restaurer"
+
+msgid "Restoring by itself always loads it paused"
+msgstr ""
 
 msgid "Results from radio-browser.info."
 msgstr "Résultats de radio-browser.info."
@@ -5168,6 +5324,11 @@ msgstr "Rock"
 msgid "Romanization"
 msgstr "Romanisation"
 
+#, fuzzy
+#| msgid "Sort name"
+msgid "Room name"
+msgstr "Nom de tri"
+
 msgid "Room"
 msgstr "Salon"
 
@@ -5201,6 +5362,11 @@ msgstr "JSON Rufin"
 msgid "Rufin can't have this output to itself now."
 msgstr ""
 
+#, fuzzy
+#| msgid "Couldn't load this folder"
+msgid "Rufin can't read this folder"
+msgstr "Impossible de charger ce dossier"
+
 msgid "Rufin data folder"
 msgstr "Dossier de données Rufin"
 
@@ -5222,6 +5388,9 @@ msgstr ""
 
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin a besoin d’un accès local à {path}"
+
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
+msgstr ""
 
 msgid "Rufin's volume sets this device's own level."
 msgstr ""
@@ -5281,6 +5450,9 @@ msgid "Save preset"
 msgstr "Enregistrer le préréglage"
 
 msgid "Save queue to server"
+msgstr ""
+
+msgid "Save the queue to {server}"
 msgstr ""
 
 msgid "Save"
@@ -5564,6 +5736,11 @@ msgid "Server recommendations"
 msgstr "Ignorer les recommandations du serveur"
 
 msgid "Server"
+msgstr "Serveur"
+
+#, fuzzy
+#| msgid "Server"
+msgid "Servers"
 msgstr "Serveur"
 
 msgid "Service icons on album and artist pages"
@@ -6254,6 +6431,9 @@ msgstr "Ces émojis correspondent"
 msgid "They go at the end of the queue."
 msgstr "Ils sont ajoutés à la fin de la file d’attente."
 
+msgid "This browser can't play Rufin's stream"
+msgstr ""
+
 msgid "This browser"
 msgstr "Ce navigateur"
 
@@ -6270,6 +6450,11 @@ msgid "This device was removed from the profile"
 msgstr "Cet appareil a été retiré du profil"
 
 msgid "This device"
+msgstr "Cet appareil"
+
+#, fuzzy
+#| msgid "This device"
+msgid "This device's queue"
 msgstr "Cet appareil"
 
 msgid "This invite is no longer valid"
@@ -6431,6 +6616,9 @@ msgstr "Morceaux que vous avez ajoutés à vos favoris"
 
 msgid "Tracks"
 msgstr "Morceaux"
+
+msgid "Trademarks"
+msgstr ""
 
 msgid "Transcoded"
 msgstr "Transcodé"
@@ -6764,6 +6952,11 @@ msgstr "Ce que choisissent Auto DJ et la radio"
 msgid "What plays and what comes next"
 msgstr ""
 
+#, fuzzy
+#| msgid "Open room when Rufin starts"
+msgid "When Rufin starts"
+msgstr "Ouvrir le salon au démarrage de Rufin"
+
 msgid "Where are your devices?"
 msgstr "Où sont vos appareils ?"
 
@@ -7058,6 +7251,14 @@ msgid_plural "{count} days ago"
 msgstr[0] "il y a {count} jour"
 msgstr[1] "il y a {count} jours"
 
+#, fuzzy
+#| msgid "{count} video"
+#| msgid_plural "{count} videos"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "{count} vidéo"
+msgstr[1] "{count} vidéos"
+
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
 msgstr[0] "{count} entrée ne correspond à aucun morceau de la bibliothèque."
@@ -7163,6 +7364,9 @@ msgid_plural "{count} years ago"
 msgstr[0] "il y a {count} an"
 msgstr[1] "il y a {count} ans"
 
+msgid "{device} · {state}"
+msgstr ""
+
 msgid "{dsd} as DoP"
 msgstr ""
 
@@ -7234,6 +7438,11 @@ msgstr "{shown} sur {total} affichés"
 msgid "{room} can't be reached right now"
 msgstr "{room} est injoignable pour le moment"
 
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "{song} · at {time}"
+msgstr "Se termine vers {time}"
+
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({completed} sur {total}, {cached} en cache)"
 
@@ -7245,6 +7454,9 @@ msgstr "{stage} : {completed} / {total}"
 
 msgid "{stage}: {completed}"
 msgstr "{stage} : {completed}"
+
+msgid "{title} · {artist}"
+msgstr "{title} · {artist}"
 
 #, fuzzy
 #| msgid "{title} and {count} more"
@@ -7362,11 +7574,6 @@ msgstr "Bienvenue dans l’installation de Rufin"
 #~ msgid "No related tracks found"
 #~ msgstr "Aucun morceau associé trouvé"
 
-#, fuzzy
-#~| msgid "History"
-#~ msgid "Queue history"
-#~ msgstr "Historique"
-
 #~ msgid "Related"
 #~ msgstr "Associés"
 
@@ -7390,9 +7597,6 @@ msgstr "Bienvenue dans l’installation de Rufin"
 
 #~ msgid "Mix (play next)"
 #~ msgstr "Mix (jouer en suite)"
-
-#~ msgid "Next audio device"
-#~ msgstr "Appareil audio suivant"
 
 #~ msgid "Next source"
 #~ msgstr "Source suivante"
@@ -7813,9 +8017,6 @@ msgstr "Bienvenue dans l’installation de Rufin"
 
 #~ msgid "Applying profile"
 #~ msgstr "Appliquer le profil"
-
-#~ msgid "Browse"
-#~ msgstr "Parcourir"
 
 #~ msgid "Checking profile"
 #~ msgstr "Contrôle du profil"

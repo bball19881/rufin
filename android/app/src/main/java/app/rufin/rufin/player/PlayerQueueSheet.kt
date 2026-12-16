@@ -409,7 +409,7 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
                     Text(if (room != null) room.name else remember(player.playback?.queue?.total, translation) {
                         player.playback?.queue?.total?.let(::trackCountText).orEmpty() },
                         maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    if (room != null) Text(translate("You have {have} of {songs} songs").replace("{have}", room.have.toString())
+                    if (room != null) Text(translate("Match: {have}/{songs}").replace("{have}", room.have.toString())
                         .replace("{songs}", room.songs.toString()), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -590,7 +590,9 @@ private fun RoomChat(rooms: app.rufin.rufin.room.RoomConnection, room: app.rufin
                 else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, if (line.you) Alignment.End else Alignment.Start)) {
                     if (!line.you) app.rufin.rufin.room.RoomAvatar(rooms, line.name, line.avatar, 28.dp)
                     Column(horizontalAlignment = if (line.you) Alignment.End else Alignment.Start) {
-                        if (!line.you) Text(line.name, Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                        // Others' messages under who said them and when; the listener's own under when.
+                        val heading = if (line.you) line.time else listOf(line.name, line.time).filter { it.isNotEmpty() }.joinToString(" · ")
+                        if (heading.isNotEmpty()) Text(heading, Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelMedium, color = caption)
                         if (line.large) Text(line.text, fontSize = 44.sp, lineHeight = 52.sp)
                         else Surface(Modifier.widthIn(max = 300.dp), shape = RoundedCornerShape(18.dp),

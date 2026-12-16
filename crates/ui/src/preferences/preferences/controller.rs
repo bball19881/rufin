@@ -547,6 +547,22 @@ impl Shell {
         for &(property, value) in rufin_core::themes::CONTROLLER_COLORS {
             colors.insert(property.into(), resolve(value).to_string());
         }
+        // Every other color of the theme as this window draws it, as the other hosts send them.
+        let theme = rufin_core::themes::controller_colors(
+            &self.settings.current.borrow(),
+            &crate::preferences::appearance::ApplicationAppearance::folder(),
+        );
+        for (property, value) in theme {
+            if colors.contains_key(&property) {
+                continue;
+            }
+            let value = if property.ends_with("-color") {
+                resolve(&format!("var({property})")).to_string()
+            } else {
+                value
+            };
+            colors.insert(property, value);
+        }
         let background = resolve("var(--view-bg-color)");
         let dark =
             background.red() * 0.2126 + background.green() * 0.7152 + background.blue() * 0.0722

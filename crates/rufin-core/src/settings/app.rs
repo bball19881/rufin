@@ -227,6 +227,35 @@ pub struct RecentSearchResult {
     pub artwork_binding: Option<Vec<u8>>,
 }
 
+/// Whose queue Rufin offers or restores when it starts: this device's own, the newest another
+/// device of the Connect profile left, one device's, or the queue a server keeps.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum StartQueue {
+    Own,
+    #[default]
+    Newest,
+    Device {
+        device: String,
+    },
+    Server {
+        source: String,
+    },
+}
+
+/// Whether that queue is offered, restored paused by itself, or neither: Off only stops the
+/// offers, and the queue history keeps every queue to bring back.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum StartRestore {
+    Off,
+    #[default]
+    Ask,
+    Automatic,
+}
+
 macro_rules! preference_group {
     ($(#[$record_attribute:meta])* $name:ident, $group:ident, { $( $(#[$attribute:meta])* $field:ident: $ty:ty = $default:expr $(=> $setter:ident)?; )* }) => {
         #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -279,6 +308,10 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     download_artwork_automatically: bool = false => set_download_artwork_automatically;
     #[serde(default)]
     download_lyrics_automatically: bool = false => set_download_lyrics_automatically;
+    /// Each download in a folder a person chose gets an LRC file of the lyrics Rufin stores
+    /// for it, kept in step with them.
+    #[serde(default)]
+    copy_lyrics_to_downloads: bool = false => set_copy_lyrics_to_downloads;
     #[serde(default)]
     lyrics_cache_prompt_dismissed: bool = false => set_lyrics_cache_prompt_dismissed;
     notifications_enabled: bool = false => set_notifications_enabled;
@@ -290,6 +323,14 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     release_check_interval_hours: u32 = default_release_check_interval_hours() => set_release_check_interval_hours;
     #[serde(default)]
     reduce_motion: bool = false => set_reduce_motion;
+    /// Whose queue Rufin offers or restores when it starts.
+    #[serde(default)]
+    start_queue: StartQueue = StartQueue::default() => set_start_queue;
+    #[serde(default)]
+    start_restore: StartRestore = StartRestore::default() => set_start_restore;
+    /// The servers this device's queue is saved to as it plays, by source id.
+    #[serde(default)]
+    server_queue_saves: Vec<String> = Vec::new() => set_server_queue_saves;
     /// Delete permanently on tracks and albums.
     #[serde(default)]
     allow_permanent_delete: bool = false => set_allow_permanent_delete;
@@ -485,6 +526,13 @@ pub struct Settings {
     pub sidebar: SidebarSettings,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cast_network_interface: Option<String>,
+    /// UPnP renderers added by address, as the user typed them: a description URL, an IP address
+    /// or a host name. Discovery can't find them; Rufin reaches them directly.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cast_renderers: Vec<String>,
+    /// The UPnP renderers that play the engine's own stream, by output id: "Play through Rufin".
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cast_live_renderers: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_notification_seen_version: Option<String>,
     #[serde(default)]
@@ -559,6 +607,8 @@ impl Default for Settings {
             layout: LayoutSettings::default(),
             sidebar: SidebarSettings::default(),
             cast_network_interface: None,
+            cast_live_renderers: Vec::new(),
+            cast_renderers: Vec::new(),
             release_notification_seen_version: None,
             automatic_updates_enabled: false,
             debug_logging: false,

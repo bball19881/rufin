@@ -524,8 +524,33 @@ pub enum SourceRadioSeed {
     Track(String),
     Album(String),
     Artist(String),
-    Playlist(String),
+    /// Its id where the server holds it, and a few of its tracks for a server that has no
+    /// radio of a playlist.
+    Playlist {
+        id: Option<String>,
+        tracks: Vec<String>,
+    },
     Genre(String),
+}
+
+/// The picks for several seed tracks, taking each seed's next in turn, each track once.
+pub(crate) async fn merged_picks<'a, Picks>(
+    tracks: &'a [String],
+    limit: usize,
+    picks: impl Fn(&'a str) -> Picks,
+) -> SourceResult<Vec<String>>
+where
+    Picks: std::future::Future<Output = SourceResult<Vec<String>>>,
+{
+    let lists = futures_util::future::try_join_all(tracks.iter().map(|track| picks(track))).await?;
+    let longest = lists.iter().map(Vec::len).max().unwrap_or(0);
+    let mut seen = std::collections::HashSet::new();
+    Ok((0..longest)
+        .flat_map(|place| lists.iter().filter_map(move |list| list.get(place)))
+        .filter(|track| seen.insert(*track))
+        .take(limit)
+        .cloned()
+        .collect())
 }
 
 pub enum SourceCollection {

@@ -92,7 +92,7 @@ main {
   height: 16px;
 }
 #topbar .icon-button.source-unreachable .icon {
-  color: var(--red, #e01b24);
+  color: var(--error-color);
 }
 #back[aria-disabled="true"] {
   opacity: 0.4;
@@ -522,7 +522,7 @@ main {
   overflow: auto;
   background: var(--pane);
   scrollbar-width: thin;
-  scrollbar-color: #666 transparent;
+  scrollbar-color: color-mix(in srgb, var(--text) 35%, transparent) transparent;
 }
 
 .visually-hidden {
@@ -665,6 +665,12 @@ main {
   text-align: center;
   margin-bottom: 18px;
 }
+.first-visit {
+  display: grid;
+  gap: 12px;
+  text-align: center;
+  margin-bottom: 18px;
+}
 
 .quick-connect-code {
   margin: 0 0 8px;
@@ -729,10 +735,44 @@ main {
   margin: 0 0 2px;
   font-size: inherit;
 }
+.about-credits p {
+  max-width: 32em;
+  margin: 0;
+  text-align: center;
+}
 
 /* Rooms: the top bar's button and popover, and the room's part of the queue. */
 #rooms-button { width: auto; min-width: 34px; gap: 4px; padding: 0 8px; }
 #rooms-button.in-room { color: var(--accent); font-weight: 700; }
+/* Connect and the other devices, as GTK's Controller popover. */
+#connect-popover {
+  position: fixed;
+  inset: 54px auto auto 12px;
+  margin: 0;
+  padding: 8px;
+  width: min(380px, calc(100vw - 24px));
+  background: var(--popover, var(--sidebar));
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 30px #0004;
+}
+#connect-popover .pref-group { margin: 0; }
+#connect-popover h3 { margin: 12px 4px 6px; font-size: 14px; }
+#connect-popover .pref-row { min-height: 44px; padding: 6px 12px; gap: 10px; }
+#connect-popover .pref-row > .pref-label { flex: 1; min-width: 0; }
+#connect-popover .pref-label > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.connect-session .pref-label > span { font-weight: 700; }
+.connect-session-cover { position: relative; width: 40px; height: 40px; flex-shrink: 0; }
+.connect-session-cover > .cover { width: 100%; height: 100%; border-radius: 6px; }
+.connect-session.offline .connect-session-cover,
+.connect-session.offline .pref-label { opacity: 0.55; }
+.connect-live-dot {
+  position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px;
+  border-radius: 999px; background: var(--accent); box-shadow: 0 0 0 2px var(--popover, var(--sidebar));
+}
+.connect-session .circular { width: 34px; height: 34px; padding: 7px; border-radius: 999px; flex-shrink: 0; }
+.connect-session .pill { border-radius: 999px; padding: 0 12px; min-height: 30px; flex-shrink: 0; }
 #rooms-popover {
   position: fixed;
   inset: 54px auto auto 12px;
@@ -759,12 +799,12 @@ main {
 .rooms-field { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .rooms-caption { margin: 0; text-align: center; font-size: 12px; opacity: 0.7; }
 .rooms-join { display: flex; align-items: end; gap: 6px; }
-#rooms-failure { margin: 0; color: var(--error, #c01c28); font-size: 12px; }
-#rooms-room-name { text-align: center; font-size: 17px; }
+#rooms-failure { margin: 0; color: var(--error-color); font-size: 12px; }
+#rooms-room-name, #rooms-room-title { text-align: center; font-size: 17px; }
 #rooms-copy, #rooms-leave { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .rooms-invite { display: flex; gap: 6px; }
 .rooms-invite > #rooms-copy { flex: 1; }
-#rooms-leave { color: var(--error, #c01c28); font-weight: 700; }
+#rooms-leave { color: var(--error-color); font-weight: 700; }
 #rooms-members { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; }
 .rooms-member { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
 .rooms-member + .rooms-member { border-top: 1px solid var(--line); }
@@ -932,4 +972,4 @@ dialog[open]::backdrop {
 .reduce-motion dialog[open]::backdrop {
   animation: none;
 }
-#room-end-dialog .destructive { color: var(--destructive, #e01b24); }
+#room-end-dialog .destructive { color: var(--destructive-color); }

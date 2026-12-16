@@ -241,13 +241,25 @@ impl JellyfinEmbySource {
         seed: &crate::SourceRadioSeed,
         limit: usize,
     ) -> SourceResult<Vec<String>> {
-        let raw = match seed {
+        let id = match seed {
             crate::SourceRadioSeed::Track(id)
             | crate::SourceRadioSeed::Album(id)
             | crate::SourceRadioSeed::Artist(id)
-            | crate::SourceRadioSeed::Playlist(id)
-            | crate::SourceRadioSeed::Genre(id) => raw_item_id(id),
+            | crate::SourceRadioSeed::Playlist { id: Some(id), .. }
+            | crate::SourceRadioSeed::Genre(id) => id,
+            // A playlist the server does not hold mixes from its tracks.
+            crate::SourceRadioSeed::Playlist { id: None, tracks } => {
+                return crate::source::merged_picks(tracks, limit, |track| {
+                    self.instant_mix(track, limit)
+                })
+                .await;
+            }
         };
+        self.instant_mix(id, limit).await
+    }
+
+    async fn instant_mix(&self, seed: &str, limit: usize) -> SourceResult<Vec<String>> {
+        let raw = raw_item_id(seed);
         // The instant mix is the server's recommendation, and the one its plugins replace.
         let mut url = endpoint(&self.base_url(), &format!("Items/{raw}/InstantMix"))?;
         url.query_pairs_mut()

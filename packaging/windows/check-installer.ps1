@@ -24,7 +24,8 @@ function Build-Fixture([string]$Version) {
     cargo run --locked -p xtask -- generate windows-uninstaller $stage $LocaleDir $Compiler `
         $Version $name $name "app.rufin.$name" rufin
     if ($LASTEXITCODE -ne 0) { throw 'Could not build uninstaller fixture' }
-    cargo run --locked -p xtask -- generate windows-installer $stage $LocaleDir $Compiler $work `
+    cargo run --locked -p xtask -- generate windows-installer $stage $LocaleDir $Compiler `
+        (Join-Path $work "$name-$Version-setup.exe") `
         $Version $name $name "app.rufin.$name" rufin
     if ($LASTEXITCODE -ne 0) { throw 'Could not build installer fixture' }
 }

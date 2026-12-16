@@ -54,10 +54,10 @@ internal fun SavedCover(library: AndroidLibrary?, saved: SavedView, size: Dp) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun SavedFilterSheet(browse: BrowseConnection, saved: SavedView?, pin: SidebarPin?, list: SavedList, chips: List<FilterChip>,
-    onDismiss: () -> Unit) {
+    initialName: String, onDismiss: () -> Unit) {
     val library = browse.library ?: return
     val picture = remember { PictureEdit() }
-    var name by remember { mutableStateOf(saved?.name.orEmpty()) }
+    var name by remember { mutableStateOf(initialName) }
     var busy by remember { mutableStateOf(false) }
     val act: (suspend () -> Unit) -> Unit = { block -> browse.act { busy = true; try { block() } finally { busy = false } } }
     val choose = rememberPictureChooser(library, picture, act)

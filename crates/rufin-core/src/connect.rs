@@ -19,8 +19,8 @@ use rufin_connect::{
 };
 use secrets::{SecretKey, SecretStore};
 use serde::{Deserialize, Serialize};
-pub use session::Continuation;
-pub(crate) use session::{Observed, Observing};
+pub use session::{Continuation, DeviceSession};
+pub(crate) use session::{Observed, Observing, stopped_at};
 use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Duration};
 use tokio_util::sync::CancellationToken;
 
@@ -69,6 +69,9 @@ struct DeviceConfig {
     nearby: bool,
     #[serde(rename = "relay", skip_serializing_if = "Option::is_none")]
     legacy_relay: Option<String>,
+    /// Each device's session last offered to continue here, by its clock.
+    #[serde(default)]
+    offered: std::collections::BTreeMap<String, i64>,
 }
 
 impl Default for DeviceConfig {
@@ -83,6 +86,7 @@ impl Default for DeviceConfig {
             identity_ref: None,
             nearby: true,
             legacy_relay: None,
+            offered: Default::default(),
         }
     }
 }
@@ -138,9 +142,12 @@ pub struct Status {
     pub profile_status: String,
     #[serde(default)]
     pub collection_progress: Option<CollectionProgress>,
-    /// Another device's playback that this device can continue.
+    /// The queue this device is offered to continue.
     #[serde(default)]
     pub continuation: Option<Continuation>,
+    /// What the other devices of the profile play or last played, the offered one first.
+    #[serde(default)]
+    pub sessions: Vec<DeviceSession>,
     pub error: Option<String>,
 }
 
@@ -188,9 +195,8 @@ pub enum Action {
     Folder {
         folder: Option<SyncFolder>,
     },
-    Continue {
-        peer: String,
-    },
+    /// The app came to the foreground: the devices are met again, at most once a minute.
+    Foreground,
     Control {
         peer: String,
         command: Control,
@@ -378,6 +384,14 @@ pub struct ConnectOwner {
     /// The number of each device's latest presence probe. Only the latest shows: an earlier
     /// one can still be waiting on an address the device left.
     probes: Mutex<HashMap<String, u64>>,
+    /// Asks the session's follower to review the Continue offer and the device list.
+    reviews: Arc<tokio::sync::Notify>,
+    /// Reviews run one at a time.
+    review: tokio::sync::Mutex<()>,
+    /// Set once Connect resumed at start and, when on, met the devices once.
+    started: tokio::sync::watch::Sender<bool>,
+    /// When the devices were last met for the app coming to the foreground.
+    foreground: Mutex<Option<std::time::Instant>>,
 }
 
 impl ConnectOwner {
@@ -435,6 +449,7 @@ impl ConnectOwner {
                 profile_status: localization::tr("Connect is not enabled"),
                 collection_progress: None,
                 continuation: None,
+                sessions: Vec::new(),
                 error,
             })
             .0,
@@ -443,6 +458,10 @@ impl ConnectOwner {
             session: Mutex::new(None),
             actions: tokio::sync::Mutex::new(()),
             probes: Mutex::new(HashMap::new()),
+            reviews: Arc::new(tokio::sync::Notify::new()),
+            review: tokio::sync::Mutex::new(()),
+            started: tokio::sync::watch::channel(false).0,
+            foreground: Mutex::new(None),
         })
     }
 
@@ -475,7 +494,17 @@ impl ConnectOwner {
             if let Err(error) = owner.resume().await {
                 owner.failed(error);
             }
+            // A session says it started once it met the devices.
+            if owner.session().is_none() {
+                owner.started.send_replace(true);
+            }
         });
+    }
+
+    /// Waits until Connect resumed at start and, when it is on, met the devices once.
+    pub(crate) async fn started(&self) {
+        let mut started = self.started.subscribe();
+        let _ = started.wait_for(|started| *started).await;
     }
 
     async fn resume(self: &Arc<Self>) -> Result<(), String> {
@@ -742,6 +771,12 @@ impl ConnectOwner {
             |owner, previous, current| {
                 let now = records::shared_settings(current);
                 let changed = now.is_none() || now != records::shared_settings(previous);
+                let (before, after) = (&previous.ui.application, &current.ui.application);
+                if before.start_queue != after.start_queue
+                    || before.start_restore != after.start_restore
+                {
+                    owner.reviews.notify_one();
+                }
                 async move {
                     if changed {
                         owner.settings_changed().await;
@@ -763,6 +798,7 @@ impl ConnectOwner {
                 loop {
                     let Some(owner) = weak.upgrade() else { return };
                     owner.refresh().await;
+                    owner.started.send_replace(true);
                     drop(owner);
                     tokio::time::sleep(PRESENCE).await;
                 }
@@ -1119,6 +1155,7 @@ impl ConnectOwner {
             status.receiving_collection = false;
             status.collection_progress = None;
             status.continuation = None;
+            status.sessions.clear();
             status.invitation = None;
             status.identity = None;
             status.profile_status = localization::tr("Connect is not enabled");
@@ -1205,6 +1242,7 @@ impl ConnectOwner {
     }
 
     fn update_device(&self, peer: &str, edit: impl FnOnce(&mut Device)) {
+        let mut reach = false;
         self.status.send_if_modified(|status| {
             let Some(device) = status
                 .devices
@@ -1215,8 +1253,13 @@ impl ConnectOwner {
             };
             let previous = device.clone();
             edit(device);
+            reach = device.reachable != previous.reachable;
             *device != previous
         });
+        // Whether a device is reachable decides whether it plays and can be offered.
+        if reach {
+            self.reviews.notify_one();
+        }
     }
 
     /// The device list: trusted devices from the device records, then the nearby ones.
@@ -1260,7 +1303,7 @@ impl ConnectOwner {
             status.devices = devices;
             true
         });
-        self.offer();
+        self.reviews.notify_one();
     }
 
     /// Device records changed: trust follows them, and a record that removed this device
@@ -1598,7 +1641,7 @@ impl ConnectOwner {
                 // Playback control and refresh change no device setup.
                 let _action = if matches!(
                     action,
-                    Action::Control { .. } | Action::Refresh | Action::Continue { .. }
+                    Action::Control { .. } | Action::Refresh | Action::Foreground
                 ) {
                     None
                 } else {
@@ -1767,9 +1810,17 @@ impl ConnectOwner {
                 folder::watch(self, &session);
                 folder::sync(self, &session).await;
             }
-            Action::Continue { peer } => {
-                if !self.continue_from(&peer, true).await? {
-                    return Err("There is no playback to continue".into());
+            Action::Foreground => {
+                let due = {
+                    let mut last = self.foreground.lock();
+                    let due = last.is_none_or(|last| last.elapsed() >= Duration::from_secs(60));
+                    if due {
+                        *last = Some(std::time::Instant::now());
+                    }
+                    due
+                };
+                if due {
+                    self.refresh().await;
                 }
             }
             Action::Control { peer, command } => {

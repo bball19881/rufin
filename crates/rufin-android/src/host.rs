@@ -117,6 +117,18 @@ fn initialize<'local>(
     Ok(())
 }
 
+/// Where the browser controller finds a language other than the device's: the app's packaged
+/// `<id>.po`, read when a browser first asks for that language.
+#[uniffi::export(callback_interface)]
+pub trait AndroidCatalogSource: Send + Sync {
+    fn catalog(&self, id: String) -> Option<String>;
+}
+
+#[uniffi::export]
+pub fn set_catalog_source(source: Box<dyn AndroidCatalogSource>) {
+    localization::set_catalog_source(move |id| source.catalog(id.to_string()));
+}
+
 #[uniffi::export]
 pub fn install_catalogs(
     catalogs: Vec<String>,
@@ -140,6 +152,7 @@ pub struct AndroidAbout {
     pub avatars: Vec<String>,
     pub copyright: String,
     pub license: String,
+    pub trademarks: String,
 }
 
 #[uniffi::export]
@@ -163,6 +176,7 @@ pub fn about() -> AndroidAbout {
             .collect(),
         copyright: about::COPYRIGHT.into(),
         license: about::LICENSE.into(),
+        trademarks: about::TRADEMARKS.into(),
     }
 }
 
@@ -264,7 +278,6 @@ impl AndroidRuntime {
             .map_err(error)?;
         let player = Arc::new(crate::player::AndroidPlayer::new(
             &inputs.products,
-            inputs.receivers.visualizer,
             inputs.receivers.lyrics,
             inputs.receivers.waveform,
         ));
@@ -533,4 +546,15 @@ impl Drop for AndroidRuntime {
             runtime.shutdown_timeout(std::time::Duration::from_secs(1));
         }
     }
+}
+
+/// The Actions panel's Rufin Connect card: how many paired devices it lists.
+#[uniffi::export]
+pub fn connect_device_count_text(count: u64) -> String {
+    localization::trn_with(
+        "{count} device",
+        "{count} devices",
+        count,
+        &[("count", &count.to_string())],
+    )
 }

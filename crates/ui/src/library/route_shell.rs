@@ -69,7 +69,9 @@ crate::composite_box!(
         sort_label: gtk::Label,
         sort_popover: gtk::Popover,
         sort_options: gtk::ListBox,
+        sort_separator: gtk::Separator,
         sort_order: adw::ToggleGroup,
+        direction: gtk::Button,
         layout: gtk::Button,
         configure: gtk::Button,
     }
@@ -466,7 +468,15 @@ impl CatalogUi {
         });
         let filter = toolbar.imp().filter.get();
         configure_library_toolbar_icon_button(&filter, "Filter");
-        let filters = super::filters::ToolbarFilters::new(self, filter);
+        let filters = super::filters::ToolbarFilters::new(self, filter.clone());
+        // The order sits in the sort popover beside Filter, and in its own button where the
+        // page offers no filter.
+        configure_library_toolbar_icon_button(sort.direction(), "Change sort order");
+        sort.show_order(filter.is_visible());
+        {
+            let sort = sort.clone();
+            filter.connect_visible_notify(move |filter| sort.show_order(filter.is_visible()));
+        }
         // The chips of the filters that are on take a row of their own under the toolbar's.
         let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
         column.set_hexpand(true);

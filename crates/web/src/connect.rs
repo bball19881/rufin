@@ -73,14 +73,8 @@ async fn room_events(State(products): State<ProductHandles>) -> Response<Body> {
 
 async fn continuation(
     State(products): State<ProductHandles>,
-) -> axum::Json<Option<rufin_core::connect::Device>> {
-    let status = products.connect.status();
-    axum::Json(status.continuation.and_then(|continuation| {
-        status
-            .devices
-            .into_iter()
-            .find(|device| device.id == continuation.device)
-    }))
+) -> axum::Json<Option<rufin_core::connect::Continuation>> {
+    axum::Json(products.connect.status().continuation)
 }
 
 async fn status(State(products): State<ProductHandles>) -> axum::Json<rufin_core::connect::Status> {

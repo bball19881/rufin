@@ -14,7 +14,6 @@ publish.workspace = true
 adw = { workspace = true, features = ["v1_9", "gtk_v4_20"] }
 app-identity.workspace = true
 async-channel.workspace = true
-cli.workspace = true
 audio-processing.workspace = true
 desktop-integration.workspace = true
 global-hotkey.workspace = true
@@ -33,6 +32,9 @@ tempfile.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 web.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+glib-unix.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 ashpd.workspace = true

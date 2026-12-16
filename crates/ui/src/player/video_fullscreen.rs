@@ -137,7 +137,7 @@ pub(super) fn build_osd(sidebar: bool) -> (gtk::Box, gtk::Button, gtk::ToggleBut
         fullscreen: gtk::Button,
         video_switch: gtk::ToggleButton,
     });
-    configure_video_switch(&video_switch, !sidebar);
+    configure_video_switch(&video_switch);
     if sidebar {
         osd.set_valign(gtk::Align::End);
         osd.add_css_class("sidebar-video-osd");
@@ -154,32 +154,16 @@ pub(super) fn build_osd(sidebar: bool) -> (gtk::Box, gtk::Button, gtk::ToggleBut
     (osd, fullscreen, video_switch)
 }
 
-/// The Video switch: the video's icon, and what it switches to, named while the video shows
-/// where there is room.
-pub(super) fn configure_video_switch(switch: &gtk::ToggleButton, named: bool) {
-    switch.set_icon_name("rufin-video-x-generic-symbolic");
-    let label = named.then(|| {
-        let content = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        content.set_halign(gtk::Align::Center);
-        content.append(&gtk::Image::from_icon_name(
-            "rufin-video-x-generic-symbolic",
-        ));
-        let label = gtk::Label::new(None);
-        label.set_visible(false);
-        content.append(&label);
-        switch.set_child(Some(&content));
-        label
-    });
-    let name = move |switch: &gtk::ToggleButton| {
-        let text = if switch.is_active() {
-            tr("Switch to track")
+/// The Video switch: the icon of what it switches to, a track's while the video shows, with
+/// its name in the tooltip.
+pub(super) fn configure_video_switch(switch: &gtk::ToggleButton) {
+    let name = |switch: &gtk::ToggleButton| {
+        let (icon, text) = if switch.is_active() {
+            ("rufin-tracks-symbolic", tr("Switch to track"))
         } else {
-            tr("Switch to video")
+            ("rufin-video-x-generic-symbolic", tr("Switch to video"))
         };
-        if let Some(label) = &label {
-            label.set_label(&text);
-            label.set_visible(switch.is_active());
-        }
+        switch.set_icon_name(icon);
         switch.set_tooltip_text(Some(&text));
         switch.update_property(&[gtk::accessible::Property::Label(&text)]);
     };
@@ -195,8 +179,9 @@ pub fn build_video_parts(cover: &ArtworkTile, bar_cover: &ArtworkTile) -> VideoP
     // The bar's cover is small: its switch is the icon alone, in its corner, while the pointer
     // is over the cover.
     let bar_switch = gtk::ToggleButton::new();
-    configure_video_switch(&bar_switch, false);
+    configure_video_switch(&bar_switch);
     bar_switch.add_css_class("osd");
+    bar_switch.add_css_class("circular");
     bar_switch.add_css_class("bar-video-switch");
     bar_switch.set_halign(gtk::Align::End);
     bar_switch.set_valign(gtk::Align::Start);

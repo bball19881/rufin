@@ -14,10 +14,6 @@
 !define RUFIN_STAGE_FILES "${RUFIN_STAGE_DIR}\*"
 !endif
 
-!ifndef RUFIN_OUTPUT_DIR
-!define RUFIN_OUTPUT_DIR "..\..\dist"
-!endif
-
 !ifndef RUFIN_ASSET_DIR
 !define RUFIN_ASSET_DIR "assets"
 !endif
@@ -46,9 +42,13 @@
 !define RUFIN_COMMAND_NAME "rufin"
 !endif
 
+!ifndef RUFIN_OUTPUT_FILE
+!define RUFIN_OUTPUT_FILE "..\..\dist\${RUFIN_PROJECT_NAME}-${RUFIN_VERSION}-setup.exe"
+!endif
+
 Unicode true
 Name "${RUFIN_DISPLAY_NAME}"
-OutFile "${RUFIN_OUTPUT_DIR}\${RUFIN_PROJECT_NAME}-${RUFIN_VERSION}-setup.exe"
+OutFile "${RUFIN_OUTPUT_FILE}"
 InstallDir "$LOCALAPPDATA\Programs\${RUFIN_PROJECT_NAME}"
 InstallDirRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${RUFIN_PROJECT_NAME}" "InstallLocation"
 RequestExecutionLevel user

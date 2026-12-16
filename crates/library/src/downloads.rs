@@ -134,6 +134,18 @@ impl Catalog {
         })
     }
 
+    /// Downloads, not copies only the stream cache keeps, after `after` in URI order.
+    pub async fn downloads_page(&self, after: &str) -> LibraryResult<Vec<DownloadFile>> {
+        let mut reader = self.acquire_reader().await?;
+        Ok(sqlx::query_as(
+            "SELECT * FROM downloads WHERE reason<>?1 AND media_uri>?2 ORDER BY media_uri LIMIT 128",
+        )
+        .bind(STREAM_CACHE_OWNERS)
+        .bind(after)
+        .fetch_all(&mut *reader)
+        .await?)
+    }
+
     pub async fn download_files_page(
         &self,
         source: Option<&str>,

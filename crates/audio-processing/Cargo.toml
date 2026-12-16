@@ -31,7 +31,7 @@ parking_lot.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 base64.workspace = true
-gio = { workspace = true, features = ["v2_60"] }
+gio.workspace = true
 rustls-native-certs.workspace = true
 tempfile.workspace = true
 tracing.workspace = true

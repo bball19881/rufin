@@ -81,6 +81,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -91,6 +92,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import app.rufin.rufin.controller.ControllerConnection
 import app.rufin.rufin.controller.remote
+import app.rufin.rufin.core.connectDeviceCountText
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.player.PlayerConnection
 import app.rufin.rufin.room.RoomAvatar
@@ -98,7 +100,11 @@ import app.rufin.rufin.settings.LocalReduceMotion
 import app.rufin.rufin.shared.playback.SleepTimerChoice
 import app.rufin.rufin.shared.playback.SleepTimerView
 import app.rufin.rufin.shared.rufin_core.Action as ConnectAction
-import app.rufin.rufin.shared.rufin_core.Continuation as ContinuationOffer
+import app.rufin.rufin.shared.rufin_core.Control as ConnectControl
+import app.rufin.rufin.shared.rufin_core.DeviceSession
+import app.rufin.rufin.shared.rufin_core.HistoryId
+import app.rufin.rufin.ui.Artwork
+import app.rufin.rufin.ui.rememberArtwork
 import app.rufin.rufin.shared.rufin_core.RoomAction
 import app.rufin.rufin.shared.rufin_core.RoomView
 import app.rufin.rufin.shared.rufin_core.SleepTimerRequest
@@ -305,11 +311,11 @@ internal fun ActionsPanel(state: ActionsState, model: RufinConnection, player: P
 
 /** What runs, as the panel shows it: what each card needs, and whether the Controller has a card. */
 private data class Shown(val timer: SleepTimerView?, val timerText: SleepTimerText?, val room: RoomView?,
-    val offer: ContinuationOffer?, val controller: Boolean) {
+    val sessions: List<DeviceSession>, val controller: Boolean) {
     val cards = listOfNotNull("timer".takeIf { timer != null }, "room".takeIf { room != null },
-        "connect".takeIf { offer != null }, "controller".takeIf { controller })
+        "connect".takeIf { sessions.isNotEmpty() }, "controller".takeIf { controller })
     val tiles = listOfNotNull("mix", "timer".takeIf { timer == null }, "room".takeIf { room == null },
-        "controller".takeIf { !controller }, "connect".takeIf { offer == null })
+        "controller".takeIf { !controller }, "connect".takeIf { sessions.isEmpty() })
 }
 
 /** The cards of what runs, then the tiles of the rest in two columns; an odd last tile spans both. A tile grows
@@ -364,7 +370,9 @@ private fun ActionsContent(panel: AnimatedVisibilityScope, model: RufinConnectio
 
     val motion = ms(380)
     val bounds = BoundsTransform { _, _ -> tween(motion, easing = Standard) }
-    val layout = updateTransition(Shown(timer, timerText, rooms.room, model.connect.state?.continuation, controllerKept || on), "actionsLayout")
+    val connect = model.connect.state
+    val sessions = connect?.sessions?.takeIf { connect.settings.enabled }.orEmpty()
+    val layout = updateTransition(Shown(timer, timerText, rooms.room, sessions, controllerKept || on), "actionsLayout")
     SharedTransitionLayout {
         layout.AnimatedContent(Modifier.fillMaxWidth(), transitionSpec = {
             fadeIn(tween(motion)) togetherWith fadeOut(tween(motion)) using SizeTransform(false) { _, _ -> tween(motion, easing = Standard) }
@@ -427,10 +435,16 @@ private fun ActionsContent(panel: AnimatedVisibilityScope, model: RufinConnectio
                                 }
                             }
                         }
-                        "connect" -> shown.offer?.let { offer ->
-                            ActionCard("rufin-network-hotspot-symbolic", translate("Rufin Connect"),
-                                translate("Continue from {device}").replace("{device}", offer.name), { leave(onConnect) }, place,
-                                trailing = { CardButton(translate("Continue"), accent = true) { leave { model.connect.action(ConnectAction.Continue(offer.device)) } } })
+                        "connect" -> ActionCard("rufin-network-hotspot-symbolic", translate("Rufin Connect"),
+                            connectDeviceCountText(shown.sessions.size.toULong()), { leave(onConnect) }, place) {
+                            Column(Modifier.padding(top = 6.dp)) {
+                                shown.sessions.forEachIndexed { index, session ->
+                                    if (index > 0) HorizontalDivider(color = LocalContentColor.current.copy(alpha = .1f))
+                                    SessionRow(session, player,
+                                        control = { command -> model.connect.action(ConnectAction.Control(session.device, command)) },
+                                        onContinue = { leave { model.connect.restore(HistoryId.Device(session.device)) } })
+                                }
+                            }
                         }
                         "controller" -> ActionCard("rufin-phonelink-symbolic", translate("Controller"),
                             (link?.substringBefore('#') ?: status?.address?.let { "http://$it/" })?.takeIf { on }, fold, place, expanded = unfolded,
@@ -531,6 +545,42 @@ private fun FoldArrow(unfolded: Boolean, onClick: () -> Unit) {
     Box(Modifier.size(36.dp).clip(CircleShape).clearAndSetSemantics { }.clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         RufinIcon("rufin-go-down-symbolic", null, Modifier.size(20.dp).graphicsLayer { rotationZ = turn },
             LocalContentColor.current.copy(alpha = .7f))
+    }
+}
+
+/** Another device on the Connect card: the cover of what it plays or last played, a dot while it plays, a play
+ *  or pause in the accent while it is online, and Continue here. */
+@Composable
+private fun SessionRow(session: DeviceSession, player: PlayerConnection, control: (ConnectControl) -> Unit, onContinue: () -> Unit) {
+    val card = MaterialTheme.colorScheme.secondaryContainer
+    val dim = if (session.reachable) 1f else .55f
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box {
+            val pixels = with(LocalDensity.current) { 44.dp.roundToPx() }
+            val cover = rememberArtwork(session.track?.artworkBinding, player, pixels)
+            Artwork(cover, Modifier.size(44.dp).alpha(dim))
+            if (session.playing) Box(Modifier.align(Alignment.BottomEnd).offset(3.dp, 3.dp).size(12.dp)
+                .border(2.dp, card, CircleShape).padding(2.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+        }
+        Column(Modifier.weight(1f).alpha(dim)) {
+            Text(session.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold)
+            Text(session.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+                color = LocalContentColor.current.copy(alpha = .7f))
+        }
+        if (session.reachable) {
+            val label = translate(if (session.playing) "Pause" else "Play")
+            Surface({ control(if (session.playing) ConnectControl.Pause else ConnectControl.Play) },
+                Modifier.size(36.dp).focusRing(CircleShape).semantics { contentDescription = label }, shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+                Box(contentAlignment = Alignment.Center) {
+                    RufinIcon(if (session.playing) "rufin-media-playback-pause-symbolic" else "rufin-media-playback-start-symbolic",
+                        null, Modifier.size(18.dp))
+                }
+            }
+        }
+        CardButton(translate("Continue here"), onClick = onContinue)
     }
 }
 

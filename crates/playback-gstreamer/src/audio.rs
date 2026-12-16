@@ -1,5 +1,5 @@
 use super::ensure_gstreamer_initialized;
-use audio_processing::effects::{EffectsBin, ProcessingConfig};
+use audio_processing::effects::{EffectsBin, ProcessingConfig, SafetyLimiter};
 use gstreamer as gst;
 #[cfg(test)]
 use gstreamer_app as gst_app;
@@ -459,8 +459,9 @@ impl AudioGraph {
     }
 }
 
-/// What follows the mixer of an output session: the equalizer and effects, the volume, and
-/// the output itself. It gets the sum of the players' streams.
+/// What follows the mixer of an output session: the equalizer and effects, the volume, a
+/// limiter that keeps what they made within full scale, and the output itself. It gets the
+/// sum of the players' streams.
 pub(super) struct AudioTail {
     bin: gst::Element,
     pub(super) processing: EffectsBin,
@@ -487,11 +488,14 @@ impl AudioTail {
         configure_test_output(&output);
         let (gain, gain_curve) = controlled_volume("rufin-output-gain")?;
         let processing = EffectsBin::new(&ProcessingConfig::default())?;
+        // After the volume, so it only meets what would still clip at the output.
+        let limiter = SafetyLimiter::new("rufin-output-limiter");
         let bin = gst::Bin::new();
         let chain = [
             &resample,
             processing.element(),
             gain.upcast_ref::<gst::Element>(),
+            limiter.upcast_ref(),
             &convert_out,
             &output,
         ];
@@ -931,6 +935,9 @@ fn audio_output_device_selector(id: &str) -> Option<&str> {
 }
 
 pub(super) fn audio_output_is_available(selected: &str) -> bool {
+    if selected.starts_with(playback::STREAM_OUTPUT_PREFIX) {
+        return playback::streams().is_open(selected);
+    }
     audio_output_device_selector(selected).is_none()
         || OUTPUTS
             .lock()
@@ -964,10 +971,13 @@ impl OutputSource {
         {
             provider.bus().set_sync_handler(output_message);
             let source = Self::Pulse(provider);
-            if source.started() && !source.devices().is_empty() {
-                return Some(source);
+            // Without a sound server it never starts, and stopping it then is GStreamer's error.
+            if source.started() {
+                if !source.devices().is_empty() {
+                    return Some(source);
+                }
+                source.stop();
             }
-            source.stop();
         }
         let monitor = gst::DeviceMonitor::new();
         let _filter_id = monitor.add_filter(Some("Audio/Sink"), None);
@@ -1090,11 +1100,15 @@ impl OutputWatch {
     pub(super) fn start(changed: impl Fn() + Send + 'static) -> Self {
         static NEXT_ID: AtomicU64 = AtomicU64::new(0);
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+        // A stream's consumer comes and goes as a device does.
+        static STREAMS_WATCHED: std::sync::Once = std::sync::Once::new();
+        STREAMS_WATCHED.call_once(|| playback::streams().watch(outputs_changed));
         let seen = OUTPUTS
             .lock()
             .listed()
             .into_iter()
             .map(|output| output.id)
+            .chain(playback::streams().open_ids())
             .collect();
         #[cfg(target_os = "macos")]
         watch_default_output();
@@ -1118,8 +1132,12 @@ impl OutputWatch {
         let now = listed
             .into_iter()
             .map(|output| output.id)
+            .chain(playback::streams().open_ids())
             .collect::<HashSet<_>>();
-        let device = selected.filter(|selected| audio_output_device_selector(selected).is_some());
+        let device = selected.filter(|selected| {
+            audio_output_device_selector(selected).is_some()
+                || selected.starts_with(playback::STREAM_OUTPUT_PREFIX)
+        });
         let change = OutputChange {
             lost: device.is_some_and(|device| !now.contains(device)),
             returned: match device {
@@ -1323,11 +1341,15 @@ pub(super) fn holds(selected: Option<&str>, holder: usize, full_mode: bool) -> b
 }
 
 /// The output `selected` names, held for Rufin alone. Bit-perfect needs a concrete device.
+/// A card taken here is at `gain`, Rufin's level, before anything plays on it.
 pub(super) fn direct_device(
     selected: Option<&str>,
     holder: usize,
     full_mode: bool,
+    gain: f64,
 ) -> Result<Arc<dyn super::direct::DirectDevice>, BackendFailure> {
+    #[cfg(not(target_os = "linux"))]
+    let _ = gain;
     #[cfg(test)]
     if let Some(device) = TEST_DIRECT_DEVICE.lock().clone() {
         return Ok(device);
@@ -1364,7 +1386,7 @@ pub(super) fn direct_device(
     #[cfg(target_os = "linux")]
     let device = {
         let (card_ended, requested) = (Arc::clone(&ended), Arc::clone(&release_requested));
-        super::linux::HeldCard::acquire(&output.device, move |event| {
+        super::linux::HeldCard::acquire(&output.device, gain, move |event| {
             match event {
                 super::linux::reserve::HoldEvent::ReleaseRequested => {
                     tracing::info!("Another application asks for the held output");
@@ -1465,6 +1487,9 @@ pub(super) fn make_audio_output(
 ) -> Result<gst::Element, BackendFailure> {
     match selected {
         None => Ok(make_element(default_audio_output_factory(), name)?),
+        Some(selected) if selected.starts_with(playback::STREAM_OUTPUT_PREFIX) => {
+            super::stream::stream_output(selected, name)
+        }
         Some(selected) => {
             if audio_output_device_selector(selected).is_some() {
                 let output = OUTPUTS

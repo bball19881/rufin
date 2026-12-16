@@ -109,6 +109,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Gapless, crossfades and the equalizer play as here; the renderer shows one "
+"title and starts again after a skip"
+msgstr ""
+
+msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
 "Rufin. If it is installed as a flatpak, this is not needed."
 msgstr ""
@@ -146,6 +151,16 @@ msgstr ""
 
 msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
+msgstr ""
+
+msgid ""
+"Names ending in .local only resolve on the renderer’s own network, so paired "
+"devices elsewhere may not reach it."
+msgstr ""
+
+msgid ""
+"No browser has signed in to this Rufin yet. The first one needs no access "
+"token."
 msgstr ""
 
 msgid "No results ¯\\_(°╭╮°)_/¯"
@@ -327,6 +342,12 @@ msgid ""
 msgstr ""
 "Režim Skladba vyrovnává zvuk každé skladby, zatímco režim Album zachovává "
 "rozdíly mezi skladbami v rámci každého alba"
+
+msgid ""
+"UPnP renderers and Cast devices Rufin reaches directly, for ones on another "
+"network that discovery can't find. Shared with devices paired through Rufin "
+"Connect."
+msgstr ""
 
 msgid ""
 "While Rufin plays, calls, notifications and alarms aren't heard on this "
@@ -530,6 +551,11 @@ msgstr "Přidat název"
 
 #, fuzzy
 #| msgid "Add folder"
+msgid "Add This Folder"
+msgstr "Přidat složku"
+
+#, fuzzy
+#| msgid "Add folder"
 msgid "Add WebDAV folder"
 msgstr "Přidat složku"
 
@@ -578,6 +604,14 @@ msgstr "Přidat název"
 #| msgid "Local music folder"
 msgid "Add music"
 msgstr "Místní hudební složka"
+
+msgid "Add renderer by address"
+msgstr ""
+
+#, fuzzy
+#| msgid "Add server"
+msgid "Add renderer"
+msgstr "Přidat server"
 
 #, fuzzy
 #| msgid "Add Rule"
@@ -650,6 +684,11 @@ msgstr "Přidáno do"
 #| msgid "Added to"
 msgid "Added"
 msgstr "Přidáno do"
+
+#, fuzzy
+#| msgid "Local Folders"
+msgid "Address"
+msgstr "Místní složky"
 
 #, fuzzy
 #| msgid "Dance"
@@ -1023,6 +1062,9 @@ msgstr "{count} dnem"
 msgid "Ascending"
 msgstr "Sestupně"
 
+msgid "Ask"
+msgstr ""
+
 #, fuzzy
 #| msgid "Nothing in this folder"
 msgid "Asked in this order."
@@ -1109,6 +1151,11 @@ msgstr "Automatické aktualizace"
 
 msgid "Automatically write tags to files"
 msgstr ""
+
+#, fuzzy
+#| msgid "Automatic updates"
+msgid "Automatically"
+msgstr "Automatické aktualizace"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1282,7 +1329,15 @@ msgstr ""
 msgid "Brightness {}"
 msgstr ""
 
+#, fuzzy
+#| msgid "Choose"
+msgid "Browse..."
+msgstr "Vyberte"
+
 msgid "Browser keeps this"
+msgstr ""
+
+msgid "Browser"
 msgstr ""
 
 msgid "Built in"
@@ -1465,6 +1520,11 @@ msgid "Checking with a test tone..."
 msgstr "Připojování k hudebnímu serveru..."
 
 #, fuzzy
+#| msgid "Connection"
+msgid "Checking..."
+msgstr "Spojení"
+
+#, fuzzy
 #| msgid "Locate Folder"
 msgid "Choose Folder"
 msgstr "Vyhledat složku"
@@ -1472,6 +1532,11 @@ msgstr "Vyhledat složku"
 #, fuzzy
 #| msgid "Locate Folder"
 msgid "Choose Server"
+msgstr "Vyhledat složku"
+
+#, fuzzy
+#| msgid "Locate Folder"
+msgid "Choose a Folder"
 msgstr "Vyhledat složku"
 
 msgid "Choose a device for bit-perfect playback"
@@ -1891,6 +1956,11 @@ msgstr "Kontextové menu"
 msgid "Continue from {device}"
 msgstr "Připojování k {device}..."
 
+#, fuzzy
+#| msgid "Continue"
+msgid "Continue here"
+msgstr "Pokračovat"
+
 msgid "Continue where another device left off, or control what it plays"
 msgstr ""
 
@@ -1936,6 +2006,11 @@ msgstr "Kopírovat"
 #| msgid "Copy"
 msgid "Copy link"
 msgstr "Kopírovat"
+
+#, fuzzy
+#| msgid "Select Download Folder"
+msgid "Copy lyrics to download folders"
+msgstr "Vyberte složku pro stažení"
 
 msgid "Copy"
 msgstr "Kopírovat"
@@ -2345,6 +2420,11 @@ msgstr "Přejmenovat"
 msgid "Device"
 msgstr "Přejmenovat"
 
+#, fuzzy
+#| msgid "Rename"
+msgid "Devices"
+msgstr "Přejmenovat"
+
 msgid "Diagnostic log saved"
 msgstr "Diagnostický protokol uložen"
 
@@ -2602,6 +2682,11 @@ msgstr "Skrýt text skladby"
 msgid "Edit metadata"
 msgstr "Upravit metadata"
 
+#, fuzzy
+#| msgid "Edit metadata"
+msgid "Edit renderer"
+msgstr "Upravit metadata"
+
 msgid "Edit saved filter"
 msgstr ""
 
@@ -2720,6 +2805,9 @@ msgid "Enter a server address, username, and password"
 msgstr "Zadejte adresu serveru, uživatelské jméno a heslo"
 
 msgid "Enter the code shown on the new device."
+msgstr ""
+
+msgid "Enter the renderer’s IP address, hostname or description URL."
 msgstr ""
 
 msgid "Enter this code in Rufin on a device that is already signed in."
@@ -3021,6 +3109,9 @@ msgid "Finish the last track"
 msgstr ""
 
 msgid "Finishes the track playing at {time}"
+msgstr ""
+
+msgid "First visit"
 msgstr ""
 
 msgid "Fit to height"
@@ -3908,6 +3999,9 @@ msgstr "Přechod"
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
 
+msgid "Looking for a renderer at {address}..."
+msgstr ""
+
 msgid "Lookup"
 msgstr ""
 
@@ -4007,6 +4101,9 @@ msgstr ""
 #| msgid "Cached"
 msgid "Match"
 msgstr "V mezipaměti"
+
+msgid "Match: {have}/{songs}"
+msgstr ""
 
 #, fuzzy
 #| msgid "Cached"
@@ -4476,6 +4573,11 @@ msgstr "Odkazy na externí stránky"
 msgid "New playlist"
 msgstr "Nový playlist"
 
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Newest from any device"
+msgstr "Další zvukové zařízení"
+
 msgid "Newly added"
 msgstr "Nově přidané"
 
@@ -4539,6 +4641,11 @@ msgstr "Zatím žádné oblíbené položky"
 #| msgid "No folder selected"
 msgid "No file linked"
 msgstr "Nebyla vybrána žádná složka"
+
+#, fuzzy
+#| msgid "No folders selected"
+msgid "No folders here"
+msgstr "Nebyly vybrány žádné složky"
 
 msgid "No folders selected"
 msgstr "Nebyly vybrány žádné složky"
@@ -4693,6 +4800,14 @@ msgstr ""
 msgid "Not played recently"
 msgstr "Zatím nic nepřehráváno"
 
+msgid "Not reachable from the host"
+msgstr ""
+
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Not reachable from this device"
+msgstr "Další zvukové zařízení"
+
 #, fuzzy
 #| msgid "Not connected"
 msgid "Not set"
@@ -4778,6 +4893,9 @@ msgid "Off: they add up to 50 songs and vote to skip"
 msgstr ""
 
 msgid "Offline"
+msgstr ""
+
+msgid "On each track change and on quit, for other players to resume"
 msgstr ""
 
 #, fuzzy
@@ -5024,6 +5142,11 @@ msgid "Parametric"
 msgstr ""
 
 #, fuzzy
+#| msgid "Folder"
+msgid "Parent Folder"
+msgstr "Složka"
+
+#, fuzzy
 #| msgid "Password"
 msgid "Password or token"
 msgstr "Heslo"
@@ -5152,6 +5275,11 @@ msgstr "Pustit Rádio"
 
 msgid "Play the song and press Time line as the line marked Next starts"
 msgstr ""
+
+#, fuzzy
+#| msgid "Proxy casting through Rufin"
+msgid "Play through Rufin"
+msgstr "Proxy casting přes Rufin"
 
 msgid "Play track"
 msgstr "Přehrát skladbu"
@@ -5414,6 +5542,11 @@ msgstr ""
 #| msgid "Queue and transitions"
 msgid "Queue and selection"
 msgstr "Fronta a přechody"
+
+#, fuzzy
+#| msgid "History"
+msgid "Queue source"
+msgstr "Historie"
 
 #, fuzzy
 #| msgid "Queue a track to begin"
@@ -5796,8 +5929,18 @@ msgstr "Předvolba"
 
 #, fuzzy
 #| msgid "Rename"
+msgid "Rename room"
+msgstr "Přejmenovat"
+
+#, fuzzy
+#| msgid "Rename"
 msgid "Rename"
 msgstr "Přejmenovat"
+
+#, fuzzy
+#| msgid "Locate Folder"
+msgid "Renderers by address"
+msgstr "Vyhledat složku"
 
 msgid "Repeat all"
 msgstr "Opakovat vše"
@@ -5901,11 +6044,19 @@ msgstr ""
 msgid "Restore queue from server"
 msgstr ""
 
+#, fuzzy
+#| msgid "Restore"
+msgid "Restore queue"
+msgstr "Obnovit"
+
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
 msgstr "Obnovit"
+
+msgid "Restoring by itself always loads it paused"
+msgstr ""
 
 msgid "Results from radio-browser.info."
 msgstr ""
@@ -5948,6 +6099,11 @@ msgstr "Rock"
 msgid "Romanization"
 msgstr "Sbírka"
 
+#, fuzzy
+#| msgid "Artist name"
+msgid "Room name"
+msgstr "Jméno interpreta"
+
 msgid "Room"
 msgstr ""
 
@@ -5981,6 +6137,11 @@ msgstr ""
 msgid "Rufin can't have this output to itself now."
 msgstr ""
 
+#, fuzzy
+#| msgid "Couldn't load this folder"
+msgid "Rufin can't read this folder"
+msgstr "Nelze načíst tuto složku"
+
 msgid "Rufin data folder"
 msgstr "Složka s daty aplikace Rufin"
 
@@ -5999,6 +6160,9 @@ msgid "Rufin lets go of it after 10 seconds paused."
 msgstr ""
 
 msgid "Rufin needs local access to {path}"
+msgstr ""
+
+msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
 msgstr ""
 
 msgid "Rufin's volume sets this device's own level."
@@ -6075,6 +6239,9 @@ msgid "Save preset"
 msgstr "Uložit do"
 
 msgid "Save queue to server"
+msgstr ""
+
+msgid "Save the queue to {server}"
 msgstr ""
 
 msgid "Save"
@@ -6429,6 +6596,11 @@ msgid "Server recommendations"
 msgstr "Pro doporučení použijte Jellyfin Instant Mix"
 
 msgid "Server"
+msgstr "Server"
+
+#, fuzzy
+#| msgid "Server"
+msgid "Servers"
 msgstr "Server"
 
 #, fuzzy
@@ -7240,6 +7412,9 @@ msgstr ""
 msgid "They go at the end of the queue."
 msgstr ""
 
+msgid "This browser can't play Rufin's stream"
+msgstr ""
+
 msgid "This browser"
 msgstr ""
 
@@ -7260,6 +7435,11 @@ msgid "This device was removed from the profile"
 msgstr ""
 
 msgid "This device"
+msgstr "Toto zařízení"
+
+#, fuzzy
+#| msgid "This device"
+msgid "This device's queue"
 msgstr "Toto zařízení"
 
 #, fuzzy
@@ -7454,6 +7634,9 @@ msgstr ""
 
 msgid "Tracks"
 msgstr "Skladby"
+
+msgid "Trademarks"
+msgstr ""
 
 #, fuzzy
 #| msgid "Transition mode"
@@ -7849,6 +8032,9 @@ msgstr ""
 msgid "What plays and what comes next"
 msgstr ""
 
+msgid "When Rufin starts"
+msgstr ""
+
 #, fuzzy
 #| msgid "Next audio device"
 msgid "Where are your devices?"
@@ -8160,6 +8346,15 @@ msgstr[0] "{count} dnem"
 msgstr[1] "{count} dny"
 msgstr[2] "{count} dny"
 
+#, fuzzy
+#| msgid "{count} folder selected"
+#| msgid_plural "{count} folders selected"
+msgid "{count} device"
+msgid_plural "{count} devices"
+msgstr[0] "{count} složka vybrána"
+msgstr[1] "{count} složky vybrány"
+msgstr[2] "{count} složek vybráno"
+
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
 msgstr[0] ""
@@ -8306,6 +8501,9 @@ msgstr[0] "Před {count} rokem"
 msgstr[1] "Před {count} roky"
 msgstr[2] "Před {count} roky"
 
+msgid "{device} · {state}"
+msgstr ""
+
 msgid "{dsd} as DoP"
 msgstr ""
 
@@ -8386,6 +8584,9 @@ msgstr "{count} složka vybrána"
 msgid "{room} can't be reached right now"
 msgstr ""
 
+msgid "{song} · at {time}"
+msgstr ""
+
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr ""
 
@@ -8397,6 +8598,11 @@ msgstr ""
 
 msgid "{stage}: {completed}"
 msgstr ""
+
+#, fuzzy
+#| msgid "Go to Artist"
+msgid "{title} · {artist}"
+msgstr "Přejít na interpreta"
 
 #, fuzzy
 #| msgid "{count} folder selected"
@@ -8509,11 +8715,6 @@ msgstr ""
 #~ msgstr "Žádné odpovídající skladby"
 
 #, fuzzy
-#~| msgid "History"
-#~ msgid "Queue history"
-#~ msgstr "Historie"
-
-#, fuzzy
 #~| msgid "Slate"
 #~ msgid "Related"
 #~ msgstr "Šedá"
@@ -8535,9 +8736,6 @@ msgstr ""
 #~| msgid "Play random (play next)"
 #~ msgid "Mix (play next)"
 #~ msgstr "Přehrát náhodně (příště)"
-
-#~ msgid "Next audio device"
-#~ msgstr "Další zvukové zařízení"
 
 #, fuzzy
 #~| msgid "No source"

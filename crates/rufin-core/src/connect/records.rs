@@ -14,7 +14,7 @@ use rufin_connect::store::{self, Cursor, Row, Select, Store};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
-use super::{ConnectOwner, session::SessionValue};
+use super::{ConnectOwner, session::Recorded};
 use crate::settings::{
     AgeKey, ConfiguredSource, load_provider_secret, read_scrobbling, seal_credential,
     store_scrobbling,
@@ -61,7 +61,7 @@ const COMPARED: [(&str, bool); 11] = [
 ];
 /// Kinds whose rows hold their value. This device's own queue is encoded when it is sent.
 const BODIES: [&str; 3] = ["device", "session", "queue"];
-const PREFERENCES: [&str; 8] = [
+const PREFERENCES: [&str; 9] = [
     "prefer_distinct_track_covers",
     "half_stars",
     "use_sort_tags",
@@ -70,6 +70,7 @@ const PREFERENCES: [&str; 8] = [
     "external_metadata_enabled",
     "sidebar.pins",
     "lyrics.suppressed_auto_lyrics",
+    "cast_renderers",
 ];
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -305,8 +306,8 @@ pub(super) struct Records {
     /// Diff passes and applies run one at a time, so the pass after an apply finds its rows.
     work: tokio::sync::Mutex<()>,
     devices: Mutex<BTreeMap<String, DeviceValue>>,
-    /// The stored session records by device, this one included.
-    pub(super) sessions: tokio::sync::watch::Sender<BTreeMap<String, SessionValue>>,
+    /// The stored session records by device, this one included, with the clock of their row.
+    pub(super) sessions: tokio::sync::watch::Sender<BTreeMap<String, Recorded>>,
 }
 
 impl Records {
@@ -475,10 +476,18 @@ impl Records {
         let sessions = changes
             .iter()
             .filter(|change| kind(&change.id) == "session")
-            .map(|change| (change.id.clone(), change.value.clone()))
+            .map(|change| change.id.clone())
             .collect::<Vec<_>>();
         let sequence = self.store.write(changes).await.map_err(string_error)?;
-        self.remember_sessions(sessions);
+        // The rows as written, with the clocks the Store gave them.
+        let mut written = Vec::new();
+        for id in sessions {
+            let row = (self.store.bodies(&id).await.map_err(string_error)?)
+                .into_iter()
+                .find(|row| row.id == id);
+            written.push((id, row.and_then(|row| Some((row.value?, row.clock)))));
+        }
+        self.remember_sessions(written);
         Ok(sequence)
     }
 
@@ -586,7 +595,7 @@ impl Records {
                 Scope::Held { uris } => states.extend(uris.iter().cloned()),
                 Scope::Paired { uris } => pairs.extend(uris.iter().cloned()),
                 Scope::Listened { track } => heard.push(*track),
-                Scope::Lyrics { uri } => lyrics.push(uri.clone()),
+                Scope::Lyrics { uri, picked: true } => lyrics.push(uri.clone()),
                 Scope::Playlist {
                     key,
                     entries: changed,
@@ -954,6 +963,16 @@ impl Records {
                 .map(|(portable, uri)| (uri, portable))
                 .collect(),
         ))
+    }
+
+    /// This library's copy of the track a portable URI names, when it holds one.
+    pub(super) async fn local_track(&self, uri: &str) -> Option<library::TrackView> {
+        let local = self.local_all(&[uri.to_owned()]).await.ok()?.pop()?;
+        (self.catalog)
+            .tracks_by_uris(&[local], &library::ReadCancellation::new())
+            .await
+            .ok()?
+            .pop()
     }
 
     pub(super) async fn local_all(&self, uris: &[String]) -> Result<Vec<String>, String> {
@@ -1455,7 +1474,15 @@ impl Records {
                 applied
                     .into_iter()
                     .filter(|row| kind(&row.id) == "session")
-                    .map(|row| (row.id, row.value.filter(|_| !row.deleted)))
+                    .map(|row| {
+                        let clock = row.clock;
+                        (
+                            row.id,
+                            row.value
+                                .filter(|_| !row.deleted)
+                                .map(|value| (value, clock)),
+                        )
+                    })
                     .collect(),
             );
         }
@@ -2522,6 +2549,7 @@ fn preference(ui: &crate::settings::Settings, name: &str) -> Result<Value, Strin
         "external_metadata_enabled" => json!(ui.application.external_metadata_enabled),
         "sidebar.pins" => serde_json::to_value(&ui.sidebar.pins).map_err(string_error)?,
         "lyrics.suppressed_auto_lyrics" => json!(ui.lyrics.suppressed_auto_lyrics_track_ids),
+        "cast_renderers" => json!(ui.cast_renderers),
         _ => Value::Null,
     })
 }
@@ -2546,6 +2574,7 @@ fn set_preference(
         "lyrics.suppressed_auto_lyrics" => {
             ui.lyrics.suppressed_auto_lyrics_track_ids = read(value)?
         }
+        "cast_renderers" => ui.cast_renderers = read(value)?,
         _ => {}
     }
     Ok(())

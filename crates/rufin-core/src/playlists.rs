@@ -782,10 +782,15 @@ pub fn regenerate_saved_artwork(
     list: crate::saved::SavedList,
 ) -> Receiver<Result<Option<Arc<sources::ImageBytes>>, String>> {
     owner.reply(move |owner, catalog| async move {
-        let Some(selected) = owner.selected_library() else {
+        let Some(source) = catalog.source_key(&list.source_id) else {
             return Ok(None);
         };
-        let read = list.cover_read(selected.source_key, selected.music_folder_key);
+        // The music folder chosen in its library narrows it while that library is selected.
+        let folder = owner
+            .selected_library()
+            .filter(|selected| selected.source_key == source)
+            .and_then(|selected| selected.music_folder_key);
+        let read = list.cover_read(source, folder);
         let bindings = catalog
             .random_member_artwork(read)
             .await

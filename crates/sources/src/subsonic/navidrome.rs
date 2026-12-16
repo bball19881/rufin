@@ -84,7 +84,9 @@ impl SubsonicSource {
         }
         let result = async {
             let raw = match seed {
-                crate::SourceRadioSeed::Playlist(id) => crate::policy::raw_item_id(id).to_string(),
+                crate::SourceRadioSeed::Playlist { id: Some(id), .. } => {
+                    crate::policy::raw_item_id(id).to_string()
+                }
                 crate::SourceRadioSeed::Genre(name)
                     if self.credential.navidrome_password().is_some() =>
                 {
@@ -2030,7 +2032,10 @@ mod tests {
 
         let tracks = navidrome_source_with_token(&server, "token-a")
             .generated_track_object_ids(
-                &crate::SourceRadioSeed::Playlist("navidrome:playlist:p:1".to_string()),
+                &crate::SourceRadioSeed::Playlist {
+                    id: Some("navidrome:playlist:p:1".to_string()),
+                    tracks: Vec::new(),
+                },
                 25,
             )
             .await

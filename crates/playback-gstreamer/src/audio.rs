@@ -971,10 +971,13 @@ impl OutputSource {
         {
             provider.bus().set_sync_handler(output_message);
             let source = Self::Pulse(provider);
-            if source.started() && !source.devices().is_empty() {
-                return Some(source);
+            // Without a sound server it never starts, and stopping it then is GStreamer's error.
+            if source.started() {
+                if !source.devices().is_empty() {
+                    return Some(source);
+                }
+                source.stop();
             }
-            source.stop();
         }
         let monitor = gst::DeviceMonitor::new();
         let _filter_id = monitor.add_filter(Some("Audio/Sink"), None);

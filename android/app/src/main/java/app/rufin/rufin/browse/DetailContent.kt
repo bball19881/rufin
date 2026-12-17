@@ -407,6 +407,8 @@ private fun DetailHeader(
     }
     // A playlist's Edit, where its menu offers it, turns the page editable; a smart playlist's opens its rules.
     val browse = player.model.browse
+    // A row offers what its swipes do; a Quick mix what its menu does.
+    val swipes = remember(item.row, browse.library) { browse.library?.swipes(item.row) }
     val editable = remember(item.row, browse.library) { playlist && quickMix == null && browse.library?.menu(item.row)?.edit == true }
     var editing by remember { mutableStateOf(false) }
     val edited = item.row.route as? Route.PlaylistDetail
@@ -495,7 +497,8 @@ private fun DetailHeader(
             if (edited != null) browse.editPlaylist(edited, item.row.title) else editing = true
         })
         if (quickMix?.menu?.createPlaylist == true) ShowcaseRound("rufin-playlists-compact-symbolic", "Create a playlist", { creating = true })
-        if (quickMix == null || quickMix.menu.download || quickMix.menu.removeDownload)
+        if (if (quickMix != null) quickMix.menu.download || quickMix.menu.removeDownload
+            else swipes?.download == true || swipes?.removeDownload == true)
             ShowcaseRound("rufin-download-symbolic", if (item.row.downloaded) "Remove Downloads" else "Download", {
                 if (quickMix != null) player.model.runAction { quickMix.tracks()?.use { browse.library?.downloadSelection(it, item.row.downloaded) } }
                 else onDownload(item)

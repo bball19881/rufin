@@ -1541,6 +1541,11 @@ impl PlaybackOwner {
 }
 
 impl PlaybackOwner {
+    /// Plays what `request` names. Nearly everything that starts playing ends here, and each
+    /// client reaches it from several places, not one: a page's rows (`View::play`,
+    /// `View::play_all`), an item outside a page (`SourceHandle::play_target`, `play_uri`), a
+    /// selection, a station (`stations::play`), a mix and a Quick mix. Two things do not: a
+    /// radio from an item (`play_radio`) and a row of the queue itself (`activate`).
     pub fn play_selection(&self, request: PlayRequest) {
         if self.play_room(&request) {
             return;

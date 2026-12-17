@@ -1173,12 +1173,7 @@ fn home_showcase_page(
     let play_shell = Rc::clone(shell);
     let play_target = crate::widgets::selection::PlayTarget::of_album(&album);
     let play: CollectionPlay = Rc::new(move |placement, shuffled| {
-        crate::menus::media_menus::play_target(
-            &play_shell.products,
-            &play_target,
-            placement,
-            shuffled,
-        );
+        crate::menus::media_menus::play_target(&play_shell, &play_target, placement, shuffled);
     });
     let widget = view.mount(
         shell,
@@ -1284,7 +1279,7 @@ fn home_row_widget(
         move |placement| {
             let target = shown.borrow().as_ref().and_then(PlayTarget::of_row);
             if let (Some(shell), Some(target)) = (shell.upgrade(), target) {
-                crate::menus::media_menus::play_target(&shell.products, &target, placement, false);
+                crate::menus::media_menus::play_target(&shell, &target, placement, false);
             }
         }
     };

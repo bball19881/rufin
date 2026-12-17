@@ -81,23 +81,45 @@ pub fn add_drag_to_playlist(
 /// Plays `target` at `placement`, shuffled when asked: a collection row plays the page it
 /// opens, as that page's header does.
 pub(crate) fn play_target(
-    products: &rufin_core::runtime::ProductHandles,
+    shell: &Shell,
     target: &PlayTarget,
     placement: QueuePlacement,
     shuffled: bool,
 ) {
     let target = target.clone();
-    let source = products.source.clone();
-    let playback = products.playback.clone();
-    products.runtime.spawn(async move {
+    let source = shell.products.source.clone();
+    play_when_read(shell, async move {
         let selected = source.selected_library();
         let cancel = library::ReadCancellation::new();
-        match source
+        source
             .play_target(&target, selected.as_ref(), placement, shuffled, &cancel)
             .await
-        {
-            Ok(request) => playback.play_selection(request),
-            Err(error) => tracing::warn!(%error, "could not play the collection"),
+            .map(Some)
+            .map_err(|error| error.to_string())
+    });
+}
+
+/// Reads what to play off the main thread and plays it. A read that fails says so in a toast,
+/// wherever the play came from: a row, a card, a menu or a shortcut.
+pub(crate) fn play_when_read(
+    shell: &Shell,
+    read: impl std::future::Future<Output = Result<Option<rufin_core::playback::PlayRequest>, String>>
+    + Send
+    + 'static,
+) {
+    let playback = shell.products.playback.clone();
+    let task = shell.products.runtime.spawn(async move {
+        if let Some(request) = read.await? {
+            playback.play_selection(request);
+        }
+        Ok::<_, String>(())
+    });
+    let feedback = Rc::clone(&shell.control_feedback);
+    glib::spawn_future_local(async move {
+        match task.await {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => feedback.show_feedback_toast(error),
+            Err(error) => feedback.show_feedback_toast(error.to_string()),
         }
     });
 }
@@ -438,7 +460,7 @@ fn row_surface(
                 rated.rating.and_then(|value| u8::try_from(value).ok()),
                 half_stars,
                 surface.popover(),
-                move |rating| shell.products.source.set_rating(target.clone(), rating),
+                move |rating| shell.set_rating(target.clone(), rating),
             ),
         );
     }
@@ -544,12 +566,7 @@ fn append_queue_entry_actions(
     });
     let play_shell = Rc::clone(shell);
     surface.append_play_actions(menu, move |placement, shuffled| match shuffled {
-        true => play_target(
-            &play_shell.products,
-            &PlayTarget::Track(track),
-            placement,
-            true,
-        ),
+        true => play_target(&play_shell, &PlayTarget::Track(track), placement, true),
         false => place_queue_selection(&play_shell.products.playback, selection.clone(), placement),
     });
 }
@@ -563,8 +580,16 @@ pub fn place_queue_selection(
     match (placement, selection) {
         (QueuePlacement::Next, selection) => queue.move_selection_after_current(selection),
         (QueuePlacement::End, selection) => queue.reorder(selection, QueueReorderTarget::End),
-        (_, QueueSelection::Occurrences(ids)) => queue.activate_occurrence(ids[0]),
-        (_, QueueSelection::Positions(positions)) => queue.activate(positions[0]),
+        (_, QueueSelection::Occurrences(ids)) => {
+            if let Some(id) = ids.first() {
+                queue.activate_occurrence(*id);
+            }
+        }
+        (_, QueueSelection::Positions(positions)) => {
+            if let Some(position) = positions.first() {
+                queue.activate(*position);
+            }
+        }
     }
 }
 
@@ -848,8 +873,15 @@ fn append_playlist_actions(
             let shell = Rc::clone(&delete_shell);
             let dialog = crate::playlists::delete_playlist_dialog(&name, move || {
                 let source = shell.products.source.clone();
+                let failed = Rc::clone(&shell);
                 gtk::glib::spawn_future_local(async move {
-                    let _ = rufin_core::playlists::delete_playlist(&source, playlist_key).await;
+                    if let Err(error) =
+                        rufin_core::playlists::delete_playlist(&source, playlist_key).await
+                    {
+                        failed
+                            .control_feedback
+                            .show_feedback_toast(error.to_string());
+                    }
                 });
                 shell.open_route(Route::Playlists);
             });
@@ -999,7 +1031,7 @@ fn append_loaded_play(
     let play_shell = Rc::clone(shell);
     surface.append_play_actions(menu, move |placement, shuffled| match &play {
         Some(play) => play(placement, shuffled),
-        None => play_target(&play_shell.products, &target, placement, shuffled),
+        None => play_target(&play_shell, &target, placement, shuffled),
     });
 }
 
@@ -1226,22 +1258,10 @@ fn collection_selection_surface(
     surface.append_play_actions(&menu, move |placement, shuffled| {
         let payload = play_payload.clone();
         let source = play_shell.products.source.clone();
-        let playback = play_shell.products.playback.clone();
-        let task = play_shell.products.runtime.spawn(async move {
+        play_when_read(&play_shell, async move {
             let mut request = payload.play_request(&source).await?.shuffled(shuffled);
             request.placement = placement;
-            playback.play_selection(request);
-            Ok::<_, String>(())
-        });
-        let shell = Rc::clone(&play_shell);
-        glib::spawn_future_local(async move {
-            match task.await {
-                Ok(Ok(())) => {}
-                Ok(Err(error)) => shell.control_feedback.show_feedback_toast(error),
-                Err(error) => shell
-                    .control_feedback
-                    .show_feedback_toast(error.to_string()),
-            }
+            Ok(Some(request))
         });
     });
     if menu.add_to_playlist {

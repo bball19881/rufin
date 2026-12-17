@@ -99,7 +99,7 @@ internal class QueueLift(private val scope: CoroutineScope) {
 /** The queue's sheet under the player and, over the sheet's end, the panel's foot: Up next's modes or Select mode's bar. */
 @Composable
 internal fun BoxScope.PlayerQueueLift(player: PlayerConnection, lift: QueueLift, panel: QueuePanelState, onAutoDjSettings: () -> Unit,
-    onNavigate: (Route, String, String?) -> Unit) {
+    onNavigate: (Route, String) -> Unit) {
     val base = MaterialTheme.colorScheme
     val surface = base.surface
     // The player's shades are made for its gradient and vanish on the sheet's own fill: here the rows and the

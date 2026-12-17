@@ -1,3 +1,6 @@
+//! The pages a client can open, each a `Route`, and how the sidebar names and draws the ones it
+//! lists.
+
 pub mod detail_links;
 
 use library::{GenreKey, MoodKey, PlaylistKey, SmartPlaylistKey};

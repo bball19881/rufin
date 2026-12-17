@@ -245,7 +245,7 @@ private fun SearchResults(
         BrowseMenuSheet(player.model, browse, item, player, { selected = null },
             { selected = null; onPlaylist(item) }, { metadata = item; selected = null },
             { browse.removeRecentSearch(recent.result); selected = null },
-            onNavigate = { route, title, _ -> browse.openRoute(route, title) })
+            onNavigate = { route, title -> browse.openRoute(route, title) })
     } }
     metadata?.row?.metadataItem?.let { item -> app.rufin.rufin.metadata.MetadataEditorScreen(player.model, item) { metadata = null } }
 }

@@ -3,8 +3,6 @@ package app.rufin.rufin.browse
 import app.rufin.rufin.shared.library.PlaylistFolderMember
 import app.rufin.rufin.shared.rufin_core.Route
 import app.rufin.rufin.shared.rufin_core.addToPlaylistFolder
-import app.rufin.rufin.shared.rufin_core.deletePlaylist
-import app.rufin.rufin.shared.rufin_core.deletePlaylistFolder
 import app.rufin.rufin.shared.rufin_core.removeFromPlaylistFolder
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -284,17 +282,7 @@ internal fun PlaylistListSelectMode(model: RufinConnection, browse: BrowseConnec
                 deleting = false
                 val doomed = pickedItems().filter { library?.menu(it.row)?.delete == true }
                 model.runAction {
-                    val owner = model.sourceOwner ?: return@runAction
-                    model.connectedService().runtime.value!!.getOrThrow().source().use { source ->
-                        doomed.forEach { item ->
-                            val row = item.row
-                            when {
-                                row.playlistFolder != null -> deletePlaylistFolder(owner, row.playlistFolder!!.folderKey)
-                                row.smartPlaylist != null -> library?.deleteSmartPlaylist(row.smartPlaylist!!.smartPlaylistKey)
-                                else -> (row.route as? Route.PlaylistDetail)?.let { deletePlaylist(source, it.v1) }
-                            }
-                        }
-                    }
+                    deletePlaylistRows(model, library, doomed.map { it.row })
                     picked = Picked()
                 }
             }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(translate("Delete")) } },

@@ -179,7 +179,7 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
     /** Whether the queue is in view. The phone's sheet stays composed while it is closed. */
     shown: Boolean = true,
     onAutoDjSettings: () -> Unit = {},
-    onNavigate: (Route, String, String?) -> Unit = { route, title, _ -> player.model.browse.openRoute(route, title) },
+    onNavigate: (Route, String) -> Unit = { route, title -> player.model.browse.openRoute(route, title) },
 ) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()

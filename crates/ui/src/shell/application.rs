@@ -83,7 +83,11 @@ where
     let (app, options) = application();
     let storage_reset = StorageResetResult::default();
     let reset_result = Rc::clone(&storage_reset);
-    connect_startup_configuration(&app, Rc::clone(&options));
+    connect_startup_configuration(
+        &app,
+        Rc::clone(&options),
+        settings.appearance.language.clone(),
+    );
     let bootstrap = Rc::new(RefCell::new(Some(bootstrap)));
     let presented = Rc::new(RefCell::new(presented));
     let quitting = Rc::new(Cell::new(false));
@@ -149,9 +153,10 @@ where
     }
 }
 
-pub fn run_startup_error_application(error: String) -> ApplicationExit {
+/// `language_preference` is the saved language, which GTK's own text follows too.
+pub fn run_startup_error_application(error: String, language_preference: &str) -> ApplicationExit {
     let (app, options) = application();
-    connect_startup_configuration(&app, Rc::clone(&options));
+    connect_startup_configuration(&app, Rc::clone(&options), language_preference.to_string());
     app.connect_open(|app, _, _| app.activate());
     app.connect_activate(move |app| {
         if let Some(window) = app.active_window() {
@@ -256,10 +261,18 @@ fn quit_on_signals(app: &adw::Application) {
 #[cfg(not(unix))]
 fn quit_on_signals(_: &adw::Application) {}
 
-fn connect_startup_configuration(app: &adw::Application, options: Rc<RefCell<ApplicationOptions>>) {
+fn connect_startup_configuration(
+    app: &adw::Application,
+    options: Rc<RefCell<ApplicationOptions>>,
+    language_preference: String,
+) {
     #[cfg(target_os = "macos")]
     open_from_macos(app);
     app.connect_startup(move |_| {
+        // GTK and libadwaita have bound their catalogs by now, as they initialized.
+        if let Err(error) = localization::bind_toolkit_catalogs(&language_preference) {
+            error!(%error, "could not use the bundled GTK translations");
+        }
         configure_app_icon();
         let requested_options = options.borrow();
         let layout = requested_options.decoration_layout.as_deref().or(

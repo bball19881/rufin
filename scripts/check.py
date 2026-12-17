@@ -200,11 +200,10 @@ def copy_devel(profile, store):
         else:
             print("the development settings key is not in the keyring (secret-tool), so the run's sources "
                   "cannot sign in", file=sys.stderr)
-    cache = profile / "cache" / DEVEL
-    cache.mkdir(parents=True)
+    (profile / "cache" / DEVEL).mkdir(parents=True)
     # Reflinks make the covers' copy instant and free where the file system has them.
-    if (devel("cache") / "covers").exists():
-        subprocess.run(["cp", "-r", "--reflink=auto", str(devel("cache") / "covers"), str(cache)], check=True)
+    if (devel("data") / "covers").exists():
+        subprocess.run(["cp", "-r", "--reflink=auto", str(devel("data") / "covers"), str(data.parent)], check=True)
     (profile / "state" / DEVEL).mkdir(parents=True)
 
 

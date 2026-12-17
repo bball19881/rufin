@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-16 14:20+0000\n"
+"PO-Revision-Date: 2026-12-17 15:09+0000\n"
 "Last-Translator: ByronJY <byronjy@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hant/>\n"
@@ -253,7 +253,7 @@ msgstr ""
 msgid ""
 "Replace the selected contents with this backup? Local folder permissions may "
 "need to be selected again."
-msgstr ""
+msgstr "是否以此備份替換所選內容？可能需要重新授予本機資料夾權限。"
 
 msgid ""
 "Required. Last.fm answers only keys whose owner has a Last.fm Pro "
@@ -523,10 +523,8 @@ msgstr "新增來源"
 msgid "Add Station"
 msgstr "新增電台"
 
-#, fuzzy
-#| msgid "Add folder"
 msgid "Add This Folder"
-msgstr "新增資料夾"
+msgstr "新增此資料夾"
 
 msgid "Add WebDAV folder"
 msgstr "新增 WebDAV 資料夾"
@@ -570,10 +568,8 @@ msgstr "添加音樂"
 msgid "Add renderer by address"
 msgstr ""
 
-#, fuzzy
-#| msgid "Add server"
 msgid "Add renderer"
-msgstr "新增伺服器"
+msgstr "新增渲染端"
 
 msgid "Add rule"
 msgstr "新增規則"
@@ -631,10 +627,8 @@ msgstr "已加入"
 msgid "Added"
 msgstr "已加入"
 
-#, fuzzy
-#| msgid "Local Address"
 msgid "Address"
-msgstr "本機位址"
+msgstr "位址"
 
 msgid "Advanced"
 msgstr "進階"
@@ -1128,10 +1122,8 @@ msgstr "亮度 (%)"
 msgid "Brightness {}"
 msgstr "亮度 {}"
 
-#, fuzzy
-#| msgid "Choose..."
 msgid "Browse..."
-msgstr "選擇…"
+msgstr "瀏覽…"
 
 msgid "Browser keeps this"
 msgstr ""
@@ -1199,10 +1191,8 @@ msgstr "投放網路"
 msgid "Casting"
 msgstr "投放"
 
-#, fuzzy
-#| msgid "Chapter {number}"
 msgid "Catalog number"
-msgstr "章節 {number}"
+msgstr "唱片編號"
 
 msgid "Center"
 msgstr "中間"
@@ -1271,10 +1261,8 @@ msgstr "正在檢查用戶令牌…"
 msgid "Checking with a test tone..."
 msgstr "正在以測試音檢查…"
 
-#, fuzzy
-#| msgid "Connecting..."
 msgid "Checking..."
-msgstr "連接中…"
+msgstr "檢查中…"
 
 msgid "Choose Folder"
 msgstr "選擇資料夾"
@@ -1282,8 +1270,6 @@ msgstr "選擇資料夾"
 msgid "Choose Server"
 msgstr "選擇伺服器"
 
-#, fuzzy
-#| msgid "Choose Folder"
 msgid "Choose a Folder"
 msgstr "選擇資料夾"
 
@@ -2160,10 +2146,8 @@ msgstr "編輯歌詞"
 msgid "Edit metadata"
 msgstr "編輯元資料"
 
-#, fuzzy
-#| msgid "Edit theme"
 msgid "Edit renderer"
-msgstr "編輯主題"
+msgstr "編輯渲染端"
 
 msgid "Edit saved filter"
 msgstr "編輯儲存的濾波器"
@@ -3218,7 +3202,7 @@ msgid "Longest crossfade"
 msgstr "最長淡入淡出"
 
 msgid "Look up the artists that listeners play alongside the current one"
-msgstr ""
+msgstr "查詢聽眾常搭配播放的藝人"
 
 msgid "Looking for a renderer at {address}..."
 msgstr ""
@@ -3409,7 +3393,6 @@ msgstr ""
 msgid "Mixed with another track"
 msgstr "與另一首曲目混合"
 
-#, fuzzy
 msgid "Mixer"
 msgstr "混音"
 
@@ -3480,20 +3463,14 @@ msgstr "移至…"
 msgid "Move up"
 msgstr "上移"
 
-#, fuzzy
-#| msgid "Preset"
 msgid "Movement name"
-msgstr "預設集"
+msgstr "樂章名稱"
 
-#, fuzzy
-#| msgid "Move to top"
 msgid "Movement total"
-msgstr "移至頂端"
+msgstr "樂章總數"
 
-#, fuzzy
-#| msgid "Comment"
 msgid "Movement"
-msgstr "註釋"
+msgstr "樂章"
 
 msgid "Moves playback between them"
 msgstr "在裝置間切換播放"
@@ -3519,10 +3496,8 @@ msgstr ""
 msgid "Music on this device"
 msgstr "此裝置上的音樂"
 
-#, fuzzy
-#| msgid "MusicBrainz artist ID"
 msgid "MusicBrainz DJ mixer ID"
-msgstr "MusicBrainz 藝人 ID"
+msgstr "MusicBrainz DJ 混音 ID"
 
 msgid "MusicBrainz album ID"
 msgstr "MusicBrainz 專輯 ID"
@@ -3734,10 +3709,8 @@ msgstr "暫無最愛"
 msgid "No file linked"
 msgstr "未連結檔案"
 
-#, fuzzy
-#| msgid "No folders selected"
 msgid "No folders here"
-msgstr "無資料夾被選擇"
+msgstr "此處無資料夾"
 
 msgid "No folders selected"
 msgstr "無資料夾被選擇"
@@ -3859,10 +3832,8 @@ msgstr "最近未播"
 msgid "Not reachable from the host"
 msgstr ""
 
-#, fuzzy
-#| msgid "Newest from any device"
 msgid "Not reachable from this device"
-msgstr "來自任何裝置的最新內容"
+msgstr "此設備無法存取"
 
 msgid "Not set"
 msgstr "未設定"
@@ -4077,18 +4048,14 @@ msgstr "順序"
 msgid "Original audio"
 msgstr "原始音訊"
 
-#, fuzzy
-#| msgid "Original release date"
 msgid "Original date"
 msgstr "首次發行日期"
 
 msgid "Original release date"
 msgstr "首次發行日期"
 
-#, fuzzy
-#| msgid "Original"
 msgid "Original year"
-msgstr "原始"
+msgstr "首次發行年份"
 
 msgid "Original"
 msgstr "原始"
@@ -4141,10 +4108,8 @@ msgstr "配對影片"
 msgid "Parametric"
 msgstr "參數"
 
-#, fuzzy
-#| msgid "Open Folder"
 msgid "Parent Folder"
-msgstr "打開資料夾"
+msgstr "父資料夾"
 
 msgid "Password or token"
 msgstr "密碼或令牌"
@@ -4254,10 +4219,8 @@ msgstr "播放電台"
 msgid "Play the song and press Time line as the line marked Next starts"
 msgstr ""
 
-#, fuzzy
-#| msgid "Proxy casting through Rufin"
 msgid "Play through Rufin"
-msgstr "投放由 Rufin 代理"
+msgstr "透過 Rufin 播放"
 
 msgid "Play track"
 msgstr "播放曲目"
@@ -4640,10 +4603,8 @@ msgstr "重新載入"
 msgid "Remix"
 msgstr "混音"
 
-#, fuzzy
-#| msgid "Remixes"
 msgid "Remixer"
-msgstr "混音"
+msgstr "重混"
 
 msgid "Remixes"
 msgstr "混音"
@@ -4765,10 +4726,8 @@ msgstr "重新命名房間"
 msgid "Rename"
 msgstr "重新命名"
 
-#, fuzzy
-#| msgid "Relay address"
 msgid "Renderers by address"
-msgstr "中繼位址"
+msgstr "按位址新增的渲染端"
 
 msgid "Repeat all"
 msgstr "全部循環"
@@ -4864,7 +4823,7 @@ msgid "Restore"
 msgstr "復原"
 
 msgid "Restoring by itself always loads it paused"
-msgstr ""
+msgstr "自動復原後保持暫停"
 
 msgid "Results from radio-browser.info."
 msgstr "搜尋結果來自 radio-browser.info。"
@@ -4933,10 +4892,8 @@ msgstr "Rufin JSON"
 msgid "Rufin can't have this output to itself now."
 msgstr ""
 
-#, fuzzy
-#| msgid "Couldn't load this folder"
 msgid "Rufin can't read this folder"
-msgstr "無法載入此資料夾"
+msgstr "Rufin 無法存取此資料夾"
 
 msgid "Rufin data folder"
 msgstr "Rufin 資料資料夾"
@@ -4951,13 +4908,13 @@ msgid "Rufin icon"
 msgstr "Rufin 圖示"
 
 msgid "Rufin lets go of it after 10 seconds paused."
-msgstr ""
+msgstr "暫停 10 秒後，Rufin 會釋放聲卡。"
 
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin 需要本機路徑 {path} 的存取權限"
 
 msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
-msgstr ""
+msgstr "Rufin 儲存歌詞於其資料夾中。啟用後會多存一份。"
 
 msgid "Rufin's volume sets this device's own level."
 msgstr ""
@@ -5219,7 +5176,7 @@ msgid "Select all"
 msgstr "全選"
 
 msgid "Select an entry to show or hide it."
-msgstr ""
+msgstr "選擇項目以顯示或隱藏。"
 
 msgid "Select {title}"
 msgstr "選擇 {title}"

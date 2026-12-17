@@ -7880,8 +7880,10 @@ mod tests {
         backend.set_event_waker(Arc::new(move || {
             let _ = woke.send(());
         }));
-        backend.drain_events();
+        // Wakes go before the drain: a wake taken after it may be the only one for an
+        // event still in the mailbox, and no later event wakes a mailbox that is not empty.
         while wakes.try_recv().is_ok() {}
+        backend.drain_events();
 
         requests.send_modify(|request| request.meter = !request.meter);
         // The worker's own startup events can wake core first.

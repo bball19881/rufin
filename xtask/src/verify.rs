@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::Result;
+use crate::locale_name;
 use crate::process::{
     command_stdout, ensure_command, path_to_slash, read_to_string, repo_root, run_command,
     temp_path,
@@ -99,7 +100,10 @@ fn package_layout(args: Vec<String>) -> Result<()> {
         require_file(&package_path(
             &root,
             &prefix,
-            &format!("share/locale/{language}/LC_MESSAGES/rufin.mo"),
+            &format!(
+                "share/locale/{}/LC_MESSAGES/rufin.mo",
+                locale_name::installed_name(language)
+            ),
         ))?;
     }
 

@@ -36,7 +36,9 @@ pub(crate) fn languages(locale_dir: &Path, compiler: &str) -> Result<String> {
             eprintln!("No matching NSIS language for {locale}; omitting it from the installer.");
             continue;
         };
-        let path = locale_dir.join(&locale).join("LC_MESSAGES/rufin.mo");
+        let path = locale_dir
+            .join(crate::locale_name::installed_name(&locale))
+            .join("LC_MESSAGES/rufin.mo");
         let translations = read_mo(&fs::read(&path).map_err(|error| {
             format!(
                 "could not read installer translations {}: {error}",

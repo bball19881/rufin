@@ -9,6 +9,8 @@ mod android;
 mod generate;
 mod i18n;
 mod lint;
+#[path = "../../crates/localization/src/locale_name.rs"]
+mod locale_name;
 mod media;
 mod packaged_playback;
 mod process;

@@ -6,6 +6,9 @@ use std::{
     process::Command,
 };
 
+#[path = "src/locale_name.rs"]
+mod locale_name;
+
 type BuildResult<T> = Result<T, Box<dyn Error>>;
 
 fn main() -> BuildResult<()> {
@@ -55,7 +58,9 @@ fn compile_translation_catalogs(po_files: &[PathBuf]) -> BuildResult<PathBuf> {
             .file_stem()
             .and_then(|stem| stem.to_str())
             .ok_or_else(|| io::Error::other(format!("{} has no UTF-8 stem", po_file.display())))?;
-        let target_dir = locale_dir.join(lang).join("LC_MESSAGES");
+        let target_dir = locale_dir
+            .join(locale_name::installed_name(lang))
+            .join("LC_MESSAGES");
         fs::create_dir_all(&target_dir)?;
         let target_file = target_dir.join("rufin.mo");
         let compiled = target_dir.join("rufin.mo.new");
@@ -93,9 +98,12 @@ fn compile_translation_catalogs(po_files: &[PathBuf]) -> BuildResult<PathBuf> {
             let entry = entry?;
             let language = entry.file_name();
             if entry.file_type()?.is_dir()
-                && !po_files
-                    .iter()
-                    .any(|path| path.file_stem() == Some(language.as_os_str()))
+                && !po_files.iter().any(|path| {
+                    path.file_stem()
+                        .and_then(|stem| stem.to_str())
+                        .map(locale_name::installed_name)
+                        == language.to_str()
+                })
             {
                 fs::remove_dir_all(entry.path())?;
             }

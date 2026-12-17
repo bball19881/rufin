@@ -1,4 +1,8 @@
-//! Audio decoding jobs and bounded signal processing shared by playback hosts.
+//! Audio work outside the playback engine: decoding jobs, analysis, effects, and Rufin's own
+//! transcoder (`transcode`), which encodes on this device to Opus, Vorbis, AAC, FLAC or MP3.
+//! Downloads, the stream cache, the cast relay and Rufin Connect transcode through it; a server
+//! that transcodes for itself is asked to in `sources`, and stream outputs encode in
+//! `playback-gstreamer`.
 
 use gst::prelude::*;
 use gstreamer as gst;

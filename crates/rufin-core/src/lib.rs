@@ -12,7 +12,8 @@
 //! - Radio and mixes: `radio` (radio and Auto DJ picks), `stations` (internet radio stations),
 //!   `mix`, `quick_mix`.
 //! - Sources and files: `source` (signing in, scans, automatic artwork and lyrics downloads),
-//!   `downloads` (keeping tracks offline), `metadata` (tag edits and lookups), `album_release`,
+//!   `downloads` (keeping tracks offline, transcoded by their server or on this device when a
+//!   format is chosen), `metadata` (tag edits and lookups), `album_release`,
 //!   `analysis` (loudness, tempo and what else is measured from audio), `playlists`,
 //!   `playlist_files`.
 //! - Other devices and people: `connect` (Rufin Connect: pairing and sync), `room` (listening

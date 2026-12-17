@@ -45,6 +45,12 @@ Rufin takes a pragmatic approach to the guarantees it wants, and moves between h
 
 Each crate's `lib.rs` says what it owns.
 
+`crates/web/src/help.json`, served at `GET /api`, is the nearest thing to a list of what Rufin
+can do: every HTTP route in plain words, with its choices and limits. Read it before
+saying Rufin lacks something or works a certain way. A test (`crates/web/tests/help.rs`) keeps
+the entries and the routes in step; what an entry says is yours to keep true, so a change to
+what a route does updates its entry in the same pull request.
+
 - `rufin-core`: the runtime and its operations. Settings in `settings/`, row menus as data in
   `menu.rs`, pages in `route.rs`, `view.rs` and `shown.rs`, the queue and playback decisions in
   `playback/`, Connect in `connect/`, rooms in `room*`.

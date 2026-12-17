@@ -9830,14 +9830,14 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/tar/tar-0.4.46.crate",
-        "sha256": "3f6221d9a6003c78398e3b239969f352578258df48c8eb051caadae0015bc840",
-        "dest": "cargo/vendor/tar-0.4.46"
+        "url": "https://static.crates.io/crates/tar/tar-0.4.47.crate",
+        "sha256": "371538b942cd836601a670383ddda29bd103594ebfeec5b0aa66e3de8365287c",
+        "dest": "cargo/vendor/tar-0.4.47"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"3f6221d9a6003c78398e3b239969f352578258df48c8eb051caadae0015bc840\", \"files\": {}}",
-        "dest": "cargo/vendor/tar-0.4.46",
+        "contents": "{\"package\": \"371538b942cd836601a670383ddda29bd103594ebfeec5b0aa66e3de8365287c\", \"files\": {}}",
+        "dest": "cargo/vendor/tar-0.4.47",
         "dest-filename": ".cargo-checksum.json"
     },
     {

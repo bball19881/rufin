@@ -112,7 +112,7 @@ impl CollectionIndexCell {
             let target = cell.imp().target.borrow().clone();
             if let (Some(shell), Some(target)) = (cell.imp().shell.borrow().upgrade(), target) {
                 crate::menus::media_menus::play_target(
-                    &shell.products,
+                    &shell,
                     &target,
                     library::QueuePlacement::Replace { anchor_index: 0 },
                     false,

@@ -1029,7 +1029,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         VerticalDivider()
         PlayerQueue(player, Modifier.width(280.dp).fillMaxHeight().systemBarsPadding(),
             onAutoDjSettings = { openMore(MoreDestination.Playback) },
-            onNavigate = { route, title, _ -> browse.section = AppSection.Browse; browse.openRoute(route, title) })
+            onNavigate = { route, title -> browse.section = AppSection.Browse; browse.openRoute(route, title) })
     }
     }
     // Over the shell: from a phone's bottom bar, or beside the Actions button of a rail or of the sidebar.
@@ -1055,7 +1055,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
             if (reveal.value < 1f) { shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp); clip = true }
         }.focusGroup()) {
             CompositionLocalProvider(app.rufin.rufin.player.LocalPlayerEntryFocus provides playerFocus) {
-            PlayerScreen(player, preferences, onSettings = { destination -> fullPlayer = false; openMore(destination) }, onNavigate = { route, title, _ ->
+            PlayerScreen(player, preferences, onSettings = { destination -> fullPlayer = false; openMore(destination) }, onNavigate = { route, title ->
                 fullPlayer = false
                 browse.section = AppSection.Browse
                 browse.openRoute(route, title)
@@ -1097,7 +1097,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                 remember(row) { app.rufin.rufin.browse.queuedPlaylistRemoval(model, row) }
                     ?.let { (label, remove) -> label to { remove(); close() } }
             },
-            onNavigate = { route, title, _ -> fullPlayer = false; browse.section = AppSection.Browse; browse.openRoute(route, title) },
+            onNavigate = { route, title -> fullPlayer = false; browse.section = AppSection.Browse; browse.openRoute(route, title) },
             top = if (playerMenu == null) null else { {
                 PlayerMenuActions(player, onMix = { close(); mix = true }, onSleepTimer = { close(); sleepTimer = true },
                     onAutoDjSettings = { close(); fullPlayer = false; openMore(MoreDestination.Playback) })

@@ -143,6 +143,9 @@ internal class PreferencesConnection(private val connection: RufinConnection, co
     fun selectTheme(theme: ThemePreference) = connection.runAction { withContext(Dispatchers.IO) { settings?.setTheme(theme) } }
     private var settings by mutableStateOf<SettingsOwner?>(null)
     private var scrobbling: ScrobblingOwner? = null
+    /** Saves a setting. The player's own settings (playback, lyrics, the visualizer) save through
+     *  [app.rufin.rufin.player.PlayerConnection.editPreferences] and its siblings instead, to the same settings; a page
+     *  may use both. */
     fun changePreference(edit: SettingsOwner.() -> Unit) = connection.runAction {
         withContext(Dispatchers.IO) { settings?.edit() }
     }

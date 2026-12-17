@@ -113,7 +113,7 @@ private enum class PlayerPane { LYRICS, QUEUE }
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConnection,
-    onNavigate: (app.rufin.rufin.shared.rufin_core.Route, String, String?) -> Unit, onMore: () -> Unit,
+    onNavigate: (app.rufin.rufin.shared.rufin_core.Route, String) -> Unit, onMore: () -> Unit,
     /** Opens the Radio page, from the station that plays. */
     onRadio: () -> Unit,
     onSettings: (app.rufin.rufin.more.MoreDestination) -> Unit, tiny: Boolean,
@@ -530,7 +530,7 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
         }) { sharing = null }
     }
     navigation?.let { uri -> MediaNavigationSheet(player.metadataLinks?.takeIf { it.mediaUri == uri }, player,
-        mediaUri = uri, onNavigate = { route, title, source -> navigation = null; onNavigate(route, title, source) },
+        mediaUri = uri, onNavigate = { route, title -> navigation = null; onNavigate(route, title) },
         onDismiss = { navigation = null }) }
 }
 

@@ -2321,17 +2321,12 @@ pub(crate) fn present_queue_selection_context_menu(
             rufin_core::settings::ContextMenuItem::Play,
             localization::msgid("Play"),
             crate::widgets::controls::PLAY_ICON,
-            move || match &play {
-                QueueSelection::Occurrences(ids) => {
-                    if let Some(id) = ids.first() {
-                        queue.activate_occurrence(*id);
-                    }
-                }
-                QueueSelection::Positions(positions) => {
-                    if let Some(position) = positions.first() {
-                        queue.activate(*position);
-                    }
-                }
+            move || {
+                crate::menus::media_menus::place_queue_selection(
+                    &queue,
+                    play.clone(),
+                    rufin_core::playback::QueuePlacement::Now,
+                )
             },
         );
     }

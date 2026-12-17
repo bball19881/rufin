@@ -282,6 +282,8 @@ internal class PlayerConnection(private val connection: RufinConnection) {
     }
 
     private fun action(block: suspend () -> Unit) = connection.runAction(block)
+    /** Saves a setting from the player's side: [editPreferences], [lyricsPreference] and the visualizer's calls all
+     *  end here. Settings pages save through `PreferencesConnection.changePreference`, to the same settings. */
     private suspend fun changeSettings(change: (SettingsOwner) -> Unit) {
         val current = settingsOwner ?: return
         withContext(Dispatchers.IO) { change(current) }

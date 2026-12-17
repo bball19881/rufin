@@ -195,17 +195,14 @@ impl SearchSession {
             });
         let media_uri = result.media_uri.clone();
         let source = catalog.products.source.clone();
-        let playback = catalog.products.playback.clone();
-        catalog.products.runtime.spawn(async move {
+        crate::menus::media_menus::play_when_read(catalog.shell(), async move {
             let selected = source.selected_library();
             let cancel = ReadCancellation::new();
-            match source
+            source
                 .play_uri(&media_uri, selected.as_ref(), placement, false, &cancel)
                 .await
-            {
-                Ok(request) => playback.play_selection(request),
-                Err(error) => tracing::warn!(%error, "could not play the recent search"),
-            }
+                .map(Some)
+                .map_err(|error| error.to_string())
         });
     }
 
@@ -515,14 +512,11 @@ impl SearchSession {
         let Some(view) = self.view.borrow().clone() else {
             return;
         };
-        let playback = catalog.products.playback.clone();
-        self.runtime.spawn(async move {
+        crate::menus::media_menus::play_when_read(catalog.shell(), async move {
             let cancel = ReadCancellation::new();
-            match view.play(&row, 0, placement, false, &cancel).await {
-                Ok(Some(request)) => playback.play_selection(request),
-                Ok(None) => {}
-                Err(error) => tracing::warn!(%error, "could not play the search result"),
-            }
+            view.play(&row, 0, placement, false, &cancel)
+                .await
+                .map_err(|error| error.to_string())
         });
     }
 

@@ -1077,7 +1077,7 @@ impl ActivityCollections {
                 && let Some(placement) = super::shortcuts::track_placement(&shell)
             {
                 crate::menus::media_menus::play_target(
-                    &shell.products,
+                    &shell,
                     &PlayTarget::of_track(&row),
                     placement,
                     false,

@@ -55,7 +55,7 @@ private fun openSourceLink(player: PlayerConnection, context: android.content.Co
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MediaNavigationSheet(metadata: AndroidPlayerMetadata?, player: PlayerConnection,
-    onNavigate: (Route, String, String?) -> Unit, onDismiss: () -> Unit,
+    onNavigate: (Route, String) -> Unit, onDismiss: () -> Unit,
     mediaUri: String? = metadata?.mediaUri,
     originRoute: Route? = null,
 ) {
@@ -78,7 +78,7 @@ internal fun MediaNavigationSheet(metadata: AndroidPlayerMetadata?, player: Play
                 val artwork = rememberArtwork(link.artworkIdentity, player, pixels)
                 ListItem(supportingContent = { Text(translate(kind), style = MaterialTheme.typography.bodySmall) },
                     leadingContent = { Artwork(artwork, Modifier.size(40.dp)) },
-                    modifier = Modifier.clickable { onDismiss(); onNavigate(link.route, link.title, resolved?.sourceId) },
+                    modifier = Modifier.clickable { onDismiss(); onNavigate(link.route, link.title) },
                 ) { Text(link.title, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
             resolved?.let { metadata -> metadata.sourceLink?.let { link -> item {

@@ -1,3 +1,6 @@
+//! The links an album or artist page shows: to the item on its own server, and to the external
+//! sites the settings allow.
+
 use library::{AlbumView, ArtistView, SourceKind};
 use localization::msgid;
 

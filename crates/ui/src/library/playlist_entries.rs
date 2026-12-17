@@ -344,12 +344,7 @@ fn playlist_entry_table(
             if let Some(placement) =
                 crate::shell::shell::shortcuts::track_placement(&activate_shell)
             {
-                activate_model.play(
-                    &activate_shell.products,
-                    position as usize,
-                    placement,
-                    false,
-                );
+                activate_model.play(&activate_shell, position as usize, placement, false);
             }
         })),
         Some(selection.selection_model()),
@@ -1137,7 +1132,7 @@ fn playlist_entry_grid(
         },
         move |position, _: TrackRow| {
             if let Some(placement) = crate::shell::shell::shortcuts::track_placement(&products) {
-                activate_model.play(&products.products, position as usize, placement, false);
+                activate_model.play(&products, position as usize, placement, false);
             }
         },
     );

@@ -1,3 +1,8 @@
+//! Everything a person chooses and Rufin remembers between runs: the settings as they are
+//! stored (`StoredSettings`) with their defaults, the handle that reads and saves them, and the
+//! words clients show for them (`presentation`). Each setting field says what it does; `file`
+//! lists every one a person chooses under its name in `rufin.toml`.
+
 mod activity;
 pub(crate) mod file;
 mod player;
@@ -264,7 +269,7 @@ fn home_blocks_before_quick_mix() -> Vec<library::HomeBlockKind> {
 
 impl StoredSettings {
     /// Whether artwork and lyrics download automatically.
-    pub(crate) fn cache_downloads(&self) -> (bool, bool) {
+    pub(crate) fn automatic_downloads(&self) -> (bool, bool) {
         (
             self.ui.application.download_artwork_automatically,
             self.ui.application.download_lyrics_automatically,

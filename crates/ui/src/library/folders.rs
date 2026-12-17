@@ -183,12 +183,7 @@ fn folder_table(
             if let Some(placement) =
                 crate::shell::shell::shortcuts::track_placement(&activate_shell)
             {
-                activate_rows.play(
-                    &activate_shell.products,
-                    position as usize,
-                    placement,
-                    false,
-                );
+                activate_rows.play(&activate_shell, position as usize, placement, false);
             }
         }
         _ => {}

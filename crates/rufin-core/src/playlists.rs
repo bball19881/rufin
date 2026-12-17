@@ -1,4 +1,9 @@
 //! Playlist routing and publication.
+//!
+//! Every client removes and moves entries in two ways. From the playlist's page the change is
+//! made at once (`remove_playlist_entries`, which can be undone, and `move_playlist_entries`).
+//! In its editor the change goes into a draft (`remove_from_playlist_draft`,
+//! `move_in_playlist_draft`) and reaches the playlist only when the draft is saved.
 use crate::runtime::SourceEvent;
 use crate::runtime::source::PlaylistExport;
 use crate::source::SourceOwner;

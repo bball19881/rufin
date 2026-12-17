@@ -1,3 +1,9 @@
+//! The browser's Preferences. `POST /api/preferences` saves the settings in `SETTINGS`. Other
+//! settings have a route of their own: scrobbling (`scrobbling.rs`), the equalizer and
+//! bit-perfect playback, which checks the output first (`equalizer.rs`), stream and download
+//! quality, half stars and tag writes (`source.rs`), shortcuts (`shortcuts.rs`), outputs
+//! (`output.rs`) and the relay (here).
+
 use super::*;
 use rufin_core::runtime::CacheKind;
 use rufin_core::settings::{Settings, SettingsSection};
@@ -98,8 +104,6 @@ const SETTINGS: &[&str] = &[
     "/external_site_links/musicbrainz",
     "/external_site_links/server",
     "/playback/audio_output",
-    "/playback/bit_perfect_outputs",
-    "/playback/bit_perfect_options",
     "/playback/transition_mode",
     "/playback/crossfade_seconds",
     "/playback/skip_same_album_crossfade",

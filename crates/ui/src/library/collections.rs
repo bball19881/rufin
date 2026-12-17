@@ -657,10 +657,12 @@ pub fn track_collection_projection(
     let selection = TrackSelection::new(&model);
     shell.register_current_route_track_selection_owner(selection.clone());
     let play_model = model.clone();
-    let play_products = shell.products.clone();
+    let play_shell = Rc::downgrade(&shell);
     let play_from_collection = Rc::new(
         move |position: u32, placement: rufin_core::playback::QueuePlacement| {
-            play_model.play(&play_products, position as usize, placement, false);
+            if let Some(shell) = play_shell.upgrade() {
+                play_model.play(&shell, position as usize, placement, false);
+            }
         },
     ) as Rc<dyn Fn(u32, rufin_core::playback::QueuePlacement)>;
     LibraryCollectionProjection::new(
@@ -1031,12 +1033,7 @@ pub fn track_table(
     let play_model = model.clone();
     let activate = Box::new(move |position, _: TrackRow| {
         if let Some(placement) = crate::shell::shell::shortcuts::track_placement(&activate_shell) {
-            play_model.play(
-                &activate_shell.products,
-                position as usize,
-                placement,
-                false,
-            );
+            play_model.play(&activate_shell, position as usize, placement, false);
         }
     });
     let column_shell = Rc::clone(shell);

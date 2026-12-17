@@ -115,6 +115,14 @@ impl BurstDevice {
             self.pcm
         )
     }
+
+    /// The name alsasink opens to play PCM on the same device. The status bits stay on the card
+    /// after the device closes, so PCM marks them as audio again: else the receiver behind it
+    /// keeps the data bit a stream of bursts set, and mutes the samples.
+    pub fn audio_pcm_name(&self) -> String {
+        // IEC 60958-3 consumer status: audio, no copyright, original, rate not indicated.
+        format!("{},AES0=0x04,AES1=0x82,AES2=0x00,AES3=0x01", self.pcm)
+    }
 }
 
 /// `device`'s burst device: the `hdmi:` or `iec958:` name that opens it. Never a USB card's,
@@ -747,6 +755,22 @@ mod tests {
             .field("device.api", "bluez5")
             .build();
         assert_eq!(alsa_location(&bluetooth), None);
+    }
+
+    #[test]
+    fn a_burst_device_marks_bursts_as_data_and_pcm_as_audio() {
+        let device = BurstDevice {
+            pcm: "hdmi:CARD=PCH,DEV=0".into(),
+            hdmi: true,
+        };
+        assert_eq!(
+            device.pcm_name(192_000),
+            "hdmi:CARD=PCH,DEV=0,AES0=0x06,AES1=0x82,AES2=0x00,AES3=0x0e"
+        );
+        assert_eq!(
+            device.audio_pcm_name(),
+            "hdmi:CARD=PCH,DEV=0,AES0=0x04,AES1=0x82,AES2=0x00,AES3=0x01"
+        );
     }
 
     #[test]

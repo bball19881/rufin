@@ -81,10 +81,15 @@ impl super::direct::DirectDevice for HeldCard {
         &self.tuples
     }
 
+    /// An HDMI or S/PDIF output opens by the name that marks its channel status as audio.
     fn make_sink(&self, name: &str) -> Result<gst::Element, playback::BackendFailure> {
+        let device = self
+            .bursts
+            .as_ref()
+            .map_or_else(|| self.device.pcm_name(), alsa::BurstDevice::audio_pcm_name);
         gst::ElementFactory::make("alsasink")
             .name(name)
-            .property("device", self.device.pcm_name())
+            .property("device", device)
             .build()
             .map_err(|error| playback::BackendFailure::from(error.to_string()))
     }

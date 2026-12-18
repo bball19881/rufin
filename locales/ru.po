@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin 0.6.0\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-18 14:03+0000\n"
+"PO-Revision-Date: 2026-12-19 01:12+0000\n"
 "Last-Translator: Александр Стельмах "
 "<aguhadug@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/rufin/app/ru/>\n"
@@ -23,8 +23,8 @@ msgid ""
 "A Japanese dictionary is downloaded for furigana and romaji readings. This "
 "setting also increases resource usage."
 msgstr ""
-"Японский словарь загружен для отображения фуриганы и ромадзи. Эта настройка "
-"также увеличивает использование ресурсов."
+"Для отображения фуриганы и ромадзи загружается японский словарь. Эта "
+"настройка также увеличивает потребление ресурсов."
 
 msgid ""
 "A relay helps your devices and rooms reach each other when they cannot "
@@ -352,8 +352,8 @@ msgid ""
 "Route server media through this device instead of sharing provider URLs with "
 "the renderer"
 msgstr ""
-"Направлять медиапоток с сервера через это устройство, вместо того чтобы "
-"передавать URL-адреса провайдера устройству воспроизведения"
+"Направлять медиапоток с сервера через это устройство вместо передачи URL-"
+"адресов провайдера рендереру"
 
 msgid ""
 "Rufin asks these services about the music you play. All of this can be "
@@ -773,7 +773,7 @@ msgid "Advanced"
 msgstr "Дополнительно"
 
 msgid "Album Artists"
-msgstr "Авторы альбома"
+msgstr "Исполнители альбома"
 
 msgid "Album artist sort"
 msgstr "Сортировка по исполнителю альбома"
@@ -782,7 +782,7 @@ msgid "Album artist"
 msgstr "Исполнитель альбома"
 
 msgid "Album artists"
-msgstr "Авторы альбома"
+msgstr "Исполнители альбома"
 
 msgid "Album comment"
 msgstr "Комментарий к альбому"
@@ -836,7 +836,7 @@ msgid "Album song count"
 msgstr "Количество песен в альбоме"
 
 msgid "Album sort"
-msgstr "Сортировка альбомов"
+msgstr "Сортировка по альбому"
 
 msgid "Album title"
 msgstr "Название альбома"
@@ -863,7 +863,7 @@ msgid "Alignment"
 msgstr "Выравнивание"
 
 msgid "All Music"
-msgstr "Вся Музыка"
+msgstr "Вся музыка"
 
 msgid "All Playlists"
 msgstr "Все плейлисты"
@@ -932,7 +932,7 @@ msgid "App icon shortcuts"
 msgstr "Ярлыки значка приложения"
 
 msgid "App icon"
-msgstr "Иконка приложения"
+msgstr "Значок приложения"
 
 msgid "App settings"
 msgstr "Настройки приложения"
@@ -947,7 +947,7 @@ msgid "Appearance"
 msgstr "Оформление"
 
 msgid "Appears On"
-msgstr "Появляется в"
+msgstr "Участвует в"
 
 msgid "Application name"
 msgstr "Название приложения"
@@ -1086,7 +1086,7 @@ msgid "Authentication"
 msgstr "Аутентификация"
 
 msgid "Auto DJ refill threshold"
-msgstr "Порог автоматического пополнения плейлиста \"Авто-DJ\""
+msgstr "Порог пополнения Авто-DJ"
 
 msgid "Auto DJ"
 msgstr "Авто-DJ"
@@ -1110,7 +1110,7 @@ msgid "Automatic headroom"
 msgstr "Автоматический запас по громкости"
 
 msgid "Automatic preamp"
-msgstr "Автоматический предусилитель"
+msgstr "Автоматическое предусиление"
 
 msgid "Automatic updates"
 msgstr "Автоматические обновления"
@@ -1196,10 +1196,10 @@ msgid "Band"
 msgstr "Диапазон"
 
 msgid "Bar count"
-msgstr "Количество баров"
+msgstr "Количество полос"
 
 msgid "Bar spacing (px)"
-msgstr "Интервал между панелями (в пикселях)"
+msgstr "Интервал между полосами (px)"
 
 msgid "Barcode"
 msgstr "Штрих-код"
@@ -1211,7 +1211,7 @@ msgid "Bearer token (WebDAV)"
 msgstr "Токен аутентификации (WebDAV)"
 
 msgid "Bearer token"
-msgstr "Токен-носитель"
+msgstr "Bearer-токен"
 
 msgid "Behavior"
 msgstr "Поведение"
@@ -1409,7 +1409,7 @@ msgid "Checking..."
 msgstr "Проверка..."
 
 msgid "Choose Folder"
-msgstr "Выбрать Папку"
+msgstr "Выбрать папку"
 
 msgid "Choose Server"
 msgstr "Выбрать сервер"
@@ -1451,11 +1451,13 @@ msgstr "Выбрать устройство воспроизведения"
 
 msgid "Choose where your music is. Add more places later in Preferences."
 msgstr ""
-"Выбрать, где находится ваша музыка. Добавить больше мест позже в настройках."
+"Выберите, где находится ваша музыка. Добавить другие источники можно позже в "
+"настройках."
 
 msgid "Choose where your music is. Add more places later in Settings."
 msgstr ""
-"Выбрать, где находится ваша музыка. Добавить больше мест позже в настройках."
+"Выберите, где находится ваша музыка. Добавить другие источники можно позже в "
+"настройках."
 
 msgid "Choose whether to keep the completed downloads."
 msgstr "Выберите, следует ли сохранить завершенные загрузки."
@@ -1479,7 +1481,7 @@ msgid "Clear Japanese dictionary"
 msgstr "Очистить японский словарь"
 
 msgid "Clear Mapping"
-msgstr "Удалить Соответствия"
+msgstr "Очистить сопоставления"
 
 msgid "Clear album"
 msgstr "Очистить альбом"
@@ -1539,7 +1541,7 @@ msgid "Clear"
 msgstr "Очистить"
 
 msgid "Clearing queue also clears the current song"
-msgstr "Очистка очереди также очищает текущую песню"
+msgstr "Очистка очереди также убирает текущую песню"
 
 msgid "Click above or below a track to move the picked track there."
 msgid_plural ""
@@ -1628,7 +1630,7 @@ msgid "Comment"
 msgstr "Комментарий"
 
 msgid "Compact cards"
-msgstr "Компактные карты"
+msgstr "Компактные карточки"
 
 msgid "Compact"
 msgstr "Компактный"
@@ -1637,7 +1639,7 @@ msgid "Compare these emoji on both devices"
 msgstr "Сравните эти эмодзи на обоих устройствах"
 
 msgid "Compilation"
-msgstr "Подборка"
+msgstr "Сборник"
 
 msgid "Complete sign-in in your browser"
 msgstr "Завершите вход в систему в вашем браузере"
@@ -1655,7 +1657,7 @@ msgid "Condition"
 msgstr "Условие"
 
 msgid "Conductor"
-msgstr "Дирижер"
+msgstr "Дирижёр"
 
 msgid "Configure another"
 msgstr "Настроить другие"
@@ -1833,7 +1835,7 @@ msgid "Could not take over the room"
 msgstr "Не удалось перехватить управление комнатой"
 
 msgid "Could not update Rufin to {version}"
-msgstr "Не удалось обновить Rufin на {version}"
+msgstr "Не удалось обновить Rufin до {version}"
 
 msgid "Could not update favorites"
 msgstr "Не удалось обновить список избранных"
@@ -1911,7 +1913,7 @@ msgid "Crossfade duration"
 msgstr "Длительность кроссфейда"
 
 msgid "Crossfeed"
-msgstr "Перекрестная подача"
+msgstr "Кроссфид"
 
 msgid "Ctrl"
 msgstr "Ctrl"
@@ -1979,7 +1981,7 @@ msgid "Date favorited"
 msgstr "Дата добавления в избранное"
 
 msgid "Date modified"
-msgstr "Дата изменена"
+msgstr "Дата изменения"
 
 msgid "Date"
 msgstr "Дата"
@@ -2124,7 +2126,7 @@ msgid "Disc number"
 msgstr "Номер диска"
 
 msgid "Disc subtitle"
-msgstr "Субтитры диска"
+msgstr "Подзаголовок диска"
 
 msgid "Disc total"
 msgstr "Всего дисков"
@@ -2202,16 +2204,16 @@ msgid "Download Automatically"
 msgstr "Загрузить автоматически"
 
 msgid "Download Folder"
-msgstr "Локальная папка"
+msgstr "Папка для загрузок"
 
 msgid "Download Lazily"
-msgstr "Загрузить лениво"
+msgstr "Отложенная загрузка"
 
 msgid "Download Queue"
 msgstr "Очередь загрузок"
 
 msgid "Download on Mobile Data"
-msgstr "Загрузить на мобильные данные"
+msgstr "Загружать по мобильной сети"
 
 msgid "Download queued"
 msgstr "Загрузка добавлена в очередь"
@@ -2241,7 +2243,7 @@ msgid "Downloads"
 msgstr "Загрузки"
 
 msgid "Drag the ruler, or pick a line as it starts"
-msgstr "Перетащите линейку или выберите линию в начале"
+msgstr "Перетащите шкалу или выберите строку в момент её начала"
 
 msgid "Drag to a folder"
 msgstr "Перетащить в папку"
@@ -2283,7 +2285,7 @@ msgid "ERB"
 msgstr "ERB"
 
 msgid "Each plays whole"
-msgstr "Каждый играет целиком"
+msgstr "Каждый воспроизводится целиком"
 
 msgid "Each track fades into the next over the duration you set."
 msgstr ""
@@ -2436,7 +2438,7 @@ msgid "Entire Library"
 msgstr "Вся библиотека"
 
 msgid "Equalizer is controlled by the receiver"
-msgstr "Эквалайзер управляется приемником"
+msgstr "Эквалайзер управляется ресивером"
 
 msgid "Equalizer"
 msgstr "Эквалайзер"
@@ -2671,7 +2673,7 @@ msgid "Fixed"
 msgstr "Фиксированный"
 
 msgid "Flat"
-msgstr "Плоский"
+msgstr "Ровный"
 
 msgid "Folder name"
 msgstr "Имя папки"
@@ -2895,7 +2897,7 @@ msgid "High pass"
 msgstr "Фильтр верхних частот"
 
 msgid "High shelf"
-msgstr "Высокая полка"
+msgstr "Верхний шельфовый фильтр"
 
 msgid "Highlight hovered row"
 msgstr "Выделить строку при наведении"
@@ -3037,7 +3039,7 @@ msgid "Invite"
 msgstr "Пригласить"
 
 msgid "Iroh relay"
-msgstr "Реле Iroh"
+msgstr "Ретранслятор Iroh"
 
 msgid "Item ID"
 msgstr "ID элемента"
@@ -3142,7 +3144,7 @@ msgid "Labels"
 msgstr "Ярлыки"
 
 msgid "Language and readings"
-msgstr "Язык и чтение"
+msgstr "Язык и чтения"
 
 msgid "Language"
 msgstr "Язык"
@@ -3219,16 +3221,16 @@ msgid "Left sidebar"
 msgstr "Левая боковая панель"
 
 msgid "Legacy authorization"
-msgstr "Устаревшая версия авторизации"
+msgstr "Устаревшая авторизация"
 
 msgid "Legacy password (Subsonic)"
-msgstr "Пароль для устаревшей версии (Subsonic)"
+msgstr "Устаревший пароль (Subsonic)"
 
 msgid "Legacy password"
-msgstr "Устаревшая версия пароля"
+msgstr "Устаревший пароль"
 
 msgid "Legacy"
-msgstr "Устаревшая версия"
+msgstr "Устаревший режим"
 
 msgid "Legal"
 msgstr "Юридическая информация"
@@ -3321,10 +3323,10 @@ msgid "Local File Mapping"
 msgstr "Локальное сопоставление файлов"
 
 msgid "Local Folders"
-msgstr "Локальные Папки"
+msgstr "Локальные папки"
 
 msgid "Local Prefix"
-msgstr "Префикс для Локального Источника"
+msgstr "Локальный префикс"
 
 msgid "Local file access configured"
 msgstr "Доступ к локальным файлам настроен"
@@ -3341,7 +3343,7 @@ msgstr[1] ""
 "Локальное сопоставление файлов: {matched} совпадения из {total} с путями на "
 "сервере"
 msgstr[2] ""
-"Локальное сопоставление файлов: {matched} совпад из {total} с путями на "
+"Локальное сопоставление файлов: {matched} совпадений из {total} с путями на "
 "сервере"
 
 msgid "Local files and folders"
@@ -3390,7 +3392,7 @@ msgid "Logs are copied"
 msgstr "Журналы скопированы"
 
 msgid "Logs"
-msgstr "Логи"
+msgstr "Журналы"
 
 msgid "Longest crossfade"
 msgstr "Максимальный плавный переход"
@@ -3423,7 +3425,7 @@ msgid "Low pass"
 msgstr "Фильтр нижних частот"
 
 msgid "Low shelf"
-msgstr "Низкая полка"
+msgstr "Нижний шельфовый фильтр"
 
 msgid "Lower preamp"
 msgstr "Снизить предусиление"
@@ -3490,10 +3492,10 @@ msgid "Match: {have}/{songs}"
 msgstr "Соответствие: {have}/{songs}"
 
 msgid "Matched"
-msgstr "Соответствие"
+msgstr "Совпало"
 
 msgid "Matching tracks..."
-msgstr "Соответствующие треки..."
+msgstr "Сопоставление треков..."
 
 msgid "Maximum frequency (Hz)"
 msgstr "Максимальная частота (Гц)"
@@ -3555,7 +3557,7 @@ msgid "Middle-click an item"
 msgstr "Нажмите на элемент средней кнопкой мыши"
 
 msgid "Minimize overview"
-msgstr "Свернуть вид"
+msgstr "Свернуть обзор"
 
 msgid "Minimum frequency (Hz)"
 msgstr "Минимальная частота (Гц)"
@@ -3672,7 +3674,7 @@ msgid "Movement"
 msgstr "Часть"
 
 msgid "Moves playback between them"
-msgstr "Переключает плеер между ними"
+msgstr "Переносит воспроизведение между ними"
 
 msgid "Multi-selection"
 msgstr "Множественный выбор"
@@ -3702,13 +3704,13 @@ msgid "MusicBrainz album ID"
 msgstr "Идентификатор альбома в MusicBrainz"
 
 msgid "MusicBrainz album artist ID"
-msgstr "Идентификатор исполнителя альбома MusicBrainz"
+msgstr "Идентификатор исполнителя альбома в MusicBrainz"
 
 msgid "MusicBrainz arranger ID"
 msgstr "Идентификатор аранжировщика в MusicBrainz"
 
 msgid "MusicBrainz artist ID"
-msgstr "MusicBrainz ID исполнителя"
+msgstr "Идентификатор исполнителя в MusicBrainz"
 
 msgid "MusicBrainz composer ID"
 msgstr "Идентификатор композитора в MusicBrainz"
@@ -3741,16 +3743,16 @@ msgid "MusicBrainz producer ID"
 msgstr "Идентификатор продюсера в MusicBrainz"
 
 msgid "MusicBrainz recording ID"
-msgstr "MusicBrainz ID записи"
+msgstr "Идентификатор записи в MusicBrainz"
 
 msgid "MusicBrainz release ID"
-msgstr "MusicBrainz ID релиза"
+msgstr "Идентификатор релиза в MusicBrainz"
 
 msgid "MusicBrainz release group ID"
-msgstr "MusicBrainz ID релизной группы"
+msgstr "Идентификатор релизной группы в MusicBrainz"
 
 msgid "MusicBrainz release track ID"
-msgstr "MusicBrainz ID трека релиза"
+msgstr "Идентификатор трека релиза в MusicBrainz"
 
 msgid "MusicBrainz remixer ID"
 msgstr "Идентификатор ремиксера в MusicBrainz"
@@ -3765,7 +3767,7 @@ msgid "MusicBrainz"
 msgstr "MusicBrainz"
 
 msgid "Musical key"
-msgstr "Музыкальный ключ"
+msgstr "Тональность"
 
 msgid "Mute"
 msgstr "Отключить звук"
@@ -3902,7 +3904,7 @@ msgid "No favorite albums yet"
 msgstr "Пока нет избранных альбомов"
 
 msgid "No favorite artists yet"
-msgstr "Пока нет избранных артистов"
+msgstr "Пока нет избранных исполнителей"
 
 msgid "No favorites yet"
 msgstr "Пока нет избранных"
@@ -4109,7 +4111,7 @@ msgid "Off: they add up to 50 songs and vote to skip"
 msgstr "Выкл.: они добавляют до 50 песен и голосуют за пропуск"
 
 msgid "Offline"
-msgstr "Оффлайн"
+msgstr "Офлайн"
 
 msgid "On each track change and on quit, for other players to resume"
 msgstr ""
@@ -4132,7 +4134,7 @@ msgid "On this network only"
 msgstr "Только в этой сети"
 
 msgid "On"
-msgstr "Вкл"
+msgstr "Вкл."
 
 msgid "One Name: Value header per line"
 msgstr "Одна пара «Имя: Значение» на строку"
@@ -4155,10 +4157,10 @@ msgid "Online Lookups"
 msgstr "Онлайн-поиск"
 
 msgid "Only fill missing information"
-msgstr "Заполните только недостающую информацию"
+msgstr "Заполнять только недостающую информацию"
 
 msgid "Only the host turns Auto DJ on or off"
-msgstr "Только организатор может включать или выключать функцию «Авто-DJ»"
+msgstr "Только ведущий может включать или выключать Авто-DJ"
 
 msgid "Only timed lyrics can be saved as a video's subtitles"
 msgstr ""
@@ -4166,7 +4168,7 @@ msgstr ""
 "субтитров для видео"
 
 msgid "Opacity (%)"
-msgstr "Прозрачность (%)"
+msgstr "Непрозрачность (%)"
 
 msgid "Opacity behind content"
 msgstr "Непрозрачность фона под содержимым"
@@ -4252,7 +4254,7 @@ msgid "Orange"
 msgstr "Оранжевый"
 
 msgid "Order"
-msgstr "Очередь"
+msgstr "Порядок"
 
 msgid "Original audio"
 msgstr "Оригинальное аудио"
@@ -4395,7 +4397,7 @@ msgid "Play (shuffled)"
 msgstr "Воспроизвести (в случайном порядке)"
 
 msgid "Play Later (shuffled)"
-msgstr "Воспроизвести Позже (в случайном порядке)"
+msgstr "Воспроизвести позже (в случайном порядке)"
 
 msgid "Play Later"
 msgstr "Воспроизвести позже"
@@ -4539,7 +4541,7 @@ msgid "Port"
 msgstr "Порт"
 
 msgid "Preamp"
-msgstr "Предварительный усилитель"
+msgstr "Предусиление"
 
 msgid "Prefer distinct track covers"
 msgstr "Предпочитать отдельные обложки для треков"
@@ -4673,7 +4675,7 @@ msgid "Quick Connect"
 msgstr "Быстрое подключение"
 
 msgid "Quick Mix"
-msgstr "Быстрое смешивание"
+msgstr "Быстрый микс"
 
 msgid "Quit"
 msgstr "Выход"
@@ -4814,7 +4816,7 @@ msgid "Reload themes"
 msgstr "Перезагрузить темы"
 
 msgid "Reload to apply changes"
-msgstr "Перегрузка для применения изменений"
+msgstr "Перезагрузить для применения изменений"
 
 msgid "Reload"
 msgstr "Перезагрузить"
@@ -4841,7 +4843,7 @@ msgid "Remote lyrics"
 msgstr "Удалённые тексты песен"
 
 msgid "Remove All Downloads"
-msgstr "Удалить Все загрузки"
+msgstr "Удалить все загрузки"
 
 msgid "Remove Download"
 msgstr "Удалить загрузку"
@@ -4880,13 +4882,13 @@ msgid "Remove folder"
 msgstr "Удалить папку"
 
 msgid "Remove from Favorites"
-msgstr "Удалить из Избранных"
+msgstr "Удалить из избранного"
 
 msgid "Remove from Playlist"
 msgstr "Удалить из плейлиста"
 
 msgid "Remove from Queue"
-msgstr "Удалить из Очереди"
+msgstr "Удалить из очереди"
 
 msgid "Remove from Saved"
 msgstr "Удалить из сохраненного"
@@ -4985,7 +4987,7 @@ msgid "ReplayGain track peak"
 msgstr "ReplayGain: пик трека"
 
 msgid "ReplayGain"
-msgstr "Нормализация громкости"
+msgstr "ReplayGain"
 
 msgid "Report an Issue"
 msgstr "Сообщить о проблеме"
@@ -5063,7 +5065,7 @@ msgid "Ribbon"
 msgstr "Лента"
 
 msgid "Rich Presence on"
-msgstr "Rich Presence включен на"
+msgstr "Rich Presence включён"
 
 msgid "Right sidebar"
 msgstr "Правая боковая панель"
@@ -5163,7 +5165,7 @@ msgid "Same artist"
 msgstr "Тот же исполнитель"
 
 msgid "Sample peak"
-msgstr "Пик образца"
+msgstr "Пик сэмпла"
 
 msgid "Sample rate"
 msgstr "Частота дискретизации"
@@ -5178,7 +5180,7 @@ msgid "Save Lyrics"
 msgstr "Сохранить текст песни"
 
 msgid "Save Server Settings"
-msgstr "Сохранить Настройки Сервера"
+msgstr "Сохранить настройки сервера"
 
 msgid "Save changes automatically"
 msgstr "Автоматически сохранять изменения"
@@ -5379,7 +5381,7 @@ msgid "Seek to {time}"
 msgstr "Перейти к {time}"
 
 msgid "Seekbar"
-msgstr "Индикатор прогресса"
+msgstr "Полоса перемотки"
 
 msgid "Segment end"
 msgstr "Конец сегмента"
@@ -5400,7 +5402,7 @@ msgid "Select Music Folder"
 msgstr "Выбрать папку с музыкой"
 
 msgid "Select Source"
-msgstr "Выбрать Источник"
+msgstr "Выбрать источник"
 
 msgid "Select all"
 msgstr "Выбрать всё"
@@ -5430,7 +5432,7 @@ msgid "Selection"
 msgstr "Выбор"
 
 msgid "Self-host an Iroh Relay"
-msgstr "Разместите Iroh Relay на собственном сервере"
+msgstr "Разместите ретранслятор Iroh на собственном сервере"
 
 msgid "Self-hosted scrobbling"
 msgstr "Скробблинг на собственном сервере"
@@ -5451,16 +5453,16 @@ msgid "Server Address"
 msgstr "Адрес сервера"
 
 msgid "Server Library"
-msgstr "Библиотека Сервера"
+msgstr "Библиотека сервера"
 
 msgid "Server Prefix"
-msgstr "Префикс Сервера"
+msgstr "Префикс сервера"
 
 msgid "Server Sample"
 msgstr "Пример сервера"
 
 msgid "Server Settings"
-msgstr "Настройки Сервера"
+msgstr "Настройки сервера"
 
 msgid "Server URL"
 msgstr "URL-адрес сервера"
@@ -5472,7 +5474,7 @@ msgid "Server discovery failed: {error}"
 msgstr "Не удалось выполнить поиск сервера: {error}"
 
 msgid "Server is unreachable"
-msgstr "Выбор недоступен"
+msgstr "Сервер недоступен"
 
 msgid "Server prefix doesn't match"
 msgstr "Префикс сервера не совпадает"
@@ -5490,7 +5492,7 @@ msgid "Service icons on album and artist pages"
 msgstr "Значки сервисов на страницах альбомов и исполнителей"
 
 msgid "Services"
-msgstr "Услуги"
+msgstr "Сервисы"
 
 msgid "Set Up"
 msgstr "Настроить"
@@ -5503,9 +5505,9 @@ msgstr "Установите тип активности в Discord на \"Пр�
 
 msgid "Set {count} play count."
 msgid_plural "Set {count} play counts."
-msgstr[0] "Установить {count} количество воспроизведений."
-msgstr[1] "Установить {count} количества воспроизведений."
-msgstr[2] "Установить {count} количества воспроизведений."
+msgstr[0] "Задано {count} значение счётчика воспроизведений."
+msgstr[1] "Задано {count} значения счётчика воспроизведений."
+msgstr[2] "Задано {count} значений счётчика воспроизведений."
 
 msgid "Settings and sources"
 msgstr "Настройки и источники"
@@ -5682,7 +5684,7 @@ msgid "Signing in..."
 msgstr "Вход..."
 
 msgid "Silence before playback, for receivers slow to lock"
-msgstr "Пауза перед воспроизведением для приемников с медленной синхронизацией"
+msgstr "Пауза перед воспроизведением для ресиверов с медленной синхронизацией"
 
 msgid "Similar artists from ListenBrainz"
 msgstr "Похожие исполнители из ListenBrainz"
@@ -5724,7 +5726,7 @@ msgid "Skip silence between tracks"
 msgstr "Пропускать тишину между треками"
 
 msgid "Skip unplayable tracks"
-msgstr "Пропускать неиграемые треки"
+msgstr "Пропускать невоспроизводимые треки"
 
 msgid "Skip"
 msgstr "Пропустить"
@@ -5805,13 +5807,13 @@ msgid "Sort lyricist"
 msgstr "Автор текста для сортировки"
 
 msgid "Sort name"
-msgstr "Сортировать по имени"
+msgstr "Имя для сортировки"
 
 msgid "Sort order"
 msgstr "Порядок сортировки"
 
 msgid "Sort title"
-msgstr "Сортировать по названию"
+msgstr "Название для сортировки"
 
 msgid "Soundtrack"
 msgstr "Саундтрек"
@@ -5888,7 +5890,7 @@ msgid "Static"
 msgstr "Статический"
 
 msgid "Stations are saved on {saved_on}."
-msgstr "Станции сохранены {saved_on}."
+msgstr "Станции сохранены в {saved_on}."
 
 msgid "Stations"
 msgstr "Станции"
@@ -6082,7 +6084,7 @@ msgid "The queue has songs that are not on {server}"
 msgstr "В очереди есть песни, которых нет на {server}"
 
 msgid "The room ended"
-msgstr "Комната закончилась"
+msgstr "Комната закрыта"
 
 msgid "The room is full"
 msgstr "Комната заполнена"
@@ -6161,7 +6163,7 @@ msgid "This device's queue"
 msgstr "Очередь этого устройства"
 
 msgid "This invite is no longer valid"
-msgstr "Это приглашение больше недействительно"
+msgstr "Это приглашение больше не действительно"
 
 msgid "This is not a room invite"
 msgstr "Это не приглашение в комнату"
@@ -6198,8 +6200,7 @@ msgstr "Эта комната уже открыта на этом устройс
 
 msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr ""
-"В этом помещении используется другая версия Rufin. Пожалуйста, обновите "
-"Rufin."
+"В этой комнате используется другая версия Rufin. Пожалуйста, обновите Rufin."
 
 msgid "This source cannot edit this field"
 msgstr "Этот источник не может редактировать это поле"
@@ -6280,7 +6281,7 @@ msgid "Track number"
 msgstr "Номер трека"
 
 msgid "Track peak"
-msgstr "Трековый пик"
+msgstr "Пик трека"
 
 msgid "Track radio"
 msgstr "Радио по треку"
@@ -6298,8 +6299,7 @@ msgid "Track"
 msgstr "Трек"
 
 msgid "Tracks ahead on mobile data"
-msgstr ""
-"Треки, которые будут воспроизведены при использовании мобильного трафика"
+msgstr "Предзагрузка треков по мобильной сети"
 
 msgid "Tracks from every playlist"
 msgstr "Треки из каждого плейлиста"
@@ -6338,7 +6338,7 @@ msgid "Transparent background"
 msgstr "Прозрачный фон"
 
 msgid "Tray icon"
-msgstr "Иконка в трее"
+msgstr "Значок в трее"
 
 msgid "Treble"
 msgstr "Высокие частоты"
@@ -6362,7 +6362,7 @@ msgid "Turn off private mode"
 msgstr "Выключить приватный режим"
 
 msgid "Turn off"
-msgstr "Выкл"
+msgstr "Выключить"
 
 msgid "Turn on private mode"
 msgstr "Включить приватный режим"
@@ -6385,7 +6385,7 @@ msgid "Typing"
 msgstr "Печать"
 
 msgid "Typography"
-msgstr "Оформление"
+msgstr "Типографика"
 
 msgid "UPnP"
 msgstr "UPnP"
@@ -6439,10 +6439,10 @@ msgid "Update"
 msgstr "Обновить"
 
 msgid "Updated Rufin to {version}"
-msgstr "Rufin обновлён на {version}"
+msgstr "Rufin обновлён до {version}"
 
 msgid "Updating Rufin to {version}..."
-msgstr "Обновляю Rufin на {version}..."
+msgstr "Обновление Rufin до {version}..."
 
 msgid "Upload artwork"
 msgstr "Загрузить обложку"
@@ -6457,7 +6457,7 @@ msgid "Use Saved Login"
 msgstr "Использовать сохранённые данные для входа"
 
 msgid "Use This Source"
-msgstr "Использовать Этот Источник"
+msgstr "Использовать этот источник"
 
 msgid "Use a number above zero"
 msgstr "Используйте число больше нуля"
@@ -6469,7 +6469,7 @@ msgid "Use an existing connection?"
 msgstr "Использовать существующее подключение?"
 
 msgid "Use current artwork"
-msgstr "Использовать текущее художественное оформление"
+msgstr "Использовать текущую обложку"
 
 msgid "Use default folder"
 msgstr "Использовать папку по умолчанию"
@@ -6557,10 +6557,10 @@ msgid "Videos"
 msgstr "Видео"
 
 msgid "View all"
-msgstr "Вид: Всё"
+msgstr "Показать все"
 
 msgid "View"
-msgstr "Показать"
+msgstr "Вид"
 
 msgid "Visible"
 msgstr "Видимый"
@@ -6608,7 +6608,7 @@ msgid "Warnings"
 msgstr "Предупреждения"
 
 msgid "Waveform seekbar"
-msgstr "Индикатор прогресса воспроизведения в виде волновой формы"
+msgstr "Полоса перемотки в виде волны"
 
 msgid "Waveform"
 msgstr "Форма волны"
@@ -6751,7 +6751,7 @@ msgid "Your library is ready"
 msgstr "Ваша библиотека готова"
 
 msgid "Your music belongs here"
-msgstr "Ваша музыка - здесь"
+msgstr "Ваша музыка — здесь"
 
 msgid "Your music keeps playing"
 msgstr "Ваша музыка продолжает воспроизводиться"
@@ -6814,7 +6814,7 @@ msgid "contains"
 msgstr "содержит"
 
 msgid "days"
-msgstr "дни"
+msgstr "дней"
 
 msgid "does not contain"
 msgstr "не содержит"
@@ -6826,7 +6826,7 @@ msgid "ends with"
 msgstr "заканчивается на"
 
 msgid "equals"
-msgstr "равен"
+msgstr "равно"
 
 msgid "excludes"
 msgstr "исключает"
@@ -6932,9 +6932,9 @@ msgstr[2] "{count} устройств"
 
 msgid "{count} entry matches no track in the library."
 msgid_plural "{count} entries match no track in the library."
-msgstr[0] "{count} запись не соответствует ни одной дорожке в библиотеке."
-msgstr[1] "{count} записи не соответствуют ни одной дорожке в библиотеке."
-msgstr[2] "{count} записей не соответствуют ни одной дорожке в библиотеке."
+msgstr[0] "{count} запись не соответствует ни одному треку в библиотеке."
+msgstr[1] "{count} записи не соответствуют ни одному треку в библиотеке."
+msgstr[2] "{count} записей не соответствуют ни одному треку в библиотеке."
 
 msgid "{count} entry"
 msgid_plural "{count} entries"
@@ -7004,9 +7004,9 @@ msgstr[2] "{count} воспроизведений"
 
 msgid "{count} rating is waiting to be written"
 msgid_plural "{count} ratings are waiting to be written"
-msgstr[0] "{count} оценка ждёт написания"
-msgstr[1] "{count} оценки ждут написания"
-msgstr[2] "{count} оценок ждут написания"
+msgstr[0] "{count} оценка ожидает записи"
+msgstr[1] "{count} оценки ожидают записи"
+msgstr[2] "{count} оценок ожидают записи"
 
 msgid "{count} result"
 msgid_plural "{count} results"
@@ -7072,7 +7072,7 @@ msgid "{minutes} min"
 msgstr "{minutes} мин"
 
 msgid "{name} added {count} songs"
-msgstr "{name} добавил(-а) {count} песен"
+msgstr "{name} добавил(-а) треки ({count})"
 
 msgid "{name} added {title}"
 msgstr "{name} добавил(-а) {title}"
@@ -7084,7 +7084,7 @@ msgid "{name} left"
 msgstr "{name} вышел(-ла)"
 
 msgid "{name} played {title}"
-msgstr "{name} воспроизвёл {title}"
+msgstr "{name} включил(-а) {title}"
 
 msgid "{name} wants to add {count} songs"
 msgstr "{name} хочет добавить треки ({count})"
@@ -7170,10 +7170,10 @@ msgid ""
 msgstr ""
 "Rufin — это нативный музыкальный проигрыватель для серверов Jellyfin, "
 "Navidrome/OpenSubsonic, Plex и Emby, а также для локальных папок, WebDAV "
-"(включая прямой вход через браузер Nextcloud), Samba и сетевых хранилищ "
-"(NAS).\n"
+"(включая прямой вход через браузер Nextcloud), Samba и сетевых хранилищ (NAS)"
+".\n"
 "\n"
-"Эта установка установит Rufin на ваш компьютер.\n"
+"Эта программа установит Rufin на ваш компьютер.\n"
 "\n"
 "Нажмите «Далее», чтобы продолжить."
 
@@ -7188,7 +7188,7 @@ msgstr ""
 #. Windows installer: DirectoryConflict.
 msgctxt "Windows installer"
 msgid "Choose a separate installation folder."
-msgstr "Выбрать отдельную папку для установки."
+msgstr "Выберите другую папку для установки."
 
 #. Windows installer: CloseToInstall. {app_name} is the application display name.
 msgctxt "Windows installer"

@@ -2,30 +2,17 @@
 set -euo pipefail
 
 stage="$1"
-shift
+range="${*: -1}"
 case "$stage" in
-    merged)
-        pulls=("$1")
-        marker="merged #$1"
-        message="This issue is addressed with #$1, and the change will be live in the next Nightly release."
-        ;;
-    nightly)
-        mapfile -t pulls < <(git log --first-parent --format=%s "$3" | sed -nE 's/.*\(#([0-9]+)\)$/\1/p')
-        marker="nightly v$1"
-        message="[Nightly V$1+]($2) now has this change for you to try (or wait for the next stable release)!"
-        ;;
-    stable)
-        mapfile -t pulls < <(git log --first-parent --format=%s "$2" | sed -nE 's/.*\(#([0-9]+)\)$/\1/p')
-        marker="stable $1"
-        message="The change is now in the stable packages (V${1#v})+, this issue will be closed."
-        ;;
+    merged | nightly | stable) ;;
     *)
         echo "unknown stage $stage" >&2
         exit 2
         ;;
 esac
 
-issues="$(
+mapfile -t pulls < <(git log --first-parent --format=%s "$range" | sed -nE 's/.*\(#([0-9]+)\)$/\1/p')
+links="$(
     for pull in "${pulls[@]}"; do
         # shellcheck disable=SC2016 # GraphQL's own variables
         gh api graphql -F owner="${GITHUB_REPOSITORY%/*}" -F name="${GITHUB_REPOSITORY#*/}" -F pull="$pull" \
@@ -37,13 +24,30 @@ issues="$(
               }
             }' \
             --jq ".data.repository.pullRequest.closingIssuesReferences.nodes[]
-              | select(.repository.nameWithOwner == \"$GITHUB_REPOSITORY\") | \"\(.number) \(.state)\""
-    done | sort -u
+              | select(.repository.nameWithOwner == \"$GITHUB_REPOSITORY\") | \"$pull \(.number) \(.state)\""
+    done
 )"
+if [[ "$stage" != merged ]]; then
+    links="$(sort -u -k2,2n <<< "$links")"
+fi
 
-tag="<!-- issue-progress: $marker -->"
-while read -r issue state; do
+while read -r pull issue state; do
     [[ -n "$issue" ]] || continue
+    case "$stage" in
+        merged)
+            marker="merged #$pull"
+            message="This issue is addressed with #$pull, and the change will be live in the next Nightly release."
+            ;;
+        nightly)
+            marker="nightly v$2"
+            message="[Nightly V$2+]($3) now has this change for you to try (or wait for the next stable release)!"
+            ;;
+        stable)
+            marker="stable $2"
+            message="The change is now in the stable packages (V${2#v})+, this issue will be closed."
+            ;;
+    esac
+    tag="<!-- issue-progress: $marker -->"
     if gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$issue/comments" --jq '.[].body' | grep -qF "$tag"; then
         echo "#$issue already has $marker"
     else
@@ -52,4 +56,4 @@ while read -r issue state; do
     if [[ "$stage" == stable && "$state" == OPEN ]]; then
         gh issue close "$issue" --repo "$GITHUB_REPOSITORY" --reason completed
     fi
-done <<< "$issues"
+done <<< "$links"

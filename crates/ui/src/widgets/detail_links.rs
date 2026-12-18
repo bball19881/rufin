@@ -260,6 +260,7 @@ mod tests {
         AlbumRow {
             album_key: AlbumKey::from_raw(1),
             source_key: SourceKey::from_raw(1),
+            source_name: String::new(),
             object_id: "album".to_string(),
             media_uri: library::source_entity_uri(
                 &library::SourceId::new("source"),

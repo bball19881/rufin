@@ -9,6 +9,7 @@ import app.rufin.rufin.shared.rufin_core.Route
 import app.rufin.rufin.shared.rufin_core.TrackClick
 import app.rufin.rufin.shared.rufin_core.SidebarRouteItem
 import app.rufin.rufin.shared.library.SearchMode
+import app.rufin.rufin.shared.library.SearchSection
 import app.rufin.rufin.shared.library.FavoriteTarget
 import app.rufin.rufin.shared.library.RadioSeed
 import app.rufin.rufin.shared.rufin_core.CollectionCategory
@@ -71,9 +72,9 @@ internal data class BrowseItem(val row: AndroidBrowseRow, val index: ULong, val 
     val section: ArtistTrackSection? = null,
     /** A Quick mix entry's menu, which its menu offers instead of the row's. */
     val quickMix: QuickMixMenu? = null)
-/** What a search found of one category: its first rows, how many it found so far, and whether its server may
- *  hold more, which rows past them ask for. */
-internal class SearchKind(val category: CollectionCategory, val view: AndroidView, val text: String,
+/** What a search found of one section: its title, its first rows, how many it found so far, and whether its
+ *  server may hold more, which rows past them ask for. */
+internal class SearchKind(val section: SearchSection, val title: String, val view: AndroidView, val text: String,
     val rows: List<BrowseItem>, val count: Int, val more: Boolean)
 /** A remembered search result as saved, and its library row while the library holds it. */
 internal class RecentSearch(val result: RecentSearchResult, val item: BrowseItem?, val route: Route?)
@@ -106,7 +107,7 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     private var searchRereads by mutableIntStateOf(0)
     /** The Search page that found `searchKinds`; it says when a change means reading them again. */
     @Volatile private var searchView: AndroidView? = null
-    /** What the search found, by category. */
+    /** What the search found, by section in the order Search shows them. */
     var searchKinds by mutableStateOf<List<SearchKind>>(emptyList())
         private set
     var recentSearchRows by mutableStateOf<List<RecentSearch>>(emptyList())
@@ -158,10 +159,11 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     private data class SearchContext(val section: AppSection, val text: String, val mode: SearchMode,
         val library: AndroidLibrary?, val changes: Int, val submission: Int, val rereads: Int)
 
-    /** Enter was pressed on the search: the page shows one category's results in full, under tabs, instead
+    /** Enter was pressed on the search: the page shows one section's results in full, under tabs, instead
      *  of a few of each. */
     var searchSubmitted by mutableStateOf(false)
-    var searchCategory by mutableStateOf(CollectionCategory.TRACKS)
+    /** The section whose tab was picked; the first shown one while none is, or it shows no results. */
+    var searchSection by mutableStateOf<SearchSection?>(null)
 
     /** Every result of `kind`, read as the list scrolls: the rows it found so far keep their places, and its
      *  server's next pages follow them. */
@@ -209,6 +211,11 @@ internal class BrowseConnection(private val connection: RufinConnection, private
             snapshotFlow { connection.preferences }.filterNotNull().collect { if (searchView?.settingsReread() == true) searchRereads++ }
         }
         scope.launch(Dispatchers.Main) {
+            // Where Search looks and the sections it shows: an open search searches again, as on a source change.
+            snapshotFlow { connection.preferences?.player?.application?.let { it.searchScope to it.searchSections } }
+                .filterNotNull().distinctUntilChanged().drop(1).collect { searchChanges++ }
+        }
+        scope.launch(Dispatchers.Main) {
             connection.changes.collect { changed ->
                 if (changed.items.isNotEmpty() || changed.downloads.isNotEmpty()) search.showChanges(changed)
                 when (searchView?.refresh(changed)) {
@@ -251,7 +258,7 @@ internal class BrowseConnection(private val connection: RufinConnection, private
                         }
                         val revision = search.changesShown
                         val kinds = found.kinds.map { kind ->
-                            SearchKind(kind.category, found.view, context.text, kind.rows.mapIndexed { index, row ->
+                            SearchKind(kind.section, kind.title, found.view, context.text, kind.rows.mapIndexed { index, row ->
                                 BrowseItem(row, index.toULong(), found.view, searchResult = true, contextTitle = context.text,
                                     downloads = revision)
                             }, kind.count.toInt(), kind.more)
@@ -528,7 +535,7 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     }
 }
 
-/** A Search page's results of one category, read a page at a time. */
+/** A Search page's results of one section, read a page at a time. */
 private class SearchPagingSource(
     private val kind: SearchKind,
     /** Holds the rows it reads, so committed changes patch them. */
@@ -545,7 +552,7 @@ private class SearchPagingSource(
             val seeded = offset == 0 && (kind.rows.size >= params.loadSize || !kind.more && kind.rows.size >= kind.count)
             val items = if (seeded) kind.rows.take(params.loadSize) else {
                 val shown = revision()
-                val read = kind.view.searchRows(kind.category, offset.toULong(), params.loadSize.toUInt())
+                val read = kind.view.searchRows(kind.section, offset.toULong(), params.loadSize.toUInt())
                 val rows = read.rows.mapIndexed { index, row ->
                     BrowseItem(row, (offset + index).toULong(), kind.view, searchResult = true, contextTitle = kind.text,
                         downloads = shown)

@@ -48,7 +48,7 @@ import {
 
 import { openWelcome, sources, updateSources } from "./sources.js";
 import { pinAction, markPins } from "./pins.js";
-import { loadRadio } from "./radio.js";
+import { bindStations, loadRadio } from "./radio.js";
 import {
   acceptsPlaylists,
   bindDrag,
@@ -90,7 +90,10 @@ let listPosition = () => 0;
 // opened.
 async function loadLibrary(token, extra, signal, initialPage, at) {
   signal.throwIfAborted();
-  token = anew(token);
+  // Another of a Search page's tabs shows what its search found; any other read starts anew.
+  const { continued, ...others } = extra;
+  extra = others;
+  if (!continued) token = anew(token);
   const content = $("content"), scroller = $("main"), pages = new Map();
   const before = el("div"), after = el("div");
   before.setAttribute("aria-hidden", "true");
@@ -209,6 +212,7 @@ async function loadLibrary(token, extra, signal, initialPage, at) {
       // Changes committed while it read show once its rows do.
       if (data.dataset.missed) showChanged(JSON.parse(data.dataset.missed));
       if (table) bindTracks(node, lifetime.signal);
+      else if (node.querySelector(".station-card")) bindStations(node, lifetime.signal);
       else {
         bindCards(node);
         loadCardCovers(node, lifetime.signal);
@@ -336,8 +340,29 @@ function showPage(data) {
   // The order goes where Filter is shown or not.
   if (data.filters) showFilters(JSON.parse(data.filters));
   if (data.sorts) showOrder(data.sort, data.descending === "true");
+  // A list in its own order, as Search's results, offers none to pick.
+  $("sort-button").hidden = !!data.sorts && !JSON.parse(data.sorts).length;
+  showSearch(data.search ? JSON.parse(data.search) : null);
   markSection(data.section);
   markPins();
+}
+
+// A Search page's By Title and By Lyrics once it has a query, and the tabs of the sections its
+// search shows, each with its icon, as GTK's; a search of lyrics lists tracks only.
+function showSearch(search) {
+  $("search-bar").hidden = !search;
+  if (!search) return;
+  const modes = $("search-bar").querySelector('[role="radiogroup"]');
+  modes.hidden = !opened.options?.filter?.trim();
+  for (const input of modes.querySelectorAll("input")) input.checked = input.value === search.mode;
+  const tabs = search.mode === "title" ? search.sections : [];
+  $("search-tabs").hidden = !tabs.length;
+  $("search-tabs").replaceChildren(...tabs.map((tab) => {
+    const label = el("label"), input = el("input");
+    Object.assign(input, { type: "radio", name: "search-section", value: tab.section, checked: tab.section === search.section });
+    label.append(input, icon(tab.icon), el("span", "", tab.title));
+    return label;
+  }));
 }
 
 function markSection(section) {
@@ -900,6 +925,16 @@ function init() {
   $("search").addEventListener("input", () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(order, 200);
+  });
+  // A Search page's tab shows its section of what the search found; By Title and By Lyrics
+  // search again.
+  $("search-tabs").addEventListener("change", (event) => {
+    opened = { ...opened, section: event.target.value };
+    run(() => loadView(false, { continued: true }));
+  });
+  $("search-bar").querySelector('[role="radiogroup"]').addEventListener("change", (event) => {
+    opened = { ...opened, options: { ...opened.options, search_mode: event.target.value } };
+    run(() => loadView());
   });
   // The sort button opens its menu; a field picked there closes it, and the order turns round in it.
   $("sort-button").removeAttribute("popovertarget");

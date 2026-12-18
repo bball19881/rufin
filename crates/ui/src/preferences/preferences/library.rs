@@ -51,9 +51,20 @@ fn library_sources_page(
         listenbrainz: gtk::ToggleButton, jsonl: gtk::ToggleButton,
         activity_export: gtk::Button, activity_import: gtk::Button,
         servers_group: adw::PreferencesGroup,
+        search_group: adw::PreferencesGroup, search_scope_row: adw::ComboRow,
         empty_remote_row: adw::ActionRow,
         local_source_row: adw::ActionRow, add_source: gtk::Button,
     });
+
+    search_scope(shell, &search_scope_row);
+    SearchSections::show(
+        &Rc::new(SearchSections {
+            shell: Rc::clone(shell),
+            group: search_group.downgrade(),
+            rows: RefCell::new(Vec::new()),
+        }),
+        None,
+    );
 
     let configured = shell.source.configured.borrow().clone();
     let local_source = configured
@@ -1331,4 +1342,135 @@ fn local_folder_title(path: &str) -> String {
         .filter(|name| !name.trim().is_empty())
         .map(ToString::to_string)
         .unwrap_or_else(|| desktop_integration::display_path(Path::new(path)))
+}
+
+/// Where Search looks: the choice and what it says of the chosen one.
+fn search_scope(shell: &Rc<Shell>, row: &adw::ComboRow) {
+    use rufin_core::settings::app::SearchScope;
+    use rufin_core::settings::presentation::search_scope_text;
+    let titles = SearchScope::ALL.map(|scope| tr(search_scope_text(scope).0));
+    let refs = titles.iter().map(String::as_str).collect::<Vec<_>>();
+    row.set_model(Some(&gtk::StringList::new(&refs)));
+    let scope = shell.settings.current.borrow().application.search_scope;
+    let at = |scope| {
+        SearchScope::ALL
+            .iter()
+            .position(|each| *each == scope)
+            .unwrap_or(0)
+    };
+    row.set_selected(at(scope) as u32);
+    row.set_subtitle(&tr(search_scope_text(scope).1));
+    let shell = Rc::clone(shell);
+    row.connect_selected_notify(move |row| {
+        let Some(scope) = SearchScope::ALL.get(row.selected() as usize).copied() else {
+            return;
+        };
+        row.set_subtitle(&tr(search_scope_text(scope).1));
+        if shell
+            .settings
+            .set_app_setting("search setting", scope, |settings| {
+                &mut settings.application.search_scope
+            })
+            .is_some()
+        {
+            shell.search_session.follow_settings();
+        }
+    });
+}
+
+/// Search's sections in their order, each shown or hidden. Every edit is core's; the rows then
+/// show what it committed. The rows' handlers hold it, so it lives as long as they do.
+struct SearchSections {
+    shell: Rc<Shell>,
+    group: gtk::glib::WeakRef<adw::PreferencesGroup>,
+    rows: RefCell<Vec<adw::ActionRow>>,
+}
+
+impl SearchSections {
+    /// Lists the sections as committed; the row of `edited` takes the keyboard, as its control
+    /// had it, so the list stays where it was.
+    fn show(self: &Rc<Self>, edited: Option<library::SearchSection>) {
+        use super::reorder_row::{ReorderRowPresentation, reorder_row};
+        use rufin_core::settings::presentation::{search_section_icon, search_section_title};
+        let Some(group) = self.group.upgrade() else {
+            return;
+        };
+        for row in self.rows.borrow_mut().drain(..) {
+            group.remove(&row);
+        }
+        let sections = self.shell.settings.persistence.search_section_rows();
+        let shown = sections.iter().filter(|section| section.visible).count();
+        for (position, entry) in sections.iter().enumerate() {
+            let section = entry.section;
+            let commit = {
+                let sections = Rc::clone(self);
+                move |edit: &dyn Fn(
+                    &rufin_core::settings::SettingsOwner,
+                )
+                    -> Result<bool, rufin_core::settings::SettingsError>| {
+                    let shell = &sections.shell;
+                    match edit(&shell.settings.persistence) {
+                        Ok(true) => {}
+                        Ok(false) => return false,
+                        Err(error) => {
+                            warn!(%error, action = "search setting", "failed to save settings");
+                            return false;
+                        }
+                    }
+                    shell.settings.sync();
+                    shell.search_session.follow_settings();
+                    // The rows change under the pointer: show them once this edit returns.
+                    let weak = Rc::downgrade(&sections);
+                    gtk::glib::idle_add_local_once(move || {
+                        if let Some(sections) = weak.upgrade() {
+                            sections.show(Some(section));
+                        }
+                    });
+                    true
+                }
+            };
+            let on_visible = {
+                let commit = commit.clone();
+                move |visible| {
+                    commit(&|settings| settings.set_search_section_visible(section, visible));
+                }
+            };
+            let on_move = {
+                let commit = commit.clone();
+                move |delta: isize| {
+                    commit(&|settings| settings.move_search_section(section, delta as i32));
+                }
+            };
+            let on_drop = move |source: String, after| {
+                let Some(source) = library::SearchSection::ALL
+                    .into_iter()
+                    .find(|candidate| format!("{candidate:?}") == source)
+                else {
+                    return false;
+                };
+                commit(&|settings| settings.reorder_search_section(source, section, after))
+            };
+            let row = reorder_row(
+                ReorderRowPresentation {
+                    title: tr(search_section_title(section)),
+                    subtitle: String::new(),
+                    icon: Some(search_section_icon(section)),
+                    visible: entry.visible,
+                    visible_sensitive: entry.can_toggle,
+                    up_sensitive: entry.visible && position > 0,
+                    down_sensitive: entry.visible && position + 1 < shown,
+                    movable: entry.visible,
+                    drag_id: format!("{section:?}"),
+                },
+                on_visible,
+                on_move,
+                on_drop,
+            );
+            group.add(&row);
+            if edited == Some(section) {
+                row.grab_focus();
+            }
+            self.rows.borrow_mut().push(row);
+        }
+    }
 }

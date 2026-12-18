@@ -375,6 +375,7 @@ pub struct TrackRow {
 pub struct AlbumRow {
     pub album_key: AlbumKey,
     pub source_key: SourceKey,
+    pub source_name: String,
     pub object_id: String,
     pub media_uri: String,
     pub title: String,
@@ -402,6 +403,7 @@ pub struct ArtistRow {
     pub artist_key: ArtistKey,
     pub album_artist: bool,
     pub source_key: SourceKey,
+    pub source_name: String,
     pub object_id: String,
     pub media_uri: String,
     pub name: String,
@@ -934,6 +936,10 @@ impl<'a> Builder<'a> {
         Ok(Some(AlbumRow {
             album_key: key,
             source_key,
+            source_name: self
+                .source(record.source)
+                .map(|source| source.name.clone())
+                .unwrap_or_default(),
             object_id: text(snapshot, record.object),
             media_uri: entity_uri(snapshot, record.source, "album", record.object),
             title: text(snapshot, record.title),
@@ -1002,6 +1008,10 @@ impl<'a> Builder<'a> {
             artist_key: key,
             album_artist,
             source_key,
+            source_name: self
+                .source(record.source)
+                .map(|source| source.name.clone())
+                .unwrap_or_default(),
             object_id: text(snapshot, record.object),
             media_uri: entity_uri(snapshot, record.source, "artist", record.object),
             name: text(snapshot, record.name),

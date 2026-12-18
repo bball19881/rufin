@@ -178,12 +178,7 @@ async function loadRadio(path, signal, opening) {
     event.preventDefault();
     const action = control.dataset.action;
     run(() => {
-      if (action === "play") return play(stationOf(control));
-      if (action === "channel") return play(stationOf(control), control.dataset.channel);
-      if (action === "add") return api("/stations/listed", "POST", { id: stationOf(control).listed });
-      if (action === "station-pin") return pin(stationOf(control), control);
-      if (action === "station-edit") return openEdit(stationOf(control));
-      if (action === "station-delete") return remove(stationOf(control));
+      if (stationActions.includes(action)) return stationAction(action, control);
       // The header's button says what it does: its form posts the player's play or pause.
       if (action === "toggle")
         return api(control.closest("form").getAttribute("action").replace("/api", ""), "POST", {});
@@ -198,6 +193,29 @@ async function loadRadio(path, signal, opening) {
     });
   });
   return page.dataset;
+}
+
+// What a station card's controls do, on the Radio page and among Search's results.
+const stationActions = ["play", "channel", "add", "station-pin", "station-edit", "station-delete"];
+function stationAction(action, control) {
+  const station = stationOf(control);
+  if (action === "play") return play(station);
+  if (action === "channel") return play(station, control.dataset.channel);
+  if (action === "add") return api("/stations/listed", "POST", { id: station.listed });
+  if (action === "station-pin") return pin(station, control);
+  if (action === "station-edit") return openEdit(station);
+  return remove(station);
+}
+
+// The station cards a Search page lists: their logos, and their controls as the Radio page's.
+function bindStations(host, signal) {
+  for (const node of host.querySelectorAll("[data-station]")) logo(node.querySelector(".cover"), stationOf(node), signal);
+  host.addEventListener("click", (event) => {
+    const control = event.target.closest("[data-action]");
+    if (!control || !stationActions.includes(control.dataset.action)) return;
+    event.preventDefault();
+    run(() => stationAction(control.dataset.action, control));
+  }, { signal });
 }
 
 // Adds a station to Saved or removes it. One with channels lists them, each saved by itself.
@@ -441,4 +459,4 @@ function init() {
   });
 }
 
-export { init, loadRadio, play };
+export { bindStations, init, loadRadio, play };

@@ -648,8 +648,7 @@ pub(crate) fn home_block_rows(
     visible: &[library::HomeBlockKind],
     home: &HomeSettings,
 ) -> Vec<HomeBlockRow> {
-    let order = home_block_order(visible);
-    order
+    shown_order(visible, &library::HomeBlockKind::all())
         .into_iter()
         .map(|block| {
             let shown = visible.contains(&block);
@@ -668,77 +667,99 @@ pub(crate) fn home_block_rows(
         .collect()
 }
 
-fn home_block_order(visible: &[library::HomeBlockKind]) -> Vec<library::HomeBlockKind> {
-    let mut order = visible.to_vec();
-    order.extend(
-        library::HomeBlockKind::all()
-            .into_iter()
-            .filter(|block| !visible.contains(block)),
-    );
+/// The shown items of a list in their order, then the hidden ones in the order of `all`.
+pub(crate) fn shown_order<T: Copy + PartialEq>(shown: &[T], all: &[T]) -> Vec<T> {
+    let mut order = shown.to_vec();
+    order.extend(all.iter().copied().filter(|item| !shown.contains(item)));
     order
 }
 
-/// Shows a block where the rows list it, or hides it; hiding the last visible block is
-/// refused.
-pub(crate) fn set_home_block_visible(
-    blocks: &mut Vec<library::HomeBlockKind>,
-    block: library::HomeBlockKind,
+/// Shows an item of a list where [`shown_order`] lists it, or hides it; hiding the last shown
+/// item is refused.
+pub(crate) fn set_shown<T: Copy + PartialEq>(
+    shown: &mut Vec<T>,
+    all: &[T],
+    item: T,
     visible: bool,
 ) -> bool {
-    if visible == blocks.contains(&block) || (!visible && blocks.len() <= 1) {
+    if visible == shown.contains(&item) || (!visible && shown.len() <= 1) {
         return false;
     }
     if !visible {
-        blocks.retain(|shown| *shown != block);
+        shown.retain(|listed| *listed != item);
         return true;
     }
-    let order = home_block_order(blocks);
-    let rank = |block: &library::HomeBlockKind| order.iter().position(|ordered| ordered == block);
-    let at = blocks
+    let order = shown_order(shown, all);
+    let rank = |item: &T| order.iter().position(|ordered| ordered == item);
+    let at = shown
         .iter()
-        .position(|shown| rank(shown) > rank(&block))
-        .unwrap_or(blocks.len());
-    blocks.insert(at, block);
+        .position(|listed| rank(listed) > rank(&item))
+        .unwrap_or(shown.len());
+    shown.insert(at, item);
     true
 }
 
-/// Moves a visible block one place up (`delta` below zero) or down.
-pub(crate) fn move_home_block(
-    blocks: &mut [library::HomeBlockKind],
-    block: library::HomeBlockKind,
-    delta: isize,
-) -> bool {
-    let Some(index) = blocks.iter().position(|shown| *shown == block) else {
+/// Moves a shown item one place up (`delta` below zero) or down.
+pub(crate) fn move_shown<T: PartialEq>(shown: &mut [T], item: T, delta: isize) -> bool {
+    let Some(index) = shown.iter().position(|listed| *listed == item) else {
         return false;
     };
     let next = if delta < 0 {
         index.saturating_sub(1)
     } else {
-        (index + 1).min(blocks.len().saturating_sub(1))
+        (index + 1).min(shown.len().saturating_sub(1))
     };
-    blocks.swap(index, next);
+    shown.swap(index, next);
     index != next
 }
 
-/// Moves a visible block before or after another.
-pub(crate) fn reorder_home_block(
-    blocks: &mut Vec<library::HomeBlockKind>,
-    source: library::HomeBlockKind,
-    target: library::HomeBlockKind,
+/// Moves a shown item before or after another.
+pub(crate) fn reorder_shown<T: Copy + PartialEq>(
+    shown: &mut Vec<T>,
+    source: T,
+    target: T,
     after: bool,
 ) -> bool {
-    if source == target || !blocks.contains(&target) {
+    if source == target || !shown.contains(&target) {
         return false;
     }
-    let Some(index) = blocks.iter().position(|shown| *shown == source) else {
+    let Some(index) = shown.iter().position(|listed| *listed == source) else {
         return false;
     };
-    let before = blocks.clone();
-    let block = blocks.remove(index);
-    let target = blocks
+    let before = shown.clone();
+    let item = shown.remove(index);
+    let target = shown
         .iter()
-        .position(|shown| *shown == target)
-        .map_or(blocks.len(), |at| at + usize::from(after));
-    blocks.insert(target, block);
-    *blocks != before
+        .position(|listed| *listed == target)
+        .map_or(shown.len(), |at| at + usize::from(after));
+    shown.insert(target, item);
+    *shown != before
+}
+
+/// A Search section as the section editor lists it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct SearchSectionRow {
+    pub section: library::SearchSection,
+    /// Its title, untranslated.
+    pub title: String,
+    pub visible: bool,
+    /// Whether it can be shown or hidden: the last visible section stays.
+    pub can_toggle: bool,
+}
+
+/// The visible sections in their order, then the hidden ones.
+pub(crate) fn search_section_rows(shown: &[library::SearchSection]) -> Vec<SearchSectionRow> {
+    shown_order(shown, &library::SearchSection::ALL)
+        .into_iter()
+        .map(|section| {
+            let visible = shown.contains(&section);
+            SearchSectionRow {
+                section,
+                title: super::presentation::search_section_title(section).into(),
+                visible,
+                can_toggle: !visible || shown.len() > 1,
+            }
+        })
+        .collect()
 }

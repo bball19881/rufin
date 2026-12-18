@@ -50,6 +50,7 @@ const SETTINGS: &[&str] = &[
     "/use_sort_tags",
     "/folder_albums",
     "/split_featured_artists",
+    "/search_scope",
     "/fit_covers",
     "/external_metadata_enabled",
     "/cover_providers",
@@ -268,6 +269,14 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         .into_iter()
         .map(|row| json!({"block": row.block, "title": localization::tr(&row.title), "visible": row.visible, "can_toggle": row.can_toggle, "has_options": row.has_options, "items": row.items, "rows": row.rows}))
         .collect::<Vec<_>>();
+    // Where Search looks, and its sections as the section editor lists them.
+    let search = json!({
+        "scopes": rufin_core::settings::app::SearchScope::ALL.map(|scope| {
+            let (title, subtitle) = rufin_core::settings::presentation::search_scope_text(scope);
+            json!({"scope": scope, "title": localization::tr(title), "subtitle": localization::tr(subtitle)})
+        }),
+        "sections": products.settings.search_section_rows().into_iter().map(|row| json!({"section": row.section, "title": localization::tr(&row.title), "icon": rufin_core::settings::presentation::search_section_icon(row.section), "visible": row.visible, "can_toggle": row.can_toggle})).collect::<Vec<_>>(),
+    });
     let lyrics_providers = rufin_core::settings::ExternalLyricsProvider::all()
         .into_iter()
         .map(|provider| provider_json(json!(provider.key()), localization::tr(provider.title())))
@@ -291,7 +300,7 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         "playlists": quick_mix.playlists.into_iter().map(quick_mix_choice).collect::<Vec<_>>(),
     });
     Ok(
-        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "pane_styles": rufin_core::settings::PaneStyle::ALL.map(|style| json!({"style": style, "title": localization::tr(style.title())})), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "playback_rows": playback_rows, "transition": transition, "analysis": rufin_core::settings::analysis_texts(), "ranges": ranges, "page_size": page_size, "queue_size": queue_size, "lyrics": lyrics}),
+        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "search": search, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "pane_styles": rufin_core::settings::PaneStyle::ALL.map(|style| json!({"style": style, "title": localization::tr(style.title())})), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "playback_rows": playback_rows, "transition": transition, "analysis": rufin_core::settings::analysis_texts(), "ranges": ranges, "page_size": page_size, "queue_size": queue_size, "lyrics": lyrics}),
     )
 }
 
@@ -449,6 +458,16 @@ enum Edit {
         /// The rows its columns stack; 0 leaves that to what it holds.
         rows: Option<u8>,
     },
+    /// A Search section shown or hidden, moved by `delta`, or dropped before or after `target`.
+    SearchSection {
+        section: library::SearchSection,
+        visible: Option<bool>,
+        #[serde(default)]
+        delta: i32,
+        target: Option<library::SearchSection>,
+        #[serde(default)]
+        after: bool,
+    },
     /// A Quick mix choice: the entry `entry` removed, or dropped before or after the entry
     /// `target`; the template `template` or the smart playlist `playlist` appended.
     QuickMix {
@@ -602,6 +621,30 @@ async fn write(
             if let Some(target) = target {
                 settings
                     .reorder_home_block(block, target, after)
+                    .map_err(bad_request)?;
+            }
+            Ok(())
+        }
+        Edit::SearchSection {
+            section,
+            visible,
+            delta,
+            target,
+            after,
+        } => {
+            if let Some(visible) = visible {
+                settings
+                    .set_search_section_visible(section, visible)
+                    .map_err(bad_request)?;
+            }
+            if delta != 0 {
+                settings
+                    .move_search_section(section, delta)
+                    .map_err(bad_request)?;
+            }
+            if let Some(target) = target {
+                settings
+                    .reorder_search_section(section, target, after)
                     .map_err(bad_request)?;
             }
             Ok(())

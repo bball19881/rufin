@@ -219,6 +219,7 @@ function show(preferences) {
   $("queue").style.setProperty("--display-scale", preferences.queue_size.scale);
   $("queue").style.setProperty("--display-text", preferences.queue_size.text);
   showCustomization(preferences);
+  showSearch(preferences.search);
   showIntegrations(preferences);
   showLyricsSettings(preferences.lyrics);
   // The sidebar follows its entries' order and visibility, as GTK's does.
@@ -469,6 +470,31 @@ function showCustomization(preferences) {
   for (const node of document.querySelectorAll("[data-menu-item]"))
     node.setAttribute("aria-pressed", String(values["/context_menu/items"]?.find((entry) => entry.item === node.dataset.menuItem)?.visible ?? true));
   document.querySelector("[data-menu-rating]").setAttribute("aria-pressed", String(values["/context_menu/rating_visible"] !== false));
+}
+
+// Library's Search group: where Search looks, the chosen place's subtitle under the row, and its
+// sections with their icons as the sidebar's entries, a hidden one below the shown ones as
+// Home's blocks.
+function showSearch(search) {
+  const scope = values["/search_scope"];
+  $("pref-search-scope").replaceChildren(...search.scopes.map((choice) => {
+    const label = el("label");
+    label.title = choice.subtitle;
+    const input = el("input");
+    Object.assign(input, { type: "radio", name: "/search_scope", value: JSON.stringify(choice.scope), checked: choice.scope === scope });
+    input.dataset.setting = "/search_scope";
+    label.append(input, choice.title);
+    return label;
+  }));
+  $("pref-search-scope-subtitle").textContent = search.scopes.find((choice) => choice.scope === scope)?.subtitle ?? "";
+  const sections = search.sections;
+  const shownSections = sections.filter((entry) => entry.visible).length;
+  listRows($("pref-search-sections"), sections.map((entry, index) => ({
+    key: entry.section, title: entry.title, icon: entry.icon, visible: entry.visible, can_toggle: entry.can_toggle, movable: entry.visible,
+    up: entry.visible && index > 0, down: entry.visible && index + 1 < shownSections,
+  })), (entry, change) => save(change.source
+    ? { operation: "search_section", section: change.source, target: entry.key, after: change.after }
+    : { operation: "search_section", section: entry.key, ...change }));
 }
 
 // Quick mix in one container, as GTK's: its entries as chips in their Home order, each with a

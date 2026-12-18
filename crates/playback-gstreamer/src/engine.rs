@@ -604,8 +604,9 @@ pub(super) struct GstEngine {
     next_pipeline_number: u64,
     transition: Transition,
     deferred: Option<DeferredStart>,
-    /// A track asked for while a held output passes bursts, switched to in the same player so
-    /// the output stays open: it starts as a track does, or restarts where it ends the session.
+    /// A track the host asked for while a held output passed bursts, switched to in the same
+    /// player so the output stays open. Kept until its stream starts: it is then reported as
+    /// started; if another format ends the session instead, it starts anew.
     switched: Option<DeferredStart>,
     /// A stopped run's held bursts output plays silence until then, for a track asked for in
     /// that time to switch to in place; then it closes.
@@ -1546,6 +1547,47 @@ impl GstEngine {
         }
     }
 
+    /// Why `item` can't replace what plays in place, if it can't.
+    fn no_switch_in_place(&self, item: &PreparedRun, start_millis: u64) -> Option<&'static str> {
+        let pipeline = self.active_pipeline();
+        let Some(playing) = self.shared.lock().current.clone() else {
+            return Some("nothing plays");
+        };
+        // The track asked for: from its start, at normal speed, a whole file playbin can follow.
+        if start_millis != 0 || self.playback_rate() != DEFAULT_PLAYBACK_RATE {
+            return Some("not from the start at normal speed");
+        }
+        if item.stream.end_millis().is_some() || item.stream.time_offset_millis().is_some() {
+            return Some("a track within a file");
+        }
+        if !gapless_preload_source_is_supported(item.stream.uri()) {
+            return Some("a source playbin can't follow");
+        }
+        if playing.stream.uri() == item.stream.uri() {
+            return Some("the same file");
+        }
+        if playing.stream.download_buffer().is_some() != item.stream.download_buffer().is_some() {
+            return Some("another download mode");
+        }
+        // What plays: a held output passing bursts, playing, with nothing else under way.
+        if !self.desired_playing || !pipeline.holds_bursts() {
+            return Some("no held bursts playing");
+        }
+        // An item queued already plays after whatever replaces the one that plays.
+        if self.switched.is_some() || pipeline.has_pending_gapless() {
+            return Some("a track already queued");
+        }
+        if self.overlap().is_some()
+            || self.status_fade.is_some()
+            || self.seek_busy()
+            || pipeline.draining()
+            || pipeline.shows_picture()
+        {
+            return Some("a fade, seek, drain or picture under way");
+        }
+        None
+    }
+
     /// Switches the player whose held output passes bursts to `item` in place: playbin flushes
     /// the output as a seek does, so it plays on, and the receiver behind it keeps its lock where
     /// `item` packs into the same bursts. The run changes as `Start` changes it.
@@ -1562,41 +1604,8 @@ impl GstEngine {
         let Some(gapless) = self.pipeline_for_slot(slot).gapless().cloned() else {
             return false;
         };
-        let pipeline = self.pipeline_for_slot(slot);
-        info!(
-            run = %item.run,
-            desired_playing = self.desired_playing,
-            switched = self.switched.is_some(),
-            start_position_millis,
-            seek_busy = self.seek_busy(),
-            holds_bursts = pipeline.holds_bursts(),
-            draining = pipeline.draining(),
-            pending = gapless.lock().pending.is_some(),
-            same_uri = playing.as_ref().is_some_and(|p| p.stream.uri() == item.stream.uri()),
-            no_current = playing.is_none(),
-            "switch in place?"
-        );
-        if !self.desired_playing
-            || self.switched.is_some()
-            || start_position_millis != 0
-            || self.playback_rate() != DEFAULT_PLAYBACK_RATE
-            || item.stream.end_millis().is_some()
-            || item.stream.time_offset_millis().is_some()
-            || !gapless_preload_source_is_supported(item.stream.uri())
-            || self.overlap().is_some()
-            || self.status_fade.is_some()
-            || self.seek_busy()
-            || !pipeline.holds_bursts()
-            || pipeline.draining()
-            || pipeline.shows_picture()
-            // An item queued already plays after whatever replaces the one that plays.
-            || gapless.lock().pending.is_some()
-            || playing.as_ref().is_none_or(|playing| {
-                playing.stream.uri() == item.stream.uri()
-                    || playing.stream.download_buffer().is_some()
-                        != item.stream.download_buffer().is_some()
-            })
-        {
+        if let Some(reason) = self.no_switch_in_place(item, start_position_millis) {
+            debug!(run = %item.run, reason, "starting anew instead of switching in place");
             return false;
         }
         // Before the switch: the stream can start on another thread while playbin takes it.

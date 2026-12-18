@@ -44,6 +44,7 @@ jobs:
           How did you install Rufin?|macOS|platform: macos
           How did you install Rufin?|F-Droid|platform: android,package: fdroid
           How did you install Rufin?|Android APK|platform: android
+          How did you install Rufin?|Headless/Container|platform: linux,package: container
           Playback source|Local files|source: local
           Playback source|Jellyfin|source: jellyfin
           Playback source|Emby|source: emby

@@ -736,7 +736,7 @@ impl PlayerPipeline {
     /// whether it was marked.
     pub(super) fn reserve_swap(&self, run: RunId, stream: &PreparedStream) -> bool {
         let mut gapless = self.gapless.lock();
-        if gapless.pending.is_some() && !gapless.swapping {
+        if gapless.queued_next() {
             return false;
         }
         gapless.pending = Some(PreparedNext::new(run, stream.clone(), NextTransition::GAPLESS));

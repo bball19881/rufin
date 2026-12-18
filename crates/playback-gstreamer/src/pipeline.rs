@@ -144,11 +144,16 @@ struct PictureState {
     delay: i64,
 }
 
+/// A block on the stream into a held Dolby or DTS output. The output keeps running and plays
+/// silence, so the receiver keeps getting a signal.
+struct Silence {
+    input: gst::Pad,
+    probe: gst::PadProbeId,
+}
+
 pub(super) struct PlayerPipeline {
-    /// Set while Dolby or DTS output is held (paused, or waiting after a Stop): the position to
-    /// resume from, and the probe that blocks the stream. The sink keeps running and plays
-    /// silence, so the receiver keeps getting a signal.
-    burst_hold: Option<(gst::ClockTime, gst::Pad, gst::PadProbeId)>,
+    /// Set during the short wait after a Stop while Dolby or DTS plays (see `silence_bursts`).
+    silence: Option<Silence>,
     name: String,
     slot: Slot,
     shared: Arc<Mutex<SharedBackendState>>,
@@ -280,7 +285,7 @@ impl PlayerPipeline {
             initial_stream_started: false,
             trust_invalid_certificate: Arc::new(AtomicBool::new(false)),
             about_to_finish_id: None,
-            burst_hold: None,
+            silence: None,
             audio_graph: None,
             visualizer_probe: None,
             processing_probe: None,
@@ -720,30 +725,50 @@ impl PlayerPipeline {
     }
 
     /// True if this player plays Dolby or DTS (not DSD) to a held output.
-    pub(super) fn holds_bursts(&self) -> bool {
+    pub(super) fn plays_held_bursts(&self) -> bool {
         matches!(&self.mode, OutputMode::Direct(_, Some(format)) if dsd_format(format).is_none())
             && self.direct_output.is_some()
     }
 
-    /// Switches playbin to `stream` right away, without stopping it. playbin flushes like a seek,
-    /// so the output stays open. The caller updates the engine's own state.
-    pub(super) fn switch_now(&mut self, stream: &PreparedStream) -> Result<bool, BackendFailure> {
-        let playbin = self.native()?.0.clone();
-        // Don't hold the `following` lock while switching: the switch waits for the streaming
-        // threads, and they take that lock at the end of a stream, so it would deadlock.
-        if *self.following.lock() != Following::Open {
-            return Ok(false);
+    /// Plays `stream` (track `run`) in place of the current stream right away, without stopping:
+    /// playbin flushes like a seek, so the output stays open. Until its stream starts, it waits as
+    /// the pending stream, like a queued gapless track. The caller updates the engine's own state.
+    pub(super) fn swap_stream(&mut self, run: RunId, stream: &PreparedStream) {
+        {
+            let mut gapless = self.gapless.lock();
+            gapless.pending = Some(PreparedNext::new(run, stream.clone(), NextTransition::GAPLESS));
+            gapless.swapping = true;
+            gapless.about_to_finish_pending = false;
+            gapless.next_needed = None;
         }
+        self.end_silence();
+        let Some((playbin, _)) = self.native.as_ref() else {
+            return;
+        };
+        // Don't hold the `following` lock while swapping: the swap waits for the streaming
+        // threads, and they take that lock at the end of a stream, so it would deadlock.
         playbin.set_property("instant-uri", true);
         queue_stream(
-            &playbin,
+            playbin,
             &self.queued_loudness,
             &self.trust_invalid_certificate,
             &self.played,
             stream,
         );
         playbin.set_property("instant-uri", false);
-        Ok(true)
+    }
+
+    /// Forgets a swapped-in stream that ended the session at its start (another format).
+    pub(super) fn forget_swap(&self) {
+        let mut gapless = self.gapless.lock();
+        gapless.pending = None;
+        gapless.swapping = false;
+    }
+
+    /// True once the current stream's end has passed the decoder: no other stream can be
+    /// handed to playbin then.
+    pub(super) fn stream_left_decoder(&self) -> bool {
+        *self.following.lock() != Following::Open
     }
 
     pub(super) fn bitstream_format(&self) -> Option<gst::Caps> {
@@ -1620,7 +1645,7 @@ impl PlayerPipeline {
                     };
                     (
                         queued
-                            && !gapless.switching
+                            && !gapless.swapping
                             && gapless
                                 .pending
                                 .as_ref()
@@ -1909,48 +1934,28 @@ impl PlayerPipeline {
         }
     }
 
-    /// Blocks the stream into the Dolby or DTS output and remembers the position. The sink keeps
-    /// running and plays silence. Returns false if there's no such output.
-    pub(super) fn hold_bursts(&mut self) -> bool {
-        if self.burst_hold.is_some() || !self.holds_bursts() {
-            return self.burst_hold.is_some();
+    /// Blocks the stream into the Dolby or DTS output while the output keeps running and plays
+    /// silence. Returns whether the stream is blocked (false if there's no such output).
+    pub(super) fn silence_bursts(&mut self) -> bool {
+        if self.silence.is_none() && self.plays_held_bursts() {
+            self.silence = (|| {
+                let input = self.direct_output.as_ref()?.element().static_pad("sink")?;
+                let probe = input.add_probe(
+                    gst::PadProbeType::BLOCK
+                        | gst::PadProbeType::BUFFER
+                        | gst::PadProbeType::BUFFER_LIST,
+                    |_, _| gst::PadProbeReturn::Ok,
+                )?;
+                Some(Silence { input, probe })
+            })();
         }
-        let at = self.position().unwrap_or_default();
-        let Some(input) = self
-            .direct_output
-            .as_ref()
-            .and_then(|output| output.element().static_pad("sink"))
-        else {
-            return false;
-        };
-        let probe = input.add_probe(
-            gst::PadProbeType::BLOCK | gst::PadProbeType::BUFFER | gst::PadProbeType::BUFFER_LIST,
-            |_, _| gst::PadProbeReturn::Ok,
-        );
-        match probe {
-            Some(probe) => {
-                self.burst_hold = Some((at, input, probe));
-                true
-            }
-            None => false,
-        }
+        self.silence.is_some()
     }
 
-    /// The position to resume from while the output is held.
-    pub(super) fn held_at(&self) -> Option<gst::ClockTime> {
-        self.burst_hold.as_ref().map(|(at, ..)| *at)
-    }
-
-    /// Moves the resume position while held (a seek during pause).
-    pub(super) fn move_hold(&mut self, target: gst::ClockTime) {
-        if let Some((at, ..)) = &mut self.burst_hold {
-            *at = target;
-        }
-    }
-
-    pub(super) fn release_hold(&mut self) {
-        if let Some((_, pad, probe)) = self.burst_hold.take() {
-            pad.remove_probe(probe);
+    /// Lets the stream into the output again.
+    pub(super) fn end_silence(&mut self) {
+        if let Some(Silence { input, probe }) = self.silence.take() {
+            input.remove_probe(probe);
         }
     }
 
@@ -2337,7 +2342,7 @@ impl PlayerPipeline {
     }
 
     pub(super) fn stop(&mut self) {
-        self.release_hold();
+        self.end_silence();
         let retired = self.has_session();
         *self.following.lock() = Following::Closed;
         if let Some(handler_id) = self.about_to_finish_id.take() {
@@ -2598,7 +2603,7 @@ impl PlayerPipeline {
     /// knows what the output has played of it; its own sink only knows what it handed on.
     pub(super) fn position(&self) -> Option<gst::ClockTime> {
         self.id?;
-        if let Some(at) = self.released_at().or(self.held_at()) {
+        if let Some(at) = self.released_at() {
             return Some(at);
         }
         let (pipeline, _) = self.native.as_ref()?;

@@ -612,8 +612,9 @@ pub(super) struct GstEngine {
     /// it the normal way.
     switched: Option<DeferredStart>,
     /// After a Stop while Dolby or DTS plays, the output to the receiver is kept open and silent
-    /// until this time, in case a new track is started right after (as when playing another album).
-    /// If none comes, the output closes then.
+    /// until this time, in case a Start follows: the app stops the old track first when the new
+    /// one still has to be looked up, as after replacing the queue. If no Start comes, the output
+    /// closes then.
     stop_after: Option<Instant>,
     /// The join the output could not play as an overlap, as it was planned, and the run it
     /// would have followed.

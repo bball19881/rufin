@@ -4916,6 +4916,9 @@ msgstr "Rufin 需要本機路徑 {path} 的存取權限"
 msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
 msgstr "Rufin 儲存歌詞於其資料夾中。啟用後會多存一份。"
 
+msgid "Rufin's library of every source"
+msgstr ""
+
 msgid "Rufin's volume sets this device's own level."
 msgstr ""
 
@@ -5822,6 +5825,9 @@ msgid "The closest match wins; on a tie, the higher one."
 msgstr ""
 
 msgid "The connection no longer exists"
+msgstr ""
+
+msgid "The current source's server, then Rufin's library"
 msgstr ""
 
 msgid "The files are deleted where they are stored. This cannot be undone."

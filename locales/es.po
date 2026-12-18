@@ -5293,6 +5293,9 @@ msgstr "Rufin necesita acceso local a {path}"
 msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
 msgstr ""
 
+msgid "Rufin's library of every source"
+msgstr ""
+
 msgid "Rufin's volume sets this device's own level."
 msgstr ""
 
@@ -6242,6 +6245,9 @@ msgstr "La coincidencia mas cercana gana; si hay un empate, gana la mayor."
 
 msgid "The connection no longer exists"
 msgstr "La conexión ya no existe"
+
+msgid "The current source's server, then Rufin's library"
+msgstr ""
 
 msgid "The files are deleted where they are stored. This cannot be undone."
 msgstr ""

@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-17 15:09+0000\n"
+"PO-Revision-Date: 2026-12-18 01:40+0000\n"
 "Last-Translator: Jiahao Li <42709836+TheJiahao@users.noreply.github.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hans/>\n"
@@ -351,8 +351,8 @@ msgid ""
 "network that discovery can't find. Shared with devices paired through Rufin "
 "Connect."
 msgstr ""
-"Rufin 可直接连接的 UPnP 渲染端和投放设备，适用于其他网络中无法自动发现的设备"
-"。地址会共享到 Rufin Connect 配对设备。"
+"Rufin 可直接连接的 UPnP 渲染端和投放设备，适用于其他网络中无法自动发现的设"
+"备。地址会共享到 Rufin Connect 配对设备。"
 
 msgid ""
 "While Rufin plays, calls, notifications and alarms aren't heard on this "
@@ -722,7 +722,7 @@ msgid "Albums"
 msgstr "专辑"
 
 msgid "Alignment"
-msgstr ""
+msgstr "对齐"
 
 msgid "All Music"
 msgstr "全部音乐"
@@ -730,10 +730,8 @@ msgstr "全部音乐"
 msgid "All Playlists"
 msgstr "全部播放列表"
 
-#, fuzzy
-#| msgid "All Playlists"
 msgid "All pass"
-msgstr "全部播放列表"
+msgstr "全通"
 
 msgid "All time"
 msgstr "不限"
@@ -750,10 +748,8 @@ msgstr "允许永久删除曲目"
 msgid "Allow remote connections"
 msgstr "允许远程连接"
 
-#, fuzzy
-#| msgid "Yellow"
 msgid "Allow"
-msgstr "黄色"
+msgstr "允许"
 
 msgid "Already in your library"
 msgstr "已在媒体库中"
@@ -1064,10 +1060,8 @@ msgstr "平衡"
 msgid "Band layout"
 msgstr "频段布局"
 
-#, fuzzy
-#| msgid "Bands"
 msgid "Band pass"
-msgstr "频段"
+msgstr "带通"
 
 msgid "Band"
 msgstr "频段"
@@ -1094,7 +1088,7 @@ msgid "Behavior"
 msgstr "行为"
 
 msgid "Below each line"
-msgstr ""
+msgstr "每行下方"
 
 msgid "Beside the cover"
 msgstr "封面旁边"
@@ -1219,10 +1213,8 @@ msgstr "投放"
 msgid "Catalog number"
 msgstr "唱片编号"
 
-#, fuzzy
-#| msgid "Centered bars"
 msgid "Center"
-msgstr "居中条形"
+msgstr "居中"
 
 msgid "Centered bars"
 msgstr "居中条形"
@@ -2274,10 +2266,8 @@ msgstr "结束房间"
 msgid "End the room?"
 msgstr "结束房间？"
 
-#, fuzzy
-#| msgid "Enabled"
 msgid "End"
-msgstr "已启用"
+msgstr "结束"
 
 msgid "Ended without shutdown"
 msgstr ""
@@ -2514,10 +2504,8 @@ msgstr "文件需包含情绪或 BPM 标签。Jellyfin 不支持"
 msgid "Files"
 msgstr "文件"
 
-#, fuzzy
-#| msgid "Fullscreen"
 msgid "Fill the screen"
-msgstr "全屏"
+msgstr "填满屏幕"
 
 msgid "Filled spectrum"
 msgstr "填充频谱"
@@ -2795,10 +2783,8 @@ msgstr "高对比度深色模式"
 msgid "High Contrast Light"
 msgstr "高对比度浅色模式"
 
-#, fuzzy
-#| msgid "High shelf"
 msgid "High pass"
-msgstr "高频搁架"
+msgstr "高通"
 
 msgid "High shelf"
 msgstr "高频搁架"
@@ -2891,10 +2877,8 @@ msgstr[0] "已导入 {count} 条播放记录。"
 msgid "Imports files into the library, and watches added folders for changes."
 msgstr "将文件导入媒体库，并监视文件夹变更。"
 
-#, fuzzy
-#| msgid "Remote lyrics"
 msgid "In place of the lyrics"
-msgstr "远程歌词"
+msgstr "替换歌词"
 
 msgid "In playlist"
 msgstr "播放列表"
@@ -3099,10 +3083,8 @@ msgstr "布局"
 msgid "Leave empty for an unencrypted archive."
 msgstr "留空则不加密。"
 
-#, fuzzy
-#| msgid "Fullscreen"
 msgid "Leave fullscreen"
-msgstr "全屏"
+msgstr "退出全屏"
 
 msgid "Leave out tracks rated two stars or lower"
 msgstr "排除两星及以下曲目"
@@ -3163,10 +3145,8 @@ msgstr "浅色"
 msgid "Limit"
 msgstr "限制"
 
-#, fuzzy
-#| msgid "Bar spacing (px)"
 msgid "Line spacing (px)"
-msgstr "柱形间距 (px)"
+msgstr "行距 (px)"
 
 msgid "Linear"
 msgstr "线性"
@@ -3324,7 +3304,7 @@ msgid "Loudness range"
 msgstr "响度范围"
 
 msgid "Low pass"
-msgstr ""
+msgstr "低通"
 
 msgid "Low shelf"
 msgstr "低频搁架"
@@ -3956,7 +3936,7 @@ msgid "Not valid"
 msgstr "无效"
 
 msgid "Notch"
-msgstr ""
+msgstr "带阻"
 
 msgid "Nothing here yet"
 msgstr "暂无内容"
@@ -4185,13 +4165,11 @@ msgstr "原始"
 msgid "Original: {value}"
 msgstr "原始：{value}"
 
-#, fuzzy
-#| msgid "Opacity (%)"
 msgid "Other lines opacity (%)"
-msgstr "不透明度 (%)"
+msgstr "其余行不透明度 (%)"
 
 msgid "Other lines size (%)"
-msgstr ""
+msgstr "其余行大小 (%)"
 
 msgid "Other releases"
 msgstr "其他版本"
@@ -4580,8 +4558,6 @@ msgstr "队列"
 msgid "Queued"
 msgstr "已排队"
 
-#, fuzzy
-#| msgid "Queue"
 msgid "Queues"
 msgstr "队列"
 
@@ -4960,10 +4936,8 @@ msgstr ""
 msgid "Restore queue"
 msgstr "恢复队列"
 
-#, fuzzy
-#| msgid "Restore readings, karaoke and fonts; storage stays"
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
-msgstr "恢复读音、卡拉 OK 和字体，保留数据"
+msgstr "恢复读音、卡拉 OK、字体和布局；保留数据"
 
 msgid "Restore"
 msgstr "恢复"
@@ -5001,10 +4975,8 @@ msgstr "上升速度 (%)"
 msgid "Rock"
 msgstr "摇滚"
 
-#, fuzzy
-#| msgid "Customization"
 msgid "Romanization"
-msgstr "自定义"
+msgstr "罗马音"
 
 msgid "Room name"
 msgstr "房间名称"
@@ -5065,6 +5037,9 @@ msgstr "Rufin 需要本地路径 {path} 的访问权限"
 
 msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
 msgstr "歌词存于 Rufin 数据文件夹，启用后会多存一份。"
+
+msgid "Rufin's library of every source"
+msgstr ""
 
 msgid "Rufin's volume sets this device's own level."
 msgstr "Rufin 的音量将控制此设备电平。"
@@ -6006,6 +5981,9 @@ msgstr "最佳匹配优先，相同则按顺序。"
 msgid "The connection no longer exists"
 msgstr "连接已失效"
 
+msgid "The current source's server, then Rufin's library"
+msgstr ""
+
 msgid "The files are deleted where they are stored. This cannot be undone."
 msgstr "文件将原地删除，且无法撤销。"
 
@@ -6276,10 +6254,8 @@ msgstr "翻译"
 msgid "Translation language"
 msgstr "翻译语言"
 
-#, fuzzy
-#| msgid "Translators"
 msgid "Translations"
-msgstr "译者"
+msgstr "翻译"
 
 msgid "Translators"
 msgstr "译者"
@@ -7065,11 +7041,8 @@ msgstr[0] "曲目数量"
 msgid "{n} lines have no time yet"
 msgstr "{n} 行缺少时间戳"
 
-#, fuzzy
-#| msgid "{count} folder selected"
-#| msgid_plural "{count} folders selected"
 msgid "{position} of {total}"
-msgstr "已选中 {count} 个文件夹"
+msgstr "{position} / {total}"
 
 msgid "{room} can't be reached right now"
 msgstr ""

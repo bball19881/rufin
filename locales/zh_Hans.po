@@ -351,8 +351,8 @@ msgid ""
 "network that discovery can't find. Shared with devices paired through Rufin "
 "Connect."
 msgstr ""
-"Rufin 可直接连接的 UPnP 渲染端和投放设备，适用于其他网络中无法自动发现的设备"
-"。地址会共享到 Rufin Connect 配对设备。"
+"Rufin 可直接连接的 UPnP 渲染端和投放设备，适用于其他网络中无法自动发现的设"
+"备。地址会共享到 Rufin Connect 配对设备。"
 
 msgid ""
 "While Rufin plays, calls, notifications and alarms aren't heard on this "
@@ -5038,6 +5038,9 @@ msgstr "Rufin 需要本地路径 {path} 的访问权限"
 msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
 msgstr "歌词存于 Rufin 数据文件夹，启用后会多存一份。"
 
+msgid "Rufin's library of every source"
+msgstr ""
+
 msgid "Rufin's volume sets this device's own level."
 msgstr "Rufin 的音量将控制此设备电平。"
 
@@ -5977,6 +5980,9 @@ msgstr "最佳匹配优先，相同则按顺序。"
 
 msgid "The connection no longer exists"
 msgstr "连接已失效"
+
+msgid "The current source's server, then Rufin's library"
+msgstr ""
 
 msgid "The files are deleted where they are stored. This cannot be undone."
 msgstr "文件将原地删除，且无法撤销。"

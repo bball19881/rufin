@@ -5168,6 +5168,9 @@ msgstr ""
 "Rufin speichert Liedtexte bereits im eigenen Datenordner. Wenn du diese "
 "Option aktivierst, legt Rufin eine zweite Kopie an."
 
+msgid "Rufin's library of every source"
+msgstr ""
+
 msgid "Rufin's volume sets this device's own level."
 msgstr ""
 "Mit dem Lautstärkeregler in Rufin stellst du die Lautstärke direkt am Gerät "
@@ -6087,6 +6090,9 @@ msgstr "Die ähnlichste Übereinstimmung gewinnt; bei Gleichstand die höhere."
 
 msgid "The connection no longer exists"
 msgstr "Die Verbindung existiert nicht mehr"
+
+msgid "The current source's server, then Rufin's library"
+msgstr ""
 
 msgid "The files are deleted where they are stored. This cannot be undone."
 msgstr ""

@@ -49,6 +49,8 @@ struct AudioGraphState {
     ramp: Option<f64>,
     tempo: Option<gst::Element>,
     current_loudness: Option<TrackLoudness>,
+    /// The stream decodes to floating point, which can pass full scale.
+    float: bool,
     tags: gst::TagList,
     pending: Option<(BackendAudioSettings, Option<gst::Element>)>,
 }
@@ -73,6 +75,11 @@ impl AudioGraphState {
     }
 
     fn loudness_gain(&self) -> f64 {
+        if self.settings.bit_perfect {
+            return (self.current_loudness.as_ref())
+                .filter(|_| self.float)
+                .map_or(0.0, held_headroom_db);
+        }
         self.current_loudness
             .as_ref()
             .and_then(|loudness| normalizing_gain(&self.settings, loudness, &self.tags))
@@ -181,6 +188,7 @@ impl AudioGraph {
             ramp: None,
             tempo,
             current_loudness,
+            float: false,
             tags: gst::TagList::new(),
             pending: None,
         }));
@@ -222,6 +230,7 @@ impl AudioGraph {
                 gst::PadProbeReturn::Ok
             },
         );
+        let decoded = Arc::downgrade(&state);
         convert_in
             .static_pad("sink")
             .expect("audio converter input")
@@ -233,6 +242,17 @@ impl AudioGraph {
                         .and_then(|start| start.stream())
                         .and_then(|stream| stream.caps())
                         .is_some_and(|parsed| super::direct::lossy(&parsed));
+                    // Its gain was set at its start, before its format was known.
+                    let float = gstreamer_audio::AudioInfo::from_caps(caps.caps())
+                        .is_ok_and(|info| info.format_info().is_float());
+                    if let Some(state) = decoded.upgrade() {
+                        let mut state = state.lock();
+                        let before = state.loudness_gain();
+                        state.float = float;
+                        if (state.loudness_gain() - before).abs() > 1e-9 {
+                            state.apply_loudness();
+                        }
+                    }
                     stream_format(&caps.caps_owned(), lossy);
                 }
                 gst::PadProbeReturn::Ok
@@ -866,6 +886,19 @@ fn clipping_safe_gain_db(gain_db: f64, peak: Option<f64>) -> f64 {
         .filter(|peak| peak.is_finite() && *peak > 0.0)
         .map_or(1.0, |peak| peak.min(1.0));
     gain_db.min(-20.0 * peak.log10())
+}
+
+/// The gain a decode to floating point plays at on a held output, where nothing else lowers
+/// it: one that puts its measured peak, the track's else its album's, at full scale. Past full
+/// scale it would clip where the output's integer samples end; an integer decode can't pass it,
+/// and plays unchanged.
+fn held_headroom_db(loudness: &TrackLoudness) -> f64 {
+    [&loudness.track, &loudness.album]
+        .into_iter()
+        .flatten()
+        .find_map(|measurement| measurement.true_peak.or(measurement.replay_gain_peak))
+        .filter(|peak| peak.is_finite() && *peak > 1.0)
+        .map_or(0.0, |peak| -20.0 * peak.log10())
 }
 
 #[cfg(test)]

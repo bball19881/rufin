@@ -721,14 +721,26 @@ impl PlayerPipeline {
             && self.direct_output.is_some()
     }
 
-    /// Plays `stream` in place of the one that plays, at once: playbin flushes as for a seek,
-    /// and the output stays open for the session to go on into it.
+    /// Plays `stream` in place of the one that plays, at once: playbin flushes the output as a
+    /// seek does, and it stays open for the session to go on into it. The player's own state is
+    /// the caller's to change.
     pub(super) fn switch_now(&mut self, stream: &PreparedStream) -> Result<bool, BackendFailure> {
         let playbin = self.native()?.0.clone();
+        // Not under `following`: the switch flushes at once and waits for the streaming threads,
+        // which take that lock as an end passes the decoder.
+        if *self.following.lock() != Following::Open {
+            return Ok(false);
+        }
         playbin.set_property("instant-uri", true);
-        let queued = self.queue_following_stream(stream);
+        queue_stream(
+            &playbin,
+            &self.queued_loudness,
+            &self.trust_invalid_certificate,
+            &self.played,
+            stream,
+        );
         playbin.set_property("instant-uri", false);
-        queued
+        Ok(true)
     }
 
     pub(super) fn bitstream_format(&self) -> Option<gst::Caps> {
@@ -1605,6 +1617,7 @@ impl PlayerPipeline {
                     };
                     (
                         queued
+                            && !gapless.switching
                             && gapless
                                 .pending
                                 .as_ref()
@@ -1890,6 +1903,14 @@ impl PlayerPipeline {
     pub(super) fn clear_visualizer_tap(&mut self) {
         if let Some((pad, probe)) = self.visualizer_probe.take() {
             pad.remove_probe(probe);
+        }
+    }
+
+    /// Silence on a held output that passes bursts, which keeps it open: the receiver behind it
+    /// loses the bursts but hears nothing, as no stopped output lets it.
+    pub(super) fn silence_bursts(&self, silent: bool) {
+        if let Some(output) = &self.direct_output {
+            output.set_muted(silent);
         }
     }
 

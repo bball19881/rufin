@@ -2249,6 +2249,7 @@ impl Player {
             let fades = run.backend_loaded
                 && self.playback_output.is_local()
                 && joins::skip_fade_millis(&self.settings) > 0;
+            let replaced = run.backend_loaded && self.playback_output.is_local();
             let run = run.id;
             if fades {
                 // It plays on into nothing: what was to follow it is no longer the plan.
@@ -2256,6 +2257,9 @@ impl Player {
                     current_run: run,
                     next: None,
                 });
+                self.leaving = Some(run);
+            } else if replaced {
+                // A track that starts in this step replaces it; else it stops as the step ends.
                 self.leaving = Some(run);
             } else {
                 self.send_backend(BackendCommand::Stop { run });
@@ -4639,7 +4643,9 @@ impl Player {
         }
         // The run a track change left playing has nothing to fade out under unless a run is
         // about to start.
-        if !(self.current_run.as_ref()).is_some_and(|current| current.desired_playing) {
+        if !(self.current_run.as_ref()).is_some_and(|current| current.desired_playing)
+            || joins::skip_fade_millis(&self.settings) == 0
+        {
             self.stop_leaving();
         }
         self.hydrate_queue();

@@ -1558,9 +1558,9 @@ impl GstEngine {
         let Some(playing) = self.shared.lock().current.clone() else {
             return Some("nothing plays");
         };
-        // The new track must start at 0, at normal speed, and be a whole local or http file.
-        if start_millis != 0 || self.playback_rate() != DEFAULT_PLAYBACK_RATE {
-            return Some("not from the start at normal speed");
+        // The new track must start at 0 and be a whole local or http file.
+        if start_millis != 0 {
+            return Some("not from the start");
         }
         if item.stream.end_millis().is_some() || item.stream.time_offset_millis().is_some() {
             return Some("a track within a file");
@@ -1579,15 +1579,9 @@ impl GstEngine {
             return Some("no held bursts playing");
         }
         // A gapless next track already handed to playbin can't be taken back, so it would play
-        // after the swapped-in track.
-        if self.switched.is_some() || pipeline.has_pending_gapless() {
+        // after the swapped-in track. This also covers a swap that hasn't started yet.
+        if pipeline.has_pending_gapless() {
             return Some("a track already queued");
-        }
-        if self.overlap().is_some() {
-            return Some("a crossfade is playing");
-        }
-        if self.status_fade.is_some() {
-            return Some("a pause or play fade is running");
         }
         if self.seek_busy() {
             return Some("a seek is running");

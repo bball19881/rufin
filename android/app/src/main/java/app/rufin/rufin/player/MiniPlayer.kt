@@ -36,6 +36,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.Crossfade
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -201,7 +207,7 @@ internal fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit, onOutput: 
                         enabled = !current.live, favorite = favorite)
                 } else BarPlay(player, current.playing)
             }
-            if (current.duration > 0UL) MiniProgress(player, current.duration, player.playback?.transport?.state == app.rufin.rufin.shared.playback.TransportStatus.PLAYING)
+            if (current.duration > 0UL) MiniProgress(player, current.duration)
         }
     }
 }
@@ -255,8 +261,9 @@ private fun rememberTrackSwipe(player: PlayerConnection): Pair<Modifier, Animata
 }
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
-private fun MiniProgress(player: PlayerConnection, duration: ULong, playing: Boolean) {
+private fun MiniProgress(player: PlayerConnection, duration: ULong) {
+    // Read through derived state: each playback update would otherwise recompose the bar around it.
+    val playing by remember(player) { derivedStateOf { player.playback?.transport?.state == app.rufin.rufin.shared.playback.TransportStatus.PLAYING } }
     val interpolate = playing && !LocalReduceMotion.current
     var position by remember { mutableStateOf(0UL) }
     LaunchedEffect(player, duration, interpolate) {
@@ -265,13 +272,25 @@ private fun MiniProgress(player: PlayerConnection, duration: ULong, playing: Boo
             if (interpolate) withFrameNanos { }
         } while (interpolate)
     }
-    LinearProgressIndicator(
-        progress = { ((if (interpolate) position else player.playback?.transport?.positionMillis ?: 0UL).toDouble() /
-            duration.toDouble()).toFloat().coerceIn(0f, 1f) },
-        modifier = Modifier.fillMaxWidth().height(3.dp).graphicsLayer(), color = MaterialTheme.colorScheme.primary,
-        trackColor = Color.Transparent,
-        drawStopIndicator = {},
-    )
+    val millis = { if (interpolate) position else player.playback?.transport?.positionMillis ?: 0UL }
+    // The bar moves every frame; a screen reader hears of it once a second, as each change is an accessibility event.
+    val second by remember(player, interpolate) { derivedStateOf { millis() / 1000UL } }
+    val color = MaterialTheme.colorScheme.primary
+    Spacer(Modifier.fillMaxWidth().height(3.dp)
+        .semantics(mergeDescendants = true) {
+            progressBarRangeInfo = ProgressBarRangeInfo(second.toFloat(), 0f..(duration / 1000UL).toFloat().coerceAtLeast(1f))
+        }
+        .graphicsLayer()
+        .drawBehind {
+            val fraction = (millis().toDouble() / duration.toDouble()).toFloat().coerceIn(0f, 1f)
+            if (fraction == 0f) return@drawBehind
+            val half = size.height / 2
+            val start = half
+            val end = (size.width * fraction).coerceIn(half, size.width - half)
+            val rtl = layoutDirection == LayoutDirection.Rtl
+            drawLine(color, Offset(if (rtl) size.width - start else start, half), Offset(if (rtl) size.width - end else end, half),
+                strokeWidth = size.height, cap = StrokeCap.Round)
+        })
 }
 
 /** The playing track on a TV, in the page's bar: it opens the player, which holds the transport. */
@@ -338,7 +357,7 @@ internal fun SidebarPlayer(player: PlayerConnection, onOpen: () -> Unit, onOutpu
                 PlayerNextButton(player, !player.live)
             }
             if (duration > 0UL) Box(Modifier.padding(top = 4.dp)) {
-                MiniProgress(player, duration, player.playback?.transport?.state == app.rufin.rufin.shared.playback.TransportStatus.PLAYING)
+                MiniProgress(player, duration)
             }
         }
     }

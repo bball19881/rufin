@@ -65,6 +65,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextOverflow
@@ -256,7 +257,10 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
     LaunchedEffect(lyricsEnabled) { if (lyricsOpen && !lyricsEnabled && lyricsSelection == null) lyricsOpen = false }
     // The visualizer runs while it shows under the player; the settings keep it running above the Visualizer tab.
     val visualizing = visualizerEnabled || settings && settingsPage == PlayerSettingsPage.VISUALIZER
-    LaunchedEffect(visualizing, player.playback?.controls?.playbackOutput) { player.visualizer(visualizing) }
+    // Read through derived state: the playback update changes with the position, and would recompose the whole player.
+    val playbackOutput by remember(player) { derivedStateOf { player.playback?.controls?.playbackOutput } }
+    val canNext by remember(player) { derivedStateOf { player.playback?.queue?.canNext == true } }
+    LaunchedEffect(visualizing, playbackOutput) { player.visualizer(visualizing) }
     DisposableEffect(player) { onDispose { player.visualizer(false) } }
     LaunchedEffect(player.currentId) { shareLines = null; lyricsSelection = null; lyricsTools.done() }
     LaunchedEffect(lyricsOpen) { if (!lyricsOpen) lyricsSelection = null }
@@ -307,7 +311,7 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
             }, onDragEnd = {
                 // Not over the expanded queue, where no cover shows the track change.
                 val direction = if (shown || lift.folding) 0f
-                    else if (distance < -threshold && player.playback?.queue?.canNext == true) -1f
+                    else if (distance < -threshold && canNext) -1f
                     else if (distance > threshold && player.currentId != null && !player.live && !player.held) 1f else 0f
                 // The cover waits where the finger left it for the new track; a Previous that restarts the track brings it back.
                 val from = player.currentId
@@ -497,7 +501,7 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                             Spacer(Modifier.width(12.dp))
                             PlayerPlayPause(player, play)
                             Spacer(Modifier.width(12.dp))
-                            PlayerNextButton(player, player.playback?.queue?.canNext == true, Modifier.size(48.dp), iconSize = 24.dp, glyph = true)
+                            PlayerNextButton(player, canNext, Modifier.size(48.dp), iconSize = 24.dp, glyph = true)
                             Spacer(Modifier.weight(1f))
                             ToolButton("rufin-queue-symbolic", "Queue") { lyricsOpen = false; lift.open() }
                         }
@@ -941,7 +945,10 @@ internal fun PlayerProgress(player: PlayerConnection, chapters: Boolean = false,
             committed = null
         }
     }
-    val displayedPosition = seeking?.toLong()?.toULong() ?: if (interpolate) position else current.transport.positionMillis
+    val shown = { seeking?.toLong()?.toULong() ?: if (interpolate) position else current.transport.positionMillis }
+    // The bar moves every frame; the slider's value, which a screen reader hears of as an accessibility event on each
+    // change, moves once a second, or with the drag.
+    val second by remember(current, interpolate) { derivedStateOf { shown() / 1000UL } }
     val waveform = player.waveform?.takeIf { it.first == current.transport.current?.id }?.second.orEmpty()
     // Core says how tall each bar is, for as many bars as the track's width holds.
     var barCount by remember { mutableIntStateOf(0) }
@@ -954,7 +961,9 @@ internal fun PlayerProgress(player: PlayerConnection, chapters: Boolean = false,
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val range = 0f..duration.coerceAtLeast(1f)
     val slider = remember(range) { SliderState(trackRange = range) }
-    slider.value = displayedPosition.toFloat().coerceIn(range)
+    slider.value = (seeking ?: (second * 1000UL).toFloat()).coerceIn(range)
+    // A screen reader says the position as the clock under the bar does, not as a count of milliseconds.
+    val spokenPosition = clockText(seeking?.toLong()?.toULong() ?: (second * 1000UL))
     val seekable = current.transport.canSeek && duration > 0f && !player.held
     Column(Modifier.fillMaxWidth()) {
         if (dragging) seeking?.let { SeekPreview(player, it.toLong().toULong(), it / duration.coerceAtLeast(1f)) }
@@ -964,18 +973,13 @@ internal fun PlayerProgress(player: PlayerConnection, chapters: Boolean = false,
                 dragging = false
                 seeking?.let { player.seek(it.toLong().toULong()) }
             }, enabled = seekable,
-            thumb = {
-                val color = if (seekable) MaterialTheme.colorScheme.primary
+            // The track draws the thumb where the bar is this frame; the slot only holds its room.
+            thumb = { Spacer(Modifier.width(thumbWidth).height(24.dp)) },
+            track = {
+                val thumbColor = if (seekable) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                Canvas(Modifier.width(thumbWidth).height(24.dp)) {
-                    if (waveform.isEmpty()) drawCircle(color, radius = 7.dp.toPx(), center = center)
-                    else drawLine(color, Offset(center.x, 0f), Offset(center.x, size.height),
-                        strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                }
-            },
-            track = { state ->
                 Canvas(Modifier.fillMaxWidth().height(24.dp).onSizeChanged { barCount = (it.width / barStep).toInt().coerceAtLeast(1) }) {
-                    val fraction = (state.value / duration.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    val fraction = (shown().toFloat() / duration.coerceAtLeast(1f)).coerceIn(0f, 1f)
                     // Each chapter after the first is marked where it starts.
                     if (chapters) player.tracks?.chapters.orEmpty().forEach { chapter ->
                         val along = (chapter.startMillis.toFloat() / duration.coerceAtLeast(1f)).takeIf { it > 0f && it < 1f } ?: return@forEach
@@ -1000,6 +1004,10 @@ internal fun PlayerProgress(player: PlayerConnection, chapters: Boolean = false,
                                 Offset(x, size.height / 2 - height), Offset(x, size.height / 2 + height), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
                         }
                     }
+                    val thumbX = size.width * if (rtl) 1f - fraction else fraction
+                    if (waveform.isEmpty()) drawCircle(thumbColor, radius = 7.dp.toPx(), center = Offset(thumbX, center.y))
+                    else drawLine(thumbColor, Offset(thumbX, 0f), Offset(thumbX, size.height),
+                        strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
                 }
             },
             // Left and right seek; up and down leave the seekbar, so a D-pad reaches what is above and below it.
@@ -1016,9 +1024,9 @@ internal fun PlayerProgress(player: PlayerConnection, chapters: Boolean = false,
                 val inset = thumbWidth.roundToPx()
                 val placeable = measurable.measure(constraints.offset(horizontal = inset))
                 layout(placeable.width - inset, placeable.height) { placeable.placeRelative(-inset / 2, 0) }
-            }.semantics { contentDescription = positionLabel })
+            }.semantics { contentDescription = positionLabel; stateDescription = spokenPosition })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(clockText(displayedPosition), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(clockText(second * 1000UL), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(clockText(current.transport.durationMillis), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

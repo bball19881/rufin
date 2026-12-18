@@ -213,7 +213,6 @@ jobs:
     uses: ./.github/workflows/rufin-image.yml
     with:
       ref: ${{ needs.prepare.outputs.sha }}
-      save: true
       nightly_version: ${{ needs.prepare.outputs.version }}
 
   publish:

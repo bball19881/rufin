@@ -117,7 +117,6 @@ jobs:
     uses: ./.github/workflows/rufin-image.yml
     with:
       ref: ${{ github.ref_name }}
-      save: true
 
   publish:
     name: Publish

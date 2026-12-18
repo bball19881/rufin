@@ -1418,7 +1418,7 @@ impl PlayerPipeline {
 
     /// The audio graph stays detached: playsink links `format` straight to the output, or
     /// packed into the IEC 61937 bursts the output names. A session that packs them ends with
-    /// its stream, as a held one's does.
+    /// its stream.
     fn install_bitstream_output(
         &mut self,
         settings: &BackendAudioSettings,
@@ -1503,8 +1503,6 @@ impl PlayerPipeline {
         let playbin = &self.native()?.0;
         playbin.set_property("audio-sink", output.element());
         self.set_undecoded_format(Some(format))?;
-        // Bursts are packed for one stream; DSD goes on into a stream of the same DSD.
-        self.gapless.lock().ends_with_stream = matches!(undecoded, Undecoded::Bursts(_));
         self.direct_output = Some(output);
         Ok(())
     }
@@ -1625,6 +1623,13 @@ impl PlayerPipeline {
                         // DSD goes on in the session that plays the same DSD.
                         (Some(Undecoded::Dsd(_)), Some(playing)) => {
                             dsd_format(playing) != dsd_format(format)
+                        }
+                        // Dolby or DTS continues in the same session if the next track packs
+                        // into the same bursts (same codec, rate and burst size; the channel
+                        // layout may differ). Otherwise a new session starts.
+                        (Some(Undecoded::Bursts(_)), Some(playing)) => {
+                            audio_processing::iec61937_caps(playing)
+                                != audio_processing::iec61937_caps(format)
                         }
                         // Anything else undecoded starts a session, and a decoded stream ends
                         // an undecoded one.

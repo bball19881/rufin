@@ -1614,7 +1614,6 @@ impl GstEngine {
         fade_in: Duration,
     ) -> bool {
         let slot = self.active_slot();
-        let playing = self.shared.lock().current.clone();
         let Some(gapless) = self.pipeline_for_slot(slot).gapless().cloned() else {
             return false;
         };
@@ -1623,11 +1622,13 @@ impl GstEngine {
             return false;
         }
         // Set this before switching: the new stream can start on another thread while
-        // `switch_now` is still running.
-        let next_before = {
+        // `switch_now` is still running. The old values are kept to undo a failed switch.
+        let (old_current, old_next) = {
             let mut shared = self.shared.lock();
-            shared.current = Some(item.clone());
-            std::mem::replace(&mut shared.next, next.clone())
+            (
+                shared.current.replace(item.clone()),
+                std::mem::replace(&mut shared.next, next.clone()),
+            )
         };
         {
             let mut gapless = gapless.lock();
@@ -1650,9 +1651,10 @@ impl GstEngine {
                 gapless.pending = None;
                 gapless.switching = false;
             }
+            // Undo: the player still plays the old track.
             let mut shared = self.shared.lock();
-            shared.current = playing;
-            shared.next = next_before;
+            shared.current = old_current;
+            shared.next = old_next;
             return false;
         }
         info!(run = %item.run, "switched in place on a held output");

@@ -256,6 +256,23 @@ pub enum StartRestore {
     Automatic,
 }
 
+/// Where Search looks.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum SearchScope {
+    /// The selected source: its server finds tracks, albums and artists, and Rufin's library
+    /// the rest, or all of them while the server does not answer.
+    #[default]
+    Live,
+    /// Rufin's library of every source.
+    Full,
+}
+
+impl SearchScope {
+    pub const ALL: [Self; 2] = [Self::Live, Self::Full];
+}
+
 macro_rules! preference_group {
     ($(#[$record_attribute:meta])* $name:ident, $group:ident, { $( $(#[$attribute:meta])* $field:ident: $ty:ty = $default:expr $(=> $setter:ident)?; )* }) => {
         #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -420,6 +437,12 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     /// The links to external sites that album and artist pages show.
     #[serde(default)]
     external_site_links: ExternalSiteLinkSettings = ExternalSiteLinkSettings::default() => set_external_site_links;
+    /// Where Search looks for titles and lyrics.
+    #[serde(default)]
+    search_scope: SearchScope = SearchScope::Live => set_search_scope;
+    /// Search's sections that show, in their order.
+    #[serde(default = "default_search_sections")]
+    search_sections: Vec<library::SearchSection> = default_search_sections();
     #[serde(default)]
     home_blocks: Vec<HomeBlockKind> = default_home_blocks();
     #[serde(default)]
@@ -783,6 +806,7 @@ impl Settings {
             self.window_height = None;
         }
         sanitize_home_blocks(&mut self.application.home_blocks);
+        sanitize_search_sections(&mut self.application.search_sections);
         self.application.home.sanitize();
         sanitize_downloads(&mut self.downloads);
     }
@@ -906,6 +930,25 @@ impl Settings {
 }
 
 pub type SettingsHandle = Arc<super::SettingsOwner>;
+
+pub fn default_search_sections() -> Vec<library::SearchSection> {
+    use library::SearchSection;
+    vec![
+        SearchSection::Tracks,
+        SearchSection::Albums,
+        SearchSection::Artists,
+        SearchSection::Genres,
+        SearchSection::Playlists,
+    ]
+}
+
+/// Keeps the first of each section, and the default ones when none is left.
+fn sanitize_search_sections(sections: &mut Vec<library::SearchSection>) {
+    dedupe(sections);
+    if sections.is_empty() {
+        *sections = default_search_sections();
+    }
+}
 
 pub fn default_home_blocks() -> Vec<HomeBlockKind> {
     HomeBlockKind::all().to_vec()

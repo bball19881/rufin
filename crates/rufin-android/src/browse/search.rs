@@ -1,20 +1,38 @@
 use super::*;
-use rufin_core::settings::app::{RecentSearchKind, RecentSearchResult};
+use library::SearchSection;
+use rufin_core::settings::app::{RecentSearchKind, RecentSearchResult, SearchScope};
+use rufin_core::settings::presentation::{search_scope_text, search_section_title};
+use rufin_core::view::search_list_key;
 
 /// How many results of each kind a search reads as it opens; the rest read as the page scrolls.
 const FIRST_RESULTS: usize = 64;
 
-/// Search results `range` of `category` of the Search page `view`; each row shows the row
-/// fields of its category's list, as GTK's search does.
+/// The row fields `section`'s rows show: those of its list, none for stations.
+fn section_fields(
+    settings: &rufin_core::settings::Settings,
+    section: SearchSection,
+) -> Vec<LibraryField> {
+    search_list_key(section).map_or_else(Vec::new, |key| settings.library_list(key).row_fields)
+}
+
+/// Search results `range` of `section` of the Search page `view`; each row shows the row
+/// `fields` of its section's list, as GTK's search does, and a station is the Radio page's.
 async fn search_rows(
     view: &rufin_core::view::View,
     fields: &[LibraryField],
-    category: CollectionCategory,
+    section: SearchSection,
     range: std::ops::Range<usize>,
     cancel: &library::ReadCancellation,
 ) -> Result<Vec<AndroidBrowseRow>, AndroidError> {
+    if section == SearchSection::Stations {
+        let stations = view.search_stations(range, cancel).await.map_err(error)?;
+        return Ok(stations
+            .into_iter()
+            .map(AndroidBrowseRow::station)
+            .collect());
+    }
     let first = range.start;
-    let rows = (view.search_rows(category, range, cancel).await).map_err(error)?;
+    let rows = (view.search_rows(section, range, cancel).await).map_err(error)?;
     Ok(rows
         .into_iter()
         .enumerate()
@@ -23,6 +41,30 @@ async fn search_rows(
             ..shown_row(row, fields, first + index)
         })
         .collect())
+}
+
+/// Where Search looks, as Preferences › Library offers it: its name and what it says of it.
+#[derive(uniffi::Record)]
+pub struct AndroidSearchScope {
+    pub scope: SearchScope,
+    pub title: String,
+    pub subtitle: String,
+}
+
+/// The places Search can look, in their order.
+#[uniffi::export]
+pub fn search_scopes() -> Vec<AndroidSearchScope> {
+    SearchScope::ALL
+        .into_iter()
+        .map(|scope| {
+            let (title, subtitle) = search_scope_text(scope);
+            AndroidSearchScope {
+                scope,
+                title: localization::tr(title),
+                subtitle: localization::tr(subtitle),
+            }
+        })
+        .collect()
 }
 
 impl AndroidLibrary {
@@ -39,18 +81,19 @@ impl AndroidLibrary {
         let reading = AndroidReading::new(self.source.reading());
         let fields = {
             let settings = self.settings.load();
-            CollectionCategory::ALL.map(|category| settings.library_list(category.key()).row_fields)
+            SearchSection::ALL.map(|section| section_fields(&settings, section))
         };
         let library = Arc::clone(&self);
         run_read(&self.runtime, move |cancel| async move {
             let view = read(cancel.clone()).await.map_err(error)?.view;
             let mut kinds = Vec::new();
-            for category in CollectionCategory::ALL {
-                let fields = &fields[category as usize];
-                let rows = search_rows(&view, fields, category, 0..FIRST_RESULTS, &cancel).await?;
-                let (count, more) = view.search_len(category);
+            for section in view.search_sections() {
+                let fields = &fields[section.index()];
+                let rows = search_rows(&view, fields, section, 0..FIRST_RESULTS, &cancel).await?;
+                let (count, more) = view.search_len(section);
                 kinds.push(AndroidSearchKind {
-                    category,
+                    section,
+                    title: localization::tr(search_section_title(section)),
                     rows,
                     count: count as u64,
                     more,
@@ -66,17 +109,19 @@ impl AndroidLibrary {
     }
 }
 
-/// What a search found of one category: its first rows, how many it found so far, and whether
-/// its server may hold more, which rows past them ask for.
+/// What a search found of one section: its title, its first rows, how many it found so far, and
+/// whether its server may hold more, which rows past them ask for. A station's row carries the
+/// station.
 #[derive(uniffi::Record)]
 pub struct AndroidSearchKind {
-    pub category: CollectionCategory,
+    pub section: SearchSection,
+    pub title: String,
     pub rows: Vec<AndroidBrowseRow>,
     pub count: u64,
     pub more: bool,
 }
 
-/// A search's results by category, the Search page that found them and what committed while
+/// A search's results by section, in the order the page shows them, the Search page that found them and what committed while
 /// it searched.
 #[derive(uniffi::Record)]
 pub struct AndroidSearch {
@@ -87,24 +132,22 @@ pub struct AndroidSearch {
 
 #[uniffi::export]
 impl AndroidView {
-    /// A Search page's results of `category` from `offset`, at most `limit` and 256, and what
+    /// A Search page's results of `section` from `offset`, at most `limit` and 256, and what
     /// committed while they read. Fewer than `limit` are the last ones.
     pub async fn search_rows(
         self: Arc<Self>,
-        category: CollectionCategory,
+        section: SearchSection,
         offset: u64,
         limit: u32,
     ) -> Result<AndroidRows, AndroidError> {
         let runtime = self.runtime.clone();
         let reading = AndroidReading::new(self.source.reading());
-        let fields = (self.settings.load())
-            .library_list(category.key())
-            .row_fields;
+        let fields = section_fields(&self.settings.load(), section);
         run_read(&runtime, move |cancel| async move {
             let offset = usize::try_from(offset).map_err(error)?;
             let range = offset..offset + limit.min(256) as usize;
             Ok(AndroidRows {
-                rows: search_rows(&self.view, &fields, category, range, &cancel).await?,
+                rows: search_rows(&self.view, &fields, section, range, &cancel).await?,
                 reading,
             })
         })

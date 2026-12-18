@@ -508,6 +508,51 @@ pub fn home_block_title(value: HomeBlockKind) -> &'static str {
     }
 }
 
+pub fn search_section_title(section: library::SearchSection) -> &'static str {
+    use library::SearchSection;
+    match section {
+        SearchSection::Tracks => msgid("Tracks"),
+        SearchSection::Albums => msgid("Albums"),
+        SearchSection::Artists => msgid("Artists"),
+        SearchSection::AlbumArtists => msgid("Album Artists"),
+        SearchSection::Genres => msgid("Genres"),
+        SearchSection::Moods => msgid("Moods"),
+        SearchSection::Playlists => msgid("Playlists"),
+        SearchSection::SmartPlaylists => msgid("Smart Playlists"),
+        SearchSection::Stations => msgid("Stations"),
+    }
+}
+
+/// The icon of a Search section: the one its page has in the sidebar.
+pub fn search_section_icon(section: library::SearchSection) -> &'static str {
+    use crate::settings::SidebarRouteItem as Item;
+    use library::SearchSection;
+    let item = match section {
+        SearchSection::Tracks => Item::Tracks,
+        SearchSection::Albums => Item::Albums,
+        SearchSection::Artists => Item::Artists,
+        SearchSection::AlbumArtists => Item::AlbumArtists,
+        SearchSection::Genres => Item::Genres,
+        SearchSection::Moods => Item::Moods,
+        SearchSection::Playlists => Item::Playlists,
+        SearchSection::SmartPlaylists => Item::SmartPlaylists,
+        SearchSection::Stations => Item::Radio,
+    };
+    crate::route::sidebar_route_descriptor(item).icon_name
+}
+
+/// The name of where Search looks, and what it says of it.
+pub fn search_scope_text(scope: crate::settings::app::SearchScope) -> (&'static str, &'static str) {
+    use crate::settings::app::SearchScope;
+    match scope {
+        SearchScope::Live => (
+            msgid("Live"),
+            msgid("The current source's server, then Rufin's library"),
+        ),
+        SearchScope::Full => (msgid("Full"), msgid("Rufin's library of every source")),
+    }
+}
+
 pub fn library_list_title(value: LibraryListKey) -> &'static str {
     match value {
         LibraryListKey::Queue => msgid("Queue"),
@@ -910,6 +955,7 @@ pub fn album_field(album: &library::AlbumRow, field: LibraryField) -> String {
         LibraryField::Duration => {
             format_duration((album.summary.duration_millis.max(0) / 1_000) as u32)
         }
+        LibraryField::Source => album.source_name.clone(),
         _ => String::new(),
     }
 }
@@ -924,6 +970,7 @@ pub fn artist_field(artist: &library::ArtistRow, field: LibraryField) -> String 
         LibraryField::DateFavorited => display_unix_date(artist.state.favorited_at),
         LibraryField::AlbumCount => album_count_text(artist.summary.album_count.max(0) as u64),
         LibraryField::SongCount => track_count_text(artist.summary.track_count.max(0) as u64),
+        LibraryField::Source => artist.source_name.clone(),
         _ => String::new(),
     }
 }

@@ -68,18 +68,32 @@ pub(crate) fn run(control: Control) -> Result<(), Failure> {
         Control::Lyrics => lyrics(),
         Control::Find { search, kind } => {
             let found = find(&search)?;
-            let (rows, route) = match kind {
-                Kind::Track => ("tracks", "/api/queue"),
-                Kind::Album => ("albums", "/api/queue/album"),
-                Kind::Artist => ("artists", "/api/queue/artist"),
+            // An artist is looked for among the artists, then the album artists.
+            let (sections, route): (&[&str], _) = match kind {
+                Kind::Track => (&["Tracks"], "/api/queue"),
+                Kind::Album => (&["Albums"], "/api/queue/album"),
+                Kind::Artist => (&["Artists", "AlbumArtists"], "/api/queue/artist"),
             };
-            let first = &found[rows][0];
+            let first = (sections.iter())
+                .filter_map(|section| {
+                    sections_of(&found)
+                        .iter()
+                        .find(|shown| shown["section"] == *section)
+                })
+                .map(|shown| &shown["rows"][0])
+                .find(|row| !row.is_null())
+                .unwrap_or(&Value::Null);
             if first.is_null() {
                 return Err(failed(format!("Nothing found for {}", search.text)));
             }
             let body = match kind {
                 Kind::Track => json!({ "uris": [first["uri"]], "mode": "replace" }),
-                Kind::Album | Kind::Artist => json!({ "id": first["id"], "mode": "replace" }),
+                Kind::Album => json!({ "id": first["id"], "mode": "replace" }),
+                Kind::Artist => json!({
+                    "id": first["id"],
+                    "album_artists": first["album_artists"],
+                    "mode": "replace",
+                }),
             };
             send("POST", route, Some(body))?;
             say(titled(first));
@@ -91,17 +105,20 @@ pub(crate) fn run(control: Control) -> Result<(), Failure> {
                 say(&found);
                 return Ok(());
             }
-            for (rows, kind) in [
-                ("tracks", "track "),
-                ("albums", "album "),
-                ("artists", "artist"),
-            ] {
-                for row in found[rows]
+            // Each section the search shows, in its order: rows by their kind, stations by name.
+            for section in sections_of(&found) {
+                if let Some(stations) = section["stations"].as_array() {
+                    for station in stations {
+                        say(format_args!("{:<6}  {}", "station", titled(station)));
+                    }
+                }
+                for row in section["rows"]
                     .as_array()
                     .map(Vec::as_slice)
                     .unwrap_or_default()
                 {
-                    say(format_args!("{kind}  {}", titled(row)));
+                    let kind = row["kind"].as_str().unwrap_or_default();
+                    say(format_args!("{kind:<6}  {}", titled(row)));
                     // The words of the lyrics that matched.
                     if let Some(parts) = row["lyrics"].as_array() {
                         let words = parts
@@ -115,6 +132,14 @@ pub(crate) fn run(control: Control) -> Result<(), Failure> {
             Ok(())
         }
     }
+}
+
+/// The sections of a search's results, in the order Search shows them.
+fn sections_of(found: &Value) -> &[Value] {
+    found["sections"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default()
 }
 
 /// The track that plays, as the player describes it.

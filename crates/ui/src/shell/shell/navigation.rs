@@ -315,6 +315,11 @@ impl Shell {
         {
             self.refresh_mounted_home();
         }
+        if previous.application.search_scope != current.application.search_scope
+            || previous.application.search_sections != current.application.search_sections
+        {
+            self.search_session.follow_settings();
+        }
         if lyrics_shown {
             self.player_ui.render_lyrics_presentation();
         }

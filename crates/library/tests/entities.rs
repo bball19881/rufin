@@ -965,16 +965,22 @@ async fn tracks_and_collections_keep_complete_orders_and_bounded_rows() {
     let found = fixture
         .catalog
         .search(
-            fixture.source,
             None,
-            &SearchRequest::new("artist b"),
+            &SearchRequest::new("artist b").in_source(Some(fixture.source)),
+            &library::SearchSection::ALL,
             &cancel,
         )
         .await
         .expect("multi-term Artist Search");
     let rows = fixture
         .catalog
-        .search_rows(2, &found.keys[2], None, false, &cancel)
+        .search_rows(
+            library::SearchSection::Artists,
+            &found.keys[2],
+            None,
+            false,
+            &cancel,
+        )
         .await
         .expect("Artist Search rows");
     assert!(matches!(

@@ -1718,7 +1718,9 @@ impl Source {
         ) {
             return None;
         }
-        let searched = self.reach(async {
+        // The servers' searches make a future of tens of kilobytes; boxed, it does not ride in
+        // every future that awaits a search, whose frames would hold copies of it.
+        let searched = Box::pin(self.reach(async {
             self.catalog_operation(catalog, async |changes| {
                 // As a walk, feed writes newer than the request win; the server searches the folder.
                 changes.start_observation().await?;
@@ -1778,7 +1780,7 @@ impl Source {
                 Ok(SearchPage { keys, more })
             })
             .await
-        });
+        }));
         Some(searched.await)
     }
 

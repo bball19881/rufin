@@ -44,6 +44,8 @@
   </form>
 </article>
 {% endmacro %}
+{# The words of a track's lyrics a lyrics search matched, the matching ones marked. #}
+{% macro lyrics_snippet(row) %}{% if !row.lyrics.is_empty() %}<span class="lyrics-snippet">{% for (text, matched) in row.lyrics %}{% if matched %}<mark>{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}</span>{% endif %}{% endmacro %}
 {% macro tracks(rows, columns, album_tracks) %}
   <table class="track-list" role="presentation">
     <thead role="rowgroup"><tr role="row">{% for column in columns %}{% if column.field == LibraryField::Tools %}<th role="columnheader" class="actions" aria-label="{{ localization::tr("Actions") }}"></th>{% else %}<th role="columnheader"{% if column.class != "" %} class="{{ column.class }}"{% endif %}{% if column.icon != "" %} aria-label="{{ column.title }}" title="{{ column.title }}"{% endif %}{% if let Some(sort) = column.sort %} data-sort="{{ sort.name }}" data-descending="{{ sort.descending }}" aria-sort="{{ sort.aria() }}"{% endif %}>{% if column.icon != "" %}{% call icon(column.icon) %}{% endcall %}{% else %}{{ column.title }}{% endif %}</th>{% endif %}{% endfor %}</tr></thead>
@@ -53,8 +55,8 @@
       {% endif %}
       <tr role="row" data-row="{{ row.data }}" data-index="{{ row.index }}" data-uri="{{ row.uri() }}" tabindex="0" aria-selected="false">
         {% for column in columns %}{% if column.field == LibraryField::RowIndex %}<td role="gridcell" class="number">{% if album_tracks && row.track_number() > 0 %}{{ row.track_number() }}{% else %}{{ row.index + 1 }}{% endif %}</td>
-        {% else if column.field == LibraryField::TitleMerged %}<td role="gridcell"><span class="track-title">{{ row.title }}</span>{% if row.video() %}{% call video_mark() %}{% endcall %}{% endif %}<button type="button" class="metadata-link track-artist" data-action="link" data-field="artist">{{ row.artist() }}</button></td>
-        {% else if column.field == LibraryField::Title %}<td role="gridcell"><span class="track-title">{{ row.title }}</span></td>
+        {% else if column.field == LibraryField::TitleMerged %}<td role="gridcell"><span class="track-title">{{ row.title }}</span>{% if row.video() %}{% call video_mark() %}{% endcall %}{% endif %}<button type="button" class="metadata-link track-artist" data-action="link" data-field="artist">{{ row.artist() }}</button>{% call lyrics_snippet(row) %}{% endcall %}</td>
+        {% else if column.field == LibraryField::Title %}<td role="gridcell"><span class="track-title">{{ row.title }}</span>{% call lyrics_snippet(row) %}{% endcall %}</td>
         {% else if column.field == LibraryField::Album %}<td role="gridcell" class="album"><button type="button" class="metadata-link" data-action="link" data-field="album">{{ row.cell(column.field) }}</button></td>
         {% else if column.field == LibraryField::Artist || column.field == LibraryField::AlbumArtist %}<td role="gridcell"><button type="button" class="metadata-link" data-action="link" data-field="{% if column.field == LibraryField::AlbumArtist %}album_artist{% else %}artist{% endif %}">{{ row.cell(column.field) }}</button></td>
         {% else if column.field == LibraryField::Duration %}<td role="gridcell" class="duration">{{ row.cell(column.field) }}</td>
@@ -178,4 +180,25 @@
 <section data-connect-section="join" class="pref-group" hidden>
   <div class="pref-row"><input data-connect="peer" placeholder="{{ localization::tr("Device invitation") }}" aria-label="{{ localization::tr("Device invitation") }}" /><button data-connect="join">{{ localization::tr("Join profile") }}</button></div>
 </section>
+{% endmacro %}
+{# A station as the Radio page shows it; `movable` shows the grip that reorders the stations. #}
+{% macro station_card(card, form, add, compact, movable) %}
+      <article class="station-card{% if card.station.playing %} playing{% endif %}" data-station="{{ card.data }}">
+        <form method="post" action="/api/queue/station" data-enhanced-form>
+          <input type="hidden" name="csrf" value="{{ form.csrf }}" />
+          <input type="hidden" name="return" value="{{ form.return_to }}" />
+          <input type="hidden" name="payload" value="{{ card.play }}" />
+          <div class="cover">{% if card.preview != "" %}<img src="{{ card.preview }}" alt="" />{% else %}{% call icon("rufin-radio-station-symbolic") %}{% endcall %}{% endif %}</div>
+          <div class="station-text">
+            <div class="station-title">
+              <button type="submit" class="station-name" data-action="play">{{ card.station.name }}</button>
+              {% if card.station.key.is_some() %}<div class="station-tools">{% if movable %}<button type="button" class="station-end station-grip" data-action="station-move" title="{{ localization::tr("Drag to reorder") }}" aria-label="{{ localization::tr("Drag to reorder") }}">{% call icon("rufin-list-drag-handle-symbolic") %}{% endcall %}</button>{% endif %}{% if card.station.pin.is_some() %}<button type="button" class="station-end" data-action="station-pin" aria-pressed="{{ card.saved }}"{% if !card.channels.is_empty() %} aria-haspopup="menu"{% endif %} title="{{ card.pin }}" aria-label="{{ card.pin }}">{% if card.saved %}{% call icon("rufin-bookmark-filled-symbolic") %}{% endcall %}{% else %}{% call icon("rufin-bookmark-symbolic") %}{% endcall %}{% endif %}</button>{% endif %}<button type="button" class="station-end" data-action="station-edit" aria-haspopup="dialog" title="{{ localization::tr("Edit") }}" aria-label="{{ localization::tr("Edit") }}">{% call icon("rufin-document-edit-symbolic") %}{% endcall %}</button><button type="button" class="station-end" data-action="station-delete" title="{{ localization::tr("Delete") }}" aria-label="{{ localization::tr("Delete") }}">{% call icon("rufin-user-trash-symbolic") %}{% endcall %}</button></div>
+              {% else %}<button type="submit" formaction="/api/stations/listed" name="payload" value="{{ card.add }}" class="station-end" data-action="add" title="{{ add }}" aria-label="{{ add }}">{% call icon("rufin-list-add-symbolic") %}{% endcall %}</button>{% endif %}
+            </div>
+            {% if !compact && card.genres != "" %}<span class="station-genres">{% call icon("rufin-tag-outline-symbolic") %}{% endcall %}<span>{{ card.genres }}</span></span>{% endif %}
+            {% if !compact && card.station.description != "" %}<p class="station-description">{{ card.station.description }}</p>{% endif %}
+            {% if !card.channels.is_empty() %}<div class="station-channels">{% for (name, payload, playing) in card.channels %}<button type="submit" name="payload" value="{{ payload }}" class="station-channel" data-action="channel" data-channel="{{ name }}"{% if playing %} aria-current="true"{% endif %}>{{ name }}</button>{% endfor %}</div>{% endif %}
+          </div>
+        </form>
+      </article>
 {% endmacro %}

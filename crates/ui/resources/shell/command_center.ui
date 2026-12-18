@@ -150,40 +150,4 @@
       </object></child>
     </object></property>
   </object>
-  <object class="GtkListBoxRow" id="tracks_heading">
-    <property name="focusable">false</property><property name="selectable">false</property><property name="activatable">false</property>
-    <property name="child"><object class="GtkBox">
-      <property name="spacing">12</property>
-      <child><object class="GtkLabel"><property name="label" translatable="yes">Tracks</property><property name="xalign">0</property><property name="hexpand">true</property><style><class name="heading"/></style></object></child>
-      <child><object class="GtkButton" id="tracks_more">
-        <property name="label" translatable="yes">View all</property>
-        <property name="focus-on-click">false</property>
-        <style><class name="flat"/><class name="search-category-link"/></style>
-      </object></child>
-    </object></property>
-  </object>
-  <object class="GtkListBoxRow" id="albums_heading">
-    <property name="focusable">false</property><property name="selectable">false</property><property name="activatable">false</property>
-    <property name="child"><object class="GtkBox">
-      <property name="spacing">12</property>
-      <child><object class="GtkLabel"><property name="label" translatable="yes">Albums</property><property name="xalign">0</property><property name="hexpand">true</property><style><class name="heading"/></style></object></child>
-      <child><object class="GtkButton" id="albums_more">
-        <property name="label" translatable="yes">View all</property>
-        <property name="focus-on-click">false</property>
-        <style><class name="flat"/><class name="search-category-link"/></style>
-      </object></child>
-    </object></property>
-  </object>
-  <object class="GtkListBoxRow" id="artists_heading">
-    <property name="focusable">false</property><property name="selectable">false</property><property name="activatable">false</property>
-    <property name="child"><object class="GtkBox">
-      <property name="spacing">12</property>
-      <child><object class="GtkLabel"><property name="label" translatable="yes">Artists</property><property name="xalign">0</property><property name="hexpand">true</property><style><class name="heading"/></style></object></child>
-      <child><object class="GtkButton" id="artists_more">
-        <property name="label" translatable="yes">View all</property>
-        <property name="focus-on-click">false</property>
-        <style><class name="flat"/><class name="search-category-link"/></style>
-      </object></child>
-    </object></property>
-  </object>
 </interface>

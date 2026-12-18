@@ -429,7 +429,16 @@ async fn list_page(
             |csrf| browser::radio(products, &token, &opened, csrf),
         );
     }
-    let mut opened = page::open(products, token, number(parameters, "offset", 0)?, limit).await?;
+    let offset = number(parameters, "offset", 0)?;
+    // A Search page's later windows and other tabs read the search the stream's page holds, so
+    // they list what it found and its server's next pages go on from there.
+    let held = read
+        .filter(|_| token.route == rufin_core::route::Route::Search)
+        .and_then(|read| pages.held(read.0, token.options.read?));
+    let mut opened = match held {
+        Some(view) => page::Opened::searched(token, view, offset, limit).await?,
+        None => page::open(products, token, offset, limit).await?,
+    };
     if let Some(read) = read {
         pages.show(
             read,
@@ -1386,6 +1395,14 @@ impl Pages {
         }
     }
 
+    /// The View of the page `stream` shows, when it is the read `read`.
+    fn held(&self, stream: u64, read: u64) -> Option<Arc<rufin_core::view::View>> {
+        match self.page(stream)? {
+            Reads::View(view) if view.read() == read => Some(view),
+            _ => None,
+        }
+    }
+
     fn page(&self, stream: u64) -> Option<Reads> {
         let pages = self.0.lock();
         pages
@@ -1450,6 +1467,7 @@ async fn events(
         products.downloads.subscribe(),
         products.downloads.status().toast_revision,
         products.lyrics.dictionary_status(),
+        search_settings(&products.settings.load()),
     );
     let stream = futures_util::stream::unfold(
         receivers,
@@ -1473,6 +1491,7 @@ async fn events(
             downloads,
             mut download_toast,
             mut dictionary,
+            mut search,
         )| async move {
             let values = if first {
                 let publication = playback.recv().await.ok()?;
@@ -1535,7 +1554,17 @@ async fn events(
                             Some(Reads::Radio(_)) => pinned,
                             None => false,
                         };
-                        let mut values = if reread { vec![json!({"page_refresh":"reread"})] } else { Vec::new() };
+                        // A Search page searches again where Search now looks and with the
+                        // sections it now shows, as a source change opens it again.
+                        let searched = search_settings(&now.ui);
+                        let research = searched != search
+                            && matches!(stream.pages.page(stream.id), Some(Reads::View(view)) if *view.route() == rufin_core::route::Route::Search);
+                        search = searched;
+                        let mut values = match (research, reread) {
+                            (true, _) => vec![json!({"page_refresh":"reopen"})],
+                            (false, true) => vec![json!({"page_refresh":"reread"})],
+                            (false, false) => Vec::new(),
+                        };
                         if pinned { pins = now.ui.sidebar.clone(); values.push(json!({"pins_changed":true})) }
                         // How the lyrics show changes without new lyrics.
                         let display = media::lyrics_display_json(&now.ui.lyrics.preferences);
@@ -1567,7 +1596,7 @@ async fn events(
                 (
                     playback, source, sources, lyrics, appearance, sidebar, catalog, products,
                     false, previous, pins, stream, signed_in, lyrics_display, waveform,
-                    save_failures, downloads, download_toast, dictionary,
+                    save_failures, downloads, download_toast, dictionary, search,
                 ),
             ))
         },
@@ -1580,6 +1609,19 @@ async fn events(
         }))
     });
     event_response(Body::new(StreamBody::new(stream)))
+}
+
+/// Where Search looks and the sections it shows, which a shown Search page searches with.
+fn search_settings(
+    settings: &rufin_core::settings::app::Settings,
+) -> (
+    rufin_core::settings::app::SearchScope,
+    Vec<library::SearchSection>,
+) {
+    (
+        settings.application.search_scope,
+        settings.application.search_sections.clone(),
+    )
 }
 
 /// A source operation with what it says, as GTK words it.

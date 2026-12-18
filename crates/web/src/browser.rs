@@ -145,6 +145,9 @@ struct Shown<'a> {
     rating: Option<i64>,
     /// Whether its stars take halves, as its source rates.
     half_stars: bool,
+    /// A Search page's track's lyrics that a lyrics search matched, each part with whether it
+    /// matched.
+    lyrics: Vec<(String, bool)>,
 }
 
 /// A row's JSON for the page's script: what the API lists for it, with `art` its pictures'
@@ -284,6 +287,7 @@ impl<'a> Shown<'a> {
             row,
             rating,
             half_stars,
+            lyrics: Vec::new(),
         }
     }
 
@@ -865,6 +869,17 @@ struct TrackSection<'a> {
 struct Library<'a> {
     /// The page's header, with its first rows.
     head: Option<Head<'a>>,
+    /// A Search page's stations, as the Radio page's cards, Compact cards as it chose; `add`
+    /// is what the + of one Rufin lists says.
+    stations: Vec<StationCard<'a>>,
+    compact: bool,
+    add: String,
+    /// What the page says when it lists nothing.
+    empty: String,
+    /// A Search page's mode, section and tabs as JSON, as [`page::search_json`] gives them;
+    /// empty on other pages.
+    search: String,
+    form: &'a Form,
     /// An artist page's track sections that have tracks, with its first rows.
     sections: Vec<TrackSection<'a>>,
     rows: Vec<Shown<'a>>,
@@ -923,8 +938,9 @@ pub(super) fn library(
     let settings = products.settings.load();
     let token = &opened.token;
     let fields = page::fields(products, token);
-    let cards = page::cards(&token.route);
+    let cards = token.cards();
     let header = opened.header.as_ref();
+    let search = page::search_json(opened);
     let shown =
         |list: &page::PageToken, rows: &[Row], fields: &[LibraryField], offset, menu: &str| {
             let rows = rows.iter().enumerate().map(|(position, row)| {
@@ -946,6 +962,13 @@ pub(super) fn library(
             rows.collect::<Vec<_>>()
         };
     let mut rows = shown(token, &opened.rows, &fields, opened.offset, "library");
+    for (row, lyrics) in rows.iter_mut().zip(&opened.lyrics) {
+        row.lyrics = lyrics.as_ref().map_or_else(Vec::new, |lyrics| {
+            (lyrics.parts.iter())
+                .map(|part| (part.text.clone(), part.highlighted))
+                .collect()
+        });
+    }
     // An album's discs and an artist's release groups head the rows they start at.
     let disc_titles = match header {
         Some(library::Header::Album(album)) => album.metadata.disc_titles.as_slice(),
@@ -990,6 +1013,11 @@ pub(super) fn library(
         .collect();
     let (sort, descending) = opened.view.order();
     let list = token.list();
+    // Search results keep their ranking: the page offers no order.
+    let (sort_shown, sorts) = match search {
+        Some(_) => ("definition", Vec::new()),
+        None => (sort_name(list, sort), translated_sorts(list)),
+    };
     Library {
         head: page_head(products, &settings, opened, form),
         sections,
@@ -1011,12 +1039,26 @@ pub(super) fn library(
         title: page::title(products, token, header),
         back: page::parent(token).map_or_else(String::new, |parent| parent.json()),
         section: page::section(&token.route),
-        sort: sort_name(list, sort),
+        sort: sort_shown,
         descending,
-        sorts: json!(translated_sorts(list)).to_string(),
-        total: total
-            .then(|| opened.view.len().to_string())
+        sorts: json!(sorts).to_string(),
+        // A Search page's count grows as its server finds more: it comes with every window.
+        total: (total || search.is_some())
+            .then(|| opened.total().to_string())
             .unwrap_or_default(),
+        stations: (opened.stations.iter())
+            .map(|station| StationCard::new(products, station))
+            .collect(),
+        compact: settings.application.radio.compact_cards,
+        add: localization::tr("Add"),
+        // As GTK's Search page: what to do before a query, and what an empty section says.
+        empty: localization::tr(match search {
+            Some(_) if token.options.filter.trim().is_empty() => "Type to search",
+            Some(_) => "No matching tracks",
+            None => "No results",
+        }),
+        search: search.map(|search| search.to_string()).unwrap_or_default(),
+        form,
         name: match header {
             Some(library::Header::Playlist(playlist)) => playlist.name.clone(),
             _ => String::new(),
@@ -2081,8 +2123,10 @@ async fn index(
                         .map(|parent| link(&HashMap::from([("page".to_owned(), parent.json())])));
                     page.sort = sort_name(list, sort);
                     page.descending = descending;
-                    page.sorts = translated_sorts(list)
-                        .into_iter()
+                    // Search results keep their ranking: the page offers no order.
+                    let searched = opened.token.route == rufin_core::route::Route::Search;
+                    page.sorts = (translated_sorts(list).into_iter())
+                        .filter(|_| !searched)
                         .map(|(name, title)| (name, title, name == page.sort))
                         .collect();
                     page.play = opened.view.members().is_some();
@@ -2092,7 +2136,8 @@ async fn index(
                         target.insert("offset".into(), offset.saturating_sub(48).to_string());
                         page.previous = Some(link(&target));
                     }
-                    if opened.offset + opened.rows.len() < opened.view.len() {
+                    let read = opened.rows.len() + opened.stations.len();
+                    if opened.offset + read < opened.total() {
                         target.insert("offset".into(), (offset + 48).to_string());
                         page.next = Some(link(&target));
                     }

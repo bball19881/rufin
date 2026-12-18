@@ -35,8 +35,8 @@ pub struct LyricsFound {
 }
 
 impl Catalog {
-    /// Every track whose lyrics match `request`, in every source; music folder `folder`
-    /// narrows its own source's.
+    /// Every track whose lyrics match `request`, in its source or every source; music folder
+    /// `folder` narrows its own source's.
     pub async fn search_tracks_by_lyrics(
         &self,
         request: &SearchRequest,
@@ -54,13 +54,17 @@ impl Catalog {
         {
             return Ok(SearchFound::default());
         }
-        // A music folder narrows only its own source's tracks; a reload may move its slot.
+        // The request's source, if it names one; a music folder narrows only its own source's
+        // tracks. A reload may move their slots.
         let kept = |key: i64| {
             let snapshot = self.snapshot();
             let context = Context::new(&snapshot);
+            let source = request.source().map(|source| snapshot.source_slot(source));
             snapshot.tracks.get(key).is_none_or(|track| {
                 let slot = context.folder_slot(folder, None);
-                track.indexed() && slot.is_some_and(|slot| context.in_source_folder(track, slot))
+                track.indexed()
+                    && source.is_none_or(|source| source == Some(track.source))
+                    && slot.is_some_and(|slot| context.in_source_folder(track, slot))
             })
         };
         let mut connection = self.acquire_cancellable(cancellation).await?;
@@ -87,7 +91,13 @@ impl Catalog {
             }
         }
         Ok(SearchFound {
-            keys: [keys, Vec::new(), Vec::new()],
+            keys: std::array::from_fn(|index| {
+                if index == crate::SearchSection::Tracks.index() {
+                    std::mem::take(&mut keys)
+                } else {
+                    Vec::new()
+                }
+            }),
             lyrics: Some(Arc::new(LyricsFound {
                 expressions,
                 matches,

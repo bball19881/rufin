@@ -3845,7 +3845,12 @@ async fn home_search_and_radio_results_stay_bounded() {
     let cancel = ReadCancellation::new();
     let search = fixture
         .catalog
-        .search(fixture.source, None, &SearchRequest::new("note"), &cancel)
+        .search(
+            None,
+            &SearchRequest::new("note").in_source(Some(fixture.source)),
+            &library::SearchSection::ALL,
+            &cancel,
+        )
         .await
         .expect("cached Search");
     assert!(search.keys[0].len() >= 2);
@@ -3855,7 +3860,7 @@ async fn home_search_and_radio_results_stay_bounded() {
         let cancel = &cancel;
         async move {
             catalog
-                .search_rows(0, &keys, None, false, cancel)
+                .search_rows(library::SearchSection::Tracks, &keys, None, false, cancel)
                 .await
                 .expect("Search rows")
                 .into_iter()

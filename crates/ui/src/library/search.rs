@@ -42,12 +42,16 @@ use crate::widgets::library_fields::{
 };
 use crate::widgets::recycled_cells::{RecycledMergedCell, RecycledTextCell, list_cell};
 use crate::widgets::view_model::{RowItem, RowList, Rows, connect_row_bind};
+use library::SearchSection;
 use rufin_core::route::CollectionCategory;
 use rufin_core::route::Route;
 use rufin_core::route::detail_links::DetailLinks;
 use rufin_core::route::detail_links::album_row_artist_links;
 use rufin_core::settings::presentation::track_row_field;
 use rufin_core::settings::presentation::{album_field, artist_field};
+use rufin_core::settings::presentation::{search_section_icon, search_section_title};
+use rufin_core::stations::Station;
+use rufin_core::view::search_list_key;
 
 const SEARCH_DEBOUNCE: Duration = Duration::from_millis(300);
 pub mod session;
@@ -248,15 +252,28 @@ impl SearchItem {
         shell.search_session.play_row(self.row(), placement, shell);
     }
     /// A track plays as a double-click does, any item plays on a middle-click, and an album or
-    /// artist opens otherwise.
+    /// artist opens otherwise, an album artist as one.
     fn activate(&self, shell: &Rc<CatalogUi>) {
         use crate::shell::shell::shortcuts::{middle_clicking, track_placement};
-        if matches!(self, Self::Track(..)) || middle_clicking() {
-            if let Some(placement) = track_placement(shell) {
-                self.play(shell, placement);
+        let route = match self {
+            Self::Album(row) => Some(Route::of_album(row)),
+            Self::Artist(row) => Some(Route::of_artist(row)),
+            Self::Track(..) => None,
+        };
+        match route.filter(|_| !middle_clicking()) {
+            Some(route) => {
+                shell
+                    .settings
+                    .update_app_settings("recent search", |settings| {
+                        settings.remember_search_result(self.recent_result())
+                    });
+                shell.open_route(route);
             }
-        } else {
-            session::SearchSession::activate_recent(&self.recent_result(), shell);
+            None => {
+                if let Some(placement) = track_placement(shell) {
+                    self.play(shell, placement);
+                }
+            }
         }
     }
     fn present_context(
@@ -436,22 +453,121 @@ struct SearchRouteProjection {
     observer: RefCell<Option<Rc<dyn Fn()>>>,
     revision: Cell<Option<u64>>,
     status: gtk::Stack,
+    /// The tabs of the sections the results are of.
     results: adw::ViewStack,
+    /// The sections the tabs are of, in their order.
+    tabs: RefCell<Vec<SearchSection>>,
+    /// Set while the tabs are made again, which chooses no section.
+    making_tabs: Cell<bool>,
     result_page: gtk::Stack,
     toolbar_host: gtk::Box,
     category_host: gtk::Box,
     search_modes: gtk::Box,
     modes: [gtk::ToggleButton; 2],
-    rows: [Rows<SearchItem>; 3],
     playing: crate::widgets::recycled_cells::TrackRowPlayingIndicator,
     active: RefCell<Option<SearchPresentation>>,
 }
 
+/// The shown section's results: as a list or grid with its list's toolbar, or the Radio page's
+/// station cards.
 struct SearchPresentation {
-    category: CollectionCategory,
-    collection: LibraryCollectionProjection,
-    toolbar: LibraryToolbarProjection,
-    navigation: MountedRouteItemNavigation,
+    section: SearchSection,
+    content: gtk::Widget,
+    shown: SectionPresentation,
+}
+
+enum SectionPresentation {
+    Collection {
+        collection: LibraryCollectionProjection,
+        toolbar: LibraryToolbarProjection,
+        navigation: MountedRouteItemNavigation,
+    },
+    Stations(StationGrid),
+}
+
+/// The station cards of Search's Stations section, as the Radio page lays them out.
+struct StationGrid {
+    grid: gtk::FlowBox,
+    cards: Rc<RefCell<Vec<super::radio::StationCard>>>,
+    /// The revision of the results the cards show.
+    revision: Cell<Option<u64>>,
+}
+
+impl StationGrid {
+    fn new(shell: &Rc<CatalogUi>) -> (Self, gtk::Widget) {
+        let grid = gtk::FlowBox::builder()
+            .homogeneous(false)
+            .selection_mode(gtk::SelectionMode::None)
+            .activate_on_single_click(true)
+            .column_spacing(10)
+            .row_spacing(10)
+            .valign(gtk::Align::Start)
+            .build();
+        grid.add_css_class("station-grid");
+        let cards = Rc::new(RefCell::new(Vec::<super::radio::StationCard>::new()));
+        let (activated, weak) = (Rc::downgrade(&cards), Rc::downgrade(shell));
+        grid.connect_child_activated(move |_, child| {
+            let (Some(cards), Some(shell)) = (activated.upgrade(), weak.upgrade()) else {
+                return;
+            };
+            let station = (cards.borrow().iter())
+                .find(|card| card.child == *child)
+                .map(|card| card.station.borrow().clone());
+            if let Some(station) = station {
+                super::radio::play_card(shell.shell(), &station, None);
+            }
+        });
+        let columns = Rc::new(Cell::new(0));
+        let laid = grid.downgrade();
+        let inset = super::collections::library_route_inset(grid.clone().upcast());
+        let owner = crate::widgets::layout::width_allocation_owner(&inset, move |width| {
+            if let Some(grid) = laid.upgrade() {
+                let width = width - super::route_layout::PRIMARY_ROUTE_HORIZONTAL_INSET;
+                super::radio::lay_out_station_grid(&grid, width, columns.get());
+                columns.set(super::radio::station_columns(width));
+            }
+        });
+        let scroller = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .vexpand(true)
+            .child(&owner)
+            .build();
+        (
+            Self {
+                grid,
+                cards,
+                revision: Cell::new(None),
+            },
+            scroller.upcast(),
+        )
+    }
+
+    /// Shows the stations `rows` hold, once for each revision of the results.
+    fn show(&self, shell: &Rc<CatalogUi>, rows: &session::SectionRows, revision: u64) {
+        if self.revision.replace(Some(revision)) == Some(revision) {
+            return;
+        }
+        let compact = shell
+            .settings
+            .current
+            .borrow()
+            .application
+            .radio
+            .compact_cards;
+        self.grid.remove_all();
+        let cards = (0..rows.len())
+            .filter_map(|index| match rows {
+                session::SectionRows::Stations(stations) => stations.ready(index),
+                _ => None,
+            })
+            .map(|station| {
+                let card = super::radio::station_card(shell.shell(), &station, None, compact);
+                self.grid.append(&card.child);
+                card
+            })
+            .collect();
+        self.cards.replace(cards);
+    }
 }
 
 crate::composite_box!(
@@ -470,17 +586,24 @@ crate::composite_box!(
     }
 );
 
+/// The name of a section's tab.
+fn section_name(section: SearchSection) -> String {
+    format!("{section:?}")
+}
+
 impl SearchRouteProjection {
     fn new(shell: &Rc<CatalogUi>) -> Rc<Self> {
         let wrapper = SearchRouteView::new();
         let search = shell.chrome.topbar.search.clone();
-
-        // The page shows the session's results, the one copy the header shows too.
-        let rows = shell.search_session.rows.clone();
-        let category_pages =
-            CollectionCategory::ALL.map(|_| gtk::Box::new(gtk::Orientation::Vertical, 0).upcast());
-        let (results, switcher) =
-            collection_category_tabs(category_pages, shell.search_session.category.get());
+        let results = adw::ViewStack::builder()
+            .hexpand(true)
+            .vexpand(true)
+            .build();
+        let switcher = adw::ViewSwitcher::builder()
+            .policy(adw::ViewSwitcherPolicy::Wide)
+            .stack(&results)
+            .build();
+        switcher.set_halign(gtk::Align::Start);
         wrapper.imp().category_host.append(&switcher);
         let toolbar_host = wrapper.imp().toolbar_host.get();
         let status = wrapper.imp().status.get();
@@ -498,20 +621,67 @@ impl SearchRouteProjection {
             revision: Cell::new(None),
             status,
             results,
+            tabs: RefCell::new(Vec::new()),
+            making_tabs: Cell::new(false),
             result_page,
             toolbar_host,
             category_host,
             search_modes,
             modes,
-            rows,
             playing: crate::widgets::recycled_cells::TrackRowPlayingIndicator::new(),
             active: RefCell::new(None),
         });
         projection.connect();
-        projection.mount_category(projection.session.category.get());
+        projection.show_tabs();
+        projection.mount_section(projection.session.section.get());
         projection.register_now_playing(shell);
         projection.sync();
         projection
+    }
+
+    /// The tabs of the sections the results are of, or of the ones Search shows while there
+    /// are none.
+    fn show_tabs(&self) {
+        let mut sections = self.session.sections();
+        if sections.is_empty() {
+            sections = match self.shell.upgrade() {
+                Some(shell) => shell
+                    .settings
+                    .current
+                    .borrow()
+                    .application
+                    .search_sections
+                    .clone(),
+                None => return,
+            };
+        }
+        if *self.tabs.borrow() == sections {
+            return;
+        }
+        self.tabs.replace(sections.clone());
+        self.making_tabs.set(true);
+        while let Some(page) = self.results.first_child() {
+            self.results.remove(&page);
+        }
+        for section in &sections {
+            let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
+            self.results.add_titled_with_icon(
+                &page,
+                Some(&section_name(*section)),
+                &tr(search_section_title(*section)),
+                search_section_icon(*section),
+            );
+        }
+        let section = self.session.section.get();
+        let shown = if sections.contains(&section) {
+            section
+        } else {
+            sections[0]
+        };
+        self.results.set_visible_child_name(&section_name(shown));
+        self.making_tabs.set(false);
+        self.session.section.set(shown);
+        self.mount_section(shown);
     }
 
     fn connect(self: &Rc<Self>) {
@@ -537,54 +707,111 @@ impl SearchRouteProjection {
         })));
         let weak = Rc::downgrade(self);
         self.results.connect_visible_child_notify(move |results| {
-            let Some(projection) = weak.upgrade() else {
+            let Some(projection) = weak
+                .upgrade()
+                .filter(|projection| !projection.making_tabs.get())
+            else {
                 return;
             };
-            let category = results
-                .visible_child_name()
-                .as_deref()
-                .map(CollectionCategory::from_name)
-                .unwrap_or_default();
-            projection.mount_category(category);
-            projection.session.category.set(category);
+            let Some(section) = results.visible_child_name().and_then(|name| {
+                (projection.tabs.borrow().iter())
+                    .find(|section| section_name(**section) == name.as_str())
+                    .copied()
+            }) else {
+                return;
+            };
+            projection.mount_section(section);
+            projection.session.section.set(section);
         });
     }
 
-    fn mount_category(&self, category: CollectionCategory) {
-        if self.active.borrow().as_ref().map(|active| active.category) == Some(category) {
+    fn mount_section(&self, section: SearchSection) {
+        if self.active.borrow().as_ref().map(|active| active.section) == Some(section) {
             return;
         }
         if let Some(previous) = self.active.borrow_mut().take() {
-            self.toolbar_host.remove(&previous.toolbar.widget());
-            self.result_page
-                .remove(&previous.collection.scrolling_widget());
+            if let SectionPresentation::Collection { toolbar, .. } = &previous.shown {
+                self.toolbar_host.remove(&toolbar.widget());
+            }
+            self.result_page.remove(&previous.content);
         }
         let Some(shell) = self.shell.upgrade() else {
             return;
         };
-        let collection = search_collection(
-            &shell,
-            self.rows[category as usize].list_model(),
-            category,
-            (category == CollectionCategory::Tracks).then(|| self.playing.clone()),
-        );
-        // Results list best first: the page has no sort of its own.
-        let toolbar = shell.library_toolbar_projection_without_detail(category.key(), None, &[]);
-        let presentation = SearchPresentation {
-            category,
-            navigation: collection.item_navigation(),
-            collection,
-            toolbar,
+        let rows = self.session.rows[section.index()].clone();
+        let presentation = match (&rows, search_list_key(section)) {
+            (session::SectionRows::Stations(_), _) | (_, None) => {
+                let (grid, content) = StationGrid::new(&shell);
+                grid.show(&shell, &rows, self.session.revision.get());
+                SearchPresentation {
+                    section,
+                    content,
+                    shown: SectionPresentation::Stations(grid),
+                }
+            }
+            (session::SectionRows::Items(items), Some(key)) => {
+                let collection = search_collection(
+                    &shell,
+                    items.list_model(),
+                    section,
+                    key,
+                    (section == SearchSection::Tracks).then(|| self.playing.clone()),
+                );
+                self.collection_presentation(&shell, section, key, collection)
+            }
+            (session::SectionRows::Rows(rows), Some(key)) => {
+                let collection = match section {
+                    SearchSection::Genres | SearchSection::Moods => {
+                        <library::TagRow as super::named_collections::CollectionRow>::projection(
+                            &shell,
+                            rows.clone(),
+                            key,
+                        )
+                    }
+                    _ => <library::PlaylistListRow as super::named_collections::CollectionRow>::projection(
+                        &shell,
+                        rows.clone(),
+                        key,
+                    ),
+                };
+                self.collection_presentation(&shell, section, key, collection)
+            }
         };
-        self.toolbar_host.append(&presentation.toolbar.widget());
+        if let SectionPresentation::Collection { toolbar, .. } = &presentation.shown {
+            self.toolbar_host.append(&toolbar.widget());
+        }
         self.result_page
-            .add_named(&presentation.collection.scrolling_widget(), Some("results"));
+            .add_named(&presentation.content, Some("results"));
         self.active.replace(Some(presentation));
-        self.show_results(!self.rows[category as usize].is_empty());
+        self.show_results(!rows.is_empty());
+    }
+
+    fn collection_presentation(
+        &self,
+        shell: &Rc<CatalogUi>,
+        section: SearchSection,
+        key: crate::library::LibraryListKey,
+        collection: LibraryCollectionProjection,
+    ) -> SearchPresentation {
+        // Results list best first: the page has no sort of its own.
+        let toolbar = shell.library_toolbar_projection_without_detail(key, None, &[]);
+        SearchPresentation {
+            section,
+            content: collection.scrolling_widget(),
+            shown: SectionPresentation::Collection {
+                navigation: collection.item_navigation(),
+                collection,
+                toolbar,
+            },
+        }
     }
 
     fn register_now_playing(&self, shell: &Rc<CatalogUi>) {
-        let rows = self.rows[CollectionCategory::Tracks as usize].clone();
+        let session::SectionRows::Items(rows) =
+            self.session.rows[SearchSection::Tracks.index()].clone()
+        else {
+            return;
+        };
         let indicator = self.playing.clone();
         shell.register_current_route_track_selection(Rc::new(move |current| {
             // Among the rows read; a row read later shows it as it binds.
@@ -610,15 +837,20 @@ impl SearchRouteProjection {
         self.search_modes
             .set_visible(!self.session.query().is_empty());
         self.category_host.set_visible(!lyrics);
+        self.show_tabs();
         self.results
-            .set_visible_child_name(self.session.category.get().name());
+            .set_visible_child_name(&section_name(self.session.section.get()));
         if self.revision.replace(Some(self.session.revision.get()))
             == Some(self.session.revision.get())
         {
             return;
         }
-        if let Some(active) = self.active.borrow().as_ref() {
-            self.show_results(!self.rows[active.category as usize].is_empty());
+        if let (Some(active), Some(shell)) = (self.active.borrow().as_ref(), self.shell.upgrade()) {
+            let rows = &self.session.rows[active.section.index()];
+            if let SectionPresentation::Stations(grid) = &active.shown {
+                grid.show(&shell, rows, self.session.revision.get());
+            }
+            self.show_results(!rows.is_empty());
         }
         self.status.set_visible_child_name(self.session.status());
     }
@@ -628,34 +860,40 @@ impl SearchRouteProjection {
         let Some(shell) = self.shell.upgrade() else {
             return;
         };
-        if let Some(active) = self.active.borrow().as_ref() {
-            let settings = shell
-                .settings
-                .current
-                .borrow()
-                .library_list(active.category.key());
-            active.collection.apply_settings(&settings);
-            active.toolbar.apply(active.category.key(), &settings);
+        if let Some(active) = self.active.borrow().as_ref()
+            && let SectionPresentation::Collection {
+                collection,
+                toolbar,
+                ..
+            } = &active.shown
+            && let Some(key) = search_list_key(active.section)
+        {
+            let settings = shell.settings.current.borrow().library_list(key);
+            collection.apply_settings(&settings);
+            toolbar.apply(key, &settings);
         }
     }
 
+    /// Shows the next section's tab.
     fn cycle_category(&self) {
         if self.session.mode() == library::SearchMode::Lyrics {
             return;
         }
-        let current = self
-            .active
-            .borrow()
-            .as_ref()
-            .map_or(CollectionCategory::default(), |presentation| {
-                presentation.category
-            });
-        self.results.set_visible_child_name(current.next().name());
+        let tabs = self.tabs.borrow().clone();
+        let Some(current) = self.active.borrow().as_ref().map(|active| active.section) else {
+            return;
+        };
+        let at = tabs.iter().position(|section| *section == current);
+        if let Some(next) = at.map(|at| tabs[(at + 1) % tabs.len()]) {
+            self.results.set_visible_child_name(&section_name(next));
+        }
     }
 
     fn cycle_layout(&self) {
-        if let Some(active) = self.active.borrow().as_ref() {
-            active.toolbar.cycle_layout();
+        if let Some(active) = self.active.borrow().as_ref()
+            && let SectionPresentation::Collection { toolbar, .. } = &active.shown
+        {
+            toolbar.cycle_layout();
         }
     }
 }
@@ -743,7 +981,12 @@ impl CatalogUi {
                         .active
                         .borrow()
                         .as_ref()
-                        .map(|active| (active.navigation)(direction))
+                        .and_then(|active| match &active.shown {
+                            SectionPresentation::Collection { navigation, .. } => {
+                                Some(navigation(direction))
+                            }
+                            SectionPresentation::Stations(_) => None,
+                        })
                 })
                 .unwrap_or(glib::Propagation::Stop)
         });
@@ -777,10 +1020,11 @@ impl CatalogUi {
 fn search_collection(
     shell: &Rc<CatalogUi>,
     model: RowList,
-    category: CollectionCategory,
+    section: SearchSection,
+    key: crate::library::LibraryListKey,
     playing: Option<crate::widgets::recycled_cells::TrackRowPlayingIndicator>,
 ) -> LibraryCollectionProjection {
-    let settings = shell.settings.current.borrow().library_list(category.key());
+    let settings = shell.settings.current.borrow().library_list(key);
     let selection = crate::widgets::selection::PositionSelectionModel::new(model.clone());
     let selected_model = model.downgrade();
     selection.set_collection_selection(Box::new(move |clicked, positions| {
@@ -806,7 +1050,7 @@ fn search_collection(
                     .settings
                     .current
                     .borrow()
-                    .library_list(category.key())
+                    .library_list(key)
                     .grid_fields;
                 let cell_shell = Rc::clone(&shell);
                 let activate_shell = Rc::clone(&shell);
@@ -820,27 +1064,24 @@ fn search_collection(
                 LibraryPresentationProjection::Grid(grid)
             }
             LibraryLayout::Row | LibraryLayout::Detail => {
-                let fields = shell
-                    .settings
-                    .current
-                    .borrow()
-                    .library_list(category.key())
-                    .row_fields;
+                let fields = shell.settings.current.borrow().library_list(key).row_fields;
                 let activate_shell = Rc::clone(&shell);
                 let table = dynamic_collection_table(
                     &shell,
-                    category.key(),
+                    key,
                     model.clone(),
                     &fields,
                     Vec::new(),
                     {
                         let column_shell = Rc::clone(&shell);
                         let playing = playing.clone();
-                        move |field| search_column(&column_shell, category, field, playing.as_ref())
+                        move |field| {
+                            search_column(&column_shell, section, key, field, playing.as_ref())
+                        }
                     },
                     move |field| {
-                        if category == CollectionCategory::Tracks {
-                            super::columns::track_column_fit_width(category.key(), field)
+                        if section == SearchSection::Tracks {
+                            super::columns::track_column_fit_width(key, field)
                         } else {
                             column_fit_width(field, column_width(field))
                         }
@@ -861,16 +1102,17 @@ fn search_collection(
 
 fn search_column(
     shell: &Rc<CatalogUi>,
-    category: CollectionCategory,
+    section: SearchSection,
+    key: crate::library::LibraryListKey,
     field: LibraryField,
     playing: Option<&crate::widgets::recycled_cells::TrackRowPlayingIndicator>,
 ) -> gtk::ColumnViewColumn {
     if field == LibraryField::RowIndex {
-        if category == CollectionCategory::Tracks
+        if section == SearchSection::Tracks
             && let Some(playing) = playing
         {
             return super::columns::mapped_track_row_index_column_with_width::<SearchItem, _>(
-                super::columns::track_column_width(category.key(), field),
+                super::columns::track_column_width(key, field),
                 playing.clone(),
                 SearchItem::media_uri,
                 |position, item| {
@@ -890,12 +1132,12 @@ fn search_column(
         );
     }
     if field == LibraryField::TitleMerged {
-        let width = if category == CollectionCategory::Tracks {
-            super::columns::track_column_fit_width(category.key(), field)
+        let width = if section == SearchSection::Tracks {
+            super::columns::track_column_fit_width(key, field)
         } else {
             column_width(field)
         };
-        return search_merged_column(shell, category, width, playing.cloned());
+        return search_merged_column(shell, section, width, playing.cloned());
     }
     if matches!(field, LibraryField::Favorite | LibraryField::Tools) {
         return search_actions_column(shell, field);
@@ -914,7 +1156,7 @@ fn search_column(
         if field == LibraryField::Title {
             cell.lyrics();
         }
-        if field == LibraryField::Title && category == CollectionCategory::Tracks {
+        if field == LibraryField::Title && section == SearchSection::Tracks {
             cell.set_spacing(5);
         }
         label.set_halign(gtk::Align::Fill);
@@ -988,7 +1230,7 @@ fn search_column(
 
 fn search_merged_column(
     shell: &Rc<CatalogUi>,
-    category: CollectionCategory,
+    section: SearchSection,
     width: i32,
     playing: Option<crate::widgets::recycled_cells::TrackRowPlayingIndicator>,
 ) -> gtk::ColumnViewColumn {
@@ -1002,15 +1244,15 @@ fn search_merged_column(
             setup_shell.route_navigation(),
             &setup_shell.downloads,
             48,
-            category == CollectionCategory::Tracks,
+            section == SearchSection::Tracks,
         );
         cell.lyrics();
         let title = cell.title();
-        if category == CollectionCategory::Tracks {
+        if section == SearchSection::Tracks {
             title.add_css_class("track-list-title");
         }
         let subtitle = cell.subtitle();
-        if category == CollectionCategory::Tracks {
+        if section == SearchSection::Tracks {
             subtitle.add_css_class("artist-label");
             subtitle.add_css_class("table-link-label");
         } else {
@@ -1205,6 +1447,7 @@ mod tests {
         let item = SearchItem::Artist(library::ArtistRow {
             artist_key,
             source_key: library::SourceKey::from_raw(3),
+            source_name: String::new(),
             object_id: "artist-object".to_string(),
             media_uri: library::source_entity_uri(
                 &library::SourceId::new("source"),

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20"/>
+  <object class="GtkListBoxRow" id="heading">
+    <property name="focusable">false</property><property name="selectable">false</property><property name="activatable">false</property>
+    <property name="child"><object class="GtkBox">
+      <property name="spacing">12</property>
+      <child><object class="GtkLabel" id="title"><property name="xalign">0</property><property name="hexpand">true</property><style><class name="heading"/></style></object></child>
+      <child><object class="GtkButton" id="more">
+        <property name="label" translatable="yes">View all</property>
+        <property name="focus-on-click">false</property>
+        <style><class name="flat"/><class name="search-category-link"/></style>
+      </object></child>
+    </object></property>
+  </object>
+</interface>

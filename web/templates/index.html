@@ -308,6 +308,14 @@
           <button type="button" id="new-smart-playlist" hidden>
             {% call m::icon("rufin-list-add-symbolic") %}{% endcall %}{{ localization::tr("New Smart Playlist") }}</button>
         </form>
+        <!-- A Search page's By Title and By Lyrics, and the tabs of the sections it shows. -->
+        <div id="search-bar" hidden>
+          <div class="segmented" role="radiogroup" aria-label="{{ localization::tr("Search") }}">
+            <label><input type="radio" name="search-mode" value="title" />{{ localization::tr("By Title") }}</label>
+            <label><input type="radio" name="search-mode" value="lyrics" />{{ localization::tr("By Lyrics") }}</label>
+          </div>
+          <div id="search-tabs" class="segmented" role="tablist" aria-label="{{ localization::tr("Search") }}"></div>
+        </div>
         <!-- The filters that are on, each a chip that opens or removes it. -->
         <div id="filter-chips" role="group" aria-label="{{ localization::tr("Active filters") }}"><div id="filter-chip-list"></div></div>
         <!-- What the list sorts by, with the order in a row of its own under the fields beside Filter. -->

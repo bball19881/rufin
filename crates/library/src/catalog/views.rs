@@ -801,52 +801,61 @@ pub(crate) fn filter_text(filter: &str) -> String {
     names::folded(filter.trim()).chars().take(256).collect()
 }
 
-impl Context<'_> {
-    /// Whether a track's title, artist, album, comment and year, one of its album artists or
-    /// one of its tags, as its genres are, hold a filter or Search term.
-    pub(crate) fn track_holds(&self, record: &TrackRec, text: &str, word: bool) -> bool {
+impl<'a> Context<'a> {
+    /// The texts a filter or Search term is looked for in a track: its title, artist, album
+    /// and comment, its album artists' names and its tags', as its genres are.
+    pub(crate) fn track_texts(&self, record: &TrackRec) -> Vec<&'a str> {
         let snapshot = self.snapshot;
-        let parts = [
+        let mut texts = [
             record.title,
             record.artist,
             record.album_title,
             record.comment,
-        ];
-        let parts = parts.map(|part| snapshot.text(part));
-        let named = |name| holds(&[snapshot.text(name)], None, text, word);
-        holds(&parts, year_of(record.year), text, word)
-            || self.album_artists(record).iter().any(|slot| {
-                snapshot
-                    .artists
-                    .live(*slot)
-                    .is_some_and(|artist| named(artist.name))
-            })
-            || self
-                .track_tags(record)
-                .any(|slot| snapshot.tags.live(slot).is_some_and(|tag| named(tag.name)))
+        ]
+        .map(|part| snapshot.text(part))
+        .to_vec();
+        texts.extend(
+            (self.album_artists(record).iter())
+                .filter_map(|slot| snapshot.artists.live(*slot))
+                .map(|artist| snapshot.text(artist.name)),
+        );
+        texts.extend(
+            self.track_tags(record)
+                .filter_map(|slot| snapshot.tags.live(slot))
+                .map(|tag| snapshot.text(tag.name)),
+        );
+        texts
     }
 
-    /// Whether an album's title and artist, its year, or a credited artist or tag holds a
-    /// filter or Search term.
-    pub(crate) fn album_holds(&self, record: &AlbumRec, text: &str, word: bool) -> bool {
+    /// The texts a filter or Search term is looked for in an album: its title and artist, and
+    /// its credited artists' and tags' names.
+    pub(crate) fn album_texts(&self, record: &AlbumRec) -> Vec<&'a str> {
         let snapshot = self.snapshot;
-        let named = |name| holds(&[snapshot.text(name)], None, text, word);
         let runs = snapshot.album_runs(record);
-        holds(
-            &[snapshot.text(record.title), snapshot.text(record.artist)],
-            None,
-            text,
-            word,
-        ) || year_of(record.year).is_some_and(|year| year.to_string() == text)
-            || runs[0].iter().any(|slot| {
-                snapshot
-                    .artists
-                    .live(*slot)
-                    .is_some_and(|artist| named(artist.name))
-            })
-            || runs[1]
-                .iter()
-                .any(|slot| snapshot.tags.live(*slot).is_some_and(|tag| named(tag.name)))
+        let mut texts = vec![snapshot.text(record.title), snapshot.text(record.artist)];
+        texts.extend(
+            (runs[0].iter())
+                .filter_map(|slot| snapshot.artists.live(*slot))
+                .map(|artist| snapshot.text(artist.name)),
+        );
+        texts.extend(
+            (runs[1].iter())
+                .filter_map(|slot| snapshot.tags.live(*slot))
+                .map(|tag| snapshot.text(tag.name)),
+        );
+        texts
+    }
+
+    /// Whether one of a track's texts or its year holds a filter or Search term.
+    pub(crate) fn track_holds(&self, record: &TrackRec, text: &str, word: bool) -> bool {
+        (self.track_texts(record).iter()).any(|part| holds(&[part], None, text, word))
+            || year_of(record.year).is_some_and(|year| holds(&[], Some(year), text, word))
+    }
+
+    /// Whether one of an album's texts holds a filter or Search term, or its year is it.
+    pub(crate) fn album_holds(&self, record: &AlbumRec, text: &str, word: bool) -> bool {
+        (self.album_texts(record).iter()).any(|part| holds(&[part], None, text, word))
+            || year_of(record.year).is_some_and(|year| year.to_string() == text)
     }
 }
 

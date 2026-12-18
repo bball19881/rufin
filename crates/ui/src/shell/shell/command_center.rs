@@ -4,7 +4,8 @@ use std::rc::{Rc, Weak};
 use crate::widgets::artwork::ArtworkTile;
 use adw::prelude::*;
 use gtk::{gdk, glib, subclass::prelude::ObjectSubclassIsExt};
-use rufin_core::route::{CollectionCategory, Route};
+use library::SearchSection;
+use rufin_core::route::Route;
 use rufin_core::settings::app::{RecentSearchKind, RecentSearchResult};
 
 use super::Shell;
@@ -73,8 +74,8 @@ impl PreviewRow {
 #[derive(Clone)]
 enum Action {
     Recent(RecentSearchResult),
-    Result(CollectionCategory, usize),
-    Category(CollectionCategory),
+    Result(SearchSection, usize),
+    Category(SearchSection),
     /// Opens the search page for what is typed.
     Search,
     /// A command, a place, or something for the playing track.
@@ -149,10 +150,11 @@ pub(super) struct CommandCenter {
     mode_label: gtk::Stack,
     commands_hint: gtk::Box,
     history_heading: gtk::ListBoxRow,
-    headings: [gtk::ListBoxRow; 3],
-    more: [gtk::Button; 3],
+    /// Each Search section's heading, by [`SearchSection::index`].
+    headings: Vec<SectionHeading>,
     history: Vec<PreviewRow>,
-    previews: [Vec<PreviewRow>; 3],
+    /// The rows that show results, of whichever section each drawing gives them.
+    previews: Vec<PreviewRow>,
     actions: RefCell<Vec<(gtk::ListBoxRow, Action)>>,
     /// The rows made for this drawing: commands, places and their headings.
     made: RefCell<Vec<gtk::ListBoxRow>>,
@@ -189,8 +191,6 @@ impl CommandCenter {
             lyrics_cache_prompt: gtk::Box, download_lyrics: gtk::Button, dismiss_lyrics_cache_prompt: gtk::Button,
             empty_results: gtk::Label, history_heading: gtk::ListBoxRow,
             clear_history: gtk::Button,
-            tracks_heading: gtk::ListBoxRow, albums_heading: gtk::ListBoxRow, artists_heading: gtk::ListBoxRow,
-            tracks_more: gtk::Button, albums_more: gtk::Button, artists_more: gtk::Button,
             enter_hint: gtk::Stack, shift_hint: gtk::Box, tab_hint: gtk::Box,
             commands_hint: gtk::Box, mode_hint: gtk::Box, mode_label: gtk::Stack,
             back_hint: gtk::Box,
@@ -240,14 +240,11 @@ impl CommandCenter {
             mode_label,
             commands_hint,
             history_heading,
-            headings: [tracks_heading, albums_heading, artists_heading],
-            more: [tracks_more, albums_more, artists_more],
+            headings: SearchSection::ALL.map(SectionHeading::new).into(),
             history: (0..20).map(|_| PreviewRow::new(true)).collect(),
-            previews: std::array::from_fn(|_| {
-                (0..crate::library::SEARCH_PREVIEW_LIMIT)
-                    .map(|_| PreviewRow::new(false))
-                    .collect()
-            }),
+            previews: (0..crate::library::SEARCH_PREVIEW_LIMIT)
+                .map(|_| PreviewRow::new(false))
+                .collect(),
             actions: RefCell::new(Vec::new()),
             made: RefCell::new(Vec::new()),
             scope: Cell::new(Scope::All),
@@ -263,16 +260,6 @@ impl CommandCenter {
         popup.list.append(&popup.history_heading);
         for row in &popup.history {
             popup.list.append(&row.row);
-        }
-        for category in CollectionCategory::ALL {
-            let index = category as usize;
-            popup.list.append(&popup.headings[index]);
-            for row in &popup.previews[index] {
-                if category == CollectionCategory::Artists {
-                    row.row.add_css_class("artist-search-result");
-                }
-                popup.list.append(&row.row);
-            }
         }
         let weak = Rc::downgrade(&popup);
         field.connect_clicked(move |_| {
@@ -336,63 +323,62 @@ impl CommandCenter {
         actions.add_action(&dismiss);
         self.popover
             .insert_action_group("context-menu", Some(&actions));
-        for category in CollectionCategory::ALL {
-            let index = category as usize;
+        for (section, heading) in SearchSection::ALL.into_iter().zip(&self.headings) {
             let weak = Rc::downgrade(self);
-            self.more[index].connect_clicked(move |_| {
+            heading.more.connect_clicked(move |_| {
                 if let Some(popup) = weak.upgrade() {
-                    popup.activate(Some(Action::Category(category)), false);
+                    popup.activate(Some(Action::Category(section)), false);
                 }
             });
-            for (position, row) in self.previews[index].iter().enumerate() {
-                let weak = Rc::downgrade(self);
-                row.body.imp().play.connect_clicked(move |button| {
-                    if let Some(popup) = weak.upgrade() {
-                        if popup.previews[index][position]
-                            .body
-                            .imp()
-                            .title
-                            .has_css_class("track-row-playing")
-                        {
-                            let _ = button.activate_action("win.play-pause", None);
-                            return;
-                        }
-                        if let Some(catalog) = popup.catalog() {
-                            popup.session.play(
-                                category,
-                                position,
-                                &catalog,
-                                rufin_core::playback::QueuePlacement::Now,
-                            );
-                        }
+        }
+        for row in &self.previews {
+            let (weak, shown) = (Rc::downgrade(self), row.row.downgrade());
+            row.body.imp().play.connect_clicked(move |button| {
+                let (Some(popup), Some(shown)) = (weak.upgrade(), shown.upgrade()) else {
+                    return;
+                };
+                let Some(Action::Result(section, position)) = popup.action(&shown) else {
+                    return;
+                };
+                if (popup.previews.iter()).any(|row| {
+                    row.row == shown && row.body.imp().title.has_css_class("track-row-playing")
+                }) {
+                    let _ = button.activate_action("win.play-pause", None);
+                    return;
+                }
+                if let Some(catalog) = popup.catalog() {
+                    popup.session.play(
+                        section,
+                        position,
+                        &catalog,
+                        rufin_core::playback::QueuePlacement::Now,
+                    );
+                }
+            });
+            let (weak, shown) = (Rc::downgrade(self), row.row.downgrade());
+            super::shortcuts::install_row_middle_click(
+                &row.row,
+                self.shell.clone(),
+                move |_, placement| {
+                    if let (Some(popup), Some(shown)) = (weak.upgrade(), shown.upgrade())
+                        && let Some(Action::Result(section, position)) = popup.action(&shown)
+                        && let Some(catalog) = popup.catalog()
+                    {
+                        popup.session.play(section, position, &catalog, placement);
                     }
-                });
-                let weak = Rc::downgrade(self);
-                super::shortcuts::install_row_middle_click(
-                    &row.row,
-                    self.shell.clone(),
-                    move |_, placement| {
-                        if let Some(popup) = weak.upgrade()
-                            && let Some(catalog) = popup.catalog()
-                        {
-                            popup.session.play(category, position, &catalog, placement);
-                        }
-                    },
-                );
-                let weak = Rc::downgrade(self);
-                row.body.imp().menu.connect_clicked(move |button| {
-                    if let Some(popup) = weak.upgrade() {
-                        if let Some(catalog) = popup.catalog() {
-                            popup.session.present_context(
-                                category,
-                                position,
-                                button.upcast_ref(),
-                                &catalog,
-                            );
-                        }
-                    }
-                });
-            }
+                },
+            );
+            let (weak, shown) = (Rc::downgrade(self), row.row.downgrade());
+            row.body.imp().menu.connect_clicked(move |button| {
+                if let (Some(popup), Some(shown)) = (weak.upgrade(), shown.upgrade())
+                    && let Some(Action::Result(section, position)) = popup.action(&shown)
+                    && let Some(catalog) = popup.catalog()
+                {
+                    popup
+                        .session
+                        .present_context(section, position, button.upcast_ref(), &catalog);
+                }
+            });
         }
         self.entry
             .update_relation(&[gtk::accessible::Relation::Controls(&[self
@@ -495,8 +481,8 @@ impl CommandCenter {
                 // Tab lists what can be done with the selected result.
                 gdk::Key::Tab if !shift => {
                     let action = popup.list.selected_row().and_then(|row| popup.action(&row));
-                    if let Some(Action::Result(category, index)) = action {
-                        popup.list_actions(category, index);
+                    if let Some(Action::Result(section, index)) = action {
+                        popup.list_actions(section, index);
                     }
                 }
                 // The keyboard stays in the entry.
@@ -706,7 +692,13 @@ impl CommandCenter {
         let actions = self.actions.borrow();
         for (row, action) in actions.iter() {
             let preview = match action {
-                Action::Result(category, position) => &self.previews[*category as usize][*position],
+                Action::Result(..) => {
+                    let Some(preview) = self.previews.iter().find(|preview| preview.row == *row)
+                    else {
+                        continue;
+                    };
+                    preview
+                }
                 Action::Recent(_) => {
                     let Some(preview) = self.history.iter().find(|preview| preview.row == *row)
                     else {
@@ -717,8 +709,8 @@ impl CommandCenter {
                 _ => continue,
             };
             let playing = current.is_some_and(|current| match action {
-                Action::Result(category, position) => {
-                    self.session.preview_matches(*category, *position, current)
+                Action::Result(section, position) => {
+                    self.session.preview_matches(*section, *position, current)
                 }
                 Action::Recent(result) => {
                     crate::library::SearchSession::recent_matches(result, current)
@@ -809,7 +801,7 @@ impl CommandCenter {
         self.entry
             .update_state(&[gtk::accessible::State::Expanded(Some(false))]);
         self.list.unselect_all();
-        for row in self.previews.iter().flatten().chain(&self.history) {
+        for row in self.previews.iter().chain(&self.history) {
             row.cover.cancel_artwork_request();
             row.set_playing(false, false);
         }
@@ -863,8 +855,8 @@ impl CommandCenter {
     }
 
     /// Lists what the menu of a result offers, in place of the results.
-    fn list_actions(self: &Rc<Self>, category: CollectionCategory, index: usize) {
-        let (Some(shell), Some(row)) = (self.shell.upgrade(), self.session.row(category, index))
+    fn list_actions(self: &Rc<Self>, section: SearchSection, index: usize) {
+        let (Some(shell), Some(row)) = (self.shell.upgrade(), self.session.row(section, index))
         else {
             return;
         };
@@ -872,8 +864,10 @@ impl CommandCenter {
         if rows.is_empty() {
             return;
         }
-        let title = (self.session.previews()[category as usize].get(index))
-            .map(|preview| preview.title.clone())
+        let title = (self.session.previews().into_iter())
+            .find(|(shown, _)| *shown == section)
+            .and_then(|(_, previews)| previews.into_iter().nth(index))
+            .map(|preview| preview.title)
             .unwrap_or_default();
         self.entry_actions.replace(Some((title, rows)));
         self.set_scope(Scope::Entry);
@@ -914,17 +908,22 @@ impl CommandCenter {
     fn sync_hints(&self) {
         let action = self.list.selected_row().and_then(|row| self.action(&row));
         let collection = |kind: RecentSearchKind| kind != RecentSearchKind::Track;
-        // Enter plays a result; Shift+Enter opens the page of an album or an artist.
+        // Enter plays a result; Shift+Enter opens the page of one that has a page.
         let (enter, shift) = match &action {
-            Some(Action::Result(category, _)) => ("play", *category != CollectionCategory::Tracks),
+            Some(Action::Result(section, _)) => (
+                "play",
+                !matches!(section, SearchSection::Tracks | SearchSection::Stations),
+            ),
             Some(Action::Recent(result)) => ("play", collection(result.kind)),
             Some(Action::Run(_)) => ("run", false),
             _ => ("open", false),
         };
         self.enter_hint.set_visible_child_name(enter);
         self.shift_hint.set_visible(shift);
-        self.tab_hint
-            .set_visible(matches!(action, Some(Action::Result(..))));
+        self.tab_hint.set_visible(matches!(
+            action,
+            Some(Action::Result(section, _)) if self.session.has_menu(section)
+        ));
         let all = self.scope.get() == Scope::All;
         // Backspace leaves a narrowed list once its filter is empty.
         self.back_hint.set_visible(!all);
@@ -1222,52 +1221,84 @@ impl CommandCenter {
             }
         }
         let mut count = 0;
-        let previews = self.session.previews();
-        for category in CollectionCategory::ALL {
-            let index = category as usize;
-            let previews = &previews[index];
-            self.headings[index].set_visible(!query.is_empty() && !previews.is_empty());
-            for (position, row) in self.previews[index].iter().enumerate() {
+        // The results go after the history, each section under its heading; while a search
+        // runs with nothing found yet, three placeholder rows stand for them.
+        for row in (self.headings.iter().map(|heading| &heading.row))
+            .chain(self.previews.iter().map(|preview| &preview.row))
+        {
+            if row.parent().is_some() {
+                self.list.remove(row);
+            }
+        }
+        let mut at = self.history.last().map_or(0, |row| row.row.index() + 1);
+        let previews = (self.session.previews().into_iter())
+            .filter(|(_, previews)| !query.is_empty() && !previews.is_empty())
+            .collect::<Vec<_>>();
+        let mut pool = self.previews.iter();
+        if loading && previews.is_empty() {
+            for row in pool.by_ref().take(3) {
                 row.set_playing(false, false);
-                let preview = previews.get(position).filter(|_| !query.is_empty());
-                let skeleton = loading && category == CollectionCategory::Tracks && position < 3;
-                row.row.set_visible(preview.is_some() || skeleton);
-                row.row.set_selectable(!skeleton);
-                row.row.set_activatable(!skeleton);
-                row.body.imp().play.set_visible(!skeleton);
-                row.body.imp().menu.set_visible(!skeleton);
+                row.row.set_selectable(false);
+                row.row.set_activatable(false);
+                row.body.imp().play.set_visible(false);
+                row.body.imp().menu.set_visible(false);
+                row.body.imp().lyrics.bind(None);
+                row.body.add_css_class("search-preview-loading");
+                row.body.imp().title.set_text("");
+                row.body.imp().subtitle.set_text("");
+                row.body.imp().subtitle.set_visible(true);
+                row.row.remove_css_class("artist-search-result");
+                shell.artwork.clear_artwork_tile(&row.cover);
+                self.list.insert(&row.row, at);
+                at += 1;
+            }
+        }
+        for (section, previews) in previews {
+            self.list.insert(&self.headings[section.index()].row, at);
+            at += 1;
+            for (position, preview) in previews.iter().enumerate() {
+                let Some(row) = pool.next() else {
+                    break;
+                };
+                row.set_playing(false, false);
+                row.row.set_selectable(true);
+                row.row.set_activatable(true);
+                row.body.imp().play.set_visible(true);
                 row.body
                     .imp()
-                    .lyrics
-                    .bind(preview.and_then(|preview| preview.lyrics.as_ref()));
-                if skeleton {
-                    row.body.add_css_class("search-preview-loading");
-                    row.body.imp().title.set_text("");
-                    row.body.imp().subtitle.set_text("");
-                    row.body.imp().subtitle.set_visible(true);
+                    .menu
+                    .set_visible(self.session.has_menu(section));
+                row.body.remove_css_class("search-preview-loading");
+                if matches!(
+                    section,
+                    SearchSection::Artists | SearchSection::AlbumArtists
+                ) {
+                    row.row.add_css_class("artist-search-result");
                 } else {
-                    row.body.remove_css_class("search-preview-loading");
+                    row.row.remove_css_class("artist-search-result");
                 }
-                if let Some(preview) = preview {
-                    row.body.imp().title.set_text(&preview.title);
-                    row.body.imp().subtitle.set_text(&preview.subtitle);
-                    row.body
-                        .imp()
-                        .subtitle
-                        .set_visible(!preview.subtitle.is_empty());
-                    shell.artwork.bind_artwork_tile(
-                        &row.cover,
-                        preview.artwork.clone(),
-                        SEARCH_COVER_SIZE,
-                    );
-                    self.actions
-                        .borrow_mut()
-                        .push((row.row.clone(), Action::Result(category, position)));
-                    count += 1;
-                } else {
-                    shell.artwork.clear_artwork_tile(&row.cover);
-                }
+                row.body.imp().lyrics.bind(preview.lyrics.as_ref());
+                row.body.imp().title.set_text(&preview.title);
+                row.body.imp().subtitle.set_text(&preview.subtitle);
+                row.body
+                    .imp()
+                    .subtitle
+                    .set_visible(!preview.subtitle.is_empty());
+                shell.artwork.bind_artwork_tile(
+                    &row.cover,
+                    preview.artwork.clone(),
+                    SEARCH_COVER_SIZE,
+                );
+                self.list.insert(&row.row, at);
+                at += 1;
+                self.actions
+                    .borrow_mut()
+                    .push((row.row.clone(), Action::Result(section, position)));
+                count += 1;
             }
+        }
+        for row in pool {
+            shell.artwork.clear_artwork_tile(&row.cover);
         }
         // After the music: the sidebar's places with their shortcuts, and once something is
         // typed the app's commands, each where its name holds it.
@@ -1430,24 +1461,24 @@ impl CommandCenter {
                     }
                 }
             }
-            Some(Action::Result(category, index)) => {
+            Some(Action::Result(section, index)) => {
                 if let Some(catalog) = self.catalog() {
                     if play {
                         self.session.play(
-                            category,
+                            section,
                             index,
                             &catalog,
                             rufin_core::playback::QueuePlacement::Now,
                         );
                     } else {
-                        self.session.activate(category, index, &catalog);
+                        self.session.activate(section, index, &catalog);
                     }
                 }
             }
             Some(Action::Run(run)) => run(),
             other => {
-                if let Some(Action::Category(category)) = other {
-                    self.session.set_category(category);
+                if let Some(Action::Category(section)) = other {
+                    self.session.set_section(section);
                 }
                 self.session.submit();
                 if shell.navigation.routes.borrow().current() != &Route::Search {
@@ -1455,6 +1486,27 @@ impl CommandCenter {
                 }
             }
         }
+    }
+}
+
+/// The heading of a Search section's results, with its link to all of them.
+struct SectionHeading {
+    row: gtk::ListBoxRow,
+    more: gtk::Button,
+}
+
+impl SectionHeading {
+    fn new(section: SearchSection) -> Self {
+        let resource = "shell/command_section_heading.ui";
+        let builder = crate::ui_resource::builder(resource);
+        crate::objects!(builder, resource, {
+            heading: gtk::ListBoxRow, title: gtk::Label, more: gtk::Button,
+        });
+        let message = rufin_core::settings::presentation::search_section_title(section);
+        crate::widgets::localization::bind_label_text_with(&title, move || {
+            localization::tr(message)
+        });
+        Self { row: heading, more }
     }
 }
 

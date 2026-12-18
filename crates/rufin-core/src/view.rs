@@ -1548,35 +1548,49 @@ impl View {
         ))
     }
 
-    /// How many results of `category` a search found so far, and whether its server may hold
+    /// The sections a Search page shows, in their order; none for another page.
+    pub fn search_sections(&self) -> Vec<library::SearchSection> {
+        match &self.body {
+            Body::Search(search) => search.results().sections.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// How many results of `section` a search found so far, and whether its server may hold
     /// more: a read of rows past them asks for the next page.
-    pub fn search_len(&self, category: CollectionCategory) -> (usize, bool) {
+    pub fn search_len(&self, section: library::SearchSection) -> (usize, bool) {
         let Body::Search(search) = &self.body else {
             return (0, false);
         };
         let results = search.results();
-        let kind = category as usize;
+        let server = library::SearchSection::SERVER
+            .iter()
+            .position(|served| *served == section);
         (
-            results.found.keys[kind].len(),
-            results.next.is_some_and(|next| next[kind].is_some()),
+            results.found.keys[section.index()].len(),
+            results
+                .next
+                .zip(server)
+                .is_some_and(|(next, kind)| next[kind].is_some()),
         )
     }
 
-    /// Search results `range` of `category`, at most 256, each kind best first, each track
-    /// with the excerpt of its lyrics a lyrics search matched. The rows end where the results
-    /// do: a range past the ones found so far asks the server for its next page.
-    pub async fn search_rows(
+    /// The keys of search results `range` of `section`, after reading the server's next pages
+    /// the range reaches into.
+    async fn search_keys(
         &self,
-        category: CollectionCategory,
-        range: Range<usize>,
+        search: &Search,
+        section: library::SearchSection,
+        range: &Range<usize>,
         cancel: &ReadCancellation,
-    ) -> LibraryResult<Vec<(Row, Option<library::LyricsSnippet>)>> {
-        let Body::Search(search) = &self.body else {
-            return Ok(Vec::new());
-        };
-        let kind = category as usize;
+    ) -> LibraryResult<Vec<i64>> {
+        let index = section.index();
+        let kind = library::SearchSection::SERVER
+            .iter()
+            .position(|served| *served == section);
         let selected = Scope::of(&self.route).apply(self.selected.as_ref());
-        while let (Some(selected), (len, true)) = (&selected, self.search_len(category))
+        while let (Some(selected), Some(kind), (len, true)) =
+            (&selected, kind, self.search_len(section))
             && range.end > len
         {
             let _asking = search.asking.lock().await;
@@ -1584,7 +1598,7 @@ impl View {
             let Some(offset) = search.results().next.and_then(|next| next[kind]) else {
                 break;
             };
-            if self.search_len(category).0 != len {
+            if self.search_len(section).0 != len {
                 continue;
             }
             let mut offsets = [None; 3];
@@ -1607,7 +1621,7 @@ impl View {
                 None => Default::default(),
             };
             let mut results = search.results();
-            let keys = &mut results.found.keys[kind];
+            let keys = &mut results.found.keys[index];
             let held = keys
                 .iter()
                 .copied()
@@ -1619,18 +1633,31 @@ impl View {
                 next[kind] = more.then_some(offset + library::SEARCH_PAGE);
             }
         }
-        let (keys, lyrics) = {
-            let results = search.results();
-            let keys = &results.found.keys[kind];
-            let end = range.end.min(keys.len());
-            (
-                keys[range.start.min(end)..end].to_vec(),
-                results.found.lyrics.clone().filter(|_| kind == 0),
-            )
+        let results = search.results();
+        let keys = &results.found.keys[index];
+        let end = range.end.min(keys.len());
+        Ok(keys[range.start.min(end)..end].to_vec())
+    }
+
+    /// Search results `range` of `section`, at most 256, best first, each track with the
+    /// excerpt of its lyrics a lyrics search matched. The rows end where the results do: a
+    /// range past the ones found so far asks the server for its next page. Stations have no
+    /// library rows: [`View::search_stations`] reads them.
+    pub async fn search_rows(
+        &self,
+        section: library::SearchSection,
+        range: Range<usize>,
+        cancel: &ReadCancellation,
+    ) -> LibraryResult<Vec<(Row, Option<library::LyricsSnippet>)>> {
+        let Body::Search(search) = &self.body else {
+            return Ok(Vec::new());
         };
+        let keys = self.search_keys(search, section, &range, cancel).await?;
+        let lyrics = (search.results().found.lyrics.clone())
+            .filter(|_| section == library::SearchSection::Tracks);
         let catalog = self.catalog();
         let rows = catalog
-            .search_rows(kind, &keys, self.music_folder(), self.art, cancel)
+            .search_rows(section, &keys, self.music_folder(), self.art, cancel)
             .await?;
         let mut excerpts = match &lyrics {
             Some(found) => keys
@@ -1650,6 +1677,20 @@ impl View {
                 (row, excerpt)
             })
             .collect())
+    }
+
+    /// The stations among search results `range`, best first, as the Radio page shows them.
+    pub async fn search_stations(
+        &self,
+        range: Range<usize>,
+        cancel: &ReadCancellation,
+    ) -> LibraryResult<Vec<crate::stations::Station>> {
+        let Body::Search(search) = &self.body else {
+            return Ok(Vec::new());
+        };
+        let keys =
+            (self.search_keys(search, library::SearchSection::Stations, &range, cancel)).await?;
+        crate::stations::found(&self.owner, &keys).await
     }
 
     /// How many child folders come before a folder's tracks.
@@ -2081,22 +2122,18 @@ impl View {
             // the Catalog matches its own again.
             (Body::Search(search), _) if options == self.options => {
                 let results = search.results().clone();
-                let found = match results.next {
-                    Some(_) => self.catalog().search_held(&results.found),
-                    None => {
-                        crate::source::search::matched(
-                            &self.owner,
-                            Scope::of(&self.route)
-                                .apply(self.selected.as_ref())
-                                .as_ref(),
-                            options.search_mode,
-                            &options.filter,
-                            cancel,
-                        )
-                        .await?
-                    }
-                };
-                let plan = Plan::Search(Box::new(Searched { found, ..results }));
+                let results = crate::source::search::again(
+                    &self.owner,
+                    Scope::of(&self.route)
+                        .apply(self.selected.as_ref())
+                        .as_ref(),
+                    options.search_mode,
+                    &options.filter,
+                    &results,
+                    cancel,
+                )
+                .await?;
+                let plan = Plan::Search(Box::new(results));
                 read(self.again(options, settings), plan, None, seed, cancel).await
             }
             (Body::Releases { .. }, _)
@@ -2606,7 +2643,13 @@ fn changes(
     changed: &Changed,
 ) -> Refresh {
     let selected = current.map(|selected| selected.source_key);
-    let affects = |source: Option<SourceKey>| source.is_none() || source == selected;
+    let settings = owner.shared.settings.committed();
+    // A search of every source reads every source's changes.
+    let search = (route == &Route::Search).then_some(&settings.application);
+    let every_source =
+        search.is_some_and(|search| search.search_scope == crate::settings::app::SearchScope::Full);
+    let affects =
+        |source: Option<SourceKey>| source.is_none() || source == selected || every_source;
     let unaffected =
         |source| !affects(source) && route.requires_selected_source(options.search_mode);
     let same = Scope::of(route).same(opened_with, current);
@@ -2631,11 +2674,10 @@ fn changes(
     // reads its tracks' order and its releases', Search the rows of the Tracks, Albums and
     // Artists lists.
     if changed.listened {
-        let settings = owner.shared.settings.committed();
         let sensitive = match route {
-            Route::Search => CollectionCategory::ALL.into_iter().any(|category| {
-                uses_activity(route, options, &settings.library_list(category.key()))
-            }),
+            Route::Search => (settings.application.search_sections.iter())
+                .filter_map(|section| search_list_key(*section))
+                .any(|key| uses_activity(route, options, &settings.library_list(key))),
             Route::ArtistDetail(_) | Route::AlbumArtistDetail(_) => {
                 [CollectionCategory::Tracks, CollectionCategory::Albums]
                     .into_iter()
@@ -2660,6 +2702,18 @@ fn changes(
         && options.search_mode == library::SearchMode::Lyrics
     {
         refresh = refresh.max(Refresh::Reread);
+    }
+    // Search finds the stations and playlists of the sections it shows.
+    if let Some(search) = search.filter(|_| options.search_mode == library::SearchMode::Title) {
+        let shows = |section| search.search_sections.contains(&section);
+        let playlists = changed.playlist_lists || !changed.playlists.is_empty();
+        if changed.stations && shows(library::SearchSection::Stations)
+            || playlists
+                && (shows(library::SearchSection::Playlists)
+                    || shows(library::SearchSection::SmartPlaylists))
+        {
+            refresh = refresh.max(Refresh::Reread);
+        }
     }
     if refresh_unread(route, opened_with, current, changed) == Refresh::Reopen {
         refresh = Refresh::Reopen;
@@ -2722,6 +2776,23 @@ pub fn pins_refresh(owner: &SourceOwner, changed: &Changed) -> bool {
     let sidebar = &stored.ui.sidebar;
     (changed.listened || !changed.items.is_empty()) && sidebar.pins_use_activity()
         || changed.stations && sidebar.pins_show_stations()
+}
+
+/// The list whose fields and layout a Search section's rows show; none for stations, which
+/// show as the Radio page shows them.
+pub fn search_list_key(section: library::SearchSection) -> Option<LibraryListKey> {
+    use library::SearchSection;
+    Some(match section {
+        SearchSection::Tracks => LibraryListKey::Tracks,
+        SearchSection::Albums => LibraryListKey::Albums,
+        SearchSection::Artists => LibraryListKey::Artists,
+        SearchSection::AlbumArtists => LibraryListKey::AlbumArtists,
+        SearchSection::Genres => LibraryListKey::Genres,
+        SearchSection::Moods => LibraryListKey::Moods,
+        SearchSection::Playlists => LibraryListKey::Playlists,
+        SearchSection::SmartPlaylists => LibraryListKey::SmartPlaylists,
+        SearchSection::Stations => return None,
+    })
 }
 
 pub fn library_list_key(route: &Route, category: CollectionCategory) -> LibraryListKey {

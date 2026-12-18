@@ -213,6 +213,7 @@ internal fun BrowseContent(
                     val item = items[index]
                     if (item == null) Spacer(Modifier.fillMaxWidth().height(if (pane) 52.dp else 60.dp))
                     else if (pane) PaneRow(item, player, onActivate, onMenu)
+                    else if (item.row.station != null) StationRow(item, player, onActivate)
                     else if (item.row.row is LibraryRow.AlbumHeading) HomeShowcase(item, player, onActivate, onMenu, onFavorite,
                         { shuffled -> onPlayItem(item, shuffled) }, onRadio)
                     else if (item.row.fields.isNotEmpty()) {

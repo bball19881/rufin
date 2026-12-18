@@ -159,6 +159,7 @@ pub use queue::{
 pub use radio::{RadioSeed, RadioTaste, SameArtist, SimilarArtist, SteadyTempo};
 pub use search::{
     LyricsSnippet, LyricsSnippetPart, SEARCH_PAGE, SearchFound, SearchMode, SearchRequest,
+    SearchSection,
 };
 pub use smart_playlists::{
     SmartPlaylistActivityPeriod, SmartPlaylistCondition, SmartPlaylistCopy,

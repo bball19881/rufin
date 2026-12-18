@@ -214,6 +214,12 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         group("Sources")
         model.sources?.sources.orEmpty().filter { it.name.isNotBlank() }.forEach { row(it.name, translate("Sources")) }
         rows("Sources", "Add Source")
+        rows("Search", "Search")
+        preferences.applicationSettings?.let {
+            runCatching { preferences.nativeSettings().searchSectionRows() }.getOrNull()?.forEach { section ->
+                row(translate(section.title), translate("Search"))
+            }
+        }
         group("Export Activity")
         group("Import Activity")
     }

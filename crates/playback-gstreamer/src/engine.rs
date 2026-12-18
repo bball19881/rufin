@@ -602,6 +602,9 @@ pub(super) struct GstEngine {
     next_pipeline_number: u64,
     transition: Transition,
     deferred: Option<DeferredStart>,
+    /// A track asked for while a held output passes bursts, switched to in the same player so
+    /// the output stays open: it starts as a track does, or restarts where it ends the session.
+    switched: Option<DeferredStart>,
     /// The join the output could not play as an overlap, as it was planned, and the run it
     /// would have followed.
     refused: Option<(RunId, PreparedNext)>,
@@ -671,6 +674,7 @@ impl GstEngine {
             next_pipeline_number: 1,
             transition: Transition::None,
             deferred: None,
+            switched: None,
             refused: None,
             queued_caps: None,
             audio_warnings,
@@ -1528,6 +1532,64 @@ impl GstEngine {
 
     /// Starts `item`. With a `skip_fade`, what sounds fades out over it while `item` fades
     /// in over that, where the output plays the two together; else what plays stops at once.
+    /// Switches the player whose held output passes bursts to `item` in place: playbin flushes
+    /// as for a seek, so the output plays on and the receiver behind it keeps its lock where
+    /// `item` packs into the same bursts.
+    fn switch_in_place(
+        &mut self,
+        item: &PreparedRun,
+        next: &Option<PreparedNext>,
+        start_position_millis: u64,
+        skip_fade: Duration,
+        fade_in: Duration,
+    ) -> bool {
+        let slot = self.active_slot();
+        if !self.desired_playing
+            || self.switched.is_some()
+            || start_position_millis != 0
+            || self.playback_rate() != DEFAULT_PLAYBACK_RATE
+            || item.stream.end_millis().is_some()
+            || item.stream.time_offset_millis().is_some()
+            || !gapless_preload_source_is_supported(item.stream.uri())
+            || self.overlap().is_some()
+            || self.status_fade.is_some()
+            || !self.pipeline_for_slot(slot).holds_bursts()
+        {
+            return false;
+        }
+        let Some(gapless) = self.pipeline_for_slot(slot).gapless().cloned() else {
+            return false;
+        };
+        let pending = PreparedNext::new(item.run, item.stream.clone(), NextTransition::GAPLESS);
+        {
+            let mut gapless = gapless.lock();
+            gapless.pending = Some(pending.clone());
+            gapless.queued = Some(item.run);
+        }
+        self.shared.lock().next = Some(pending);
+        self.switched = Some(DeferredStart {
+            item: item.clone(),
+            next: next.clone(),
+            start_position_millis,
+            skip_fade,
+            fade_in,
+        });
+        if !matches!(
+            self.pipeline_for_slot_mut(slot).switch_now(&item.stream),
+            Ok(true)
+        ) {
+            let mut gapless = gapless.lock();
+            gapless.pending = None;
+            gapless.queued = None;
+            self.shared.lock().next = None;
+            self.switched = None;
+            return false;
+        }
+        info!(run = %item.run, "switched in place on a held output");
+        self.push_state(BackendState::Buffering);
+        true
+    }
+
     fn play_prepared(
         &mut self,
         item: PreparedRun,
@@ -1549,6 +1611,10 @@ impl GstEngine {
             self.push_state(BackendState::Buffering);
             return Ok(());
         }
+        if self.switch_in_place(&item, &next, start_position_millis, skip_fade, fade_in) {
+            return Ok(());
+        }
+        self.switched = None;
         let fades = !skip_fade.is_zero() && self.desired_playing && self.status_fade.is_none();
         // The stream that sounds fades out under the new one. Where the stream that was to
         // play never sounded, or made way, the one still fading out before it fades on.
@@ -3077,10 +3143,18 @@ impl GstEngine {
                 },
             );
         }
-        push_event(
-            &self.events,
-            BackendEvent::Transitioned { old_run, new_run },
-        );
+        match self.switched.take_if(|switched| switched.item.run == new_run) {
+            // The track was asked for: it starts as a track does.
+            Some(switched) => {
+                self.shared.lock().next = switched.next;
+                push_event(&self.events, BackendEvent::Started { run: new_run });
+                self.push_state(BackendState::Playing);
+            }
+            None => push_event(
+                &self.events,
+                BackendEvent::Transitioned { old_run, new_run },
+            ),
+        }
         if self
             .active_pipeline()
             .bitstream_format()
@@ -3301,6 +3375,27 @@ impl GstEngine {
         );
         if self.overlap().is_some_and(|(from, _)| from == slot) {
             self.finish_overlap();
+            return;
+        }
+        // The track switched to ended the session at its start: it plays in one of its own.
+        if self.is_active_slot(slot)
+            && let Some(switched) = self.switched.take()
+        {
+            if let Some(gapless) = self.active_pipeline().gapless() {
+                let mut gapless = gapless.lock();
+                gapless.pending = None;
+                gapless.queued = None;
+            }
+            let result = self.play_prepared(
+                switched.item,
+                switched.next,
+                switched.start_position_millis,
+                switched.skip_fade,
+                switched.fade_in,
+            );
+            if let Err(error) = result {
+                self.fail_playback(self.timing_run_id(), error);
+            }
             return;
         }
         if self.gapless_handoff_waits_for_confirmation(slot) {

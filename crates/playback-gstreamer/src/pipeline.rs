@@ -714,6 +714,23 @@ impl PlayerPipeline {
         self.mode.takes_one_stream()
     }
 
+    /// A held output passes bursts: the session goes on wherever the next stream packs into
+    /// the same bursts.
+    pub(super) fn holds_bursts(&self) -> bool {
+        matches!(&self.mode, OutputMode::Direct(_, Some(format)) if dsd_format(format).is_none())
+            && self.direct_output.is_some()
+    }
+
+    /// Plays `stream` in place of the one that plays, at once: playbin flushes as for a seek,
+    /// and the output stays open for the session to go on into it.
+    pub(super) fn switch_now(&mut self, stream: &PreparedStream) -> Result<bool, BackendFailure> {
+        let playbin = self.native()?.0.clone();
+        playbin.set_property("instant-uri", true);
+        let queued = self.queue_following_stream(stream);
+        playbin.set_property("instant-uri", false);
+        queued
+    }
+
     pub(super) fn bitstream_format(&self) -> Option<gst::Caps> {
         match &self.mode {
             OutputMode::Bitstream(format)

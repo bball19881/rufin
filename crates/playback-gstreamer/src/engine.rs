@@ -1302,7 +1302,9 @@ impl GstEngine {
                 BackendCommand::Start { .. }
                 | BackendCommand::PrepareNext { .. }
                 | BackendCommand::Stop { .. } => true,
-                BackendCommand::ConfigureAudio(settings) => !output_changes(&self.settings(), settings),
+                BackendCommand::ConfigureAudio(settings) => {
+                    !output_changes(&self.settings(), settings)
+                }
                 _ => false,
             };
             if !keeps_waiting {
@@ -1629,7 +1631,10 @@ impl GstEngine {
         }
         // A gapless next track already handed to playbin can't be taken back: it would play
         // after the swapped-in track.
-        if !self.active_pipeline().reserve_swap(start.item.run, &start.item.stream) {
+        if !self
+            .active_pipeline()
+            .reserve_swap(start.item.run, &start.item.stream)
+        {
             debug!(run = %start.item.run, "starting anew: a track is already queued");
             return false;
         }
@@ -5640,6 +5645,194 @@ mod tests {
             BackendEvent::DirectOutput { run, output, .. }
                 if *run == RunId::new(2) && *output == HeldFormat::Pcm { tuple: bursts }
         )));
+    }
+
+    /// Plays `first` on a paced held output that takes bursts and 48 kHz stereo PCM, and once it
+    /// plays starts `second` (after a Stop, where `stop_first`). Returns the distinct sinks the
+    /// output had, the bytes that reached them, and what the engine reported, until `second`
+    /// ended.
+    fn start_another_on_held_bursts(
+        first: &std::path::Path,
+        second: &std::path::Path,
+        stop_first: bool,
+    ) -> (usize, Vec<u8>, Vec<BackendEvent>) {
+        use super::direct::TestDevice;
+        let stream = |path: &std::path::Path| {
+            ResolvedStream::new(gst::glib::filename_to_uri(path, None).unwrap().as_str())
+        };
+        let start = |run: u64, path: &std::path::Path| BackendCommand::Start {
+            run: RunId::new(run),
+            current: stream(path).into(),
+            next: None,
+            start_position_millis: 0,
+            playback_rate: 1.0,
+            skip_fade_millis: 0,
+            fade_in_millis: 0,
+        };
+        let tuple = |format, rate| OutputTuple {
+            format,
+            valid_bits: if format == SampleFormat::S16 { 16 } else { 32 },
+            rate,
+            channels: 2,
+            channel_mask: None,
+        };
+        *super::audio::TEST_DIRECT_DEVICE.lock() = Some(Arc::new(TestDevice {
+            tuples: vec![
+                tuple(SampleFormat::S16, 192_000),
+                tuple(SampleFormat::S32, 48_000),
+            ],
+            dsd: Vec::new(),
+            paced: true,
+        }));
+        let events = Arc::new(Mutex::new(EventMailbox::default()));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
+        engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+            bit_perfect: true,
+            fade_on_status_change: false,
+            ..BackendAudioSettings::default()
+        }));
+        engine.handle_command(start(1, first));
+        let (mut output, mut reported, mut sinks) = (Vec::new(), Vec::new(), Vec::new());
+        let mut asked = false;
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !reported
+            .iter()
+            .any(|event| matches!(event, BackendEvent::Ended { run } if *run == RunId::new(2)))
+        {
+            assert!(
+                Instant::now() < deadline,
+                "track 2 didn't end; told {reported:?}"
+            );
+            engine.poll_bus();
+            engine.tick();
+            reported.extend(events.lock().drain());
+            if let Some(error) = reported
+                .iter()
+                .find(|event| matches!(event, BackendEvent::Error { .. }))
+            {
+                panic!("the held output failed: {error:?}");
+            }
+            let sink = engine
+                .active_pipeline()
+                .audio_output()
+                .and_then(|output| output.downcast::<gstreamer_app::AppSink>().ok());
+            // The sinks from the moment track 2 is asked for: a held output first plays track 1
+            // to a PCM sink until it knows the format.
+            if asked
+                && let Some(sink) = &sink
+                && !sinks.contains(sink)
+            {
+                sinks.push(sink.clone());
+            }
+            while let Some(sample) = sink
+                .as_ref()
+                .and_then(|sink| sink.try_pull_sample(gst::ClockTime::ZERO))
+            {
+                output.extend_from_slice(&sample.buffer().unwrap().map_readable().unwrap());
+            }
+            // Track 1 plays: track 2 is asked for, as a skip or a new queue asks for it.
+            if !asked
+                && !output.is_empty()
+                && reported.iter().any(
+                    |event| matches!(event, BackendEvent::Started { run } if *run == RunId::new(1)),
+                )
+            {
+                if stop_first {
+                    engine.handle_command(BackendCommand::Stop { run: RunId::new(1) });
+                }
+                engine.handle_command(start(2, second));
+                asked = true;
+                if let Some(sink) = &sink {
+                    sinks.push(sink.clone());
+                }
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        *super::audio::TEST_DIRECT_DEVICE.lock() = None;
+        engine.shutdown();
+        (sinks.len(), output, reported)
+    }
+
+    fn started(reported: &[BackendEvent], run: u64) -> usize {
+        reported
+            .iter()
+            .filter(|event| matches!(event, BackendEvent::Started { run: started } if *started == RunId::new(run)))
+            .count()
+    }
+
+    #[test]
+    fn a_track_asked_for_in_the_same_bursts_plays_in_the_open_output() {
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
+        ensure_gstreamer_initialized().unwrap();
+        let fixture = |name: &str| {
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures")
+                .join(name)
+        };
+        // Track 1 must still be read when track 2 is asked for: 20 copies of the fixture, about
+        // 8 s, where the fixture alone is read whole at once.
+        let directory = tempfile::tempdir().unwrap();
+        let first = directory.path().join("long.eac3");
+        std::fs::write(
+            &first,
+            std::fs::read(fixture("surround-a.eac3"))
+                .unwrap()
+                .repeat(20),
+        )
+        .unwrap();
+        let second = fixture("surround-b.eac3");
+        for stop_first in [false, true] {
+            let (sinks, output, reported) =
+                start_another_on_held_bursts(&first, &second, stop_first);
+            // One output all along: the receiver behind it keeps its signal.
+            assert_eq!(sinks, 1, "stop first: {stop_first}");
+            assert!(
+                output.ends_with(&iec61937_framed(&second)),
+                "track 2's bursts reached the output changed (stop first: {stop_first})"
+            );
+            assert_eq!(started(&reported, 2), 1, "stop first: {stop_first}");
+            assert!(!reported.iter().any(|event| matches!(
+                event,
+                BackendEvent::Ended { run } if *run == RunId::new(1)
+            ) || matches!(
+                event,
+                BackendEvent::Transitioned { .. }
+            )));
+        }
+    }
+
+    #[test]
+    fn a_track_asked_for_in_another_format_starts_anew_once() {
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
+        ensure_gstreamer_initialized().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let first =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/surround-a.eac3");
+        let second = directory.path().join("second.flac");
+        let encode = gst::parse::launch(
+            "audiotestsrc num-buffers=40 ! audio/x-raw,rate=48000,channels=2 \
+             ! flacenc ! filesink name=output",
+        )
+        .unwrap();
+        encode
+            .downcast_ref::<gst::Bin>()
+            .unwrap()
+            .by_name("output")
+            .unwrap()
+            .set_property("location", &second);
+        encode.set_state(gst::State::Playing).unwrap();
+        encode
+            .bus()
+            .unwrap()
+            .timed_pop_filtered(gst::ClockTime::from_seconds(10), &[gst::MessageType::Eos]);
+        encode.set_state(gst::State::Null).unwrap();
+        let (_, _, reported) = start_another_on_held_bursts(&first, &second, false);
+        assert_eq!(started(&reported, 2), 1);
+        assert!(
+            !reported
+                .iter()
+                .any(|event| matches!(event, BackendEvent::NextPreparationFailed { .. }))
+        );
     }
 
     #[test]

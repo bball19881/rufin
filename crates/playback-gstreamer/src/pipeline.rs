@@ -739,7 +739,11 @@ impl PlayerPipeline {
         if gapless.queued_next() {
             return false;
         }
-        gapless.pending = Some(PreparedNext::new(run, stream.clone(), NextTransition::GAPLESS));
+        gapless.pending = Some(PreparedNext::new(
+            run,
+            stream.clone(),
+            NextTransition::GAPLESS,
+        ));
         gapless.swapping = true;
         gapless.about_to_finish_pending = false;
         gapless.next_needed = None;

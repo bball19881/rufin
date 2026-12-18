@@ -147,7 +147,7 @@ struct PictureState {
 pub(super) struct PlayerPipeline {
     /// Set while Dolby or DTS output is held (paused, or waiting after a Stop): the position to
     /// resume from, and the probe that blocks the stream. The sink keeps running and plays
-    /// silence, so the receiver doesn't click.
+    /// silence, so the receiver keeps getting a signal.
     burst_hold: Option<(gst::ClockTime, gst::Pad, gst::PadProbeId)>,
     name: String,
     slot: Slot,

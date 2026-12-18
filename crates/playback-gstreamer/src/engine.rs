@@ -1601,10 +1601,10 @@ impl GstEngine {
         None
     }
 
-    /// Swaps `item` into the running player instead of restarting it, so the output to the receiver
-    /// stays open and the receiver doesn't click. Only for Dolby or DTS on a held output. Updates
-    /// the current and next track the way `Start` does. Returns false if it can't, and the caller
-    /// restarts the player as usual.
+    /// Swaps `item` into the running player instead of restarting it, so the output to the
+    /// receiver stays open and the receiver doesn't lose the signal and have to lock onto it
+    /// again. Only for Dolby or DTS on a held output. Updates the current and next track the way
+    /// `Start` does. Returns false if it can't, and the caller restarts the player as usual.
     fn switch_in_place(
         &mut self,
         item: &PreparedRun,
@@ -3710,7 +3710,8 @@ impl GstEngine {
     fn pause_current_pipeline(&mut self) -> Result<(), BackendFailure> {
         self.sample_pause_position();
         // For Dolby or DTS on a held output, keep the output running with silence instead of
-        // pausing it: a paused output makes the receiver switch modes and click.
+        // pausing it: when the output stops, the receiver loses the signal and switches modes,
+        // and again when it comes back.
         if self.active_pipeline_mut().hold_bursts() {
             self.handle_state_changed(BackendState::Paused);
             return Ok(());

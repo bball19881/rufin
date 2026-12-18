@@ -605,14 +605,14 @@ pub(super) struct GstEngine {
     next_pipeline_number: u64,
     transition: Transition,
     deferred: Option<DeferredStart>,
-    /// A track change (next, previous, another album) made without restarting the player:
-    /// Dolby or DTS was playing on a held output, so the new track was swapped into the running
-    /// player and the HDMI output stayed open. Cleared when the new track's stream starts; if the
+    /// A track change (next, previous, another album) made without restarting the player: Dolby or
+    /// DTS was playing on a held output, so the new track was swapped into the running player and
+    /// the output to the receiver stayed open. Cleared when the new track's stream starts; if the
     /// new track turns out to be another format, the session ends there and this is used to start
     /// it the normal way.
     switched: Option<DeferredStart>,
-    /// After a Stop while Dolby or DTS plays, the HDMI output is kept open and silent until
-    /// this time, in case a new track is started right after (as when playing another album).
+    /// After a Stop while Dolby or DTS plays, the output to the receiver is kept open and silent
+    /// until this time, in case a new track is started right after (as when playing another album).
     /// If none comes, the output closes then.
     stop_after: Option<Instant>,
     /// The join the output could not play as an overlap, as it was planned, and the run it
@@ -1593,9 +1593,9 @@ impl GstEngine {
         None
     }
 
-    /// Swaps `item` into the running player instead of restarting it, so the HDMI output stays
-    /// open and the receiver doesn't click. Only for Dolby or DTS on a held output. Updates the
-    /// current and next track the way `Start` does. Returns false if it can't, and the caller
+    /// Swaps `item` into the running player instead of restarting it, so the output to the receiver
+    /// stays open and the receiver doesn't click. Only for Dolby or DTS on a held output. Updates
+    /// the current and next track the way `Start` does. Returns false if it can't, and the caller
     /// restarts the player as usual.
     fn switch_in_place(
         &mut self,
@@ -3702,7 +3702,7 @@ impl GstEngine {
     fn pause_current_pipeline(&mut self) -> Result<(), BackendFailure> {
         self.sample_pause_position();
         // For Dolby or DTS on a held output, keep the output running with silence instead of
-        // pausing it: a paused HDMI stream makes the receiver switch modes and click.
+        // pausing it: a paused output makes the receiver switch modes and click.
         if self.active_pipeline_mut().hold_bursts() {
             self.handle_state_changed(BackendState::Paused);
             return Ok(());
@@ -4724,7 +4724,7 @@ fn follows_on_player(
         && !gapless_uses_separate_pipeline(current, next, several_streams)
 }
 
-/// How long the HDMI output stays open and silent after a Stop, waiting for a new track.
+/// How long the output stays open and silent after a Stop, waiting for a new track.
 const HELD_STOP_GRACE: Duration = Duration::from_secs(2);
 
 pub(super) fn gapless_preload_source_is_supported(uri: &str) -> bool {

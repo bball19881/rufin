@@ -465,8 +465,8 @@ pub(super) struct Player {
     deferred_queue: VecDeque<Command>,
     play_id_prefix: Arc<str>,
     current_run: Option<RunContext>,
-    /// The run a track change left in the player, where tracks crossfade: it plays on until
-    /// the run that follows starts, and fades out under it.
+    /// The run a track change left in the player until the step ends: the next run's Start
+    /// replaces it (fading in over it where tracks crossfade); else it's stopped then.
     leaving: Option<RunId>,
     failed_run: Option<FailedRun>,
     next_plan: Option<NextPlan>,
@@ -2248,9 +2248,6 @@ impl Player {
         if let Some(run) = self.current_run.as_ref() {
             let id = run.id;
             if run.backend_loaded && self.playback_output.is_local() {
-                // Keep it in the player until the step ends: a track that starts in this step
-                // replaces it there (fading in over it where tracks crossfade); else it's stopped
-                // at the end of the step.
                 if joins::skip_fade_millis(&self.settings) > 0 {
                     // It plays on into nothing: what was to follow it is no longer the plan.
                     self.send_backend(BackendCommand::PrepareNext {
@@ -4639,8 +4636,6 @@ impl Player {
         for event in std::mem::take(&mut self.backend_errors) {
             self.handle_backend(event, sample);
         }
-        // The run a track change left playing has nothing to fade out under unless a run is
-        // about to start.
         // The run a track change left playing stays only to fade out under a run that is about
         // to start; otherwise it's stopped now.
         let fades_under = joins::skip_fade_millis(&self.settings) > 0

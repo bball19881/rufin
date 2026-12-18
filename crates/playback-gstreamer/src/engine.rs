@@ -485,7 +485,6 @@ enum Transition {
 
 /// A track asked for while two streams sound: one fading out, and the one asked for just
 /// before, which makes way. The track starts on that one's player once it has.
-#[derive(Clone)]
 struct DeferredStart {
     item: PreparedRun,
     next: Option<PreparedNext>,
@@ -606,12 +605,6 @@ pub(super) struct GstEngine {
     next_pipeline_number: u64,
     transition: Transition,
     deferred: Option<DeferredStart>,
-    /// A track change (next, previous, another album) made without restarting the player: Dolby or
-    /// DTS was playing on a held output, so the new track was swapped into the running player and
-    /// the output to the receiver stayed open. Cleared when the new track's stream starts; if the
-    /// new track turns out to be another format, the session ends there and this is used to start
-    /// it the normal way.
-    swapping: Option<DeferredStart>,
     /// After a Stop while Dolby or DTS plays, the output to the receiver is kept open and silent
     /// until this time, in case a Start follows: the app stops the old track first when the new
     /// one still has to be looked up, as after replacing the queue. If no Start comes, the output
@@ -686,7 +679,6 @@ impl GstEngine {
             next_pipeline_number: 1,
             transition: Transition::None,
             deferred: None,
-            swapping: None,
             closes_at: None,
             refused: None,
             queued_caps: None,
@@ -1294,6 +1286,25 @@ impl GstEngine {
                 | BackendCommand::Pause { .. }
                 | BackendCommand::FadeOut { .. }
         );
+        // A stopped track waits in silence only for a new track (and the settings sent ahead of
+        // it): anything else, a new output included, closes its output first, so the stopped
+        // track can't start again on its own.
+        if self.closes_at.is_some() {
+            let keeps_waiting = match &command {
+                BackendCommand::Start { .. }
+                | BackendCommand::PrepareNext { .. }
+                | BackendCommand::Stop { .. } => true,
+                BackendCommand::ConfigureAudio(settings) => {
+                    let current = self.settings();
+                    current.audio_output == settings.audio_output
+                        && current.bit_perfect == settings.bit_perfect
+                }
+                _ => false,
+            };
+            if !keeps_waiting {
+                self.retire_playback();
+            }
+        }
         let result = match command {
             BackendCommand::Start {
                 run,
@@ -1497,11 +1508,10 @@ impl GstEngine {
                 if !self.run_is_current(run) {
                     return;
                 }
-                // During a swap, stop for real: the swapped-in track must not start later.
-                if self.swapping.is_none()
-                    && self.desired_playing
-                    && self.active_pipeline_mut().silence_bursts()
-                {
+                // Dolby or DTS on a held output stays open and silent for a moment, in case a new
+                // track follows. During a swap, stop for real: the swapped-in track must not start.
+                let waits = self.desired_playing && !self.active_pipeline().is_swapping();
+                if waits && self.active_pipeline_mut().silence_bursts() {
                     self.closes_at = Some(Instant::now() + SILENCE_AFTER_STOP);
                 } else {
                     self.retire_playback();
@@ -1557,9 +1567,12 @@ impl GstEngine {
         let Some(playing) = self.shared.lock().current.clone() else {
             return Some("nothing plays");
         };
-        // The new track must start at 0 and be a whole local or http file.
+        // The new track must start at 0, at normal speed, and be a whole local or http file.
         if start_millis != 0 {
             return Some("not from the start");
+        }
+        if self.playback_rate() != DEFAULT_PLAYBACK_RATE {
+            return Some("not at normal speed");
         }
         if item.stream.end_millis().is_some() || item.stream.time_offset_millis().is_some() {
             return Some("a track within a file");
@@ -1570,17 +1583,20 @@ impl GstEngine {
         if playing.stream.uri() == item.stream.uri() {
             return Some("the same file");
         }
+        // Files gapless playback doesn't follow in the same player (video, several streams,
+        // tracks within a file) are left to a normal start too.
+        let several_streams = pipeline
+            .gapless()
+            .is_some_and(|gapless| gapless.lock().several_streams);
+        let next = PreparedNext::new(item.run, item.stream.clone(), NextTransition::GAPLESS);
+        if gapless_uses_separate_pipeline(&playing, &next, several_streams) {
+            return Some("a file that needs a player of its own");
+        }
         if playing.stream.download_buffer().is_some() != item.stream.download_buffer().is_some() {
             return Some("another download mode");
         }
-        // The player must be playing Dolby or DTS to a held output, with nothing else going on.
-        if !self.desired_playing || !pipeline.plays_held_bursts() {
-            return Some("no held bursts playing");
-        }
-        // A gapless next track already handed to playbin can't be taken back, so it would play
-        // after the swapped-in track. This also covers a swap that hasn't started yet.
-        if pipeline.has_pending_gapless() {
-            return Some("a track already queued");
+        if !self.desired_playing {
+            return Some("not playing");
         }
         if pipeline.stream_left_decoder() {
             return Some("the current track has left the decoder");
@@ -1603,8 +1619,17 @@ impl GstEngine {
     /// `Start` does. Returns false, with nothing changed, if it can't; the caller then starts
     /// the track anew.
     fn swap_in(&mut self, start: &DeferredStart) -> bool {
+        if !self.active_pipeline().plays_held_bursts() {
+            return false;
+        }
         if let Some(reason) = self.why_not_swap(&start.item, start.start_position_millis) {
             debug!(run = %start.item.run, reason, "starting anew instead of swapping in place");
+            return false;
+        }
+        // A gapless next track already handed to playbin can't be taken back: it would play
+        // after the swapped-in track.
+        if !(self.active_pipeline()).reserve_swap(start.item.run, &start.item.stream) {
+            debug!(run = %start.item.run, "starting anew: a track is already queued");
             return false;
         }
         // Set this before swapping: the new stream can start on another thread while
@@ -1614,11 +1639,9 @@ impl GstEngine {
             shared.current = Some(start.item.clone());
             shared.next = start.next.clone();
         }
-        self.active_pipeline_mut()
-            .swap_stream(start.item.run, &start.item.stream);
+        self.active_pipeline_mut().swap_stream(&start.item.stream);
         info!(run = %start.item.run, "swapped in place on a held output");
         self.closes_at = None;
-        self.swapping = Some(start.clone());
         self.seek = SeekState::default();
         self.session_prerolled = false;
         self.transition = Transition::None;
@@ -1659,6 +1682,8 @@ impl GstEngine {
         if self.swap_in(&start) {
             return Ok(());
         }
+        // The stopped track kept its output open for this start; it starts anew instead, so
+        // close that output first.
         if self.closes_at.take().is_some() {
             self.retire_playback();
         }
@@ -1674,7 +1699,6 @@ impl GstEngine {
             skip_fade,
             fade_in,
         } = start;
-        self.swapping = None;
         let fades = !skip_fade.is_zero() && self.desired_playing && self.status_fade.is_none();
         // The stream that sounds fades out under the new one. Where the stream that was to
         // play never sounded, or made way, the one still fading out before it fades on.
@@ -2552,6 +2576,9 @@ impl GstEngine {
 
     fn playback_deadline(&self) -> Option<Duration> {
         const STEP: Duration = Duration::from_millis(50);
+        if let Some(at) = self.closes_at {
+            return Some(at.saturating_duration_since(Instant::now()).min(STEP));
+        }
         if self.status_fade.is_some() || self.deferred.is_some() || self.overlap().is_some() {
             return Some(STEP);
         }
@@ -3168,14 +3195,41 @@ impl GstEngine {
             let gapless = self.pipeline_for_slot(shared.active).gapless()?;
             let mut gapless = gapless.lock();
             let item = gapless.pending.take()?;
+            let swapped = std::mem::take(&mut gapless.swapping);
+            if swapped {
+                // The track before may have reached about-to-finish during the swap.
+                gapless.about_to_finish_pending = false;
+            }
             let old_run = shared.current.as_ref()?.run;
             if shared.next.as_ref() == Some(&item) {
                 shared.next = None;
             }
             shared.current = Some(PreparedRun::from_next(&item));
-            Some((old_run, item.run, item.stream))
+            Some(((old_run, item.run, item.stream), swapped))
         })();
-        self.handle_stream_started_run(started);
+        match started {
+            Some((started, true)) => self.handle_swapped_stream_started(started),
+            Some((started, false)) => self.handle_stream_started_run(Some(started)),
+            None => {}
+        }
+    }
+
+    /// A swapped-in track's stream started: it's reported like a normal start.
+    fn handle_swapped_stream_started(&mut self, started: (RunId, RunId, PreparedStream)) {
+        let run = started.1;
+        if self.desired_playing {
+            self.play_command_started_at = Some(Instant::now());
+            self.awaiting_playing = true;
+        }
+        self.handle_stream_started_run(Some(started));
+        if !self.desired_playing {
+            // Paused during the swap.
+            push_event(&self.events, BackendEvent::Started { run });
+            self.push_state(BackendState::Paused);
+        } else if self.active_pipeline().is_playing() {
+            // The player may already be playing, so no state change would report it.
+            self.push_state(BackendState::Playing);
+        }
     }
 
     fn handle_stream_started_run(&mut self, started: Option<(RunId, RunId, PreparedStream)>) {
@@ -3203,25 +3257,11 @@ impl GstEngine {
                 },
             );
         }
-        match self.swapping.take_if(|swapping| swapping.item.run == new_run) {
-            // A track change, not a gapless one: report Started when the player reaches playing,
-            // like a normal start. If it was paused during the swap, report it started and paused.
-            Some(_) => {
-                if let Some(gapless) = self.active_pipeline().gapless() {
-                    gapless.lock().swapping = false;
-                }
-                if self.desired_playing {
-                    self.play_command_started_at = Some(Instant::now());
-                    self.awaiting_playing = true;
-                } else {
-                    push_event(&self.events, BackendEvent::Started { run: new_run });
-                    self.push_state(BackendState::Paused);
-                }
-            }
-            None => push_event(
+        if old_run != new_run {
+            push_event(
                 &self.events,
                 BackendEvent::Transitioned { old_run, new_run },
-            ),
+            );
         }
         if self
             .active_pipeline()
@@ -3262,7 +3302,7 @@ impl GstEngine {
     pub(super) fn handle_state_changed(&mut self, state: BackendState) {
         // While swapping tracks the player briefly reports Paused (and Playing again if the new
         // track ends the session). Ignore those; the new track reports its own state.
-        if self.swapping.is_some() {
+        if self.active_pipeline().is_swapping() {
             return;
         }
         if state == BackendState::Playing {
@@ -3455,13 +3495,18 @@ impl GstEngine {
             return;
         }
         // The swapped-in track was another format, so the session ended at its start. Start it
-        // the normal way, with the next track as it is now (it may have changed since).
+        // the normal way, with the next track as it is now.
         if self.is_active_slot(slot)
-            && let Some(mut swapping) = self.swapping.take()
+            && let Some(swapped) = self.active_pipeline().take_swap()
         {
-            self.active_pipeline().forget_swap();
-            swapping.next = self.shared.lock().next.clone();
-            if let Err(error) = self.start_anew(swapping) {
+            let start = DeferredStart {
+                item: PreparedRun::from_next(&swapped),
+                next: self.shared.lock().next.clone(),
+                start_position_millis: 0,
+                skip_fade: Duration::ZERO,
+                fade_in: Duration::ZERO,
+            };
+            if let Err(error) = self.start_anew(start) {
                 self.fail_playback(self.timing_run_id(), error);
             }
             return;
@@ -3664,7 +3709,7 @@ impl GstEngine {
             self.handle_state_changed(BackendState::Paused);
         }
         // State changes are hidden during a swap; a pause must still reach the host.
-        if self.swapping.is_some() {
+        if self.active_pipeline().is_swapping() {
             self.push_state(BackendState::Paused);
         }
         Ok(())
@@ -4469,7 +4514,6 @@ impl GstEngine {
 
     fn retire_playback(&mut self) {
         self.deferred = None;
-        self.swapping = None;
         self.closes_at = None;
         self.queued_caps = None;
         self.desired_playing = false;
@@ -4680,8 +4724,6 @@ fn follows_on_player(
         && !gapless_uses_separate_pipeline(current, next, several_streams)
 }
 
-/// How long the output stays open and silent after a Stop, waiting for a new track.
-const SILENCE_AFTER_STOP: Duration = Duration::from_secs(2);
 
 pub(super) fn gapless_preload_source_is_supported(uri: &str) -> bool {
     uri.starts_with("file://") || uri.starts_with("http://") || uri.starts_with("https://")
@@ -4708,6 +4750,9 @@ fn gapless_uses_separate_pipeline(
         || (current.stream.window().is_some() || next.stream.window().is_some())
             && (current.stream.window().is_none() || current.stream.uri() != next.stream.uri())
 }
+
+/// How long the output stays open and silent after a Stop, waiting for a new track.
+const SILENCE_AFTER_STOP: Duration = Duration::from_secs(2);
 
 /// How long before two streams join the one that follows is given its player. Its copy on
 /// this device is ready within a fraction of a second; a stream from a server first buffers

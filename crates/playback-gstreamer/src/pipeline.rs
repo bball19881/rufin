@@ -152,9 +152,9 @@ struct Silence {
 }
 
 pub(super) struct PlayerPipeline {
+    name: String,
     /// Set during the short wait after a Stop while Dolby or DTS plays (see `silence_bursts`).
     silence: Option<Silence>,
-    name: String,
     slot: Slot,
     shared: Arc<Mutex<SharedBackendState>>,
     inputs: Sender<WorkerInput>,
@@ -730,17 +730,26 @@ impl PlayerPipeline {
             && self.direct_output.is_some()
     }
 
-    /// Plays `stream` (track `run`) in place of the current stream right away, without stopping:
-    /// playbin flushes like a seek, so the output stays open. Until its stream starts, it waits as
-    /// the pending stream, like a queued gapless track. The caller updates the engine's own state.
-    pub(super) fn swap_stream(&mut self, run: RunId, stream: &PreparedStream) {
-        {
-            let mut gapless = self.gapless.lock();
-            gapless.pending = Some(PreparedNext::new(run, stream.clone(), NextTransition::GAPLESS));
-            gapless.swapping = true;
-            gapless.about_to_finish_pending = false;
-            gapless.next_needed = None;
+    /// Marks `stream` (track `run`) as the stream about to be swapped in, unless a gapless next
+    /// track is already queued (a swap still waiting to start can be replaced). Check and mark
+    /// happen under one lock, so about-to-finish can't queue a track in between. Returns
+    /// whether it was marked.
+    pub(super) fn reserve_swap(&self, run: RunId, stream: &PreparedStream) -> bool {
+        let mut gapless = self.gapless.lock();
+        if gapless.pending.is_some() && !gapless.swapping {
+            return false;
         }
+        gapless.pending = Some(PreparedNext::new(run, stream.clone(), NextTransition::GAPLESS));
+        gapless.swapping = true;
+        gapless.about_to_finish_pending = false;
+        gapless.next_needed = None;
+        true
+    }
+
+    /// Plays the reserved `stream` in place of the current stream right away, without stopping:
+    /// playbin flushes like a seek, so the output stays open. The caller updates the engine's
+    /// own state.
+    pub(super) fn swap_stream(&mut self, stream: &PreparedStream) {
         self.end_silence();
         let Some((playbin, _)) = self.native.as_ref() else {
             return;
@@ -758,11 +767,21 @@ impl PlayerPipeline {
         playbin.set_property("instant-uri", false);
     }
 
-    /// Forgets a swapped-in stream that ended the session at its start (another format).
-    pub(super) fn forget_swap(&self) {
+    /// True while a swapped-in stream hasn't started yet. A restarted player starts with this
+    /// false, so it can't go stale.
+    pub(super) fn is_swapping(&self) -> bool {
+        self.gapless.lock().swapping
+    }
+
+    /// Takes the swapped-in track that ended the session at its start (another format), so it
+    /// can be started anew.
+    pub(super) fn take_swap(&self) -> Option<PreparedNext> {
         let mut gapless = self.gapless.lock();
-        gapless.pending = None;
+        if !gapless.swapping {
+            return None;
+        }
         gapless.swapping = false;
+        gapless.pending.take()
     }
 
     /// True once the current stream's end has passed the decoder: no other stream can be

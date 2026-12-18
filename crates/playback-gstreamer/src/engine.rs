@@ -604,9 +604,11 @@ pub(super) struct GstEngine {
     next_pipeline_number: u64,
     transition: Transition,
     deferred: Option<DeferredStart>,
-    /// A track the host asked for while a held output passed bursts, switched to in the same
-    /// player so the output stays open. Kept until its stream starts: it is then reported as
-    /// started; if another format ends the session instead, it starts anew.
+    /// A track change (next, previous, another album) made without restarting the player:
+    /// Dolby or DTS was playing on a held output, so the new track was swapped into the running
+    /// player and the HDMI output stayed open. Cleared when the new track's stream starts; if the
+    /// new track turns out to be another format, the session ends there and this is used to start
+    /// it the normal way.
     switched: Option<DeferredStart>,
     /// A stopped run's held bursts output plays silence until then, for a track asked for in
     /// that time to switch to in place; then it closes.

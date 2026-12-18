@@ -557,7 +557,8 @@ pub(super) struct GaplessPlayback {
     pub(super) ends_with_stream: bool,
     /// The file that plays has more than one stream.
     pub(super) several_streams: bool,
-    /// The pending stream replaces the one that plays at once, as a track asked for does.
+    /// True while the pending stream is a track change replacing the current track right away,
+    /// not a gapless next track waiting for the current one to end.
     pub(super) switching: bool,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -610,8 +611,9 @@ pub(super) struct GstEngine {
     /// new track turns out to be another format, the session ends there and this is used to start
     /// it the normal way.
     switched: Option<DeferredStart>,
-    /// A stopped run's held bursts output plays silence until then, for a track asked for in
-    /// that time to switch to in place; then it closes.
+    /// After a Stop while Dolby or DTS plays, the HDMI output is kept open and silent until
+    /// this time, in case a new track is started right after (as when playing another album).
+    /// If none comes, the output closes then.
     stop_after: Option<Instant>,
     /// The join the output could not play as an overlap, as it was planned, and the run it
     /// would have followed.
@@ -1549,13 +1551,13 @@ impl GstEngine {
         }
     }
 
-    /// Why `item` can't replace what plays in place, if it can't.
+    /// Returns why `item` can't be swapped into the running player, or None if it can.
     fn no_switch_in_place(&self, item: &PreparedRun, start_millis: u64) -> Option<&'static str> {
         let pipeline = self.active_pipeline();
         let Some(playing) = self.shared.lock().current.clone() else {
             return Some("nothing plays");
         };
-        // The track asked for: from its start, at normal speed, a whole file playbin can follow.
+        // The new track must start at 0, at normal speed, and be a whole local or http file.
         if start_millis != 0 || self.playback_rate() != DEFAULT_PLAYBACK_RATE {
             return Some("not from the start at normal speed");
         }
@@ -1571,11 +1573,12 @@ impl GstEngine {
         if playing.stream.download_buffer().is_some() != item.stream.download_buffer().is_some() {
             return Some("another download mode");
         }
-        // What plays: a held output passing bursts, playing, with nothing else under way.
+        // The player must be playing Dolby or DTS to a held output, with nothing else going on.
         if !self.desired_playing || !pipeline.holds_bursts() {
             return Some("no held bursts playing");
         }
-        // An item queued already plays after whatever replaces the one that plays.
+        // A gapless next track already handed to playbin can't be taken back, so it would play
+        // after the swapped-in track.
         if self.switched.is_some() || pipeline.has_pending_gapless() {
             return Some("a track already queued");
         }
@@ -1590,9 +1593,10 @@ impl GstEngine {
         None
     }
 
-    /// Switches the player whose held output passes bursts to `item` in place: playbin flushes
-    /// the output as a seek does, so it plays on, and the receiver behind it keeps its lock where
-    /// `item` packs into the same bursts. The run changes as `Start` changes it.
+    /// Swaps `item` into the running player instead of restarting it, so the HDMI output stays
+    /// open and the receiver doesn't click. Only for Dolby or DTS on a held output. Updates the
+    /// current and next track the way `Start` does. Returns false if it can't, and the caller
+    /// restarts the player as usual.
     fn switch_in_place(
         &mut self,
         item: &PreparedRun,
@@ -1610,7 +1614,8 @@ impl GstEngine {
             debug!(run = %item.run, reason, "starting anew instead of switching in place");
             return false;
         }
-        // Before the switch: the stream can start on another thread while playbin takes it.
+        // Set this before switching: the new stream can start on another thread while
+        // `switch_now` is still running.
         let next_before = {
             let mut shared = self.shared.lock();
             shared.current = Some(item.clone());
@@ -3228,7 +3233,8 @@ impl GstEngine {
             );
         }
         match self.switched.take_if(|switched| switched.item.run == new_run) {
-            // The track was asked for: it starts as a track does, once the player plays.
+            // A track change, not a gapless one: report Started when the player reaches playing,
+            // like a normal start.
             Some(_) => {
                 if let Some(gapless) = self.active_pipeline().gapless() {
                     gapless.lock().switching = false;
@@ -3278,8 +3284,8 @@ impl GstEngine {
     }
 
     pub(super) fn handle_state_changed(&mut self, state: BackendState) {
-        // A switch in place passes through Paused, and a stream that ends it plays on to its
-        // end: the track it starts tells its state.
+        // While swapping tracks the player briefly reports Paused (and Playing again if the new
+        // track ends the session). Ignore those; the new track reports its own state.
         if self.switched.is_some() {
             return;
         }
@@ -3472,7 +3478,8 @@ impl GstEngine {
             self.finish_overlap();
             return;
         }
-        // The track switched to ended the session at its start: it plays in one of its own.
+        // The swapped-in track was another format, so the session ended at its start. Start it
+        // the normal way (this path never swaps again).
         if self.is_active_slot(slot)
             && let Some(switched) = self.switched.take()
         {
@@ -3694,8 +3701,8 @@ impl GstEngine {
 
     fn pause_current_pipeline(&mut self) -> Result<(), BackendFailure> {
         self.sample_pause_position();
-        // A held output that passes bursts plays silence while it waits: a stopped one makes
-        // the receiver behind it switch over, and back as it plays again.
+        // For Dolby or DTS on a held output, keep the output running with silence instead of
+        // pausing it: a paused HDMI stream makes the receiver switch modes and click.
         if self.active_pipeline_mut().hold_bursts() {
             self.handle_state_changed(BackendState::Paused);
             return Ok(());
@@ -4717,7 +4724,7 @@ fn follows_on_player(
         && !gapless_uses_separate_pipeline(current, next, several_streams)
 }
 
-/// How long a stopped run's held bursts output plays silence for a track to switch to.
+/// How long the HDMI output stays open and silent after a Stop, waiting for a new track.
 const HELD_STOP_GRACE: Duration = Duration::from_secs(2);
 
 pub(super) fn gapless_preload_source_is_supported(uri: &str) -> bool {

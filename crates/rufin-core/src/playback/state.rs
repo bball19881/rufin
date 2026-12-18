@@ -2259,7 +2259,8 @@ impl Player {
                 });
                 self.leaving = Some(run);
             } else if replaced {
-                // A track that starts in this step replaces it; else it stops as the step ends.
+                // Don't send Stop yet: if the next track starts in this step, its Start replaces
+                // this one. If not, it's stopped at the end of the step.
                 self.leaving = Some(run);
             } else {
                 self.send_backend(BackendCommand::Stop { run });

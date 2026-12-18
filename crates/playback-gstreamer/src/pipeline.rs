@@ -145,9 +145,9 @@ struct PictureState {
 }
 
 pub(super) struct PlayerPipeline {
-    /// Where a held output that passes bursts waits with nothing reaching it, and what keeps it
-    /// waiting: its sink plays silence, so the receiver behind it hears nothing and no output
-    /// stops.
+    /// Set while Dolby or DTS output is held (paused, or waiting after a Stop): the position to
+    /// resume from, and the probe that blocks the stream. The sink keeps running and plays
+    /// silence, so the receiver doesn't click.
     burst_hold: Option<(gst::ClockTime, gst::Pad, gst::PadProbeId)>,
     name: String,
     slot: Slot,
@@ -719,20 +719,18 @@ impl PlayerPipeline {
         self.mode.takes_one_stream()
     }
 
-    /// A held output passes bursts: the session goes on wherever the next stream packs into
-    /// the same bursts.
+    /// True if this player plays Dolby or DTS (not DSD) to a held output.
     pub(super) fn holds_bursts(&self) -> bool {
         matches!(&self.mode, OutputMode::Direct(_, Some(format)) if dsd_format(format).is_none())
             && self.direct_output.is_some()
     }
 
-    /// Plays `stream` in place of the one that plays, at once: playbin flushes the output as a
-    /// seek does, and it stays open for the session to go on into it. The player's own state is
-    /// the caller's to change.
+    /// Switches playbin to `stream` right away, without stopping it. playbin flushes like a seek,
+    /// so the output stays open. The caller updates the engine's own state.
     pub(super) fn switch_now(&mut self, stream: &PreparedStream) -> Result<bool, BackendFailure> {
         let playbin = self.native()?.0.clone();
-        // Not under `following`: the switch flushes at once and waits for the streaming threads,
-        // which take that lock as an end passes the decoder.
+        // Don't hold the `following` lock while switching: the switch waits for the streaming
+        // threads, and they take that lock at the end of a stream, so it would deadlock.
         if *self.following.lock() != Following::Open {
             return Ok(false);
         }
@@ -1911,8 +1909,8 @@ impl PlayerPipeline {
         }
     }
 
-    /// Holds what plays on a held output that passes bursts where it is: nothing reaches the
-    /// output, whose sink plays silence on, as a stopped one would not.
+    /// Blocks the stream into the Dolby or DTS output and remembers the position. The sink keeps
+    /// running and plays silence. Returns false if there's no such output.
     pub(super) fn hold_bursts(&mut self) -> bool {
         if self.burst_hold.is_some() || !self.holds_bursts() {
             return self.burst_hold.is_some();
@@ -1938,12 +1936,12 @@ impl PlayerPipeline {
         }
     }
 
-    /// Where a held burst output waits.
+    /// The position to resume from while the output is held.
     pub(super) fn held_at(&self) -> Option<gst::ClockTime> {
         self.burst_hold.as_ref().map(|(at, ..)| *at)
     }
 
-    /// A held burst output plays on from `target` once it lets go.
+    /// Moves the resume position while held (a seek during pause).
     pub(super) fn move_hold(&mut self, target: gst::ClockTime) {
         if let Some((at, ..)) = &mut self.burst_hold {
             *at = target;

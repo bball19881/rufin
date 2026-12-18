@@ -2688,20 +2688,16 @@ impl GstEngine {
             {
                 let file = (element.structure())
                     .and_then(|structure| structure.get::<String>("location").ok());
-                let buffer = message
-                    .src()
-                    .and_then(|buffer| buffer.downcast_ref::<gst::Element>());
-                let size = buffer.and_then(|buffer| buffer.query_duration::<gst::format::Bytes>());
-                let uri = (buffer.and_then(|buffer| buffer.parent()))
+                let uri = (message.src().and_then(|buffer| buffer.parent()))
                     .filter(|source| source.has_property("uri"))
                     .and_then(|source| source.property::<Option<String>>("uri"));
-                if let (Some(uri), Some(file), Some(size)) = (uri, file, size) {
+                if let (Some(uri), Some(file)) = (uri, file) {
+                    write_out_c_streams();
                     push_event(
                         &self.events,
                         BackendEvent::StreamBuffered {
                             uri,
                             file: file.into(),
-                            size: *size,
                         },
                     );
                 }
@@ -4575,6 +4571,19 @@ fn stream_info(tags: &gst::TagListRef) -> Option<playback::StreamInfo> {
             .filter(|bitrate| *bitrate > 0),
     };
     (info != playback::StreamInfo::default()).then_some(info)
+}
+
+/// downloadbuffer writes its file through C stdio and says it is complete with its last write
+/// still in its stream's buffer, which reaches the file only at its next read or when it
+/// closes. Its file fills out of order (typefinding and seeks fetch the end first), so it has
+/// its full length before then, with that write's range still unwritten. Flushing every C
+/// stream of the process writes it out.
+#[allow(unsafe_code)]
+fn write_out_c_streams() {
+    // SAFETY: fflush(NULL) takes each stream's own lock; it touches no Rust-owned memory.
+    unsafe {
+        libc::fflush(std::ptr::null_mut());
+    }
 }
 
 pub(super) fn push_event(events: &Arc<Mutex<EventMailbox>>, event: BackendEvent) {

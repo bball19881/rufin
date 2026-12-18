@@ -1779,7 +1779,7 @@ impl Player {
                     self.stream_buffers.insert(uri, whole);
                 }
             }
-            BackendEvent::StreamBuffered { uri, file, size } => {
+            BackendEvent::StreamBuffered { uri, file } => {
                 let current = (self.current_run.as_ref())
                     .and_then(|run| Some((run.resolved_stream.as_ref()?, &run.row)));
                 let next = (self.next_plan.as_ref()).and_then(|plan| match &plan.resolution {
@@ -1792,7 +1792,7 @@ impl Player {
                     })
                 {
                     self.owner()
-                        .keep_streamed(row.track.media_uri.clone(), file, size);
+                        .keep_streamed(row.track.media_uri.clone(), &file);
                 }
             }
             BackendEvent::NextPreparationFailed {

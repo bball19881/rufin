@@ -1922,10 +1922,15 @@ impl GstEngine {
                 .flatten()
                 .filter(|item| item.stream.time_seekable())
         });
-        // Restarting at 0 avoids an audible skip after AAC priming on some files.
-        if let Some(current) = current_after_gapless_cancel
-            .or_else(|| (millis == 0).then(|| self.current_item().ok()).flatten())
-        {
+        // A held output opens again at the target. After a flush alsasink plays on for 200 ms
+        // of what it held and drops the target's first 200 ms (GStreamer 1.28; playbin3 into
+        // alsasink alone does it).
+        let reopen = current_after_gapless_cancel.or_else(|| {
+            (self.active_pipeline().direct_device().is_some())
+                .then(|| self.current_item().ok())
+                .flatten()
+        });
+        if let Some(current) = reopen {
             // Reopening a bounded source at its end asks for no audio; the track is finished.
             if current.stream.time_seekable()
                 && current
@@ -4890,7 +4895,12 @@ mod tests {
             .play_prepared(
                 PreparedRun {
                     run: RunId::new(1),
-                    stream: ResolvedStream::new(uri.as_str()).into(),
+                    // A measured peak past full scale lowers a decode to floating point,
+                    // never an integer one.
+                    stream: PreparedStream::new(
+                        ResolvedStream::new(uri.as_str()),
+                        Some(measured_peak(2.0)),
+                    ),
                 },
                 None,
                 0,
@@ -4952,6 +4962,149 @@ mod tests {
                     && *decoded == DecodedFormat { float: false, bits: 16, rate: 8_000, channels: 1 }
                     && *output == HeldFormat::Pcm { tuple: tuple(SampleFormat::S32) }
         )));
+    }
+
+    fn measured_peak(peak: f64) -> TrackLoudness {
+        TrackLoudness {
+            track: Some(Box::new(LoudnessMeasurement {
+                integrated_lufs: Some(-8.0),
+                true_peak: Some(peak),
+                replay_gain_db: None,
+                replay_gain_peak: None,
+            })),
+            album: None,
+        }
+    }
+
+    /// The first `frames` 32-bit samples a held test output at `rate` and `channels` gets of
+    /// `path`, played with `loudness`.
+    fn held_samples(
+        path: &std::path::Path,
+        loudness: Option<TrackLoudness>,
+        rate: u32,
+        channels: u16,
+        frames: usize,
+    ) -> Vec<i32> {
+        use super::direct::TestDevice;
+        *super::audio::TEST_DIRECT_DEVICE.lock() = Some(Arc::new(TestDevice {
+            tuples: vec![OutputTuple {
+                format: SampleFormat::S32,
+                valid_bits: 32,
+                rate,
+                channels,
+                channel_mask: None,
+            }],
+            dsd: Vec::new(),
+            paced: false,
+        }));
+        let settings = BackendAudioSettings {
+            bit_perfect: true,
+            fade_on_status_change: false,
+            ..BackendAudioSettings::default()
+        };
+        let bytes = frames * usize::from(channels) * 4;
+        let (_, output, _) = render_held(settings, path, loudness, None, bytes);
+        *super::audio::TEST_DIRECT_DEVICE.lock() = None;
+        output[..bytes]
+            .chunks_exact(4)
+            .map(|bytes| i32::from_le_bytes(bytes.try_into().unwrap()))
+            .collect()
+    }
+
+    /// A decode to floating point, as a lossy one's, can pass full scale, where a held
+    /// output's integer samples end: one with a measured peak plays at the gain that puts that
+    /// peak at full scale.
+    #[test]
+    fn held_output_plays_a_lossy_decode_below_its_measured_peak() {
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
+        ensure_gstreamer_initialized().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("lossy.m4a");
+        std::fs::write(
+            &path,
+            include_bytes!("../tests/fixtures/aac-gapless-priming.m4a"),
+        )
+        .unwrap();
+        // Its 130804 frames of sound.
+        let unmeasured = held_samples(&path, None, 44_100, 2, 130_804);
+        let measured = held_samples(&path, Some(measured_peak(2.0)), 44_100, 2, 130_804);
+        assert!(
+            unmeasured
+                .iter()
+                .any(|sample| sample.unsigned_abs() > 1 << 30),
+            "the fixture plays too quietly to tell a gain"
+        );
+        assert_eq!(measured.len(), unmeasured.len());
+        for (index, (half, whole)) in measured.iter().zip(&unmeasured).enumerate() {
+            assert!(
+                (i64::from(*half) - i64::from(*whole) / 2).abs() <= 2,
+                "sample {index}: {half} is not half of {whole}"
+            );
+        }
+    }
+
+    /// What passes full scale on a held output, as a decode not measured yet can, meets a
+    /// limiter rather than the converter's clipping: the sound after it comes back from
+    /// below, where clipping would have left it as it was.
+    #[test]
+    fn held_output_limits_what_passes_full_scale() {
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
+        ensure_gstreamer_initialized().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("float.wav");
+        // 32-bit float at 8 kHz: a 440 Hz tone at half scale, a second of it at 1.5 times
+        // full scale, then half scale again.
+        let source = (0..24_000)
+            .map(|n| {
+                let level = if (8_000..16_000).contains(&n) {
+                    1.5
+                } else {
+                    0.5
+                };
+                (level * (2.0 * std::f64::consts::PI * 440.0 * f64::from(n) / 8_000.0).sin()) as f32
+            })
+            .collect::<Vec<_>>();
+        let data = source
+            .iter()
+            .flat_map(|sample| sample.to_le_bytes())
+            .collect::<Vec<_>>();
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        for field in [16_u32.to_le_bytes(), [3, 0, 1, 0]] {
+            wav.extend_from_slice(&field);
+        }
+        for field in [8_000_u32, 32_000] {
+            wav.extend_from_slice(&field.to_le_bytes());
+        }
+        wav.extend_from_slice(&[4, 0, 32, 0]);
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        wav.extend_from_slice(&data);
+        std::fs::write(&path, wav).unwrap();
+        let output = held_samples(&path, None, 8_000, 1, source.len());
+        let converted = |sample: f32| {
+            (f64::from(sample) * 2_147_483_648.0)
+                .round()
+                .clamp(-2_147_483_648.0, 2_147_483_647.0) as i64
+        };
+        for index in 0..8_000 {
+            assert!(
+                (i64::from(output[index]) - converted(source[index])).abs() <= 1,
+                "sample {index} changed before anything passed full scale"
+            );
+        }
+        // The first crest after the loud second.
+        let crest = (16_000..16_020)
+            .max_by(|a, b| source[*a].abs().total_cmp(&source[*b].abs()))
+            .unwrap();
+        assert!(
+            (i64::from(output[crest]).abs() as f64) < 0.8 * converted(source[crest]).abs() as f64,
+            "the sound after the loud second came back at once: {} for {}",
+            output[crest],
+            converted(source[crest])
+        );
     }
 
     #[test]
@@ -5220,6 +5373,7 @@ mod tests {
     fn render_held(
         settings: BackendAudioSettings,
         current: &std::path::Path,
+        loudness: Option<TrackLoudness>,
         next: Option<&std::path::Path>,
         expected: usize,
     ) -> (gst::Caps, Vec<u8>, Vec<BackendEvent>) {
@@ -5231,7 +5385,7 @@ mod tests {
         engine.handle_command(BackendCommand::ConfigureAudio(settings));
         engine.handle_command(BackendCommand::Start {
             run: RunId::new(1),
-            current: stream(current).into(),
+            current: PreparedStream::new(stream(current), loudness),
             next: next.map(|next| {
                 PreparedNext::new(RunId::new(2), stream(next), NextTransition::GAPLESS)
             }),
@@ -5327,6 +5481,7 @@ mod tests {
                 ..BackendAudioSettings::default()
             },
             &first,
+            None,
             Some(&second),
             expected.len(),
         );
@@ -5412,6 +5567,7 @@ mod tests {
                     ..BackendAudioSettings::default()
                 },
                 &path,
+                None,
                 None,
                 expected.len(),
             );
@@ -7093,7 +7249,7 @@ mod tests {
         )
         .unwrap();
         let uri = gst::glib::filename_to_uri(&path, None).unwrap();
-        for paused_seek in [false, true] {
+        for (paused_seek, target) in [(false, 1_700), (true, 1_700), (false, 0)] {
             let events = Arc::new(Mutex::new(EventMailbox::default()));
             let mut engine = GstEngine::new(Arc::clone(&events), None);
             engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
@@ -7173,7 +7329,7 @@ mod tests {
                     }
                     engine.handle_command(BackendCommand::Seek {
                         run,
-                        position_millis: 1_700,
+                        position_millis: target,
                     });
                     if paused_seek {
                         engine.handle_command(BackendCommand::Play { run });
@@ -7187,7 +7343,14 @@ mod tests {
                 sought && ended,
                 "AAC seek never resumed or reached EOS, paused={paused_seek}"
             );
-            assert!(frames[1] >= 9_000, "seek lost the decoded tail: {frames:?}");
+            // Everything from the target to the end of the 130804 frames of sound, at the
+            // test output's 8 kHz: a seek neither skips nor repeats any of it.
+            let rest = (130_804.0 / 44_100.0 - target as f64 / 1_000.0) * 8_000.0;
+            assert!(
+                (frames[1] as f64 - rest).abs() <= 400.0,
+                "a seek to {target} ms played {} frames of {rest:.0}",
+                frames[1]
+            );
             assert!(
                 peak.iter().all(|peak| *peak > 0.1),
                 "Playing produced silence: {peak:?}"
@@ -7325,6 +7488,119 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A stream whose sound ends before the end it states, as one does whose last frames its
+    /// decoder dropped, leaves a hole before the stream that follows it gaplessly: the hole
+    /// plays where the stream ends, never inside the next one's sound.
+    #[test]
+    fn a_hole_before_a_gapless_join_plays_at_the_join() {
+        ensure_gstreamer_initialized().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("states-longer.m4a");
+        // The fixture's iTunSMPB says 130804 frames of sound (1FEF4). Claiming 135924 (212F4),
+        // more than the file holds, the stream ends after its 131008 decoded frames and the
+        // next one begins at the file's length, 133120 frames: a hole of 48 ms.
+        let mut file = include_bytes!("../tests/fixtures/aac-gapless-priming.m4a").to_vec();
+        let at = file
+            .windows(16)
+            .position(|bytes| bytes == b"000000000001FEF4")
+            .unwrap();
+        file[at..at + 16].copy_from_slice(b"00000000000212F4");
+        std::fs::write(&path, file).unwrap();
+        let uri = gst::glib::filename_to_uri(&path, None).unwrap();
+        let events = Arc::new(Mutex::new(EventMailbox::default()));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
+        engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+            audio_output: Some("appsink".into()),
+            fade_on_status_change: false,
+            ..BackendAudioSettings::default()
+        }));
+        engine.handle_command(BackendCommand::Start {
+            run: RunId::new(1),
+            current: ResolvedStream::new(uri.as_str()).into(),
+            next: None,
+            start_position_millis: 0,
+            playback_rate: 1.0,
+            skip_fade_millis: 0,
+            fade_in_millis: 0,
+        });
+        let sink = engine
+            .primary
+            .audio_output()
+            .unwrap()
+            .downcast::<gstreamer_app::AppSink>()
+            .unwrap();
+        let mut samples = Vec::new();
+        let mut ended = false;
+        let deadline = Instant::now() + Duration::from_secs(15);
+        while Instant::now() < deadline && !ended {
+            engine.poll_bus();
+            engine.tick();
+            while let Some(sample) = sink.try_pull_sample(gst::ClockTime::ZERO) {
+                let map = sample.buffer().unwrap().map_readable().unwrap();
+                samples.extend(
+                    map.as_slice()
+                        .chunks_exact(4)
+                        .map(|bytes| f32::from_le_bytes(bytes.try_into().unwrap())),
+                );
+            }
+            for event in events.lock().drain() {
+                match event {
+                    BackendEvent::NextNeeded { run } => {
+                        engine.handle_command(BackendCommand::PrepareNext {
+                            current_run: run,
+                            next: (run.get() == 1).then(|| {
+                                PreparedNext::new(
+                                    RunId::new(2),
+                                    ResolvedStream::new(uri.as_str()),
+                                    NextTransition::GAPLESS,
+                                )
+                            }),
+                        })
+                    }
+                    BackendEvent::Ended { run } => ended = run == RunId::new(2),
+                    BackendEvent::Error { error, .. }
+                    | BackendEvent::OperationFailed { error, .. } => panic!("{error:?}"),
+                    _ => {}
+                }
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        engine.shutdown();
+        assert!(ended, "the second run never ended");
+
+        // The test output plays 8 kHz: spans of at least 30 ms that hold no sound, after the
+        // first sound. The tone never pauses that long.
+        let first = samples
+            .iter()
+            .position(|sample| sample.abs() > 0.01)
+            .unwrap();
+        let mut quiet = Vec::new();
+        let mut start = None;
+        for (index, sample) in samples.iter().enumerate().skip(first) {
+            match (sample.abs() < 0.001, start) {
+                (true, None) => start = Some(index),
+                (false, Some(from)) => {
+                    if index - from >= 240 {
+                        quiet.push((from, index));
+                    }
+                    start = None;
+                }
+                _ => {}
+            }
+        }
+        // The first run's 131008 frames of sound end 2.971 s in.
+        let seconds = |frame: usize| frame as f64 / 8_000.0;
+        assert!(
+            matches!(quiet[..], [(from, to)]
+                if (2.9..3.05).contains(&seconds(from)) && seconds(to - from) >= 0.035),
+            "the hole is not where the first run ends: {:?}",
+            quiet
+                .iter()
+                .map(|&(from, to)| (seconds(from), seconds(to)))
+                .collect::<Vec<_>>()
+        );
     }
 
     #[test]

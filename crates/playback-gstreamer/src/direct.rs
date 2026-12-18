@@ -1,6 +1,8 @@
 //! Bit-perfect output: an output Rufin holds for itself gets each stream's decoded samples as
 //! they are, in the one tuple resolved for that stream. Nothing changes them on the way: no
-//! effects, volume or dither. Decoded streams reach it through the output session's mixer,
+//! effects, volume or dither. A lossy decode, which can pass full scale where no integer
+//! sample can, plays below its measured peak, and a limiter meets what is still past it.
+//! Decoded streams reach it through the output session's mixer,
 //! which hands one stream on as it came and sums two that overlap. DSD isn't decoded at all
 //! where the output takes it: as DSD itself, or packed into PCM samples (DoP) for the
 //! converter behind an output that takes only PCM; it and compressed audio for the receiver
@@ -532,7 +534,8 @@ fn mute_on(pad: &gst::Pad, silence: u8) -> Arc<AtomicBool> {
 /// What follows the mixer of an output session on a held output: the samples leave in the
 /// tuple resolved for the session's format, in 40 ms blocks, with nothing on the way that
 /// changes them. One stream at its own level comes out as it went in; two that overlap
-/// come out as their sum.
+/// come out as their sum. Only a sample past full scale, which a lossy decode can hold and
+/// a lossless one can't, meets a limiter instead of the converter's clipping.
 pub(super) struct HeldTail {
     bin: gst::Element,
     sink: gst::Element,
@@ -562,13 +565,13 @@ impl HeldTail {
         // first sample of a first block that isn't (gstaudiobasesink.c, "Clipped start").
         split.set_property("output-buffer-duration", gst::Fraction::new(1, 25));
         let sink = device.make_sink(name)?;
-        let chain = [&convert, &tuple, &split, &sink];
+        let limiter = audio_processing::effects::SafetyLimiter::new(&format!("{name}-limiter"));
+        let chain = [limiter.upcast_ref(), &convert, &tuple, &split, &sink];
         let bin = gst::Bin::new();
         bin.add_many(chain).map_err(failure)?;
         gst::Element::link_many(chain).map_err(failure)?;
-        let ghost =
-            gst::GhostPad::with_target(&convert.static_pad("sink").expect("converter input"))
-                .map_err(failure)?;
+        let ghost = gst::GhostPad::with_target(&limiter.static_pad("sink").expect("limiter input"))
+            .map_err(failure)?;
         ghost.set_active(true).map_err(failure)?;
         bin.add_pad(&ghost).map_err(failure)?;
         let muted = mute_on(&tuple.static_pad("src").expect("filter output"), 0);

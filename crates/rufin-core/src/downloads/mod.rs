@@ -1235,20 +1235,12 @@ impl Downloads {
         receive.recv().await.unwrap_or(false)
     }
 
-    /// The stream cache keeps a track's own file that its stream read whole, once all `size`
-    /// bytes have reached it. The open file outlasts the stream removing it.
-    pub(crate) async fn keep_streamed(self, media_uri: String, file: PathBuf, size: u64) {
-        let Ok(file) = std::fs::File::open(file) else {
-            return;
-        };
-        loop {
-            match file.metadata() {
-                Ok(metadata) if metadata.len() >= size => break,
-                Ok(_) => tokio::time::sleep(Duration::from_millis(500)).await,
-                Err(_) => return,
-            }
+    /// The stream cache keeps a track's own file that its stream read whole. The open file
+    /// outlasts the stream removing it.
+    pub(crate) fn keep_streamed(&self, media_uri: String, file: &Path) {
+        if let Ok(file) = std::fs::File::open(file) {
+            self.send(Command::KeepStreamed { media_uri, file });
         }
-        self.send(Command::KeepStreamed { media_uri, file });
     }
 
     pub(crate) async fn clear_stream_cache(&self) -> Result<(), String> {

@@ -1148,10 +1148,8 @@ impl PlaybackOwner {
     }
 
     /// A track's own file, read whole while it streams, is in `file` until its stream closes.
-    pub(crate) fn keep_streamed(&self, media_uri: String, file: std::path::PathBuf, size: u64) {
-        let downloads = self.source.downloads().clone();
-        self.runtime
-            .spawn(downloads.keep_streamed(media_uri, file, size));
+    pub(crate) fn keep_streamed(&self, media_uri: String, file: &std::path::Path) {
+        self.source.downloads().keep_streamed(media_uri, file);
     }
 
     pub(crate) fn stream_inputs_changed(&self) {

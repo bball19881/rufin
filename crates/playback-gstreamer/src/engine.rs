@@ -1583,13 +1583,20 @@ impl GstEngine {
         if self.switched.is_some() || pipeline.has_pending_gapless() {
             return Some("a track already queued");
         }
-        if self.overlap().is_some()
-            || self.status_fade.is_some()
-            || self.seek_busy()
-            || pipeline.draining()
-            || pipeline.shows_picture()
-        {
-            return Some("a fade, seek, drain or picture under way");
+        if self.overlap().is_some() {
+            return Some("a crossfade is playing");
+        }
+        if self.status_fade.is_some() {
+            return Some("a pause or play fade is running");
+        }
+        if self.seek_busy() {
+            return Some("a seek is running");
+        }
+        if pipeline.draining() {
+            return Some("the player is draining a failed next track");
+        }
+        if pipeline.shows_picture() {
+            return Some("a video picture is showing");
         }
         None
     }

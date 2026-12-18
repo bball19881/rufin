@@ -144,8 +144,17 @@ struct PictureState {
     delay: i64,
 }
 
+/// A block on the stream into a held Dolby or DTS output. The output keeps running and plays
+/// silence, so the receiver keeps getting a signal.
+struct Silence {
+    input: gst::Pad,
+    probe: gst::PadProbeId,
+}
+
 pub(super) struct PlayerPipeline {
     name: String,
+    /// Set during the short wait after a Stop while Dolby or DTS plays (see `silence_bursts`).
+    silence: Option<Silence>,
     slot: Slot,
     shared: Arc<Mutex<SharedBackendState>>,
     inputs: Sender<WorkerInput>,
@@ -276,6 +285,7 @@ impl PlayerPipeline {
             initial_stream_started: false,
             trust_invalid_certificate: Arc::new(AtomicBool::new(false)),
             about_to_finish_id: None,
+            silence: None,
             audio_graph: None,
             visualizer_probe: None,
             processing_probe: None,
@@ -712,6 +722,76 @@ impl PlayerPipeline {
 
     pub(super) fn takes_one_stream(&self) -> bool {
         self.mode.takes_one_stream()
+    }
+
+    /// True if this player plays Dolby or DTS (not DSD) to a held output.
+    pub(super) fn plays_held_bursts(&self) -> bool {
+        matches!(&self.mode, OutputMode::Direct(_, Some(format)) if dsd_format(format).is_none())
+            && self.direct_output.is_some()
+    }
+
+    /// Marks `stream` (track `run`) as the stream about to be swapped in, unless a gapless next
+    /// track is already queued (a swap still waiting to start can be replaced). Check and mark
+    /// happen under one lock, so about-to-finish can't queue a track in between. Returns
+    /// whether it was marked.
+    pub(super) fn reserve_swap(&self, run: RunId, stream: &PreparedStream) -> bool {
+        let mut gapless = self.gapless.lock();
+        if gapless.queued_next() {
+            return false;
+        }
+        gapless.pending = Some(PreparedNext::new(
+            run,
+            stream.clone(),
+            NextTransition::GAPLESS,
+        ));
+        gapless.swapping = true;
+        gapless.about_to_finish_pending = false;
+        gapless.next_needed = None;
+        true
+    }
+
+    /// Plays the reserved `stream` in place of the current stream right away, without stopping:
+    /// playbin flushes like a seek, so the output stays open. The caller updates the engine's
+    /// own state.
+    pub(super) fn swap_stream(&mut self, stream: &PreparedStream) {
+        self.end_silence();
+        let Some((playbin, _)) = self.native.as_ref() else {
+            return;
+        };
+        // Don't hold the `following` lock while swapping: the swap waits for the streaming
+        // threads, and they take that lock at the end of a stream, so it would deadlock.
+        playbin.set_property("instant-uri", true);
+        queue_stream(
+            playbin,
+            &self.queued_loudness,
+            &self.trust_invalid_certificate,
+            &self.played,
+            stream,
+        );
+        playbin.set_property("instant-uri", false);
+    }
+
+    /// True while a swapped-in stream hasn't started yet. A restarted player starts with this
+    /// false, so it can't go stale.
+    pub(super) fn is_swapping(&self) -> bool {
+        self.gapless.lock().swapping
+    }
+
+    /// Takes the swapped-in track that ended the session at its start (another format), so it
+    /// can be started anew.
+    pub(super) fn take_swap(&self) -> Option<PreparedNext> {
+        let mut gapless = self.gapless.lock();
+        if !gapless.swapping {
+            return None;
+        }
+        gapless.swapping = false;
+        gapless.pending.take()
+    }
+
+    /// True once the current stream's end has passed the decoder: no other stream can be
+    /// handed to playbin then.
+    pub(super) fn stream_left_decoder(&self) -> bool {
+        *self.following.lock() != Following::Open
     }
 
     pub(super) fn bitstream_format(&self) -> Option<gst::Caps> {
@@ -1588,6 +1668,7 @@ impl PlayerPipeline {
                     };
                     (
                         queued
+                            && !gapless.swapping
                             && gapless
                                 .pending
                                 .as_ref()
@@ -1873,6 +1954,31 @@ impl PlayerPipeline {
     pub(super) fn clear_visualizer_tap(&mut self) {
         if let Some((pad, probe)) = self.visualizer_probe.take() {
             pad.remove_probe(probe);
+        }
+    }
+
+    /// Blocks the stream into the Dolby or DTS output while the output keeps running and plays
+    /// silence. Returns whether the stream is blocked (false if there's no such output).
+    pub(super) fn silence_bursts(&mut self) -> bool {
+        if self.silence.is_none() && self.plays_held_bursts() {
+            self.silence = (|| {
+                let input = self.direct_output.as_ref()?.element().static_pad("sink")?;
+                let probe = input.add_probe(
+                    gst::PadProbeType::BLOCK
+                        | gst::PadProbeType::BUFFER
+                        | gst::PadProbeType::BUFFER_LIST,
+                    |_, _| gst::PadProbeReturn::Ok,
+                )?;
+                Some(Silence { input, probe })
+            })();
+        }
+        self.silence.is_some()
+    }
+
+    /// Lets the stream into the output again.
+    pub(super) fn end_silence(&mut self) {
+        if let Some(Silence { input, probe }) = self.silence.take() {
+            input.remove_probe(probe);
         }
     }
 
@@ -2259,6 +2365,7 @@ impl PlayerPipeline {
     }
 
     pub(super) fn stop(&mut self) {
+        self.end_silence();
         let retired = self.has_session();
         *self.following.lock() = Following::Closed;
         if let Some(handler_id) = self.about_to_finish_id.take() {

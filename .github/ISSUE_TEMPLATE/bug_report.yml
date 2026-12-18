@@ -50,6 +50,7 @@ body:
         - macOS
         - F-Droid
         - Android APK
+        - Headless/Container
         - Other
     validations:
       required: true

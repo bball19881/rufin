@@ -1490,8 +1490,7 @@ impl GstEngine {
                 if !self.run_is_current(run) {
                     return;
                 }
-                if self.desired_playing && self.active_pipeline().holds_bursts() {
-                    self.active_pipeline().silence_bursts(true);
+                if self.desired_playing && self.active_pipeline_mut().hold_bursts() {
                     self.stop_after = Some(Instant::now() + HELD_STOP_GRACE);
                 } else {
                     self.retire_playback();
@@ -1510,7 +1509,13 @@ impl GstEngine {
                 run,
                 position_millis,
             } => {
-                if self.run_is_current(run) && self.active_pipeline().released_at().is_some() {
+                if self.run_is_current(run) && self.active_pipeline().held_at().is_some() {
+                    let target = self.active_pipeline().physical_seek_target(position_millis);
+                    self.active_pipeline_mut()
+                        .move_hold(gst::ClockTime::from_mseconds(target));
+                    self.push_logical_position(position_millis);
+                    Ok(())
+                } else if self.run_is_current(run) && self.active_pipeline().released_at().is_some() {
                     // The run plays on from there once it holds the output again.
                     let target = self.active_pipeline().physical_seek_target(position_millis);
                     self.active_pipeline_mut()
@@ -1611,6 +1616,7 @@ impl GstEngine {
             gapless.about_to_finish_pending = false;
             gapless.next_needed = None;
         }
+        self.pipeline_for_slot_mut(slot).release_hold();
         if !matches!(
             self.pipeline_for_slot_mut(slot).switch_now(&item.stream),
             Ok(true)
@@ -3216,8 +3222,6 @@ impl GstEngine {
                 if let Some(gapless) = self.active_pipeline().gapless() {
                     gapless.lock().switching = false;
                 }
-                let muted = self.settings().muted;
-                self.active_pipeline().silence_bursts(muted);
                 self.play_command_started_at = Some(Instant::now());
                 self.awaiting_playing = self.desired_playing;
             }
@@ -3552,7 +3556,15 @@ impl GstEngine {
 
     fn start_status_resume(&mut self) -> Result<(), BackendFailure> {
         if let Some(at) = self.active_pipeline().released_at() {
+            self.active_pipeline_mut().release_hold();
             self.hold_output_again(at)?;
+        }
+        if let Some(at) = self.active_pipeline().held_at() {
+            self.desired_playing = true;
+            let millis = self.active_pipeline().logical_position(clock_millis(at));
+            let result = self.start_seek(millis);
+            self.active_pipeline_mut().release_hold();
+            return result;
         }
         self.desired_playing = true;
         let previous_fade = self.status_fade.take();
@@ -3671,6 +3683,12 @@ impl GstEngine {
 
     fn pause_current_pipeline(&mut self) -> Result<(), BackendFailure> {
         self.sample_pause_position();
+        // A held output that passes bursts plays silence while it waits: a stopped one makes
+        // the receiver behind it switch over, and back as it plays again.
+        if self.active_pipeline_mut().hold_bursts() {
+            self.handle_state_changed(BackendState::Paused);
+            return Ok(());
+        }
         self.with_tail(|tail| tail.set_state(gst::State::Paused).map(drop));
         if self.active_pipeline().set_state(gst::State::Paused)? != gst::StateChangeSuccess::Async {
             self.handle_state_changed(BackendState::Paused);

@@ -145,6 +145,10 @@ struct PictureState {
 }
 
 pub(super) struct PlayerPipeline {
+    /// Where a held output that passes bursts waits with nothing reaching it, and what keeps it
+    /// waiting: its sink plays silence, so the receiver behind it hears nothing and no output
+    /// stops.
+    burst_hold: Option<(gst::ClockTime, gst::Pad, gst::PadProbeId)>,
     name: String,
     slot: Slot,
     shared: Arc<Mutex<SharedBackendState>>,
@@ -276,6 +280,7 @@ impl PlayerPipeline {
             initial_stream_started: false,
             trust_invalid_certificate: Arc::new(AtomicBool::new(false)),
             about_to_finish_id: None,
+            burst_hold: None,
             audio_graph: None,
             visualizer_probe: None,
             processing_probe: None,
@@ -1906,11 +1911,48 @@ impl PlayerPipeline {
         }
     }
 
-    /// Silence on a held output that passes bursts, which keeps it open: the receiver behind it
-    /// loses the bursts but hears nothing, as no stopped output lets it.
-    pub(super) fn silence_bursts(&self, silent: bool) {
-        if let Some(output) = &self.direct_output {
-            output.set_muted(silent);
+    /// Holds what plays on a held output that passes bursts where it is: nothing reaches the
+    /// output, whose sink plays silence on, as a stopped one would not.
+    pub(super) fn hold_bursts(&mut self) -> bool {
+        if self.burst_hold.is_some() || !self.holds_bursts() {
+            return self.burst_hold.is_some();
+        }
+        let at = self.position().unwrap_or_default();
+        let Some(input) = self
+            .direct_output
+            .as_ref()
+            .and_then(|output| output.element().static_pad("sink"))
+        else {
+            return false;
+        };
+        let probe = input.add_probe(
+            gst::PadProbeType::BLOCK | gst::PadProbeType::BUFFER | gst::PadProbeType::BUFFER_LIST,
+            |_, _| gst::PadProbeReturn::Ok,
+        );
+        match probe {
+            Some(probe) => {
+                self.burst_hold = Some((at, input, probe));
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Where a held burst output waits.
+    pub(super) fn held_at(&self) -> Option<gst::ClockTime> {
+        self.burst_hold.as_ref().map(|(at, ..)| *at)
+    }
+
+    /// A held burst output plays on from `target` once it lets go.
+    pub(super) fn move_hold(&mut self, target: gst::ClockTime) {
+        if let Some((at, ..)) = &mut self.burst_hold {
+            *at = target;
+        }
+    }
+
+    pub(super) fn release_hold(&mut self) {
+        if let Some((_, pad, probe)) = self.burst_hold.take() {
+            pad.remove_probe(probe);
         }
     }
 
@@ -2297,6 +2339,7 @@ impl PlayerPipeline {
     }
 
     pub(super) fn stop(&mut self) {
+        self.release_hold();
         let retired = self.has_session();
         *self.following.lock() = Following::Closed;
         if let Some(handler_id) = self.about_to_finish_id.take() {
@@ -2557,7 +2600,7 @@ impl PlayerPipeline {
     /// knows what the output has played of it; its own sink only knows what it handed on.
     pub(super) fn position(&self) -> Option<gst::ClockTime> {
         self.id?;
-        if let Some(at) = self.released_at() {
+        if let Some(at) = self.released_at().or(self.held_at()) {
             return Some(at);
         }
         let (pipeline, _) = self.native.as_ref()?;

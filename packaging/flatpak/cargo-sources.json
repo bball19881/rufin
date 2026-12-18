@@ -4786,14 +4786,14 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/iroh/iroh-1.6.0.crate",
-        "sha256": "b47ccc5094758ea037a2b87086a36f8f1964b64a0088b3e7e01533f290f7b6ad",
-        "dest": "cargo/vendor/iroh-1.6.0"
+        "url": "https://static.crates.io/crates/iroh/iroh-1.7.0.crate",
+        "sha256": "1a77268a1eee8cc08d4379f5ec1fb141ed801e8d3b002cd2eaa339505dcb0359",
+        "dest": "cargo/vendor/iroh-1.7.0"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"b47ccc5094758ea037a2b87086a36f8f1964b64a0088b3e7e01533f290f7b6ad\", \"files\": {}}",
-        "dest": "cargo/vendor/iroh-1.6.0",
+        "contents": "{\"package\": \"1a77268a1eee8cc08d4379f5ec1fb141ed801e8d3b002cd2eaa339505dcb0359\", \"files\": {}}",
+        "dest": "cargo/vendor/iroh-1.7.0",
         "dest-filename": ".cargo-checksum.json"
     },
     {

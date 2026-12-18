@@ -277,7 +277,9 @@ internal class CoverShown(val slot: CoverSlot, val before: Cover?)
 @Composable
 internal fun rememberCoverSlot(player: PlayerConnection, picture: PictureSize?, cover: Cover, keep: Boolean = true): CoverShown {
     val id = player.currentId
-    val state = player.playback?.transport?.state
+    // Derived: this returns into its caller's scope, which a read of the whole playback update would recompose with
+    // each position.
+    val state by remember(player) { derivedStateOf { player.playback?.transport?.state } }
     // What the slot showed once this track or the one before it had settled, and for which.
     var settled by remember { mutableStateOf<Pair<Any?, CoverSlot>?>(null) }
     var before by remember { mutableStateOf<Cover?>(null) }

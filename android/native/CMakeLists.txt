@@ -20,7 +20,7 @@ find_package(GStreamerMobile REQUIRED COMPONENTS ca_certificates api_app api_aud
     pbtypes rawparse typefindfunctions volume autodetect ${GSTREAMER_PLUGINS_PLAYBACK}
     ${RUFIN_CODECS} ${GSTREAMER_PLUGINS_CODECS_GPL} ${GSTREAMER_PLUGINS_CODECS_RESTRICTED}
     soup tcp udp rtsp rtp rtpmanager srtp audiofx level replaygain spectrum bs2b
-    aiff audiobuffersplit audiofxbad debugutilsbad insertbin soundtouch opensles)
+    aiff audiobuffersplit audiofxbad debugutilsbad insertbin soundtouch opensles dsd)
 target_compile_features(GStreamerMobile PRIVATE cxx_std_17)
 target_link_options(GStreamerMobile PRIVATE -Wl,--no-undefined -Wl,--undefined=gst_audio_sink_get_type)
 # SDK Rust plugin internals are not part of the app's shared-library interface.

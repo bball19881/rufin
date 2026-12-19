@@ -521,7 +521,9 @@ msgstr "Dostępna jest nowa aktualizacja, uruchom ponownie aby ją zastosować"
 msgid "A queue you replace or clear is kept here."
 msgstr ""
 
-msgid "A server reached at its local address is not cached"
+#, fuzzy
+#| msgid "A server reached at its local address is not cached"
+msgid "A server or share on the local network is not cached"
 msgstr "Serwer osiągnięty pod lokalnym adresem nie jest buforowany"
 
 msgid "A track's synced lyrics show as the subtitle on its video"

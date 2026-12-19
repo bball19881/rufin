@@ -442,7 +442,9 @@ msgstr "有新版本可用，重啟應用以更新"
 msgid "A queue you replace or clear is kept here."
 msgstr "您替換或清除的佇列會保存在這裡。"
 
-msgid "A server reached at its local address is not cached"
+#, fuzzy
+#| msgid "A server reached at its local address is not cached"
+msgid "A server or share on the local network is not cached"
 msgstr "透過本地位址存取的伺服器不會被快取"
 
 msgid "A track's synced lyrics show as the subtitle on its video"

@@ -537,7 +537,9 @@ msgstr "En ny uppdatering är tillgänglig. Starta om för att installera den"
 msgid "A queue you replace or clear is kept here."
 msgstr "En kö som du ersätter eller rensar sparas här."
 
-msgid "A server reached at its local address is not cached"
+#, fuzzy
+#| msgid "A server reached at its local address is not cached"
+msgid "A server or share on the local network is not cached"
 msgstr "En server som nås via sin lokala adress cachelagras inte"
 
 msgid "A track's synced lyrics show as the subtitle on its video"

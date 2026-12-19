@@ -530,7 +530,9 @@ msgstr "Hay una actualización disponible, reinicie para aplicarla"
 msgid "A queue you replace or clear is kept here."
 msgstr ""
 
-msgid "A server reached at its local address is not cached"
+#, fuzzy
+#| msgid "A server reached at its local address is not cached"
+msgid "A server or share on the local network is not cached"
 msgstr "Un servidor alcanzado en su ubicación local no está en caché"
 
 msgid "A track's synced lyrics show as the subtitle on its video"

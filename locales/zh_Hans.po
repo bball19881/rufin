@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-18 01:40+0000\n"
+"PO-Revision-Date: 2026-12-19 01:13+0000\n"
 "Last-Translator: Jiahao Li <42709836+TheJiahao@users.noreply.github.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hans/>\n"
@@ -445,7 +445,9 @@ msgstr "有新的更新可用，重启以应用"
 msgid "A queue you replace or clear is kept here."
 msgstr "替换或清空的队列会保留在这里。"
 
-msgid "A server reached at its local address is not cached"
+#, fuzzy
+#| msgid "A server reached at its local address is not cached"
+msgid "A server or share on the local network is not cached"
 msgstr "不缓存本地服务器"
 
 msgid "A track's synced lyrics show as the subtitle on its video"
@@ -757,15 +759,11 @@ msgstr "已在媒体库中"
 msgid "Also album types and tag suggestions"
 msgstr "同时获取专辑类型和标签建议"
 
-#, fuzzy
-#| msgid "All"
 msgid "Alt"
-msgstr "全部"
+msgstr "Alt"
 
-#, fuzzy
-#| msgid "Filter type"
 msgid "Altered"
-msgstr "滤波器类型"
+msgstr "已改动"
 
 msgid "Alternate addresses"
 msgstr "备用地址"
@@ -1795,7 +1793,7 @@ msgid "Crossfeed"
 msgstr "交叉馈送"
 
 msgid "Ctrl"
-msgstr ""
+msgstr "Ctrl"
 
 msgid "Current artwork"
 msgstr "当前封面"
@@ -1881,10 +1879,8 @@ msgstr "调试日志"
 msgid "December {year}"
 msgstr "{year} 年 12 月"
 
-#, fuzzy
-#| msgid "Spectrum line"
 msgid "Decline"
-msgstr "频谱线"
+msgstr "拒绝"
 
 msgid "Decoded length"
 msgstr "解码长度"
@@ -2352,7 +2348,7 @@ msgid "Excluded folders"
 msgstr "排除的文件夹"
 
 msgid "Exclusive"
-msgstr ""
+msgstr "独占"
 
 msgid "Expand sidebar"
 msgstr "展开侧栏"
@@ -4868,7 +4864,7 @@ msgid "Replace saved custom headers"
 msgstr "替换已保存的自定义标头"
 
 msgid "Replaces the visualizer"
-msgstr "取代频谱"
+msgstr "替换频谱"
 
 msgid "ReplayGain album gain"
 msgstr "回放增益专辑增益"
@@ -5878,7 +5874,7 @@ msgid "Sunday"
 msgstr "周日"
 
 msgid "Super"
-msgstr ""
+msgstr "Super"
 
 msgid "Swipe left"
 msgstr "向左滑动"
@@ -6055,7 +6051,7 @@ msgid "These emoji match"
 msgstr "表情符号一致"
 
 msgid "They go at the end of the queue."
-msgstr ""
+msgstr "曲目会排到队列末尾。"
 
 msgid "This browser can't play Rufin's stream"
 msgstr ""
@@ -6114,7 +6110,7 @@ msgid "This queue is no longer kept"
 msgstr "邀请已失效"
 
 msgid "This replaces the room's queue."
-msgstr ""
+msgstr "将替换房间队列。"
 
 #, fuzzy
 #| msgid "This room uses no relay"
@@ -6919,11 +6915,8 @@ msgid "{count} month ago"
 msgid_plural "{count} months ago"
 msgstr[0] "{count} 月前"
 
-#, fuzzy
-#| msgid "{count} month ago"
-#| msgid_plural "{count} months ago"
 msgid "{count} more waiting"
-msgstr "{count} 月前"
+msgstr "还有 { count } 个请求待处理"
 
 msgid "{count} of {members} can play this"
 msgstr "{members} 人中有 {count} 人可播放"
@@ -7013,15 +7006,11 @@ msgstr "{name} 已离开"
 msgid "{name} played {title}"
 msgstr "{name} 播放了 {title}"
 
-#, fuzzy
-#| msgid "{name} added {count} songs"
 msgid "{name} wants to add {count} songs"
-msgstr "{name} 添加了 {count} 首曲目"
+msgstr "{name} 想添加 {count} 首曲目"
 
-#, fuzzy
-#| msgid "{name} added {count} songs"
 msgid "{name} wants to play {count} songs now"
-msgstr "{name} 添加了 {count} 首曲目"
+msgstr "{name} 想立刻播放 {count} 首曲目"
 
 msgid "{name} will need to sign in again."
 msgstr "{name} 需要重新登录。"

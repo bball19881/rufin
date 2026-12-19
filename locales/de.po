@@ -587,7 +587,9 @@ msgid "A queue you replace or clear is kept here."
 msgstr ""
 "Wenn du eine Warteschlange ersetzt oder leerst, speichert Rufin sie hier."
 
-msgid "A server reached at its local address is not cached"
+#, fuzzy
+#| msgid "A server reached at its local address is not cached"
+msgid "A server or share on the local network is not cached"
 msgstr ""
 "Wenn du einen Server über seine lokale Adresse erreichst, werden die "
 "gestreamten Titel nicht zwischengespeichert."

@@ -580,7 +580,9 @@ msgstr "Доступно новое обновление, перезагрузи
 msgid "A queue you replace or clear is kept here."
 msgstr "Здесь хранится очередь, которую вы заменяете или очищаете."
 
-msgid "A server reached at its local address is not cached"
+#, fuzzy
+#| msgid "A server reached at its local address is not cached"
+msgid "A server or share on the local network is not cached"
 msgstr "Сервер, к которому обращаются по его локальному адресу, не кэшируется"
 
 msgid "A track's synced lyrics show as the subtitle on its video"
@@ -6020,7 +6022,8 @@ msgid "Take back your vote · {votes} of {needed}"
 msgstr "Отменить свой голос · {votes} из {needed}"
 
 msgid "Tap a rate to leave it out; tracks at it are converted"
-msgstr "Нажмите на частоту, чтобы исключить её; треки с ней будут преобразованы"
+msgstr ""
+"Нажмите на частоту, чтобы исключить её; треки с ней будут преобразованы"
 
 msgid "Tap a track"
 msgstr "Нажмите на трек"
@@ -7170,8 +7173,8 @@ msgid ""
 msgstr ""
 "Rufin — это нативный музыкальный проигрыватель для серверов Jellyfin, "
 "Navidrome/OpenSubsonic, Plex и Emby, а также для локальных папок, WebDAV "
-"(включая прямой вход через браузер Nextcloud), Samba и сетевых хранилищ (NAS)"
-".\n"
+"(включая прямой вход через браузер Nextcloud), Samba и сетевых хранилищ "
+"(NAS).\n"
 "\n"
 "Эта программа установит Rufin на ваш компьютер.\n"
 "\n"

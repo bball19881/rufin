@@ -527,7 +527,9 @@ msgstr "Yeni bir güncelleme mevcut, uygulamak için yeniden başlatın"
 msgid "A queue you replace or clear is kept here."
 msgstr ""
 
-msgid "A server reached at its local address is not cached"
+#, fuzzy
+#| msgid "A server reached at its local address is not cached"
+msgid "A server or share on the local network is not cached"
 msgstr "Yerel adresi üzerinden erişilen bir sunucu önbelleğe alınmaz"
 
 msgid "A track's synced lyrics show as the subtitle on its video"

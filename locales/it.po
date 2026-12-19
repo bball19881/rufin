@@ -475,7 +475,7 @@ msgstr ""
 msgid "A queue you replace or clear is kept here."
 msgstr ""
 
-msgid "A server reached at its local address is not cached"
+msgid "A server or share on the local network is not cached"
 msgstr ""
 
 msgid "A track's synced lyrics show as the subtitle on its video"

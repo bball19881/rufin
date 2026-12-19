@@ -10102,9 +10102,16 @@ mod tests {
                 "{name} streamed is not seekable"
             );
             // Forward, then back to the start as a track that starts while another plays
-            // seeks.
+            // seeks. Each seek comes once a second of the stream has played, as a listener's
+            // does, not while its start still settles.
+            let mut settled_from = 0;
             for target in [target, 0] {
+                streamed.run(
+                    &format!("{name} before the seek to {target} ms"),
+                    |rendering| rendering.samples.len() >= settled_from + 16_000,
+                );
                 let sought = streamed.samples.len();
+                settled_from = sought;
                 streamed.engine.handle_command(BackendCommand::Seek {
                     run: RunId::new(1),
                     position_millis: target,
@@ -10113,14 +10120,19 @@ mod tests {
                     &format!("{name} after the seek to {target} ms"),
                     |rendering| rendering.samples.len() >= sought + 5_024,
                 );
-                assert!(
-                    streamed
-                        .samples
-                        .get(sought + 1_024..sought + 5_024)
-                        .map(bits)
-                        == Some(from_file(target)),
-                    "{name}: the seek to {target} ms played elsewhere than the file's"
-                );
+                let expected = from_file(target);
+                let played = bits(&streamed.samples[sought..]);
+                if played.get(1_024..5_024) != Some(expected.as_slice()) {
+                    // Where the file's sound turned up, if it did: before or after the place
+                    // the seek should have brought it to.
+                    let found = played
+                        .windows(expected.len())
+                        .position(|window| window == expected.as_slice());
+                    panic!(
+                        "{name}: the seek to {target} ms played elsewhere than the file's: its \
+                         sound came {found:?} samples after the seek, not 1024"
+                    );
+                }
             }
         }
     }

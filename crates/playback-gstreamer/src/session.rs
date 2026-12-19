@@ -1506,6 +1506,10 @@ struct FeedState {
     joins: bool,
     /// The frame the stream ended on, once it has.
     ended: Option<u64>,
+    /// The player's end reached its sink after the last flush. The sink itself still tells of
+    /// an end from before a seek until it takes the flush, after this feed has: a stream taken
+    /// as ended then would never play again.
+    sink_ended: bool,
     marks: Vec<Mark>,
     /// The count of the stream the last block belonged to.
     stream: Option<u64>,
@@ -1600,6 +1604,7 @@ impl Feed {
                 running: false,
                 joins: false,
                 ended: None,
+                sink_ended: false,
                 marks: Vec::new(),
                 stream: None,
                 current: None,
@@ -1698,6 +1703,7 @@ impl Feed {
                     groups.1.drain(..excess);
                 }
             }
+            gst::EventView::Eos(_) => self.state.lock().sink_ended = true,
             gst::EventView::FlushStart(_) => {
                 self.generation.fetch_add(1, Ordering::AcqRel);
                 let link = self.state.lock().link.clone();
@@ -1722,6 +1728,7 @@ impl Feed {
                 state.need_segment = true;
                 state.carried = false;
                 state.ended = None;
+                state.sink_ended = false;
                 state.cut = false;
                 state.marks.clear();
                 state.current_from = 0;
@@ -1774,6 +1781,7 @@ impl Feed {
         state.early = None;
         state.last = None;
         state.ended = None;
+        state.sink_ended = false;
         state.cut = false;
         state.marks.clear();
         state.began.clear();
@@ -2309,7 +2317,9 @@ impl Feed {
     /// seek is not the end of what plays after it, so it goes on under the lock a flush takes.
     fn end(&self) {
         let state = self.state.lock();
-        if !self.sink.is_eos() || self.sink.current_state() < gst::State::Paused {
+        if !(state.sink_ended && self.sink.is_eos())
+            || self.sink.current_state() < gst::State::Paused
+        {
             return;
         }
         if state.ended.is_some() || state.link.is_none() {

@@ -196,8 +196,10 @@ struct Filler {
     /// The mixer's pad it hands its blocks to.
     pad: gst::Pad,
     quit: Arc<AtomicBool>,
-    /// The frame its next block starts on, held while it hands a block on.
-    next: Arc<Mutex<u64>>,
+    /// The frame its next block starts on.
+    next: Arc<AtomicU64>,
+    /// Its thread has handed on its last block.
+    done: std::sync::mpsc::Receiver<()>,
 }
 
 /// What follows the mixer, or the funnel undecoded streams pass.
@@ -288,18 +290,25 @@ struct Built {
 
 impl Built {
     /// `pad` goes back to the mixer, with what it was handed. A funnel lets go of a pad only
-    /// once the block it hands on was taken, which an output that `stands` still never does:
-    /// that block is flushed out first, and a paused output plays nothing meanwhile.
+    /// once the block it hands on was taken. An output that `stands` still never takes it:
+    /// that block is flushed out first, and a paused output plays nothing meanwhile. One that
+    /// plays takes it in its time, which the pad waits for on a thread of its own: the session
+    /// goes on meanwhile, and an output that hangs holds up nothing else.
     fn release(&self, pad: &gst::Pad, stands: bool) {
         let funnel = (self.mixer.factory()).is_some_and(|factory| factory.name() == "funnel");
-        if funnel && stands {
+        if !funnel {
+            self.mixer.release_request_pad(pad);
+        } else if stands {
             pad.send_event(gst::event::FlushStart::new());
             self.mixer.release_request_pad(pad);
             if let Some(src) = self.mixer.static_pad("src") {
                 src.push_event(gst::event::FlushStop::new(false));
             }
         } else {
-            self.mixer.release_request_pad(pad);
+            let (funnel, pad) = (self.mixer.clone(), pad.clone());
+            let _ = std::thread::Builder::new()
+                .name("funnel-release".into())
+                .spawn(move || funnel.release_request_pad(&pad));
         }
     }
 }
@@ -772,9 +781,10 @@ impl OutputSession {
             return;
         }
         let quit = Arc::new(AtomicBool::new(false));
-        let next = Arc::new(Mutex::new(from));
+        let next = Arc::new(AtomicU64::new(from));
         let caps = format.caps.clone();
         let (stopped, at) = (Arc::clone(&quit), Arc::clone(&next));
+        let (finished, done) = std::sync::mpsc::channel();
         let spawned = std::thread::Builder::new()
             .name(format!("{}-filler", self.name))
             .spawn(move || {
@@ -792,41 +802,44 @@ impl OutputSession {
                         std::thread::sleep((ahead - FILLER_AHEAD).min(Duration::from_millis(20)));
                         continue;
                     }
-                    let mut next = at.lock();
-                    if stopped.load(Ordering::Acquire) {
-                        break;
-                    }
+                    let next = at.load(Ordering::Acquire);
                     let mut buffer = gst::Buffer::from_slice(Arc::clone(&block));
                     {
                         let buffer = buffer.get_mut().expect("a new buffer");
-                        buffer.set_pts(stamp(*next, rate));
-                        buffer
-                            .set_duration(stamp(*next + frames as u64, rate) - stamp(*next, rate));
+                        buffer.set_pts(stamp(next, rate));
+                        buffer.set_duration(stamp(next + frames as u64, rate) - stamp(next, rate));
                     }
                     if src.push(buffer).is_err() {
                         break;
                     }
-                    *next += frames as u64;
+                    at.store(next + frames as u64, Ordering::Release);
                     handed += length;
                 }
+                let _ = finished.send(());
             });
         if spawned.is_err() {
             built.mixer.release_request_pad(&pad);
             return;
         }
-        state.filler = Some(Filler { pad, quit, next });
+        state.filler = Some(Filler {
+            pad,
+            quit,
+            next,
+            done,
+        });
     }
 
     /// The silence ends: the frame what follows it starts on.
     fn stop_filling(&self, state: &mut SessionState) -> Option<u64> {
         let filler = state.filler.take()?;
         filler.quit.store(true, Ordering::Release);
-        // A block it hands on returns once its pad has gone.
         if let Some(built) = &state.built {
             built.release(&filler.pad, !state.playing);
         }
-        let next = *filler.next.lock();
-        Some(next)
+        // The block it hands on plays, or returns once its pad has gone. An output that takes
+        // none, one that hangs, is not waited for further.
+        let _ = filler.done.recv_timeout(Duration::from_millis(500));
+        Some(filler.next.load(Ordering::Acquire))
     }
 
     /// The stream of `feed` ended on `end`: a held output that plays goes on with silence from

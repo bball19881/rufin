@@ -50,6 +50,9 @@ internal class PreferencesConnection(private val connection: RufinConnection, co
         private set
     var themeErrors by mutableStateOf<List<String>>(emptyList())
         private set
+    /** Where the update check looks, untranslated. */
+    var releaseCheckSubtitle by mutableStateOf<String?>(null)
+        private set
     val applicationSettings by derivedStateOf(structuralEqualityPolicy()) { connection.preferences?.player?.application }
     val castNetworkInterface by derivedStateOf(structuralEqualityPolicy()) { connection.preferences?.castNetworkInterface }
     val castRenderers by derivedStateOf(structuralEqualityPolicy()) { connection.preferences?.castRenderers.orEmpty() }
@@ -89,6 +92,9 @@ internal class PreferencesConnection(private val connection: RufinConnection, co
             service.runtime.collectLatest { result ->
                 val runtime = result?.getOrNull() ?: return@collectLatest
                 val preferences = runtime.preferences()
+                runtime.releaseUpdates().let { owner ->
+                    try { releaseCheckSubtitle = owner.checkSubtitle() } finally { owner.destroy() }
+                }
                 settings = runtime.settings()
                 scrobbling = runtime.scrobbling()
                 installedCatalogIds = null

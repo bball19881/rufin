@@ -1018,7 +1018,7 @@
               {% call m::switch("/external_metadata_enabled", localization::tr("External metadata lookup"), localization::tr("Artist pictures, covers and tags from MusicBrainz, Last.fm and Wikidata")) %}{% endcall %}
               {% call m::switch("/external_lyrics_enabled", localization::tr("External lyrics lookup"), localization::tr("Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none")) %}{% endcall %}
               {% call m::switch("/karaoke_mode", localization::tr("Karaoke mode"), localization::tr("Uses available karaoke lyrics or fetches them from the internet")) %}{% endcall %}
-              {% call m::update_interval(localization::tr("New Rufin releases from GitHub")) %}{% endcall %}
+              {% call m::update_interval(localization::tr(release_check_subtitle.as_str())) %}{% endcall %}
               {% call m::switch("/discord_presence_enabled", localization::tr("Discord Rich Presence"), localization::tr("Shows what you are playing on your Discord profile")) %}{% endcall %}
               {% call m::switch("/private_mode", localization::tr("Private mode"), localization::tr("Turns off lookups, scrobbling, play reporting and update checks")) %}{% endcall %}
             </div>

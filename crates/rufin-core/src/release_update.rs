@@ -1,8 +1,9 @@
 //! Cached release history and platform-owned updates.
 //!
-//! GitHub Releases is the single release-history source. Rufin caches the complete
-//! presentation, refreshes it on request, and keeps one-time
-//! notification receipts separate from persistent update availability.
+//! GitHub Releases is the single release-history source. A package that updates through its
+//! own channel (F-Droid, Flathub, nixos-unstable) only hears of the releases that channel
+//! already has. Rufin caches the complete presentation, refreshes it on request, and keeps
+//! one-time notification receipts separate from persistent update availability.
 
 mod install;
 
@@ -23,11 +24,97 @@ use crate::settings::SettingsFile;
 
 fn github_releases_url() -> String {
     format!(
-        "https://api.github.com/repos/{}/releases?per_page=5",
+        "https://api.github.com/repos/{}/releases?per_page=10",
         app_identity::RELEASES_REPOSITORY
     )
 }
 const RELEASE_CHECK_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Where the build's updates come from, as its package names it (`build_info::PACKAGE`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ReleaseChannel {
+    GitHub,
+    FDroid,
+    Flathub,
+    /// A Nix derivation's build, which follows nixpkgs' nixos-unstable branch.
+    Nixpkgs,
+}
+
+impl ReleaseChannel {
+    pub fn of_package(package: &str) -> Self {
+        match package {
+            "F-Droid" => Self::FDroid,
+            "Flathub" => Self::Flathub,
+            "Nix" => Self::Nixpkgs,
+            _ => Self::GitHub,
+        }
+    }
+
+    /// The service asked for the version the channel serves; none for GitHub, whose
+    /// releases are the channel. The channels publish only the stable app.
+    fn version_url(self) -> Option<(&'static str, String)> {
+        let app_id = app_identity::STABLE_APP_ID;
+        match self {
+            Self::GitHub => None,
+            Self::FDroid => Some((
+                "f-droid",
+                format!("https://f-droid.org/api/v1/packages/{app_id}"),
+            )),
+            Self::Flathub => Some((
+                "flathub",
+                format!("https://flathub.org/api/v2/appstream/{app_id}"),
+            )),
+            Self::Nixpkgs => Some((
+                "nixpkgs",
+                "https://raw.githubusercontent.com/NixOS/nixpkgs/nixos-unstable/pkgs/by-name/ru/rufin/package.nix"
+                    .to_string(),
+            )),
+        }
+    }
+
+    fn version_from_response(self, body: &str) -> Option<String> {
+        let version = match self {
+            Self::GitHub => return None,
+            // The version F-Droid's client installs.
+            Self::FDroid => {
+                let value: serde_json::Value = serde_json::from_str(body).ok()?;
+                let suggested = value.get("suggestedVersionCode")?.as_u64()?;
+                value
+                    .get("packages")?
+                    .as_array()?
+                    .iter()
+                    .find(|package| {
+                        package
+                            .get("versionCode")
+                            .and_then(serde_json::Value::as_u64)
+                            == Some(suggested)
+                    })?
+                    .get("versionName")?
+                    .as_str()?
+                    .to_string()
+            }
+            Self::Flathub => {
+                let value: serde_json::Value = serde_json::from_str(body).ok()?;
+                value
+                    .get("releases")?
+                    .as_array()?
+                    .iter()
+                    .filter_map(|release| release.get("version")?.as_str())
+                    .max_by(|left, right| {
+                        release_version_parts(left).cmp(&release_version_parts(right))
+                    })?
+                    .to_string()
+            }
+            Self::Nixpkgs => body.lines().find_map(|line| {
+                line.trim()
+                    .strip_prefix("version = \"")?
+                    .strip_suffix("\";")
+                    .map(str::to_string)
+            })?,
+        };
+        release_version_parts(&version).map(|_| version)
+    }
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct FetchedReleaseUpdate {
@@ -47,6 +134,7 @@ struct ReleaseCheckRequest {
 #[cfg_attr(feature = "bindings", derive(uniffi::Object))]
 pub struct ReleaseUpdateOwner {
     settings: SettingsFile,
+    channel: ReleaseChannel,
     runtime: tokio::runtime::Handle,
     events: Sender<ReleaseUpdate>,
     cache_path: PathBuf,
@@ -66,6 +154,7 @@ impl ReleaseUpdateOwner {
         events: Sender<ReleaseUpdate>,
         cache_path: PathBuf,
         installed_version: &str,
+        package: &str,
         take_previous_update_result: bool,
     ) -> Arc<Self> {
         let cache = match read_release_cache(&cache_path) {
@@ -90,6 +179,7 @@ impl ReleaseUpdateOwner {
             .map(|result| result.version().to_string());
         Arc::new(Self {
             settings,
+            channel: ReleaseChannel::of_package(package),
             runtime,
             events,
             cache_path,
@@ -175,18 +265,20 @@ impl ReleaseUpdateOwner {
             .is_some_and(ReleaseInstaller::supports_automatic_updates);
         let automatic_update_blocked_version = self.automatic_update_blocked_version.clone();
         let runtime = self.runtime.clone();
+        let channel = self.channel;
         self.runtime.spawn(async move {
-            let fetched = match tokio::task::spawn_blocking(fetch_github_release_update).await {
-                Ok(Ok(update)) => update,
-                Ok(Err(error)) => {
-                    debug!(%error, "failed to check GitHub release history");
-                    None
-                }
-                Err(error) => {
-                    debug!(%error, "GitHub release check task failed");
-                    None
-                }
-            };
+            let fetched =
+                match tokio::task::spawn_blocking(move || fetch_release_update(channel)).await {
+                    Ok(Ok(update)) => update,
+                    Ok(Err(error)) => {
+                        debug!(%error, ?channel, "failed to check release history");
+                        None
+                    }
+                    Err(error) => {
+                        debug!(%error, "GitHub release check task failed");
+                        None
+                    }
+                };
             let success = fetched.is_some();
             let refreshed = {
                 let previous = cache.lock().clone();
@@ -491,42 +583,75 @@ fn write_release_cache(path: &Path, cache: &ReleaseCache) -> Result<(), String> 
     fs::rename(&temporary, path).map_err(|error| error.to_string())
 }
 
-fn fetch_github_release_update() -> Result<Option<FetchedReleaseUpdate>, String> {
+fn fetch_release_update(channel: ReleaseChannel) -> Result<Option<FetchedReleaseUpdate>, String> {
     let client = reqwest::blocking::Client::builder()
         .timeout(RELEASE_CHECK_TIMEOUT)
         .user_agent(format!("Rufin/{}", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|error| error.to_string())?;
-    let url = github_releases_url();
+    let ceiling = match channel.version_url() {
+        Some((service, url)) => {
+            let body = fetch_text(&client, service, &url, &[])?;
+            Some(
+                channel
+                    .version_from_response(&body)
+                    .ok_or_else(|| format!("{service} named no Rufin version"))?,
+            )
+        }
+        None => None,
+    };
+    let body = fetch_text(
+        &client,
+        "github",
+        &github_releases_url(),
+        &[
+            ("Accept", "application/vnd.github+json"),
+            ("X-GitHub-Api-Version", "2022-11-28"),
+        ],
+    )?;
+    let value =
+        serde_json::from_str::<serde_json::Value>(&body).map_err(|error| error.to_string())?;
+    Ok(release_update_from_github_json(&value, ceiling.as_deref()))
+}
+
+fn fetch_text(
+    client: &reqwest::blocking::Client,
+    service: &str,
+    url: &str,
+    headers: &[(&str, &str)],
+) -> Result<String, String> {
     debug!(
-        service = "github",
+        service,
         method = "GET",
         public_url = url,
         "sending remote request"
     );
     let started = Instant::now();
-    let response = client
-        .get(url)
-        .header("Accept", "application/vnd.github+json")
-        .header("X-GitHub-Api-Version", "2022-11-28")
-        .send()
-        .map_err(|error| error.to_string())?;
+    let mut request = client.get(url);
+    for (name, value) in headers {
+        request = request.header(*name, *value);
+    }
+    let response = request.send().map_err(|error| error.to_string())?;
     debug!(
-        service = "github",
+        service,
         method = "GET",
         status = response.status().as_u16(),
         elapsed_ms = started.elapsed().as_millis(),
         "received remote response"
     );
-    let value = response
+    response
         .error_for_status()
         .map_err(|error| error.to_string())?
-        .json::<serde_json::Value>()
-        .map_err(|error| error.to_string())?;
-    Ok(release_update_from_github_json(&value))
+        .text()
+        .map_err(|error| error.to_string())
 }
 
-fn release_update_from_github_json(value: &serde_json::Value) -> Option<FetchedReleaseUpdate> {
+/// The newest GitHub releases, without those newer than `ceiling`, the version the build's
+/// own channel serves.
+fn release_update_from_github_json(
+    value: &serde_json::Value,
+    ceiling: Option<&str>,
+) -> Option<FetchedReleaseUpdate> {
     let mut notes: Vec<_> = value
         .as_array()?
         .iter()
@@ -541,6 +666,9 @@ fn release_update_from_github_json(value: &serde_json::Value) -> Option<FetchedR
                     .unwrap_or(false)
         })
         .filter_map(release_note_from_github_json)
+        .filter(|note| {
+            ceiling.is_none_or(|ceiling| !release_version_is_newer(&note.version, ceiling))
+        })
         .collect();
     notes.sort_by(|left, right| {
         release_version_parts(&right.version).cmp(&release_version_parts(&left.version))
@@ -666,6 +794,7 @@ fn release_version_parts(version: &str) -> Option<Vec<u64>> {
 
 #[cfg(test)]
 mod tests {
+    use super::ReleaseChannel;
     use super::install::PreviousUpdateResult;
     use super::{
         FetchedReleaseUpdate, ReleaseCache, automatic_update_target,
@@ -970,7 +1099,7 @@ mod tests {
         ]);
 
         assert_eq!(
-            release_update_from_github_json(&value),
+            release_update_from_github_json(&value, None),
             Some(FetchedReleaseUpdate {
                 notes: vec![
                     ReleaseNote {
@@ -1009,12 +1138,46 @@ mod tests {
             })
             .collect::<Vec<_>>();
 
-        let history = release_update_from_github_json(&serde_json::Value::Array(releases))
-            .expect("release history");
+        let releases = serde_json::Value::Array(releases);
+        let history = release_update_from_github_json(&releases, None).expect("release history");
 
         assert_eq!(history.notes.len(), 5);
         assert_eq!(history.notes[0].version, "1.0.6");
         assert_eq!(history.notes[4].version, "1.0.2");
+
+        // A channel that serves 1.0.4 hears of nothing newer.
+        let history =
+            release_update_from_github_json(&releases, Some("1.0.4")).expect("channel history");
+        assert_eq!(history.notes[0].version, "1.0.4");
+        assert_eq!(history.notes.len(), 4);
+    }
+
+    #[test]
+    fn channels_read_the_version_they_serve() {
+        let fdroid = r#"{"packageName":"app.rufin.rufin","suggestedVersionCode":210003,"packages":[
+            {"versionName":"0.22.0","versionCode":220003},
+            {"versionName":"0.21.0","versionCode":210003}]}"#;
+        assert_eq!(
+            ReleaseChannel::FDroid
+                .version_from_response(fdroid)
+                .as_deref(),
+            Some("0.21.0")
+        );
+        let flathub = r#"{"releases":[{"version":"0.21.0"},{"version":"0.22.0"}]}"#;
+        assert_eq!(
+            ReleaseChannel::Flathub
+                .version_from_response(flathub)
+                .as_deref(),
+            Some("0.22.0")
+        );
+        let nixpkgs =
+            "stdenv.mkDerivation (finalAttrs: {\n  pname = \"rufin\";\n  version = \"0.22.0\";\n";
+        assert_eq!(
+            ReleaseChannel::Nixpkgs
+                .version_from_response(nixpkgs)
+                .as_deref(),
+            Some("0.22.0")
+        );
     }
 
     #[test]
@@ -1130,5 +1293,10 @@ impl ReleaseUpdateOwner {
 
     pub fn mark_seen(&self, version: String) -> Result<(), crate::settings::SettingsError> {
         mark_release_notification_seen(&self.settings, &version).map_err(Into::into)
+    }
+
+    /// Where the update check looks, untranslated.
+    pub fn check_subtitle(&self) -> String {
+        crate::settings::presentation::release_check_subtitle(self.channel).to_string()
     }
 }

@@ -1285,6 +1285,7 @@ fn loading_page(shell: &Rc<Shell>, dialog: Option<&adw::Dialog>) -> (gtk::Widget
             });
         }
     });
+    release_check_interval.set_subtitle(&tr(&shell.products.release_updates.check_subtitle()));
     super::super::bind_release_check_interval(shell, &release_check_interval, |_| {});
     let weak = Rc::downgrade(shell);
     discord_presence.connect_active_notify(move |row| {

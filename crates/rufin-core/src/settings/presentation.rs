@@ -495,6 +495,17 @@ pub fn home_provider_title(section_id: &str, title: Option<&str>) -> String {
 }
 use localization::msgid;
 
+/// Where the update check looks, under its interval in the first run's setup.
+pub fn release_check_subtitle(channel: crate::release_update::ReleaseChannel) -> &'static str {
+    use crate::release_update::ReleaseChannel;
+    match channel {
+        ReleaseChannel::GitHub => msgid("New Rufin releases from GitHub"),
+        ReleaseChannel::FDroid => msgid("New Rufin releases on F-Droid"),
+        ReleaseChannel::Flathub => msgid("New Rufin releases on Flathub"),
+        ReleaseChannel::Nixpkgs => msgid("New Rufin releases in nixos-unstable"),
+    }
+}
+
 pub fn home_block_title(value: HomeBlockKind) -> &'static str {
     match value {
         HomeBlockKind::Showcase => msgid("Showcase"),

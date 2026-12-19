@@ -6,9 +6,16 @@
 //! A feed counts frames: each block sits where the last one ended, as an output aligns blocks,
 //! and a stream that joins starts on the frame it is given. What a player's bus says of a
 //! stream's start or end waits here until the output has taken that frame.
+//!
+//! An output Rufin holds stays open from the first stream it plays until Rufin lets go of it or
+//! a stream needs another format: a receiver or converter behind it that loses its signal
+//! locks again, and may click as it does. Streams that pass undecoded reach it the same way,
+//! one at a time, through a funnel instead of the mixer. Between streams, and while a player
+//! seeks, the output plays silence of its format from where the last stream left off, and the
+//! next stream follows on from the silence.
 
 use super::audio::AudioTail;
-use super::direct::{DirectDevice, HeldTail, caps_layout, tuple_caps};
+use super::direct::{DirectDevice, HeldKind, HeldTail, caps_layout, tuple_caps};
 use super::engine::{PipelineId, Slot, WorkerInput};
 use super::*;
 use audio_processing::effects::EffectsBin;
@@ -23,6 +30,9 @@ const NS: u64 = 1_000_000_000;
 const ALIGNED: u64 = 40_000_000;
 /// The blocks the mixer makes: whole nanoseconds at every common rate, as the players' are.
 const MIXED_BLOCK: (i32, i32) = (1, 25);
+/// How far ahead of the clock a held output's silence is handed on: a stream that follows it
+/// starts after what was.
+const FILLER_AHEAD: Duration = Duration::from_millis(120);
 
 fn frames(time: gst::ClockTime, rate: u64) -> u64 {
     (u128::from(time.nseconds()) * u128::from(rate) / u128::from(NS)) as u64
@@ -51,11 +61,105 @@ fn any_layout() -> gst::Caps {
         .build()
 }
 
+/// What a feed takes from its player: decoded samples in the layout it converts them to, or,
+/// for a held output, IEC 61937 bursts or DSD bytes.
+fn handed() -> gst::Caps {
+    let mut caps = any_layout();
+    caps.merge(
+        gst_audio::AudioCapsBuilder::new_interleaved()
+            .format(gst_audio::AudioFormat::S16le)
+            .channels(2)
+            .build(),
+    );
+    caps.merge(audio_processing::DopPacker::input_caps());
+    caps
+}
+
 fn same_format(left: &gst_audio::AudioInfo, right: &gst_audio::AudioInfo) -> bool {
     left.format() == right.format()
         && left.rate() == right.rate()
         && left.channels() == right.channels()
         && left.positions() == right.positions()
+}
+
+/// A stream's format as the session counts it: its caps, its frames a second and the bytes of
+/// a frame. DSD counts a byte of each channel as a frame.
+#[derive(Clone)]
+struct StreamFormat {
+    caps: gst::Caps,
+    rate: u32,
+    bpf: usize,
+    /// The layout of samples, which says what goes on in the same format; none for DSD.
+    info: Option<gst_audio::AudioInfo>,
+}
+
+impl StreamFormat {
+    fn of(caps: &gst::CapsRef) -> Option<Self> {
+        // GStreamer reads any other audio as encoded, of no frame size.
+        if let Ok(info) = gst_audio::AudioInfo::from_caps(caps)
+            && info.bpf() > 0
+        {
+            return Some(Self {
+                caps: caps.to_owned(),
+                rate: info.rate(),
+                bpf: info.bpf() as usize,
+                info: Some(info),
+            });
+        }
+        if caps.structure(0)?.name() != "audio/x-dsd" {
+            return None;
+        }
+        let (rate, channels) = caps_layout(caps)?;
+        Some(Self {
+            caps: caps.to_owned(),
+            rate,
+            bpf: usize::from(channels),
+            info: None,
+        })
+    }
+
+    /// Whether a stream in `other` goes on in this format. Bursts that differ only in what
+    /// they carry pass as the same samples.
+    fn same(&self, other: &Self) -> bool {
+        match (&self.info, &other.info) {
+            (Some(left), Some(right)) => same_format(left, right),
+            (None, None) => self.caps == other.caps,
+            _ => false,
+        }
+    }
+
+    /// The caps the output gets: bursts are plain samples to it, whatever they carry.
+    fn output_caps(&self) -> gst::Caps {
+        let bursts = (self.caps.structure(0))
+            .is_some_and(|structure| structure.has_field(audio_processing::IEC61937_CODEC));
+        match &self.info {
+            Some(info) if bursts => info.to_caps().unwrap_or_else(|_| self.caps.clone()),
+            _ => self.caps.clone(),
+        }
+    }
+
+    /// A block of silence `frames` long: IEC 61937 pause bursts, DSD's idle pattern, zeros.
+    fn silence(&self, frames: usize) -> Option<Vec<u8>> {
+        let structure = self.caps.structure(0)?;
+        if structure.has_field(audio_processing::IEC61937_CODEC) {
+            return audio_processing::pause_bursts(&self.caps, frames);
+        }
+        let byte = match self.info {
+            Some(_) => 0,
+            None => audio_processing::DSD_SILENCE,
+        };
+        Some(vec![byte; frames * self.bpf])
+    }
+}
+
+/// What a held output plays while no stream does: silence of the session's format in blocks
+/// from where the last stream left off, so the device runs on in it.
+struct Filler {
+    /// The mixer's pad it hands its blocks to.
+    pad: gst::Pad,
+    quit: Arc<AtomicBool>,
+    /// The frame its next block starts on, held while it hands a block on.
+    next: Arc<Mutex<u64>>,
 }
 
 /// What follows the mixer.
@@ -96,17 +200,36 @@ impl Tail {
 
 struct Built {
     pipeline: gst::Pipeline,
+    /// The mixer, or the funnel undecoded streams pass one at a time.
     mixer: gst::Element,
     /// Fixes what the mixer makes: the session's format.
     format: gst::Element,
     tail: Tail,
 }
 
+impl Built {
+    /// `pad` goes back to the mixer, with what it was handed. A funnel lets go of a pad only
+    /// once the block it hands on was taken, which an output that `stands` still never does:
+    /// that block is flushed out first, and a paused output plays nothing meanwhile.
+    fn release(&self, pad: &gst::Pad, stands: bool) {
+        let funnel = (self.mixer.factory()).is_some_and(|factory| factory.name() == "funnel");
+        if funnel && stands {
+            pad.send_event(gst::event::FlushStart::new());
+            self.mixer.release_request_pad(pad);
+            if let Some(src) = self.mixer.static_pad("src") {
+                src.push_event(gst::event::FlushStop::new(false));
+            }
+        } else {
+            self.mixer.release_request_pad(pad);
+        }
+    }
+}
+
 #[derive(Default)]
 struct SessionState {
     built: Option<Built>,
     /// What every feed hands over while the session lasts.
-    format: Option<(gst_audio::AudioInfo, gst::Caps)>,
+    format: Option<StreamFormat>,
     feeds: Vec<std::sync::Weak<Feed>>,
     /// The mixer's pads of streams that ended, and the frame each ended on: they go once the
     /// mixer has passed it.
@@ -124,6 +247,8 @@ struct SessionState {
     /// How long a held output plays silence as it first plays a format, while the device
     /// locks to it.
     lock_delay: Duration,
+    /// The silence a held output plays while no stream does.
+    filler: Option<Filler>,
 }
 
 /// What the engine does about a message from the output.
@@ -216,14 +341,20 @@ impl OutputSession {
         let lock_delay = device.lock_delay() + Duration::from_millis(settings.lock_delay_ms.into());
         {
             let mut state = self.state.lock();
-            if state.built.as_ref().is_some_and(
-                |built| matches!(&built.tail, Tail::Held(tail) if tail.plays(device, &offered)),
-            ) {
+            if state.built.as_ref().is_some_and(|built| {
+                matches!(&built.tail, Tail::Held(tail) if tail.plays(device, &offered, settings.dop))
+            }) {
                 state.lock_delay = lock_delay;
                 return Ok(());
             }
         }
-        let tail = HeldTail::new(device, offered, &self.output_name())?;
+        let tail = HeldTail::new(
+            device,
+            offered,
+            settings.dop,
+            HeldKind::Decoded,
+            &self.output_name(),
+        )?;
         self.build(Tail::Held(tail), lock_delay)
     }
 
@@ -232,17 +363,58 @@ impl OutputSession {
         let pipeline = gst::Pipeline::builder()
             .name(format!("{}-output", self.name))
             .build();
-        let mixer = gst::ElementFactory::make("audiomixer")
-            .property(
-                "output-buffer-duration-fraction",
-                gst::Fraction::new(MIXED_BLOCK.0, MIXED_BLOCK.1),
-            )
-            // A feed places each block itself (`Feed::take`): on the frame after the last one,
-            // or past a hole it keeps. The mixer's own wait before it takes a hole, a second
-            // by default, played that hole a second late, inside the next stream's sound.
-            .property("discont-wait", 0_u64)
-            .build()
-            .map_err(failure)?;
+        let mixes = match &tail {
+            Tail::Shared(_) => true,
+            Tail::Held(tail) => tail.kind().mixes(),
+        };
+        let mixer = if mixes {
+            gst::ElementFactory::make("audiomixer")
+                .property(
+                    "output-buffer-duration-fraction",
+                    gst::Fraction::new(MIXED_BLOCK.0, MIXED_BLOCK.1),
+                )
+                // A feed places each block itself (`Feed::take`): on the frame after the last
+                // one, or past a hole it keeps. The mixer's own wait before it takes a hole, a
+                // second by default, played that hole a second late, inside the next stream's
+                // sound.
+                .property("discont-wait", 0_u64)
+                .build()
+                .map_err(failure)?
+        } else {
+            // Undecoded streams are not summed: one plays at a time, block after block, as
+            // the feeds and the silence between them place them.
+            let funnel = gst::ElementFactory::make("funnel")
+                .build()
+                .map_err(failure)?;
+            funnel.static_pad("src").expect("funnel output").add_probe(
+                gst::PadProbeType::BUFFER | gst::PadProbeType::EVENT_DOWNSTREAM,
+                |_, info| {
+                    match &mut info.data {
+                        // The output gets the same caps for every stream that goes on in its
+                        // format: other caps would have it set itself up again.
+                        Some(gst::PadProbeData::Event(event)) => {
+                            if let gst::EventView::Caps(caps) = event.view()
+                                && let Some(format) = StreamFormat::of(caps.caps())
+                            {
+                                *event = gst::event::Caps::builder(&format.output_caps())
+                                    .seqnum(event.seqnum())
+                                    .build();
+                            }
+                        }
+                        // Each block follows the one before on the frame its feed placed it.
+                        Some(gst::PadProbeData::Buffer(buffer)) => {
+                            let resync = gst::BufferFlags::DISCONT | gst::BufferFlags::RESYNC;
+                            if buffer.flags().intersects(resync) {
+                                buffer.make_mut().unset_flags(resync);
+                            }
+                        }
+                        _ => {}
+                    }
+                    gst::PadProbeReturn::Ok
+                },
+            );
+            funnel
+        };
         let format = gst::ElementFactory::make("capsfilter")
             .build()
             .map_err(failure)?;
@@ -292,9 +464,9 @@ impl OutputSession {
             move |pad, info| {
                 if let (Some(session), Some(buffer), Some(caps)) =
                     (session.upgrade(), info.buffer(), pad.current_caps())
-                    && let Ok(format) = gst_audio::AudioInfo::from_caps(&caps)
+                    && let Some(format) = StreamFormat::of(&caps)
                 {
-                    let frames = buffer.size() / format.bpf() as usize;
+                    let frames = buffer.size() / format.bpf.max(1);
                     session.mixed.fetch_add(frames as u64, Ordering::AcqRel);
                 }
                 gst::PadProbeReturn::Ok
@@ -347,6 +519,7 @@ impl OutputSession {
     /// The session has no stream: its frames count from zero for the next one, in a format
     /// that one brings.
     fn start_over(&self, state: &mut SessionState) {
+        self.stop_filling(state);
         let pads = state
             .feeds
             .drain(..)
@@ -354,9 +527,10 @@ impl OutputSession {
             .filter_map(|feed| feed.unlinked())
             .chain(state.retired.drain(..).map(|(pad, _)| pad))
             .collect::<Vec<_>>();
+        let stands = !state.playing;
         if let Some(built) = &mut state.built {
             for pad in pads {
-                built.mixer.release_request_pad(&pad);
+                built.release(&pad, stands);
             }
             match &mut built.tail {
                 Tail::Shared(tail) => tail.clear(),
@@ -396,8 +570,8 @@ impl OutputSession {
                 .collect::<Vec<_>>();
             let format = state.format.clone();
             self.start_over(&mut state);
-            if let Some((format, caps)) = format {
-                self.take_format(&mut state, format, &caps);
+            if let Some(format) = format {
+                self.take_format(&mut state, format);
             }
             state.playing = false;
             feeds
@@ -421,21 +595,16 @@ impl OutputSession {
     }
 
     /// The session plays `format` from here on.
-    fn take_format(
-        &self,
-        state: &mut SessionState,
-        format: gst_audio::AudioInfo,
-        caps: &gst::Caps,
-    ) {
+    fn take_format(&self, state: &mut SessionState, format: StreamFormat) {
         if let Some(built) = &mut state.built {
-            built.format.set_property("caps", caps);
-            if let Tail::Held(tail) = &mut built.tail {
-                tail.set_layout(Some((format.rate(), format.channels() as u16)));
+            built.format.set_property("caps", format.output_caps());
+            if let (Tail::Held(tail), Some(info)) = (&mut built.tail, &format.info) {
+                tail.set_layout(Some((info.rate(), info.channels() as u16)));
             }
         }
         self.frames_a_second
-            .store(u64::from(format.rate()), Ordering::Release);
-        state.format = Some((format, caps.clone()));
+            .store(u64::from(format.rate), Ordering::Release);
+        state.format = Some(format);
     }
 
     /// The tuples a held output may play, where the session plays to one.
@@ -451,6 +620,108 @@ impl OutputSession {
         self.mixed.store(0, Ordering::Release);
         self.arrived.store(0, Ordering::Release);
         self.epoch.fetch_add(1, Ordering::AcqRel);
+    }
+
+    /// A held output that plays goes on with silence from `from` on, where no stream plays
+    /// in it. One that stands still stays as it is, open.
+    fn fill(&self, state: &mut SessionState, from: u64) {
+        if state.filler.is_some() || !state.playing || state.changing.is_some() {
+            return;
+        }
+        let (Some(built), Some(format)) = (&state.built, &state.format) else {
+            return;
+        };
+        if !matches!(built.tail, Tail::Held(_)) {
+            return;
+        }
+        let rate = u64::from(format.rate);
+        let frames = (rate * MIXED_BLOCK.0 as u64 / MIXED_BLOCK.1 as u64) as usize;
+        let Some(block) = format.silence(frames) else {
+            return;
+        };
+        let block: Arc<[u8]> = block.into();
+        let Some(pad) = built.mixer.request_pad_simple("sink_%u") else {
+            return;
+        };
+        let src = gst::Pad::builder(gst::PadDirection::Src)
+            .event_function(|_, _, _| true)
+            .build();
+        if src.set_active(true).is_err() || src.link(&pad).is_err() {
+            built.mixer.release_request_pad(&pad);
+            return;
+        }
+        let quit = Arc::new(AtomicBool::new(false));
+        let next = Arc::new(Mutex::new(from));
+        let caps = format.caps.clone();
+        let (stopped, at) = (Arc::clone(&quit), Arc::clone(&next));
+        let spawned = std::thread::Builder::new()
+            .name(format!("{}-filler", self.name))
+            .spawn(move || {
+                src.push_event(gst::event::StreamStart::new(&format!("filler-{from}")));
+                src.push_event(gst::event::Caps::new(&caps));
+                src.push_event(gst::event::Segment::new(&gst::FormattedSegment::<
+                    gst::ClockTime,
+                >::new()));
+                let started = Instant::now();
+                let mut handed = Duration::ZERO;
+                let length = Duration::from_nanos(frames as u64 * NS / rate);
+                while !stopped.load(Ordering::Acquire) {
+                    let ahead = handed.saturating_sub(started.elapsed());
+                    if ahead > FILLER_AHEAD {
+                        std::thread::sleep((ahead - FILLER_AHEAD).min(Duration::from_millis(20)));
+                        continue;
+                    }
+                    let mut next = at.lock();
+                    if stopped.load(Ordering::Acquire) {
+                        break;
+                    }
+                    let mut buffer = gst::Buffer::from_slice(Arc::clone(&block));
+                    {
+                        let buffer = buffer.get_mut().expect("a new buffer");
+                        buffer.set_pts(stamp(*next, rate));
+                        buffer
+                            .set_duration(stamp(*next + frames as u64, rate) - stamp(*next, rate));
+                    }
+                    if src.push(buffer).is_err() {
+                        break;
+                    }
+                    *next += frames as u64;
+                    handed += length;
+                }
+            });
+        if spawned.is_err() {
+            built.mixer.release_request_pad(&pad);
+            return;
+        }
+        state.filler = Some(Filler { pad, quit, next });
+    }
+
+    /// The silence ends: the frame what follows it starts on.
+    fn stop_filling(&self, state: &mut SessionState) -> Option<u64> {
+        let filler = state.filler.take()?;
+        filler.quit.store(true, Ordering::Release);
+        // A block it hands on returns once its pad has gone.
+        if let Some(built) = &state.built {
+            built.release(&filler.pad, !state.playing);
+        }
+        let next = *filler.next.lock();
+        Some(next)
+    }
+
+    /// The stream of `feed` ended on `end`: a held output that plays goes on with silence from
+    /// there, where no other stream plays on.
+    fn fill_after(&self, feed: &Feed, end: u64) {
+        let mut state = self.state.lock();
+        let others = (state.feeds.iter())
+            .filter_map(|other| other.upgrade())
+            .any(|other| !std::ptr::eq(&*other, feed) && !other.has_ended());
+        if !others {
+            self.fill(&mut state, end);
+        }
+    }
+
+    fn is_held(&self) -> bool {
+        (self.state.lock().built.as_ref()).is_some_and(|built| matches!(built.tail, Tail::Held(_)))
     }
 
     /// Closes the output: nothing plays to it.
@@ -472,7 +743,7 @@ impl OutputSession {
             .lock()
             .format
             .as_ref()
-            .map(|(format, _)| u64::from(format.rate()))
+            .map(|format| u64::from(format.rate))
     }
 
     /// The caps of the session's format, once a stream brought one.
@@ -481,7 +752,7 @@ impl OutputSession {
             .lock()
             .format
             .as_ref()
-            .map(|(_, caps)| caps.clone())
+            .map(|format| format.caps.clone())
     }
 
     /// Whether a feed other than `feed` has a stream in the mixer.
@@ -559,11 +830,21 @@ impl OutputSession {
             let _ = src.unlink(&pad);
             match (ended, &state.built) {
                 (Some(end), Some(_)) if !state.feeds.is_empty() => state.retired.push((pad, end)),
-                (_, Some(built)) => built.mixer.release_request_pad(&pad),
+                (_, Some(built)) => built.release(&pad, !state.playing),
                 _ => {}
             }
-            state.feeds.is_empty() && state.changing.is_none()
+            let idle = state.feeds.is_empty() && state.changing.is_none();
+            // A held output stays open: it plays silence on from where the mixer is, or stands
+            // still where it was paused.
+            let held =
+                (state.built.as_ref()).is_some_and(|built| matches!(built.tail, Tail::Held(_)));
+            if idle && held {
+                let from = self.mixed.load(Ordering::Acquire);
+                self.fill(&mut state, from);
+            }
+            idle && !held
         };
+        self.changed.notify_all();
         if idle {
             self.close();
         }
@@ -571,23 +852,40 @@ impl OutputSession {
 
     /// Takes a stream in `caps` from `feed` into the session's format, which the first
     /// stream brings. A stream in another format ends the session and starts it again in its
-    /// own, unless another stream still plays: then its blocks are not taken. Returns which
-    /// of its times in the mixer the feed is in for the block: a session that started over
-    /// took it in anew.
-    fn accept(&self, feed: &Feed, link: u64, caps: &gst::Caps) -> Option<u64> {
-        let format = gst_audio::AudioInfo::from_caps(caps).ok()?;
+    /// own, unless another stream still plays: then its blocks are not taken. On a held output
+    /// a stream that passes undecoded, or a decoded one after it, takes its own path to the
+    /// device. Returns which of its times in the mixer the feed is in for the block: a session
+    /// that started over took it in anew.
+    fn accept(self: &Arc<Self>, feed: &Feed, link: u64, caps: &gst::Caps) -> Option<u64> {
+        let format = StreamFormat::of(caps)?;
         let mut state = self.state.lock();
         // A block taken before the player stopped and started again is not this link's.
         if feed.link() != Some(link) {
             return None;
         }
-        match &state.format {
-            Some((current, _)) if same_format(current, &format) => return Some(link),
-            None => {
-                self.take_format(&mut state, format, caps);
+        let path = match &state.built.as_ref()?.tail {
+            Tail::Held(tail) => {
+                Some(tail.kind_for(caps)).filter(|kind| !tail.kind().same_path(kind))
+            }
+            Tail::Shared(_) => None,
+        };
+        match (&state.format, &path) {
+            (Some(current), None) if current.same(&format) => {
+                self.follow_silence(&mut state, feed, link)?;
                 return Some(link);
             }
-            Some(_) => {}
+            (None, None) => {
+                self.take_format(&mut state, format);
+                return Some(link);
+            }
+            // Nothing played yet: the path for this kind of stream takes the place of the one
+            // the output opened with.
+            (None, Some(kind)) => {
+                let kind = kind.clone();
+                drop(state);
+                return self.take_path(kind, format, feed);
+            }
+            (Some(_), _) => {}
         }
         let others = state
             .feeds
@@ -598,7 +896,9 @@ impl OutputSession {
             warn!(%caps, "a stream in another format than the session's joined it");
             return None;
         }
-        // The session ends with what it was handed, then starts in the new format.
+        // The session ends with what it was handed, then starts in the new format. Silence
+        // it plays gives way at once.
+        self.stop_filling(&mut state);
         state.changing = Some(caps.clone());
         drop(state);
         feed.end_session();
@@ -609,16 +909,82 @@ impl OutputSession {
         state
             .format
             .as_ref()
-            .is_some_and(|(current, _)| same_format(current, &format))
+            .is_some_and(|current| current.same(&format))
             .then(|| feed.link())
             .flatten()
     }
 
+    /// A stream that goes on in the format a held output plays silence in takes over from the
+    /// silence once its player plays: the silence ends at its next block, and the stream
+    /// follows on from there. None where the feed left meanwhile.
+    fn follow_silence(
+        &self,
+        state: &mut parking_lot::MutexGuard<'_, SessionState>,
+        feed: &Feed,
+        link: u64,
+    ) -> Option<()> {
+        while state.filler.is_some()
+            && !feed.is_running()
+            && feed.link() == Some(link)
+            && !feed.quit.load(Ordering::Acquire)
+        {
+            self.changed.wait_for(state, Duration::from_millis(100));
+        }
+        if feed.link() != Some(link) {
+            return None;
+        }
+        if let Some(at) = self.stop_filling(state) {
+            feed.follow_on(at);
+        }
+        Some(())
+    }
+
+    /// The held output's path for streams of `kind` takes the place of the one there, which
+    /// played nothing yet, and the session takes `format` with its feeds. Returns which of its
+    /// times in the mixer `feed` is in now.
+    fn take_path(
+        self: &Arc<Self>,
+        kind: HeldKind,
+        format: StreamFormat,
+        feed: &Feed,
+    ) -> Option<u64> {
+        let (tail, lock_delay, feeds) = {
+            let state = self.state.lock();
+            let Some(Tail::Held(tail)) = state.built.as_ref().map(|built| &built.tail) else {
+                return None;
+            };
+            let feeds = (state.feeds.iter())
+                .filter_map(|feed| feed.upgrade())
+                .collect::<Vec<_>>();
+            (
+                tail.for_kind(kind, &self.output_name()),
+                state.lock_delay,
+                feeds,
+            )
+        };
+        if let Err(error) = tail.and_then(|tail| self.build(Tail::Held(tail), lock_delay)) {
+            warn!(%error, "the held output did not open for this stream");
+            let _ = self.inputs.send(WorkerInput::OutputFailed(error));
+            return None;
+        }
+        self.take_format(&mut self.state.lock(), format);
+        for other in feeds {
+            if let Err(error) = other.attach(None) {
+                warn!(%error, "a feed could not join the held output again");
+            }
+        }
+        if let Err(error) = self.follow_feeds() {
+            warn!(%error, "the held output did not follow its feeds");
+        }
+        feed.link()
+    }
+
     /// The output played out a session whose feed waits with a stream in another format:
-    /// the session starts again in that format, and the feed hands the stream on.
+    /// the session starts again in that format, and the feed hands the stream on. On a held
+    /// output a stream of another kind takes its own path to the device.
     fn change_format(self: &Arc<Self>) {
-        let (pipeline, rest, caps, feeds) = {
-            let mut state = self.state.lock();
+        let (caps, feeds, path, lock_delay) = {
+            let state = self.state.lock();
             let Some(caps) = state.changing.clone() else {
                 return;
             };
@@ -627,6 +993,27 @@ impl OutputSession {
                 .iter()
                 .filter_map(|feed| feed.upgrade())
                 .collect::<Vec<_>>();
+            let path = match state.built.as_ref().map(|built| &built.tail) {
+                Some(Tail::Held(tail)) => Some(tail.kind_for(&caps))
+                    .filter(|kind| !tail.kind().same_path(kind))
+                    .map(|kind| tail.for_kind(kind, &self.output_name())),
+                _ => None,
+            };
+            (caps, feeds, path, state.lock_delay)
+        };
+        let rebuilt = match path {
+            Some(tail) => match tail.and_then(|tail| self.build(Tail::Held(tail), lock_delay)) {
+                Ok(()) => true,
+                Err(error) => {
+                    warn!(%error, "the held output did not open for this stream");
+                    let _ = self.inputs.send(WorkerInput::OutputFailed(error));
+                    return;
+                }
+            },
+            None => false,
+        };
+        let (pipeline, rest) = {
+            let mut state = self.state.lock();
             self.start_over(&mut state);
             let Some((pipeline, rest)) = state
                 .built
@@ -635,16 +1022,19 @@ impl OutputSession {
             else {
                 return;
             };
-            if let Ok(format) = gst_audio::AudioInfo::from_caps(&caps) {
-                self.take_format(&mut state, format, &caps);
+            if let Some(format) = StreamFormat::of(&caps) {
+                self.take_format(&mut state, format);
             }
             // The feed that waits goes on once it is in the session again.
             state.changing = Some(caps.clone());
             state.playing = false;
-            (pipeline, rest, caps, feeds)
+            (pipeline, rest)
         };
         debug!(%caps, "the output session starts again in another format");
-        let _ = pipeline.set_state(rest);
+        // A path built anew stands ready already.
+        if !rebuilt {
+            let _ = pipeline.set_state(rest);
+        }
         for feed in feeds {
             if let Err(error) = feed.attach(None) {
                 warn!(%error, "a feed could not join the session again");
@@ -661,8 +1051,14 @@ impl OutputSession {
     /// The output plays while every feed with a stream in the mixer does: one that pauses or
     /// refills would leave the mixer waiting, and the output playing silence in its place.
     pub(super) fn follow_feeds(&self) -> Result<(), BackendFailure> {
+        // A stream that waits to follow silence looks again.
+        self.changed.notify_all();
         let (pipeline, playing, output) = {
             let mut state = self.state.lock();
+            // A held output that plays silence plays on until a stream takes over from it.
+            if state.filler.is_some() {
+                return Ok(());
+            }
             let feeds = state
                 .feeds
                 .iter()
@@ -759,7 +1155,7 @@ impl OutputSession {
     /// What players said of streams the output has now taken up to their start or end, and
     /// the pads of streams the mixer is done with.
     pub(super) fn take_due(&self) -> Vec<(Slot, PipelineId, gst::Message)> {
-        let (feeds, played_out) = {
+        let (feeds, played_out, filling) = {
             let mut state = self.state.lock();
             let mixed = self.mixed.load(Ordering::Acquire);
             if let Some(built) = &state.built {
@@ -777,16 +1173,17 @@ impl OutputSession {
                 .iter()
                 .filter_map(|feed| feed.upgrade())
                 .collect::<Vec<_>>();
-            (feeds, state.played_out)
+            (feeds, state.played_out, state.filler.is_some())
         };
         let arrived = self.arrived.load(Ordering::Acquire);
         self.watched.store(u64::MAX, Ordering::Release);
         let mut due = Vec::new();
         let playing = feeds.iter().filter(|feed| !feed.has_ended()).count();
         for feed in &feeds {
-            // A stream's end is heard once the output played it: another stream that plays on
-            // carries the output past it; the last one's end is the output's own.
-            let passed = playing > 0;
+            // A stream's end is heard once the output played it: another stream, or the
+            // silence a held output plays on with, carries the output past it; the last one's
+            // end is the output's own.
+            let passed = playing > 0 || filling;
             let (messages, next) = feed.due(arrived, played_out, passed);
             due.extend(messages);
             if let Some(next) = next {
@@ -980,6 +1377,8 @@ struct FeedState {
     /// The player's running time went on from before the session started: its next block is
     /// where the session starts, whatever running time it carries.
     carried: bool,
+    /// The feed left a held output for a seek, and joins it again with what the seek brings.
+    rejoins: bool,
     /// The block the player's sink prerolled with, until the thread has looked at it.
     prerolled: Option<gst::Sample>,
     /// The block a paused player prerolled with, handed on already.
@@ -1055,7 +1454,7 @@ impl Feed {
     pub(super) fn new(name: &str, slot: Slot, session: &Arc<OutputSession>) -> Arc<Self> {
         let sink = gst_app::AppSink::builder()
             .name(format!("{name}-feed"))
-            .caps(&any_layout())
+            .caps(&handed())
             .sync(false)
             .max_buffers(1)
             .build();
@@ -1079,6 +1478,7 @@ impl Feed {
                 announce: false,
                 need_segment: false,
                 carried: false,
+                rejoins: false,
                 prerolled: None,
                 early: None,
                 last: None,
@@ -1166,7 +1566,7 @@ impl Feed {
 
     /// A seek in the player flushes the mixer and what the output holds, through the feed's
     /// pad; a stream that starts is counted, so its blocks tell where it began.
-    fn event(&self, event: &gst::Event) {
+    fn event(self: &Arc<Self>, event: &gst::Event) {
         let seqnum = event.seqnum();
         match event.view() {
             gst::EventView::StreamStart(start) => {
@@ -1185,8 +1585,16 @@ impl Feed {
             }
             gst::EventView::FlushStart(_) => {
                 self.generation.fetch_add(1, Ordering::AcqRel);
-                if let Some((src, _)) = self.state.lock().link.clone() {
-                    src.push_event(gst::event::FlushStart::builder().seqnum(seqnum).build());
+                let link = self.state.lock().link.clone();
+                if let Some((src, _)) = link {
+                    // A held output plays on, with silence until the stream is back from where
+                    // the seek lands: flushed, its device would stop.
+                    if self.session.is_held() {
+                        self.state.lock().rejoins = true;
+                        self.detach();
+                    } else {
+                        src.push_event(gst::event::FlushStart::builder().seqnum(seqnum).build());
+                    }
                 }
             }
             gst::EventView::FlushStop(_) => {
@@ -1205,8 +1613,14 @@ impl Feed {
                 // What was said of streams before the seek is true of them at once.
                 state.began.iter_mut().for_each(|(_, frame)| *frame = 0);
                 let link = state.link.clone();
+                let rejoins = std::mem::take(&mut state.rejoins);
                 drop(state);
-                if let Some((src, _)) = link {
+                if rejoins {
+                    if let Err(error) = self.attach(None) {
+                        warn!(%error, "a feed could not join the held output again after a seek");
+                    }
+                    self.session.watch(0);
+                } else if let Some((src, _)) = link {
                     // The flush ends in the mixer too, which drops what it mixes until then.
                     // An output that played then starts over and takes the feed again.
                     self.session.flushed();
@@ -1270,7 +1684,8 @@ impl Feed {
     /// for the output to reach it.
     pub(super) fn awaits_stream_start(&self) -> bool {
         let state = self.state.lock();
-        state.current.is_some() && !state.started.is_empty()
+        state.current.is_some()
+            && (state.started.iter()).any(|(group, _)| Some(*group) != state.current)
     }
 
     /// What the stream the player decodes last started as.
@@ -1431,6 +1846,15 @@ impl Feed {
     /// The player's running time goes on from before the session started.
     fn carry(&self) {
         self.state.lock().carried = true;
+    }
+
+    /// The stream follows silence that ended on `frame`: its first block starts there.
+    fn follow_on(&self, frame: u64) {
+        let mut state = self.state.lock();
+        if state.next.is_none() {
+            state.start = Some(frame);
+            state.carried = true;
+        }
     }
 
     /// Ends the session with what this feed handed it.
@@ -1773,7 +2197,18 @@ impl Feed {
         if !self.sink.is_eos() || self.sink.current_state() < gst::State::Paused {
             return;
         }
-        self.end_stream(state);
+        if state.ended.is_some() || state.link.is_none() {
+            return;
+        }
+        // A held output plays silence on from where the stream ends, so it doesn't end with it.
+        let end = (state.next).unwrap_or_else(|| self.session.mixed.load(Ordering::Acquire));
+        let generation = self.generation.load(Ordering::Acquire);
+        drop(state);
+        self.session.fill_after(self, end);
+        let state = self.state.lock();
+        if self.generation.load(Ordering::Acquire) == generation {
+            self.end_stream(state);
+        }
     }
 
     /// The stream ends in the mixer, which plays out what it has of it.
@@ -1816,10 +2251,15 @@ impl Feed {
         else {
             return;
         };
-        let Ok(format) = gst_audio::AudioInfo::from_caps(&caps) else {
+        let Some(format) = StreamFormat::of(&caps) else {
             return;
         };
-        let (rate, bpf) = (u64::from(format.rate()), format.bpf() as usize);
+        // Bursts and DSD go whole: a burst cut short is no burst, and no join trims them.
+        let undecoded = format.info.is_none()
+            || (caps.structure(0))
+                .is_some_and(|structure| structure.has_field(audio_processing::IEC61937_CODEC));
+        let (rate, bpf) = (u64::from(format.rate), format.bpf);
+        let generation = buffer.offset();
         let stream = buffer.offset_end();
         let group = self
             .groups
@@ -1846,7 +2286,7 @@ impl Feed {
         let mut bounds = time.clone();
         let last_group = state.group;
         let mut alone = false;
-        if let Some(mut join) = state.join {
+        if let Some(mut join) = state.join.filter(|_| !undecoded) {
             let ends = *join.stream.get_or_insert(group);
             state.join = Some(join);
             if ends == group {
@@ -1863,7 +2303,7 @@ impl Feed {
                 state.join = None;
             }
         }
-        match state.starting {
+        match state.starting.filter(|_| !undecoded) {
             Some((starting, start)) if starting == group => {
                 if let Some(start) = time.position_from_stream_time(start)
                     && bounds.start().is_none_or(|from| start > from)
@@ -1880,13 +2320,28 @@ impl Feed {
             && (bounds.stop())
                 .zip(buffer.pts())
                 .is_some_and(|(stop, pts)| pts >= stop);
-        let Some(mut buffer) =
-            gst_audio::audio_buffer_clip(buffer, bounds.as_ref(), format.rate(), format.bpf())
-        else {
+        let clipped = if undecoded {
+            Some(buffer)
+        } else {
+            gst_audio::audio_buffer_clip(buffer, bounds.as_ref(), format.rate, format.bpf as u32)
+        };
+        let Some(mut buffer) = clipped else {
             // Nothing follows on this player: its stream ends where its sound does, and the
-            // player's with it, whatever of the stream it still decodes.
+            // player's with it, whatever of the stream it still decodes. A held output plays
+            // silence on from there.
             if cut_off {
                 if state.ended.is_none() {
+                    let end =
+                        (state.next).unwrap_or_else(|| self.session.mixed.load(Ordering::Acquire));
+                    drop(state);
+                    self.session.fill_after(self, end);
+                    let mut state = self.state.lock();
+                    if state.ended.is_some()
+                        || state.links != link
+                        || self.generation.load(Ordering::Acquire) != generation
+                    {
+                        return;
+                    }
                     state.cut = true;
                     let end = gst::message::Eos::builder().src(&self.sink).build();
                     state.end.get_or_insert(end);

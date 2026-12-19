@@ -19,7 +19,9 @@ mod dop;
 pub use dop::{DSD_SILENCE, DopPacker};
 pub mod effects;
 mod iec61937;
-pub use iec61937::{IEC61937_CODEC, IEC61937_CORE, Iec61937Framer, iec61937_caps};
+pub use iec61937::{
+    IEC61937_CODEC, IEC61937_CORE, Iec61937Framer, iec61937_caps, iec61937_input, pause_bursts,
+};
 mod media_input;
 mod payload_hash;
 mod speed;

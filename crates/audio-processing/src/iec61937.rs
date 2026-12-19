@@ -201,17 +201,45 @@ impl Default for Iec61937Framer {
     }
 }
 
+/// What the framer packs: parsed AC-3, E-AC-3 and 16-bit DTS frames.
+pub fn iec61937_input() -> gst::Caps {
+    <imp::Iec61937Framer as ElementImpl>::pad_templates()
+        .iter()
+        .find(|template| template.direction() == gst::PadDirection::Sink)
+        .map(|template| template.caps().clone())
+        .unwrap_or_else(gst::Caps::new_empty)
+}
+
 /// The caps of the bursts a parsed stream packs into, or None for a stream the framer refuses.
 /// Whether they carry only its core shows once frames arrive.
 pub fn iec61937_caps(parsed: &gst::CapsRef) -> Option<gst::Caps> {
-    let takes = <imp::Iec61937Framer as ElementImpl>::pad_templates()
-        .iter()
-        .find(|template| template.direction() == gst::PadDirection::Sink)?
-        .caps()
-        .can_intersect(parsed);
-    takes
+    iec61937_input()
+        .can_intersect(parsed)
         .then(|| Input::from_caps(parsed))?
         .map(|input| input.caps(false))
+}
+
+/// `frames` IEC 60958 frames of pause bursts (data type 3) in the `bursts` an output carries: what
+/// it sends while no stream plays, so the receiver behind it stays with the codec. As Kodi packs
+/// them (AEPackIEC61937.cpp, `PackPause`), each fills 3 frames, 4 in E-AC-3's bursts, with a
+/// 32-bit payload whose first word, in the first burst, is the gap's length at the stream's own
+/// rate; frames left over stay zero. None for caps that name no codec.
+pub fn pause_bursts(bursts: &gst::CapsRef, frames: usize) -> Option<Vec<u8>> {
+    let structure = bursts.structure(0)?;
+    let rate = u32::try_from(structure.get::<i32>("rate").ok()?).ok()?;
+    let (period, stream_rate) = match structure.get::<&str>(IEC61937_CODEC).ok()? {
+        "eac3" => (4, rate / 4),
+        _ => (3, rate),
+    };
+    let gap = u64::from(stream_rate) * frames as u64 / u64::from(rate.max(1));
+    let mut data = vec![0; frames * 4];
+    for (index, burst) in data.chunks_exact_mut(period * 4).enumerate() {
+        let gap = if index == 0 { gap as u16 } else { 0 };
+        for (word, value) in burst.chunks_exact_mut(2).zip([0xF872, 0x4E1F, 3, 32, gap]) {
+            word.copy_from_slice(&u16::to_le_bytes(value));
+        }
+    }
+    Some(data)
 }
 
 /// `event`, a segment without its stop. A burst goes out whole: a stop such as a container's
@@ -1083,6 +1111,40 @@ mod tests {
         let run = frame_file(&stream, "dcaparse").unwrap();
         assert_eq!(bytes(&run.frames[0]).len(), size + 96);
         check(&run, "dts", true, 48_000, 512, &expect(&run, 512, size));
+    }
+
+    #[test]
+    fn pause_bursts_fill_a_gap_as_kodi_packs_them() {
+        ensure_gstreamer_initialized().unwrap();
+        let caps = |codec: &str, rate: i32| {
+            gst::Caps::builder("audio/x-raw")
+                .field("rate", rate)
+                .field(IEC61937_CODEC, codec)
+                .build()
+        };
+        // Pa, Pb, Pc = 3, Pd = 32 bits, then the gap's length in the first burst only.
+        let burst = |gap: u16, frames: usize| {
+            let mut burst = [0xF872, 0x4E1F, 3, 32, gap]
+                .into_iter()
+                .flat_map(u16::to_le_bytes)
+                .collect::<Vec<u8>>();
+            burst.resize(frames * 4, 0);
+            burst
+        };
+        let ac3 = pause_bursts(&caps("ac3", 48_000), 1920).unwrap();
+        assert_eq!(ac3.len(), 1920 * 4);
+        assert_eq!(ac3[..12], burst(1920, 3)[..]);
+        assert!(ac3[12..].chunks_exact(12).all(|pause| pause == burst(0, 3)));
+        let eac3 = pause_bursts(&caps("eac3", 192_000), 7680).unwrap();
+        assert_eq!(eac3[..16], burst(1920, 4)[..]);
+        assert!(
+            eac3[16..]
+                .chunks_exact(16)
+                .all(|pause| pause == burst(0, 4))
+        );
+        // 1280 frames hold 426 bursts of 3, and 2 frames of zeros.
+        let short = pause_bursts(&caps("dts", 32_000), 1280).unwrap();
+        assert_eq!(short[426 * 12..], [0; 8]);
     }
 
     #[test]

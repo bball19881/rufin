@@ -1,3 +1,4 @@
+use super::direct::Undecoded;
 use super::ensure_gstreamer_initialized;
 use audio_processing::effects::{EffectsBin, ProcessingConfig, SafetyLimiter};
 use gstreamer as gst;
@@ -20,13 +21,11 @@ const AUDIO_OUTPUT_DEVICE_PREFIX: &str = "gst-device:";
 pub(super) type SharedQueuedLoudness = Arc<Mutex<Option<TrackLoudness>>>;
 
 /// A player's own part of its audio: conversion, normalization, the transition fade and tempo.
-/// It ends in the feed that hands the player's blocks to the output session. For a held output
-/// a stream the device takes undecoded goes another way to the feed: compressed audio is
-/// packed into IEC 61937 bursts, DSD regrouped into bytes.
+/// It ends in the feed that hands the player's blocks to the output session. A stream the
+/// output takes undecoded goes another way to the feed: compressed audio packed into IEC 61937
+/// bursts, or whole for a shared output that packs it itself, and DSD regrouped into bytes.
 pub(super) struct AudioGraph {
     input: gst::Element,
-    /// The streams that pass undecoded: what decodebin3 is told to leave so. None decodes all.
-    undecoded: Arc<Mutex<Option<gst::Caps>>>,
     tempo_bin: gst::Element,
     sink: gst::Element,
     /// The element the player's audio ends in.
@@ -93,10 +92,13 @@ impl AudioGraphState {
 
 impl AudioGraph {
     /// `feed` is where the audio ends: the format it is converted to, then the sink.
+    /// `undecoded` names the streams that pass undecoded, as decodebin3 is told to leave them;
+    /// none decodes every stream.
     /// `stream_format` runs as each stream's decoded format arrives, before it is converted,
     /// with whether the stream's codec is lossy.
     /// `passes` runs as each stream starts, with its parsed caps where it passes undecoded,
-    /// and `reaches` with what reaches the feed of one that does: its bursts or its DSD.
+    /// and `reaches` with what reaches the feed of one that does: its bursts, its DSD, or the
+    /// stream whole.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn new(
         feed: (&gst::Element, &gst::Element),
@@ -104,6 +106,7 @@ impl AudioGraph {
         playback_rate: f64,
         current_loudness: Option<TrackLoudness>,
         queued_loudness: SharedQueuedLoudness,
+        undecoded: Arc<Mutex<Option<Undecoded>>>,
         stream_format: impl Fn(&gst::Caps, bool) + Send + Sync + 'static,
         passes: impl Fn(Option<gst::Caps>) + Send + Sync + 'static,
         reaches: impl Fn(&gst::Caps) + Send + Sync + 'static,
@@ -266,11 +269,10 @@ impl AudioGraph {
                 }
                 gst::PadProbeReturn::Ok
             });
-        let undecoded = Arc::new(Mutex::new(None::<gst::Caps>));
         let entry = route_undecoded(
             sink.downcast_ref::<gst::Bin>().expect("audio graph bin"),
             (&convert_in, &tempo_bin, end),
-            Arc::clone(&undecoded),
+            undecoded,
             passes,
             reaches,
         )?;
@@ -285,7 +287,6 @@ impl AudioGraph {
 
         Ok(Self {
             input: convert_in,
-            undecoded,
             tempo_bin,
             sink: sink.upcast(),
             #[cfg(test)]
@@ -325,12 +326,6 @@ impl AudioGraph {
 
     pub(super) fn sink(&self) -> &gst::Element {
         &self.sink
-    }
-
-    /// The streams that pass undecoded from here on, as decodebin3 is told to leave them; none
-    /// decodes every stream.
-    pub(super) fn set_undecoded(&self, caps: Option<gst::Caps>) {
-        *self.undecoded.lock() = caps;
     }
 
     /// The stream's time at the end of the last block the transition fade took in: where an
@@ -514,27 +509,29 @@ impl AudioGraph {
     }
 }
 
-/// Where a stream goes in a player's audio: through the decoded chain, or packed for a held
-/// output undecoded.
+/// Where a stream goes in a player's audio: through the decoded chain, or undecoded.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Route {
     Decoded,
     /// Compressed audio, parsed by this parser and packed into IEC 61937 bursts.
     Bursts(&'static str),
     Dsd,
+    /// Compressed audio as decodebin3 left it, for an output that packs it itself.
+    Whole,
 }
 
 /// The entry of a player's audio in `bin`, which sends each stream on its way as it starts:
-/// one that `undecoded` names, as decodebin3 left it, to a branch that packs it for a held
-/// output, and every other stream through the decoded chain from `decoded.0` to `decoded.1`.
-/// Both end in the feed, `decoded.2`. A stream keeps its way until the next starts: streams of
-/// one kind follow each other in a player, and one of another kind starts it over. `passes`
-/// hears of each start, with the stream's parsed caps where it passes undecoded, and `reaches`
-/// of what reaches the feed from a branch: the bursts' caps or the DSD's.
+/// one that `undecoded` names, as decodebin3 left it, to a branch that packs it for the output
+/// or hands it on whole, and every other stream through the decoded chain from `decoded.0` to
+/// `decoded.1`. All end in the feed, `decoded.2`. A stream keeps its way until the next starts:
+/// streams of one kind follow each other in a player, and one of another kind starts it over.
+/// `passes` hears of each start, with the stream's parsed caps where it passes undecoded, and
+/// `reaches` of what reaches the feed from a branch: the bursts' caps, the DSD's, or the
+/// stream's own.
 fn route_undecoded(
     bin: &gst::Bin,
     decoded: (&gst::Element, &gst::Element, &gst::Element),
-    undecoded: Arc<Mutex<Option<gst::Caps>>>,
+    undecoded: Arc<Mutex<Option<Undecoded>>>,
     passes: impl Fn(Option<gst::Caps>) + Send + Sync + 'static,
     reaches: impl Fn(&gst::Caps) + Send + Sync + 'static,
 ) -> Result<gst::Element, String> {
@@ -549,6 +546,7 @@ fn route_undecoded(
         Route::Bursts("ac3parse"),
         Route::Bursts("dcaparse"),
         Route::Dsd,
+        Route::Whole,
     ] {
         let chain = match route {
             Route::Bursts(parser) => {
@@ -598,6 +596,22 @@ fn route_undecoded(
                 bytes.set_property("caps", audio_processing::DopPacker::input_caps());
                 vec![regroup, bytes]
             }
+            Route::Whole => {
+                let whole = make_element("identity", "rufin-audio-whole")?;
+                let facts = Arc::clone(&reaches);
+                whole.static_pad("sink").expect("identity input").add_probe(
+                    gst::PadProbeType::EVENT_DOWNSTREAM,
+                    move |_, info| {
+                        if let Some(gst::EventView::Caps(caps)) =
+                            info.event().map(|event| event.view())
+                        {
+                            facts(&caps.caps_owned());
+                        }
+                        gst::PadProbeReturn::Ok
+                    },
+                );
+                vec![whole]
+            }
             Route::Decoded => unreachable!(),
         };
         bin.add_many(&chain).map_err(|error| error.to_string())?;
@@ -615,6 +629,7 @@ fn route_undecoded(
         Route::Bursts("ac3parse"),
         Route::Bursts("dcaparse"),
         Route::Dsd,
+        Route::Whole,
     ]
     .map(|route| (route, ends(route)));
     let (feed, current) = (feed.clone(), Mutex::new(Route::Decoded));
@@ -630,12 +645,21 @@ fn route_undecoded(
             let Some(parsed) = start.stream().and_then(|stream| stream.caps()) else {
                 return gst::PadProbeReturn::Ok;
             };
-            let passing = (undecoded.lock().as_ref())
-                .is_some_and(|undecoded| parsed.can_intersect(undecoded));
+            let (whole, packed) = undecoded
+                .lock()
+                .as_ref()
+                .map_or((false, false), |undecoded| {
+                    (
+                        parsed.can_intersect(&undecoded.whole),
+                        parsed.can_intersect(&undecoded.packed),
+                    )
+                });
+            let passing = whole || packed;
             let route = match parsed.structure(0).map(|parsed| parsed.name()) {
-                Some(name) if passing && name == "audio/x-dts" => Route::Bursts("dcaparse"),
-                Some(name) if passing && name == "audio/x-dsd" => Route::Dsd,
-                Some(_) if passing => Route::Bursts("ac3parse"),
+                _ if whole => Route::Whole,
+                Some(name) if packed && name == "audio/x-dts" => Route::Bursts("dcaparse"),
+                Some(name) if packed && name == "audio/x-dsd" => Route::Dsd,
+                Some(_) if packed => Route::Bursts("ac3parse"),
                 _ => Route::Decoded,
             };
             let mut current = current.lock();
@@ -664,7 +688,7 @@ fn route_undecoded(
     entry.static_pad("sink").expect("entry input").add_probe(
         gst::PadProbeType::QUERY_DOWNSTREAM,
         move |_, info| {
-            let Some(undecoded) = takes.lock().clone() else {
+            let Some(undecoded) = takes.lock().as_ref().map(Undecoded::caps) else {
                 return gst::PadProbeReturn::Ok;
             };
             let Some(query) = info.query_mut() else {
@@ -829,6 +853,11 @@ impl AudioTail {
 
     pub(super) fn uses_output(&self, selected: Option<&str>) -> bool {
         self.audio_output.as_deref() == selected
+    }
+
+    /// The output settings name.
+    pub(super) fn audio_output(&self) -> Option<&str> {
+        self.audio_output.as_deref()
     }
 
     pub(super) fn processing_output(&self) -> String {
@@ -1059,18 +1088,16 @@ fn selected_loudness(
     Some((target - lufs, peak))
 }
 
-/// A receiver can decode `format` itself. The stream bypasses every stage that changes
-/// samples, so it reaches the output only when those stages would leave decoded audio unchanged.
+/// Whether a stream a shared output takes undecoded, for the receiver behind it to decode, may
+/// pass so: it bypasses every stage that changes samples, so only where those stages would
+/// leave its decoded audio unchanged.
 pub(super) fn passthrough_allowed(
-    format: &gst::CapsRef,
     settings: &BackendAudioSettings,
     playback_rate: f64,
     processing: Option<&ProcessingRequest>,
     loudness: Option<&TrackLoudness>,
 ) -> bool {
-    format.structure(0).is_some_and(|format| {
-        ["audio/x-ac3", "audio/x-eac3", "audio/x-dts"].contains(&format.name().as_str())
-    }) && settings.output_gain() >= 1.0
+    settings.output_gain() >= 1.0
         && !settings.muted
         && (playback_rate - DEFAULT_PLAYBACK_RATE).abs() <= f64::EPSILON
         && processing.is_none_or(|request| {
@@ -1980,6 +2007,7 @@ mod tests {
             playback_rate,
             current_loudness,
             stream,
+            Arc::default(),
             |_, _| {},
             |_| {},
             |_| {},

@@ -66,30 +66,40 @@ pub(super) trait DirectDevice: Send + Sync + std::fmt::Debug {
     }
 }
 
-/// How a stream reaches a held output without being decoded.
+/// What decodebin3 leaves undecoded for an output, as the caps of the parsed streams: those
+/// packed on the way to it, into IEC 61937 bursts or as DSD, and those it takes whole, as a
+/// shared output that packs Dolby or DTS itself does.
 #[derive(Clone, Debug)]
-pub(super) enum Undecoded {
-    /// Compressed audio in IEC 61937 bursts, for the receiver behind the output.
-    Bursts(gst::Caps),
-    /// DSD as it is, or packed into PCM samples (DoP).
-    Dsd,
+pub(super) struct Undecoded {
+    pub(super) packed: gst::Caps,
+    pub(super) whole: gst::Caps,
 }
 
 impl Undecoded {
-    /// How the stream of `format` passes to `device`, among the tuples it may play; None where
-    /// it decodes instead.
-    pub(super) fn of(
-        device: &dyn DirectDevice,
-        offered: &[OutputTuple],
-        format: &gst::CapsRef,
-        settings: &BackendAudioSettings,
-    ) -> Option<Self> {
-        if let Some(dsd) = dsd_format(format) {
-            return held_dsd(device, offered, settings.dop, dsd).map(|_| Self::Dsd);
-        }
-        bursts_for(device, offered, format, &settings.receiver_codecs).map(Self::Bursts)
+    /// Every stream left undecoded.
+    pub(super) fn caps(&self) -> gst::Caps {
+        let mut caps = self.packed.clone();
+        caps.merge(self.whole.clone());
+        caps
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.packed.is_empty() && self.whole.is_empty()
     }
 }
+
+/// The rates Dolby and DTS streams come in.
+const STREAM_RATES: [u32; 10] = [
+    16_000, 22_050, 24_000, 32_000, 44_100, 48_000, 88_200, 96_000, 176_400, 192_000,
+];
+
+/// Each codec Rufin's framer packs, the name its bursts carry, and how many times the stream's
+/// rate they go at.
+const BURST_CODECS: [(&str, ReceiverCodec, &str, u32); 3] = [
+    ("audio/x-ac3", ReceiverCodec::Ac3, "ac3", 1),
+    ("audio/x-eac3", ReceiverCodec::Eac3, "eac3", 4),
+    ("audio/x-dts", ReceiverCodec::Dts, "dts", 1),
+];
 
 /// How DSD of `dsd` reaches `device`: as DSD itself where it takes that, else packed as DoP
 /// where `dop` says the converter behind it reads that and the tuples `offered` carry it.
@@ -158,100 +168,39 @@ pub(super) fn held_output(device: &dyn DirectDevice) -> HeldOutput {
     held
 }
 
-/// The bursts a shared output that names their codec in its caps takes a compressed stream
-/// in: one that packs none itself, as Android's IEC 61937 tracks.
-pub(super) fn output_bursts(output: &gst::Element, format: &gst::CapsRef) -> Option<gst::Caps> {
-    let bursts = audio_processing::iec61937_caps(format)?;
-    let packed = bursts.structure(0)?;
-    let codec = packed.get::<&str>(audio_processing::IEC61937_CODEC).ok()?;
+/// What a shared output takes undecoded among the Dolby and DTS streams: whole, where it takes
+/// their caps and packs them itself, else packed into the IEC 61937 bursts it names by codec,
+/// as Android's IEC 61937 tracks do. An output tells what its device takes once it is open.
+pub(super) fn shared_undecoded(output: &gst::Element) -> Undecoded {
     let takes = output
-        .static_pad("sink")?
-        .query_caps(None)
+        .static_pad("sink")
+        .map_or_else(gst::Caps::new_empty, |input| input.query_caps(None));
+    let compressed = BURST_CODECS
         .iter()
-        .any(|structure| {
-            structure.get::<&str>(audio_processing::IEC61937_CODEC) == Ok(codec)
-                && structure.can_intersect(packed)
-        });
-    takes.then_some(bursts)
-}
-
-/// Lets a stream that follows another in `sink`'s session go on from the sample after it. Its
-/// first buffer comes marked to resync, as a parser, a demuxer or audiobuffersplit marks the
-/// first after a segment, and the sink then places it by its timestamp. Until GStreamer 1.30 it
-/// rounds that down, onto the other stream's last sample (gstaudiobasesink.c, "Fix rounding
-/// when calculating render start/stop"); unmarked, it follows on. After a flush the sink starts
-/// over anyway.
-pub(super) fn follow_on_at_joins(sink: &gst::Element) {
-    let Some(input) = sink.static_pad("sink") else {
-        return;
-    };
-    let resync = gst::BufferFlags::DISCONT | gst::BufferFlags::RESYNC;
-    let (played, joins) = (AtomicBool::new(false), AtomicBool::new(false));
-    input.add_probe(
-        gst::PadProbeType::BUFFER
-            | gst::PadProbeType::EVENT_DOWNSTREAM
-            | gst::PadProbeType::EVENT_FLUSH,
-        move |_, info| {
-            match &mut info.data {
-                Some(gst::PadProbeData::Event(event)) => match event.type_() {
-                    gst::EventType::Segment => {
-                        joins.store(played.load(Ordering::Relaxed), Ordering::Relaxed)
-                    }
-                    gst::EventType::FlushStop => {
-                        played.store(false, Ordering::Relaxed);
-                        joins.store(false, Ordering::Relaxed);
-                    }
-                    _ => {}
-                },
-                Some(gst::PadProbeData::Buffer(buffer)) => {
-                    played.store(true, Ordering::Relaxed);
-                    if joins.swap(false, Ordering::Relaxed) && buffer.flags().intersects(resync) {
-                        buffer.make_mut().unset_flags(resync);
-                    }
-                }
-                _ => {}
+        .map(|(name, ..)| gst::Structure::new_empty(*name))
+        .collect::<gst::Caps>();
+    let whole = takes.intersect(&compressed);
+    let framed = audio_processing::iec61937_input();
+    let mut packed = gst::Caps::new_empty();
+    for (name, _, codec, bursts) in BURST_CODECS {
+        for rate in STREAM_RATES {
+            let named = gstreamer_audio::AudioCapsBuilder::new_interleaved()
+                .format(gstreamer_audio::AudioFormat::S16le)
+                .channels(2)
+                .rate((rate * bursts) as i32)
+                .field(audio_processing::IEC61937_CODEC, codec)
+                .build();
+            let names = takes.iter().any(|structure| {
+                structure.get::<&str>(audio_processing::IEC61937_CODEC) == Ok(codec)
+                    && named.iter().any(|named| structure.can_intersect(named))
+            });
+            let stream = gst::Caps::builder(name).field("rate", rate as i32).build();
+            if names && !whole.can_intersect(&stream) {
+                packed.merge(framed.intersect(&stream));
             }
-            gst::PadProbeReturn::Ok
-        },
-    );
-}
-
-/// The parser and the framer that pack a compressed stream into `bursts`.
-pub(super) fn burst_chain(bursts: &gst::CapsRef) -> Result<[gst::Element; 2], BackendFailure> {
-    let codec = bursts
-        .structure(0)
-        .and_then(|bursts| bursts.get::<&str>(audio_processing::IEC61937_CODEC).ok());
-    let parser = gst::ElementFactory::make(if codec == Some("dts") {
-        "dcaparse"
-    } else {
-        "ac3parse"
-    })
-    .build()
-    .map_err(|error| BackendFailure::from(error.to_string()))?;
-    Ok([parser, audio_processing::Iec61937Framer::new().upcast()])
-}
-
-/// The bursts a compressed stream passes to the receiver behind a held output in, among the
-/// tuples it may play; None where it doesn't pass and decodes instead.
-fn bursts_for(
-    device: &dyn DirectDevice,
-    offered: &[OutputTuple],
-    format: &gst::CapsRef,
-    receiver_codecs: &[ReceiverCodec],
-) -> Option<gst::Caps> {
-    let bursts = audio_processing::iec61937_caps(format)?;
-    let structure = bursts.structure(0)?;
-    let codec = match structure
-        .get::<&str>(audio_processing::IEC61937_CODEC)
-        .ok()?
-    {
-        "ac3" => ReceiverCodec::Ac3,
-        "eac3" => ReceiverCodec::Eac3,
-        _ => ReceiverCodec::Dts,
-    };
-    let (rate, _) = caps_layout(format)?;
-    let (burst_rate, _) = caps_layout(&bursts)?;
-    receiver_takes(device, offered, receiver_codecs, codec, rate, burst_rate).then_some(bursts)
+        }
+    }
+    Undecoded { packed, whole }
 }
 
 /// Whether the receiver behind `device` decodes `codec` at `rate`, sent in bursts at
@@ -274,25 +223,18 @@ fn receiver_takes(
 }
 
 /// What a held output takes undecoded among the tuples `offered`, as the caps of the parsed
-/// streams decodebin3 is to leave so: compressed audio the receiver behind it decodes, where
-/// the tuples carry its bursts and Rufin's framer packs it, and DSD it takes as DSD itself or
-/// as DoP.
-pub(super) fn undecoded_caps(
+/// streams decodebin3 is to leave so, all of it packed on the way: compressed audio the
+/// receiver behind it decodes, where the tuples carry its bursts and Rufin's framer packs it,
+/// and DSD it takes as DSD itself or as DoP.
+pub(super) fn held_undecoded(
     device: &dyn DirectDevice,
     offered: &[OutputTuple],
     settings: &BackendAudioSettings,
-) -> gst::Caps {
-    const RATES: [u32; 10] = [
-        16_000, 22_050, 24_000, 32_000, 44_100, 48_000, 88_200, 96_000, 176_400, 192_000,
-    ];
+) -> Undecoded {
     let framed = audio_processing::iec61937_input();
     let mut caps = gst::Caps::new_empty();
-    for (name, codec, bursts) in [
-        ("audio/x-ac3", ReceiverCodec::Ac3, 1),
-        ("audio/x-eac3", ReceiverCodec::Eac3, 4),
-        ("audio/x-dts", ReceiverCodec::Dts, 1),
-    ] {
-        for rate in RATES {
+    for (name, codec, _, bursts) in BURST_CODECS {
+        for rate in STREAM_RATES {
             let codes = &settings.receiver_codecs;
             if receiver_takes(device, offered, codes, codec, rate, rate * bursts) {
                 let stream = gst::Caps::builder(name).field("rate", rate as i32).build();
@@ -307,7 +249,10 @@ pub(super) fn undecoded_caps(
             caps.merge(dsd_caps(&dsd));
         }
     }
-    caps
+    Undecoded {
+        packed: caps,
+        whole: gst::Caps::new_empty(),
+    }
 }
 
 /// The kind a stream that reaches a held output in `caps` plays to it as: its bursts, its DSD

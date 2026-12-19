@@ -553,7 +553,8 @@ pub(super) struct GaplessPlayback {
     pub(super) next_needed: Option<RunId>,
     /// The run whose stream the player was just handed, until the host is told.
     pub(super) queued: Option<RunId>,
-    // The output takes one stream: crossfades play as gapless.
+    /// The sound the player reads passes undecoded: it plays alone, so the next one queues
+    /// behind it even where it was to play over it.
     pub(super) one_stream: bool,
     /// The file that plays has more than one stream.
     pub(super) several_streams: bool,
@@ -754,7 +755,6 @@ impl GstEngine {
         playback_rate: f64,
         startup_state: gst::State,
         fade_in: Option<Duration>,
-        bitstream: Option<gst::Caps>,
         join: Join,
     ) -> Result<PipelineId, BackendFailure> {
         // A held card goes back, or makes way for another hold, only once neither player
@@ -784,7 +784,6 @@ impl GstEngine {
             playback_rate,
             startup_state,
             fade_in,
-            bitstream,
             join,
         );
         if result.is_err() {
@@ -880,7 +879,6 @@ impl GstEngine {
             playback_rate,
             gst::State::Paused,
             fade_in,
-            None,
             Join::Later {
                 overlaps: next.transition.overlaps(),
             },
@@ -1658,7 +1656,6 @@ impl GstEngine {
             // asked to, and not on an output that takes its samples unchanged.
             tail.map(|_| skip_fade)
                 .or_else(|| Some(fade_in).filter(|fade| !fade.is_zero() && !settings.bit_perfect)),
-            None,
             match tail {
                 Some(_) => Join::Later { overlaps: true },
                 None => Join::Now,
@@ -1739,8 +1736,14 @@ impl GstEngine {
     }
 
     /// An output plays two streams together only in one format, and converts none to make an
-    /// overlap: the stream that follows plays in another, so it follows without one.
+    /// overlap: the stream that follows plays in another, so it follows without one. A stream
+    /// that passes undecoded plays alone, and what follows queues behind it as planned: the
+    /// player prepared to play over it before its format was known goes.
     fn refuse_overlap(&mut self) {
+        if self.active_pipeline().takes_one_stream() {
+            self.clear_incoming();
+            return;
+        }
         let Some((run, planned)) = self.timing_run_id().zip(self.shared.lock().next.clone()) else {
             return;
         };
@@ -1944,8 +1947,7 @@ impl GstEngine {
                 self.emit_ended(current.run);
                 return Ok(());
             }
-            let bitstream = self.active_pipeline().bitstream_format();
-            self.start_item_session_at_millis(current, millis, target_state, bitstream)?;
+            self.start_item_session_at_millis(current, millis, target_state)?;
             self.push_logical_position(millis);
             return Ok(());
         }
@@ -1987,8 +1989,7 @@ impl GstEngine {
                 .filter(|item| item.stream.time_seekable())
         {
             let logical = self.active_pipeline().logical_position(target);
-            let bitstream = self.active_pipeline().bitstream_format();
-            self.start_item_session_at_millis(current, logical, state, bitstream)?;
+            self.start_item_session_at_millis(current, logical, state)?;
             self.push_logical_position(logical);
             return Ok(());
         }
@@ -2049,7 +2050,6 @@ impl GstEngine {
         mut item: PreparedRun,
         position_millis: u64,
         target_state: gst::State,
-        bitstream: Option<gst::Caps>,
     ) -> Result<(), BackendFailure> {
         let (settings, volume, muted, playback_rate, visualizer_enabled, slot) =
             self.session_context();
@@ -2070,10 +2070,6 @@ impl GstEngine {
             SourceClock::from_stream(&item.stream).physical_seek(position_millis)
         };
         let run = item.run;
-        // DSD that passes as it is plays as audio, not as a bitstream for a receiver.
-        let active = bitstream
-            .as_ref()
-            .is_some_and(|format| super::direct::dsd_format(format).is_none());
         let needs_preroll_seek = start_millis > 0
             || (item.stream.end_millis().is_some() && item.stream.time_offset_millis().is_none())
             || (playback_rate != DEFAULT_PLAYBACK_RATE
@@ -2092,13 +2088,13 @@ impl GstEngine {
             playback_rate,
             startup_state,
             None,
-            bitstream,
             Join::Now,
         )?;
         let tap = self.visualizer_tap(slot, visualizer_enabled);
         self.pipeline_for_slot_mut(slot).set_visualizer_tap(tap);
         self.session_started(start_millis, needs_preroll_seek, target_state);
-        push_event(&self.events, BackendEvent::Bitstream { run, active });
+        // A stream that passes undecoded tells so as it reaches the output.
+        push_event(&self.events, BackendEvent::Bitstream { run, active: false });
         Ok(())
     }
 
@@ -2115,7 +2111,7 @@ impl GstEngine {
         } else {
             gst::State::Paused
         };
-        self.start_item_session_at_millis(current, position_millis, target_state, None)?;
+        self.start_item_session_at_millis(current, position_millis, target_state)?;
         self.push_logical_position(position_millis);
         if !self.desired_playing {
             self.push_state(BackendState::Paused);
@@ -2133,42 +2129,18 @@ impl GstEngine {
             .unwrap_or_default()
     }
 
-    /// The decoded session's first stream can reach the shared output undecoded: the player
-    /// starts again, stopping at its parser. A held output takes it undecoded from its start.
-    fn start_passthrough(&mut self, format: gst::Caps) {
-        let Ok(current) = self.current_item() else {
-            return;
-        };
-        let position = self.restart_position_millis();
-        let state = if self.desired_playing {
-            gst::State::Playing
-        } else {
-            gst::State::Paused
-        };
-        info!(run = %current.run, %format, "passing audio to the output undecoded");
-        // A crossfade prepared before the format was known can't mix with it.
-        self.clear_incoming();
-        if let Err(error) =
-            self.start_item_session_at_millis(current, position, state, Some(format))
-        {
-            self.fail_playback(self.timing_run_id(), error);
-        }
-    }
-
     /// A setting that changes samples continues the current track decoded. A held output's
     /// level is its own, and nothing else changes its samples.
     fn end_passthrough_if_needed(&mut self) -> Result<(), BackendFailure> {
-        let Some(format) = self.active_pipeline().bitstream_format() else {
-            return Ok(());
-        };
-        if self.active_pipeline().plays_held() {
+        if self.active_pipeline().bitstream_format().is_none()
+            || self.active_pipeline().plays_held()
+        {
             return Ok(());
         }
         let current = self.current_item()?;
         let allowed = {
             let shared = self.shared.lock();
             passthrough_allowed(
-                &format,
                 &shared.settings,
                 shared.playback_rate,
                 shared.processing.as_ref(),
@@ -2184,7 +2156,7 @@ impl GstEngine {
         } else {
             gst::State::Paused
         };
-        self.start_item_session_at_millis(current, position, state, None)?;
+        self.start_item_session_at_millis(current, position, state)?;
         self.push_logical_position(position);
         if !self.desired_playing {
             self.push_state(BackendState::Paused);
@@ -2313,7 +2285,7 @@ impl GstEngine {
                         self.queued_caps = Some((slot, id, caps));
                     } else {
                         self.report_direct_output(slot, id, Some(&caps));
-                        self.report_held_bitstream(slot, id);
+                        self.report_bitstream(slot, id);
                     }
                     // The stream that plays tells its format after the one prepared to
                     // play over it told its own: the two are compared again.
@@ -2342,7 +2314,7 @@ impl GstEngine {
     /// effects report through it.
     fn output_failed(&mut self, error: BackendFailure) {
         error!(message = %error, "GStreamer output error");
-        if self.active_pipeline().mixes() && self.active_pipeline().has_session() {
+        if self.active_pipeline().has_session() {
             self.fail_playback(self.timing_run_id(), error);
         }
     }
@@ -2575,14 +2547,13 @@ impl GstEngine {
         }
     }
 
-    /// A stream that reaches a held output undecoded, for the receiver behind it, plays as a
-    /// bitstream: the run on `slot` is told so once its bursts arrive.
-    fn report_held_bitstream(&mut self, slot: Slot, id: PipelineId) {
+    /// A stream that reaches the output undecoded, for the receiver behind it, plays as a
+    /// bitstream: the run on `slot` is told so once it arrives, as bursts or whole.
+    fn report_bitstream(&mut self, slot: Slot, id: PipelineId) {
         let live = self.shared.lock().pipeline_is_live(slot, id);
         let pipeline = self.pipeline_for_slot(slot);
         if !live
             || !self.is_active_slot(slot)
-            || pipeline.direct_device().is_none()
             || !(pipeline.bitstream_format())
                 .is_some_and(|format| super::direct::dsd_format(&format).is_none())
         {
@@ -3571,9 +3542,6 @@ impl GstEngine {
                 self.start_deferred();
             }
         }
-        if let Some(format) = self.active_pipeline().bitstream_request() {
-            self.start_passthrough(format);
-        }
         self.sync_processing_taps();
         if self.desired_playing
             && self.active_pipeline().is_playing()
@@ -4041,7 +4009,6 @@ impl GstEngine {
                         rate,
                         state,
                         fade_in,
-                        None,
                         if slot == active || handoff_in_progress {
                             Join::Now
                         } else {
@@ -5312,6 +5279,7 @@ mod tests {
             skip_fade_millis: 0,
             fade_in_millis: 0,
         });
+        let player = engine.shared.lock().pipeline_id(Slot::Primary);
         let (mut output, mut reported) = (Vec::new(), Vec::new());
         let deadline = Instant::now() + Duration::from_secs(10);
         while !reported
@@ -5337,6 +5305,13 @@ mod tests {
             {
                 let caps = sample.caps().unwrap().structure(0).unwrap().to_owned();
                 if caps.has_field(audio_processing::IEC61937_CODEC) {
+                    if output.is_empty() {
+                        assert_eq!(
+                            engine.shared.lock().pipeline_id(Slot::Primary),
+                            player,
+                            "the player started over to pass its stream undecoded"
+                        );
+                    }
                     output.extend_from_slice(&sample.buffer().unwrap().map_readable().unwrap());
                 }
             }
@@ -5475,7 +5450,9 @@ mod tests {
             );
             std::thread::sleep(Duration::from_millis(1));
         }
+        // What the output took last may hold a stream's start, which a tick tells.
         engine.poll_bus();
+        engine.tick();
         reported.extend(events.lock().drain());
         engine.shutdown();
         (caps.expect("output caps"), output, reported)
@@ -7105,7 +7082,6 @@ mod tests {
                 DEFAULT_PLAYBACK_RATE,
                 gst::State::Paused,
                 None,
-                None,
                 Join::Now,
             )
             .expect("start paused output");
@@ -7170,7 +7146,6 @@ mod tests {
                 DEFAULT_PLAYBACK_RATE,
                 gst::State::Paused,
                 None,
-                None,
                 Join::Now,
             )
             .expect("start paused output");
@@ -7227,7 +7202,6 @@ mod tests {
                 settings.muted,
                 DEFAULT_PLAYBACK_RATE,
                 gst::State::Paused,
-                None,
                 None,
                 Join::Now,
             )
@@ -7521,7 +7495,6 @@ mod tests {
                 DEFAULT_PLAYBACK_RATE,
                 gst::State::Paused,
                 None,
-                None,
                 Join::Now,
             )
             .expect("start inert GStreamer session");
@@ -7738,10 +7711,13 @@ mod tests {
             ended: Vec<RunId>,
             largest_gap: Duration,
             passed_through: Vec<RunId>,
+            /// The player that started, and those the stream passed whole on.
+            started: Option<PipelineId>,
+            passed_on: Vec<Option<PipelineId>>,
         }
         // Plays until `last` ends. A core that receives `Ended` starts the queued item cold.
         let render = |volume: f64,
-                      current: &ResolvedStream,
+                      current: PreparedStream,
                       next: Option<(&ResolvedStream, NextTransition)>,
                       last: RunId| {
             let events = Arc::new(Mutex::new(EventMailbox::default()));
@@ -7754,7 +7730,7 @@ mod tests {
             }));
             engine.handle_command(BackendCommand::Start {
                 run: RunId::new(1),
-                current: current.clone().into(),
+                current,
                 next: next.map(|(stream, transition)| {
                     PreparedNext::new(RunId::new(2), stream.clone(), transition)
                 }),
@@ -7763,9 +7739,12 @@ mod tests {
                 skip_fade_millis: 0,
                 fade_in_millis: 0,
             });
+            let mut rendered = Rendered {
+                started: engine.shared.lock().pipeline_id(Slot::Primary),
+                ..Rendered::default()
+            };
             // A slow worker: short sources finish reading and queue their next item first.
             std::thread::sleep(Duration::from_millis(500));
-            let mut rendered = Rendered::default();
             let mut end = None::<gst::ClockTime>;
             let deadline = Instant::now() + Duration::from_secs(10);
             while Instant::now() < deadline && !rendered.ended.contains(&last) {
@@ -7794,6 +7773,10 @@ mod tests {
                     let buffer = sample.buffer().unwrap();
                     if format == "audio/x-eac3" {
                         rendered.frames += 1;
+                        let player = engine.shared.lock().pipeline_id(Slot::Primary);
+                        if rendered.passed_on.last() != Some(&player) {
+                            rendered.passed_on.push(player);
+                        }
                         let segment = sample.segment().unwrap();
                         let segment = segment.downcast_ref::<gst::ClockTime>().unwrap();
                         let start = segment.to_running_time(buffer.pts().unwrap()).unwrap();
@@ -7845,18 +7828,25 @@ mod tests {
             rendered
         };
 
-        let passed = render(1.0, &first, None, RunId::new(1));
+        let passed = render(1.0, first.clone().into(), None, RunId::new(1));
         assert_eq!(
             (passed.formats, passed.frames),
             (vec!["audio/x-eac3".into()], 12)
         );
+        // It passes so from its start: the player that started never started over.
+        assert_eq!(passed.passed_on, [passed.started]);
         // Volume below 100% changes samples, so the track stays decoded.
-        let decoded = render(0.5, &first, None, RunId::new(1));
+        let decoded = render(0.5, first.clone().into(), None, RunId::new(1));
         assert_eq!(decoded.formats, ["audio/x-raw"]);
         assert!(decoded.samples > 0 && decoded.frames == 0, "{decoded:?}");
         assert!(decoded.passed_through.is_empty(), "{decoded:?}");
         // A passed-through album stays one gapless stream; a crossfade can't mix it.
-        let album = render(1.0, &first, Some((&second, crossfade)), RunId::new(2));
+        let album = render(
+            1.0,
+            first.clone().into(),
+            Some((&second, crossfade)),
+            RunId::new(2),
+        );
         assert_eq!((album.frames, album.transitions), (24, 1), "{album:?}");
         assert!(album.largest_gap < Duration::from_micros(1), "{album:?}");
         // Both runs are labelled, including the one that started gaplessly.
@@ -7865,10 +7855,29 @@ mod tests {
             [RunId::new(1), RunId::new(2)],
             "{album:?}"
         );
-        // A format change finishes the current track, then starts the next one in its mode.
+        // A format change finishes the current track, then starts the next one in its mode. So
+        // does a track whose own level lets it pass, after one whose level its gain changes.
+        let lowered = TrackLoudness {
+            track: Some(Box::new(LoudnessMeasurement {
+                integrated_lufs: None,
+                true_peak: None,
+                replay_gain_db: Some(-4.0),
+                replay_gain_peak: Some(0.5),
+            })),
+            album: None,
+        };
         for (current, next, formats) in [
-            (&wave, &second, ["audio/x-raw", "audio/x-eac3"]),
-            (&first, &wave, ["audio/x-eac3", "audio/x-raw"]),
+            (
+                wave.clone().into(),
+                &second,
+                ["audio/x-raw", "audio/x-eac3"],
+            ),
+            (
+                PreparedStream::new(wave.clone(), Some(lowered)),
+                &second,
+                ["audio/x-raw", "audio/x-eac3"],
+            ),
+            (first.clone().into(), &wave, ["audio/x-eac3", "audio/x-raw"]),
         ] {
             let changed = render(
                 1.0,
@@ -8297,7 +8306,6 @@ mod tests {
                     1.0,
                     gst::State::Null,
                     None,
-                    None,
                     Join::Now,
                 )
                 .unwrap();
@@ -8689,7 +8697,6 @@ mod tests {
                     settings.muted,
                     DEFAULT_PLAYBACK_RATE,
                     startup,
-                    None,
                     None,
                     Join::Now,
                 )
@@ -9135,15 +9142,11 @@ mod tests {
                 skip_fade_millis: 0,
                 fade_in_millis: 0,
             });
-            // Decoded samples, or passed-through frames, that the output that plays now took,
-            // and how long one lasts.
-            let rendered = Arc::new(Mutex::new((0_usize, None::<gst::ClockTime>)));
+            // Decoded samples, or passed-through frames, that the output took, on whichever
+            // path to it the stream played.
+            let rendered = Arc::new(Mutex::new(0_usize));
             let mut recording = None::<gstreamer_app::AppSink>;
             let (mut failed, mut passed, mut ended) = (false, false, false);
-            // Where the track continues on an output opened anew, as the engine says once it
-            // started the session there: an output that is replaced plays no further, so
-            // what it took beyond that was never heard.
-            let (mut continued, mut starting, mut resumed) = (0_u64, false, 0_u64);
             let deadline = Instant::now() + Duration::from_secs(12);
             while Instant::now() < deadline && !ended {
                 if let Some(sink) = engine
@@ -9162,19 +9165,7 @@ mod tests {
                                     == "audio/x-raw";
                                 if raw != bitstream {
                                     let buffer = sample.buffer().unwrap();
-                                    let rate = (sample.caps().unwrap().structure(0).unwrap())
-                                        .get::<i32>("rate")
-                                        .ok();
-                                    let mut rendered = rendered.lock();
-                                    if raw {
-                                        rendered.0 += buffer.size() / 4;
-                                        rendered.1 = rate.map(|rate| {
-                                            gst::ClockTime::SECOND / u64::from(rate.unsigned_abs())
-                                        });
-                                    } else {
-                                        rendered.0 += 1;
-                                        rendered.1 = buffer.duration();
-                                    }
+                                    *rendered.lock() += if raw { buffer.size() / 4 } else { 1 };
                                 }
                             }
                         }
@@ -9188,10 +9179,6 @@ mod tests {
                             })
                             .build(),
                     );
-                    if recording.is_some() {
-                        rendered.lock().0 = 0;
-                        resumed = continued;
-                    }
                     count(&sink);
                     recording = Some(sink);
                 }
@@ -9199,14 +9186,7 @@ mod tests {
                 engine.tick();
                 for event in events.lock().drain() {
                     match event {
-                        BackendEvent::Bitstream { active, .. } => {
-                            passed |= active;
-                            starting = true;
-                        }
-                        BackendEvent::Position { millis, .. } if starting => {
-                            continued = millis;
-                            starting = false;
-                        }
+                        BackendEvent::Bitstream { active, .. } => passed |= active,
                         BackendEvent::NextPreparationFailed { error, .. } => {
                             assert_eq!(error.kind(), FailureKind::UnavailableMedia);
                             failed = true;
@@ -9226,11 +9206,7 @@ mod tests {
             assert!(failed, "the queued URI did not fail: {case:?}");
             assert!(ended, "the current track never ended: {case:?}");
             assert_eq!(passed, bitstream);
-            let (taken, unit) = *rendered.lock();
-            let before = unit.map_or(0, |unit| {
-                (gst::ClockTime::from_mseconds(resumed).nseconds() / unit.nseconds()) as usize
-            });
-            assert_eq!(before + taken, expected, "{case:?}");
+            assert_eq!(*rendered.lock(), expected, "{case:?}");
         }
     }
 
@@ -9360,7 +9336,6 @@ mod tests {
                 settings.muted,
                 DEFAULT_PLAYBACK_RATE,
                 gst::State::Null,
-                None,
                 None,
                 Join::Now,
             )

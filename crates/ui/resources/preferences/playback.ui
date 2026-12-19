@@ -70,7 +70,7 @@
                     <child>
                       <object class="AdwSwitchRow" id="stream_cache_skips_local">
                         <property name="title" translatable="yes">Skip on the local network</property>
-                        <property name="subtitle" translatable="yes">A server reached at its local address is not cached</property>
+                        <property name="subtitle" translatable="yes">A server or share on the local network is not cached</property>
                       </object>
                     </child>
                   </object>

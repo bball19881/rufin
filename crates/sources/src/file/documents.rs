@@ -534,14 +534,11 @@ pub async fn read_document_image(uri: &str, picture_index: u32) -> SourceResult<
     .map_err(|error| SourceError::Other(error.to_string()))?
 }
 
-/// The stream a decoder reads of a document in `format`, as the scan found it.
-pub async fn resolve_document_stream(
-    uri: &str,
-    format: Option<&str>,
-) -> SourceResult<audio_processing::ResolvedStream> {
+/// The stream a decoder reads of a document.
+pub async fn resolve_document_stream(uri: &str) -> SourceResult<audio_processing::ResolvedStream> {
     document_input(uri)
         .await?
-        .decoder_stream("", "", uri, format)
+        .playback_stream("", "", uri)
         .await
 }
 

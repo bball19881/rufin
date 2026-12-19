@@ -488,18 +488,20 @@ async fn write(
     let settings = products.settings.clone();
     let artwork = products.artwork.clone();
     let source = products.source.clone();
-    let playback = Arc::clone(&products.playback);
+    // No source says where its server is on this network, as GTK tells.
+    if let Edit::Set { path, value } = &edit
+        && path == "/playback/stream_cache_skips_local"
+        && *value == json!(true)
+        && let Some(refusal) = Arc::clone(&products.playback)
+            .stream_cache_local_refusal()
+            .await
+    {
+        return Err(bad_request(refusal));
+    }
     crate::language::blocking(move || match edit {
         Edit::Set { path, value } => {
             if !SETTINGS.contains(&path.as_str()) {
                 return Err(bad_request(format!("{path} is not a preference")));
-            }
-            // No source says where its server is on this network, as GTK tells.
-            if path == "/playback/stream_cache_skips_local"
-                && value == json!(true)
-                && let Some(refusal) = playback.stream_cache_local_refusal()
-            {
-                return Err(bad_request(refusal));
             }
             // Covers and artist images still missing are asked for again, as GTK does.
             let retry_artwork = match path.as_str() {

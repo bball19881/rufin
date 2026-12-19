@@ -50,6 +50,27 @@ fn file_source_locations_preserve_server_authority_and_encoded_names() {
     }
 }
 
+/// A share counts as on this network by where its address leads, so the stream cache leaves
+/// it out as it does a server reached at its local address.
+#[tokio::test]
+async fn a_share_is_on_this_network_where_its_address_leads_there() {
+    for (address, local) in [
+        ("smb://192.168.1.20/Music/", true),
+        ("smb://10.0.0.2:1445/Music/", true),
+        ("https://172.16.4.1/dav/", true),
+        ("http://169.254.10.10/dav/", true),
+        ("http://127.0.0.1:8080/dav/", true),
+        ("http://localhost:8080/dav/", true),
+        ("http://[fd12::1]/dav/", true),
+        ("http://[fe80::1]/dav/", true),
+        ("smb://8.8.8.8/Music/", false),
+        ("https://[2001:4860:4860::8888]/dav/", false),
+        ("https://100.64.0.1/dav/", false),
+    ] {
+        assert_eq!(super::on_local_network(address).await, local, "{address}");
+    }
+}
+
 #[tokio::test]
 async fn dav_scan_attempts_remaining_files_after_an_unreadable_file() {
     let server = MockServer::start().await;
@@ -577,12 +598,7 @@ async fn dav_inventory_reuses_tags_and_follows_native_file_identity() {
                 "a listing interrupted before completion must not retain the absent old path"
             );
             let stream = source
-                .stream(
-                    playable.file.as_ref().unwrap(),
-                    &first_uri,
-                    playable.window,
-                    playable.format.as_deref(),
-                )
+                .stream(playable.file.as_ref().unwrap(), &first_uri, playable.window)
                 .await
                 .unwrap();
             let response = reqwest::get(stream.uri()).await.unwrap();
@@ -775,7 +791,6 @@ async fn dav_cue_inventory_preserves_segments_and_refreshes_backing_audio() {
                         playable.file.as_ref().unwrap(),
                         &row.media_uri,
                         playable.window,
-                        playable.format.as_deref(),
                     )
                     .await
                     .unwrap();

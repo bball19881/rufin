@@ -150,8 +150,10 @@ impl Actor {
             let on_local = match local.get(&source_id) {
                 Some(on_local) => *on_local,
                 None => {
-                    let on_local = (self.source(&source_id).await)
-                        .is_some_and(|source| source.on_local_address());
+                    let on_local = match self.source(&source_id).await {
+                        Some(source) => source.on_local_address().await,
+                        None => false,
+                    };
                     local.insert(source_id.clone(), on_local);
                     on_local
                 }

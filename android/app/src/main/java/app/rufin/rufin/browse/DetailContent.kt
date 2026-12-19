@@ -35,6 +35,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import app.rufin.rufin.ui.CoverShape
 import androidx.compose.material3.*
@@ -43,6 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
@@ -95,7 +98,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
 internal fun DetailContent(
-    summary: AndroidDetailSummary?, page: BrowsePage, rows: LazyPagingItems<BrowseItem>, player: PlayerConnection,
+    summary: AndroidDetailSummary, page: BrowsePage, rows: LazyPagingItems<BrowseItem>, player: PlayerConnection,
     releaseGroups: List<AndroidArtistReleaseGroup>,
     onActivate: (BrowseItem) -> Unit, onMenu: (BrowseItem) -> Unit,
     onPlay: (BrowseItem, QueuePlacement, Boolean) -> Unit, onFavorite: (BrowseItem) -> Unit,
@@ -139,14 +142,25 @@ internal fun DetailContent(
         snapshotFlow { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }
             .distinctUntilChanged().collect(onScrolled)
     }
-    if (summary == null) {
-        if (page.loading) PageLoading(shape = app.rufin.rufin.ui.PageShape.Rows)
-        else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(translate("This isn't available")) }
-        return
-    }
     val route = page.location.route
     val reading = rows.itemCount == 0 && rows.loadState.refresh is LoadState.Loading
-    val arrival = app.rufin.rufin.ui.rememberArrival(reading)
+    // The header shows before its tracks do: their shapes show under it at once, as its placeholder showed them.
+    val arrival = app.rufin.rufin.ui.rememberArrival(reading, immediate = true)
+    val tiny = app.rufin.rufin.app.LocalTinyScreen.current
+    /** The shapes of the tracks while they read, which then stay under them as they arrive, in [grid] or rows. */
+    fun LazyListScope.placeholder(grid: Boolean) {
+        if (arrival.showing) item("detail-placeholder") {
+            val display = page.options.displaySettings ?: page.displaySettings
+            val size = display?.size ?: DisplaySize.DEFAULT
+            // A detail page's cards come a line at a time, 6 dp above and below each.
+            val listing = app.rufin.rufin.ui.Listing(grid, size, displayScale(size), gridGap(display?.gridSpacing), lineGap = 12.dp, top = 6.dp, fields = page.fields, tiny = tiny)
+            PageLoading(Modifier.zIndex(-1f).layout { measurable, constraints ->
+                // Once the tracks are there they take its place: it lies under them, taking no room of its own.
+                val placed = measurable.measure(constraints)
+                layout(placed.width, if (reading) placed.height else 0) { placed.place(0, 0) }
+            }.fillMaxWidth().height(392.dp), app.rufin.rufin.ui.PageShape.List(listing), arrival)
+        }
+    }
     val headerItem = remember(summary, page.pageView, page.displaySettings) { BrowseItem(summary.row, 0UL, page.pageView, page.displaySettings) }
     // A playlist page in edit mode; a writable one's tracks are edited on it.
     val edit = page.options.edit
@@ -237,6 +251,7 @@ internal fun DetailContent(
                 }
                 if (edit != null && drag != null && edit.placing) placeTracks(edit) { item, modifier -> row(item, modifier, null) }
                 else if (display?.layout == LibraryLayout.GRID && drag == null) {
+                    placeholder(grid = true)
                     val cardSize = 128.dp * displayScale(display.size)
                     val gap = gridGap(display.gridSpacing)
                     val columns = ((width - 32.dp + gap) / (cardSize + gap)).toInt().coerceAtLeast(1)
@@ -256,9 +271,10 @@ internal fun DetailContent(
                     if (display?.showHeader != false && drag == null) item("detail-track-header") {
                         Column(if (playlistPage) editItem() else Modifier) { FieldHeader(page.fields, display?.size) }
                     }
+                    placeholder(grid = false)
                     items(rows.itemCount, key = rows.itemKey { "${it.row.key}:${it.index}" }) { index ->
                         val item = rows[index]
-                        Column((if (playlistPage) editItem() else Modifier).graphicsLayer { alpha = arrival() }) {
+                        Column((if (playlistPage) editItem() else Modifier).graphicsLayer { alpha = arrival.content() }) {
                             page.discHeadings[index]?.let { DiscHeading(it) }
                             if (item == null) Spacer(Modifier.height(48.dp))
                             else if (playlistPage) EditedTrack(edit, drag, item, index + (drag?.firstIndex ?: 0), !filtered) { modifier, pick ->
@@ -269,9 +285,7 @@ internal fun DetailContent(
                     }
                 }
                 item {
-                    // The tracks' shapes hold their place until the first read returns.
-                    if (reading) PageLoading(Modifier.fillMaxWidth().height(392.dp), app.rufin.rufin.ui.PageShape.TrackRows)
-                    else DetailLoadState(rows.loadState.refresh, rows::retry)
+                    if (!reading) DetailLoadState(rows.loadState.refresh, rows::retry)
                     DetailLoadState(rows.loadState.append, rows::retry)
                 }
                 if (rows.itemCount == 0 && rows.loadState.refresh is LoadState.NotLoading) item {
@@ -752,8 +766,9 @@ internal fun DetailPlaceholder(location: BrowseLocation, row: PageOpening, playe
                     verticalArrangement = Arrangement.Bottom) { name() }
                 Box(Modifier.padding(start = 16.dp, top = top)) { coverBox() }
             }
-            PageLoading(Modifier.fillMaxWidth().weight(1f),
-                if (factsOnBand) app.rufin.rufin.ui.PageShape.ButtonsAndTracks else app.rufin.rufin.ui.PageShape.Tracks)
+            val listing = rememberListing(player.model.browse.library, location.route, location.options.category,
+                location.options.sort, location.options.displaySettings).copy(rail = 0.dp)
+            PageLoading(Modifier.fillMaxWidth().weight(1f), app.rufin.rufin.ui.PageShape.Detail(factsOnBand, listing))
         }
     }
 }

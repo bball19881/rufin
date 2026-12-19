@@ -1483,16 +1483,7 @@ impl View {
 
     /// Whether the page offers a letter index: it lists by a name its letter sections follow.
     pub fn has_letter_sections(&self) -> bool {
-        let named = matches!(
-            self.order().0,
-            LibraryField::Title
-                | LibraryField::Artist
-                | LibraryField::AlbumArtist
-                | LibraryField::Album
-                | LibraryField::Genre
-        );
-        named
-            && self.route != Route::History
+        letter_order(&self.route, self.order().0)
             && match &self.body {
                 Body::Rows {
                     read: Read::AlbumTracks(_),
@@ -2793,6 +2784,19 @@ pub fn search_list_key(section: library::SearchSection) -> Option<LibraryListKey
         SearchSection::SmartPlaylists => LibraryListKey::SmartPlaylists,
         SearchSection::Stations => return None,
     })
+}
+
+/// Whether a list on `route` in `sort` order falls under the letters of a name: the order a
+/// page's letter index follows, where what it reads lists rows ([`View::has_letter_sections`]).
+pub fn letter_order(route: &Route, sort: LibraryField) -> bool {
+    matches!(
+        sort,
+        LibraryField::Title
+            | LibraryField::Artist
+            | LibraryField::AlbumArtist
+            | LibraryField::Album
+            | LibraryField::Genre
+    ) && *route != Route::History
 }
 
 pub fn library_list_key(route: &Route, category: CollectionCategory) -> LibraryListKey {

@@ -8,9 +8,9 @@ pub use records::{
     AndroidBrowseDisplay, AndroidBrowseRow, AndroidCollectionCategory, AndroidDetailLink,
     AndroidDetailSummary, AndroidDiscHeading, AndroidFieldChoice, AndroidFieldValue,
     AndroidHomeSection, AndroidHomeSectionKind, AndroidMusicFolder, AndroidMusicFolderState,
-    AndroidOpened, AndroidPinPage, AndroidPlaylistImport, AndroidQuickMixTile, AndroidReading,
-    AndroidRecentResult, AndroidRouteDescriptor, AndroidRouteSetting, AndroidRowRange, AndroidRows,
-    AndroidScrollSection, AndroidSortField,
+    AndroidOpened, AndroidPageLayout, AndroidPinPage, AndroidPlaylistImport, AndroidQuickMixTile,
+    AndroidReading, AndroidRecentResult, AndroidRouteDescriptor, AndroidRouteSetting,
+    AndroidRowRange, AndroidRows, AndroidScrollSection, AndroidSortField,
 };
 
 use library::{MemberSelection, ReadCancellation, Row};
@@ -574,6 +574,28 @@ impl AndroidLibrary {
 
 #[uniffi::export]
 impl AndroidLibrary {
+    /// How a page on `route` lists `category` in `sort` order, or the order its settings keep,
+    /// for the shapes that hold its place while it reads.
+    pub fn page_layout(
+        &self,
+        route: Route,
+        category: CollectionCategory,
+        sort: Option<LibraryField>,
+    ) -> AndroidPageLayout {
+        let key = library_list_key(&route, category);
+        let display = self.settings.load().library_list(key);
+        AndroidPageLayout {
+            letters: display.layout != LibraryLayout::Detail
+                && rufin_core::view::letter_order(&route, sort.unwrap_or(display.sort_key)),
+            fields: self
+                .shown_fields(&route, key)
+                .into_iter()
+                .map(AndroidSortField::of)
+                .collect(),
+            display: browse_display(key, &display),
+        }
+    }
+
     /// Opens `route` with these options and reads its first rows, its header unless it is
     /// `embedded`, an artist's release groups and track sections, and Home's sections.
     /// `previous`, the view this one replaces, reads again in place when it lists the same

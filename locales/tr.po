@@ -4014,6 +4014,21 @@ msgstr "Yeni Çalma Listesi"
 msgid "New Rufin releases from GitHub"
 msgstr "GitHub'daki yeni Rufin sürümleri"
 
+#, fuzzy
+#| msgid "New Rufin releases from GitHub"
+msgid "New Rufin releases in nixos-unstable"
+msgstr "GitHub'daki yeni Rufin sürümleri"
+
+#, fuzzy
+#| msgid "New Rufin releases from GitHub"
+msgid "New Rufin releases on F-Droid"
+msgstr "GitHub'daki yeni Rufin sürümleri"
+
+#, fuzzy
+#| msgid "New Rufin releases from GitHub"
+msgid "New Rufin releases on Flathub"
+msgstr "GitHub'daki yeni Rufin sürümleri"
+
 msgid "New Smart Playlist"
 msgstr "Yeni Akıllı Çalma Listesi"
 

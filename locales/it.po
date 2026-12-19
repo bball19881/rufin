@@ -4177,6 +4177,19 @@ msgstr ""
 msgid "New Rufin releases from GitHub"
 msgstr ""
 
+#, fuzzy
+#| msgid "Artist unavailable"
+msgid "New Rufin releases in nixos-unstable"
+msgstr "Artista non disponibile"
+
+msgid "New Rufin releases on F-Droid"
+msgstr ""
+
+#, fuzzy
+#| msgid "Artist unavailable"
+msgid "New Rufin releases on Flathub"
+msgstr "Artista non disponibile"
+
 msgid "New Smart Playlist"
 msgstr ""
 
@@ -7851,11 +7864,6 @@ msgstr ""
 
 #~ msgid "Crossfade mode"
 #~ msgstr "Modalità di dissolvenza incrociata"
-
-#, fuzzy
-#~| msgid "Artist unavailable"
-#~ msgid "New release is available"
-#~ msgstr "Artista non disponibile"
 
 #, fuzzy
 #~| msgid "Download started"

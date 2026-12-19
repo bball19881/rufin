@@ -4004,6 +4004,19 @@ msgstr "Uus esitusloend"
 msgid "New Rufin releases from GitHub"
 msgstr ""
 
+#, fuzzy
+#| msgid "New release is available"
+msgid "New Rufin releases in nixos-unstable"
+msgstr "Rakenduse uus versioon on saadaval"
+
+msgid "New Rufin releases on F-Droid"
+msgstr ""
+
+#, fuzzy
+#| msgid "New release is available"
+msgid "New Rufin releases on Flathub"
+msgstr "Rakenduse uus versioon on saadaval"
+
 msgid "New Smart Playlist"
 msgstr "Uus nutikas esitusloend"
 
@@ -7778,9 +7791,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 
 #~ msgid "Local imports and access"
 #~ msgstr "Kohalik importimine ja ligipääs"
-
-#~ msgid "New release is available"
-#~ msgstr "Rakenduse uus versioon on saadaval"
 
 #~ msgid "Downloading artwork"
 #~ msgstr "Laadin kaanepilti alla"

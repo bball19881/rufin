@@ -4230,6 +4230,19 @@ msgstr "Playlist Baru"
 msgid "New Rufin releases from GitHub"
 msgstr ""
 
+#, fuzzy
+#| msgid "New release is available"
+msgid "New Rufin releases in nixos-unstable"
+msgstr "Rilis baru tersedia"
+
+msgid "New Rufin releases on F-Droid"
+msgstr ""
+
+#, fuzzy
+#| msgid "New release is available"
+msgid "New Rufin releases on Flathub"
+msgstr "Rilis baru tersedia"
+
 msgid "New Smart Playlist"
 msgstr "Playlist Pintar Baru"
 
@@ -8032,9 +8045,6 @@ msgstr ""
 
 #~ msgid "Local imports and access"
 #~ msgstr "Impor dan akses lokal"
-
-#~ msgid "New release is available"
-#~ msgstr "Rilis baru tersedia"
 
 #~ msgid "Downloading artwork"
 #~ msgstr "Mengunduh sampul"

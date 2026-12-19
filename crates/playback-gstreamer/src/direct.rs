@@ -311,10 +311,11 @@ impl SinkKind {
 }
 
 impl DirectOutput {
-    /// Passes `device` a stream `undecoded`.
+    /// Passes `device` a `stream` `undecoded`.
     pub(super) fn new(
         device: &Arc<dyn DirectDevice>,
         undecoded: &Undecoded,
+        stream: &gst::CapsRef,
         name: &str,
     ) -> Result<Self, BackendFailure> {
         let failure = |error: gst::glib::BoolError| BackendFailure::from(error.to_string());
@@ -397,6 +398,42 @@ impl DirectOutput {
             }
         };
         let sink = kind.make(&**device, name)?;
+        // A stream that follows another in this session goes on from the sample after it. Its
+        // first buffer comes marked to resync, as a parser, a demuxer or audiobuffersplit marks
+        // the first after a segment, and the sink then places it by its timestamp. Until
+        // GStreamer 1.30 it rounds that down, onto the other stream's last sample
+        // (gstaudiobasesink.c, "Fix rounding when calculating render start/stop"); unmarked, it
+        // follows on. After a flush the sink starts over anyway.
+        let resync = gst::BufferFlags::DISCONT | gst::BufferFlags::RESYNC;
+        let (played, joins) = (AtomicBool::new(false), AtomicBool::new(false));
+        sink.static_pad("sink").expect("sink input").add_probe(
+            gst::PadProbeType::BUFFER
+                | gst::PadProbeType::EVENT_DOWNSTREAM
+                | gst::PadProbeType::EVENT_FLUSH,
+            move |_, info| {
+                match &mut info.data {
+                    Some(gst::PadProbeData::Event(event)) => match event.type_() {
+                        gst::EventType::Segment => {
+                            joins.store(played.load(Ordering::Relaxed), Ordering::Relaxed)
+                        }
+                        gst::EventType::FlushStop => {
+                            played.store(false, Ordering::Relaxed);
+                            joins.store(false, Ordering::Relaxed);
+                        }
+                        _ => {}
+                    },
+                    Some(gst::PadProbeData::Buffer(buffer)) => {
+                        played.store(true, Ordering::Relaxed);
+                        if joins.swap(false, Ordering::Relaxed) && buffer.flags().intersects(resync)
+                        {
+                            buffer.make_mut().unset_flags(resync);
+                        }
+                    }
+                    _ => {}
+                }
+                gst::PadProbeReturn::Ok
+            },
+        );
         let before_sink = chain.last().expect("output path").clone();
         let chain = [chain, vec![sink.clone()]].concat();
         let bin = gst::Bin::new();
@@ -408,38 +445,39 @@ impl DirectOutput {
         ghost.set_active(true).map_err(failure)?;
         bin.add_pad(&ghost).map_err(failure)?;
 
-        if matches!(undecoded, Undecoded::Dsd(_)) {
-            // A queued stream that decodes asks what it may send before its start ends this
-            // session: it is told decoded audio goes, as the decoded path would, and then
-            // ends at that start instead of failing to negotiate.
-            input.add_probe(gst::PadProbeType::QUERY_DOWNSTREAM, |_, info| {
-                let Some(query) = info.query_mut() else {
-                    return gst::PadProbeReturn::Ok;
-                };
-                match query.view_mut() {
-                    gst::QueryViewMut::Caps(caps) => {
-                        let mut takes = gst::Caps::new_empty_simple("audio/x-dsd");
-                        takes.merge(gst::Caps::new_empty_simple("audio/x-raw"));
-                        let takes = match caps.filter() {
-                            Some(filter) => filter.intersect(&takes),
-                            None => takes,
-                        };
-                        caps.set_result(&takes);
-                        gst::PadProbeReturn::Handled
-                    }
-                    gst::QueryViewMut::AcceptCaps(accept)
-                        if accept
-                            .caps()
-                            .structure(0)
-                            .is_some_and(|caps| caps.name() == "audio/x-raw") =>
-                    {
-                        accept.set_result(true);
-                        gst::PadProbeReturn::Handled
-                    }
-                    _ => gst::PadProbeReturn::Ok,
-                }
-            });
+        // A queued stream that decodes asks what it may send before its start ends this
+        // session: it is told decoded audio goes, as the decoded path would, and then ends at
+        // that start instead of failing to negotiate.
+        let mut takes = gst::Caps::new_empty();
+        if let Some(playing) = stream.structure(0) {
+            takes.merge(gst::Caps::new_empty_simple(playing.name().as_str()));
         }
+        takes.merge(gst::Caps::new_empty_simple("audio/x-raw"));
+        input.add_probe(gst::PadProbeType::QUERY_DOWNSTREAM, move |_, info| {
+            let Some(query) = info.query_mut() else {
+                return gst::PadProbeReturn::Ok;
+            };
+            match query.view_mut() {
+                gst::QueryViewMut::Caps(caps) => {
+                    let takes = match caps.filter() {
+                        Some(filter) => filter.intersect(&takes),
+                        None => takes.clone(),
+                    };
+                    caps.set_result(&takes);
+                    gst::PadProbeReturn::Handled
+                }
+                gst::QueryViewMut::AcceptCaps(accept)
+                    if accept
+                        .caps()
+                        .structure(0)
+                        .is_some_and(|caps| caps.name() == "audio/x-raw") =>
+                {
+                    accept.set_result(true);
+                    gst::PadProbeReturn::Handled
+                }
+                _ => gst::PadProbeReturn::Ok,
+            }
+        });
         let (mute, silence) = mute;
         let muted = mute_on(&mute, silence);
         Ok(Self {
@@ -629,8 +667,8 @@ pub(super) struct TestDevice {
     pub(super) tuples: Vec<OutputTuple>,
     /// What it takes as DSD itself, in bytes with each byte's oldest bit first.
     pub(super) dsd: Vec<DsdTuple>,
-    /// It plays decoded samples and DSD at the clock's pace, as a device does, where a test
-    /// follows what happens while they play; else it takes them as fast as they come.
+    /// It plays decoded samples, DSD and bursts at the clock's pace, as a device does, where a
+    /// test follows what happens while they play; else it takes them as fast as they come.
     pub(super) paced: bool,
 }
 
@@ -700,8 +738,11 @@ impl DirectDevice for TestDevice {
         let sink = gstreamer_app::AppSink::builder()
             .name(name)
             .caps(&caps)
-            .sync(false)
+            .sync(self.paced)
             .build();
+        if self.paced {
+            sink.set_max_buffers(8);
+        }
         Ok(sink.upcast())
     }
 }

@@ -1472,7 +1472,7 @@ impl PlayerPipeline {
 
     /// The audio graph stays detached: playsink links `format` straight to the output, or
     /// packed into the IEC 61937 bursts the output names. A session that packs them ends with
-    /// its stream, as a held one's does.
+    /// its stream.
     fn install_bitstream_output(
         &mut self,
         settings: &BackendAudioSettings,
@@ -1532,7 +1532,7 @@ impl PlayerPipeline {
         )?;
         let undecoded = Undecoded::of(&**device, &offered, format, settings)
             .ok_or("The output no longer takes this audio undecoded")?;
-        let output = DirectOutput::new(device, &undecoded, &self.audio_output_name())?;
+        let output = DirectOutput::new(device, &undecoded, format, &self.audio_output_name())?;
         let input = output
             .element()
             .static_pad("sink")
@@ -1557,8 +1557,6 @@ impl PlayerPipeline {
         let playbin = &self.native()?.0;
         playbin.set_property("audio-sink", output.element());
         self.set_undecoded_format(Some(format))?;
-        // Bursts are packed for one stream; DSD goes on into a stream of the same DSD.
-        self.gapless.lock().ends_with_stream = matches!(undecoded, Undecoded::Bursts(_));
         self.direct_output = Some(output);
         Ok(())
     }
@@ -1679,6 +1677,11 @@ impl PlayerPipeline {
                         // DSD goes on in the session that plays the same DSD.
                         (Some(Undecoded::Dsd(_)), Some(playing)) => {
                             dsd_format(playing) != dsd_format(format)
+                        }
+                        // Dolby or DTS goes on in the session that packs the same bursts: the
+                        // same codec, rate and burst period, whatever the channel layout.
+                        (Some(Undecoded::Bursts(next)), Some(playing)) => {
+                            audio_processing::iec61937_caps(playing).as_ref() != Some(next)
                         }
                         // Anything else undecoded starts a session, and a decoded stream ends
                         // an undecoded one.

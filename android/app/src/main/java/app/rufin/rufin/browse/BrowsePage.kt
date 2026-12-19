@@ -73,6 +73,9 @@ internal class BrowsePage(
         private set
     var loading by mutableStateOf(true)
         private set
+    /** The category whose rows [pages] lists: a page's rows of another category are on their way out. */
+    var listed by mutableStateOf<CollectionCategory?>(null)
+        private set
     /** Whether the page has shown what it read: until then it may be held back while it is on its way in. */
     var arrived = false
     private var revision by mutableIntStateOf(0)
@@ -274,6 +277,8 @@ internal class BrowsePage(
             val library = context?.library ?: return@mapLatest null
             if (sameContext(preparedContext, context)) return@mapLatest null
             loading = true
+            // A read that hands its rows over is loading until they are there.
+            var handed = false
             try {
                 val labelsVersion = browse.labelsVersion
                 val route = context.route
@@ -336,18 +341,19 @@ internal class BrowsePage(
                         BrowsePagingSource(library, view, count, pins, section, display, location.playbackTitle, seeds, ::hold,
                             { missed -> withContext(Dispatchers.Main) { handle(missed) } }) { downloads }
                     }.flow
+                handed = true
                 Triple(context, pager(opened?.count?.toInt(), display, seeds),
                     opened?.sections.orEmpty().filter { it.count > 0UL }
                         .associate { it.section to pager(it.count.toInt(), sectionDisplay, sectionSeeds[it.section], it.section) })
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) { connection.runAction { throw error }; null }
-            finally { loading = false }
+            finally { if (!handed) loading = false }
         }.filterNotNull().collectLatest { (context, pages, sections) ->
             preparedContext = context
             sectionData.forEach { (section, data) -> if (section !in sections) data.value = PagingData.empty() }
             coroutineScope {
                 sections.forEach { (section, pager) -> launch { pager.collect { sectionData.getValue(section).value = it } } }
-                pages.collect { data.value = it }
+                pages.collect { data.value = it; listed = context.category; loading = false }
             }
         }
     } }

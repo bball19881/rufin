@@ -3957,6 +3957,21 @@ msgstr "Ny spellista"
 msgid "New Rufin releases from GitHub"
 msgstr "Nya Rufin-versioner från GitHub"
 
+#, fuzzy
+#| msgid "New Rufin releases from GitHub"
+msgid "New Rufin releases in nixos-unstable"
+msgstr "Nya Rufin-versioner från GitHub"
+
+#, fuzzy
+#| msgid "New Rufin releases from GitHub"
+msgid "New Rufin releases on F-Droid"
+msgstr "Nya Rufin-versioner från GitHub"
+
+#, fuzzy
+#| msgid "New Rufin releases from GitHub"
+msgid "New Rufin releases on Flathub"
+msgstr "Nya Rufin-versioner från GitHub"
+
 msgid "New Smart Playlist"
 msgstr "Ny smart spellista"
 

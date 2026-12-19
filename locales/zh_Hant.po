@@ -3636,6 +3636,19 @@ msgstr "新增播放清單"
 msgid "New Rufin releases from GitHub"
 msgstr ""
 
+#, fuzzy
+#| msgid "No network devices found"
+msgid "New Rufin releases in nixos-unstable"
+msgstr "找不到網路裝置"
+
+msgid "New Rufin releases on F-Droid"
+msgstr ""
+
+#, fuzzy
+#| msgid "No network devices found"
+msgid "New Rufin releases on Flathub"
+msgstr "找不到網路裝置"
+
 msgid "New Smart Playlist"
 msgstr "新增智慧播放清單"
 
@@ -7041,11 +7054,6 @@ msgstr "歡迎使用 Rufin 安裝程式"
 
 #~ msgid "Local imports and access"
 #~ msgstr "本機匯入和存取授權"
-
-#, fuzzy
-#~| msgid "No network devices found"
-#~ msgid "New release is available"
-#~ msgstr "找不到網路裝置"
 
 #, fuzzy
 #~| msgid "Download started"

@@ -4539,6 +4539,19 @@ msgstr "Nový playlist"
 msgid "New Rufin releases from GitHub"
 msgstr ""
 
+#, fuzzy
+#| msgid "No network devices found"
+msgid "New Rufin releases in nixos-unstable"
+msgstr "Nebyly nalezeny žádné sítové zařízení"
+
+msgid "New Rufin releases on F-Droid"
+msgstr ""
+
+#, fuzzy
+#| msgid "No network devices found"
+msgid "New Rufin releases on Flathub"
+msgstr "Nebyly nalezeny žádné sítové zařízení"
+
 msgid "New Smart Playlist"
 msgstr "Nový chytrý playlist"
 
@@ -8810,11 +8823,6 @@ msgstr ""
 #~| msgid "Local File Access"
 #~ msgid "Local imports and access"
 #~ msgstr "Přístup k místním souborům"
-
-#, fuzzy
-#~| msgid "No network devices found"
-#~ msgid "New release is available"
-#~ msgstr "Nebyly nalezeny žádné sítové zařízení"
 
 #, fuzzy
 #~| msgid "Download started"

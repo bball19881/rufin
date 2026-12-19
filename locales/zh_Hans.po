@@ -3716,6 +3716,21 @@ msgstr "新建播放列表"
 msgid "New Rufin releases from GitHub"
 msgstr "检查 GitHub 上的 Rufin 新版本"
 
+#, fuzzy
+#| msgid "New Rufin releases from GitHub"
+msgid "New Rufin releases in nixos-unstable"
+msgstr "检查 GitHub 上的 Rufin 新版本"
+
+#, fuzzy
+#| msgid "New Rufin releases from GitHub"
+msgid "New Rufin releases on F-Droid"
+msgstr "检查 GitHub 上的 Rufin 新版本"
+
+#, fuzzy
+#| msgid "New Rufin releases from GitHub"
+msgid "New Rufin releases on Flathub"
+msgstr "检查 GitHub 上的 Rufin 新版本"
+
 msgid "New Smart Playlist"
 msgstr "新建智能播放列表"
 

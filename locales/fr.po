@@ -4012,6 +4012,21 @@ msgstr "Nouvelle playlist"
 msgid "New Rufin releases from GitHub"
 msgstr "Nouvelles versions de Rufin sur GitHub"
 
+#, fuzzy
+#| msgid "New Rufin releases from GitHub"
+msgid "New Rufin releases in nixos-unstable"
+msgstr "Nouvelles versions de Rufin sur GitHub"
+
+#, fuzzy
+#| msgid "New Rufin releases from GitHub"
+msgid "New Rufin releases on F-Droid"
+msgstr "Nouvelles versions de Rufin sur GitHub"
+
+#, fuzzy
+#| msgid "New Rufin releases from GitHub"
+msgid "New Rufin releases on Flathub"
+msgstr "Nouvelles versions de Rufin sur GitHub"
+
 msgid "New Smart Playlist"
 msgstr "Nouvelle playlist intelligente"
 

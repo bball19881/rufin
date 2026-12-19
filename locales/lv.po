@@ -4502,6 +4502,19 @@ msgstr "Jauns atskaņošanas saraksts"
 msgid "New Rufin releases from GitHub"
 msgstr ""
 
+#, fuzzy
+#| msgid "No network address available"
+msgid "New Rufin releases in nixos-unstable"
+msgstr "Nav pieejama neviena tīkla adrese"
+
+msgid "New Rufin releases on F-Droid"
+msgstr ""
+
+#, fuzzy
+#| msgid "No network address available"
+msgid "New Rufin releases on Flathub"
+msgstr "Nav pieejama neviena tīkla adrese"
+
 msgid "New Smart Playlist"
 msgstr "Jauns viedais atskaņošanas saraksts"
 
@@ -8729,11 +8742,6 @@ msgstr "Laipni lūdzam Rufin instalācijas programmā"
 
 #~ msgid "Local imports and access"
 #~ msgstr "Lokālie importi un piekļuve"
-
-#, fuzzy
-#~| msgid "No network address available"
-#~ msgid "New release is available"
-#~ msgstr "Nav pieejama neviena tīkla adrese"
 
 #, fuzzy
 #~| msgid "Show artwork"

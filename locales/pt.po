@@ -3618,6 +3618,15 @@ msgstr ""
 msgid "New Rufin releases from GitHub"
 msgstr ""
 
+msgid "New Rufin releases in nixos-unstable"
+msgstr ""
+
+msgid "New Rufin releases on F-Droid"
+msgstr ""
+
+msgid "New Rufin releases on Flathub"
+msgstr ""
+
 msgid "New Smart Playlist"
 msgstr ""
 

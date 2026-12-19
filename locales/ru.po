@@ -3839,6 +3839,21 @@ msgstr "Новый плейлист"
 msgid "New Rufin releases from GitHub"
 msgstr "Новые релизы Rufin с GitHub"
 
+#, fuzzy
+#| msgid "New Rufin releases from GitHub"
+msgid "New Rufin releases in nixos-unstable"
+msgstr "Новые релизы Rufin с GitHub"
+
+#, fuzzy
+#| msgid "New Rufin releases from GitHub"
+msgid "New Rufin releases on F-Droid"
+msgstr "Новые релизы Rufin с GitHub"
+
+#, fuzzy
+#| msgid "New Rufin releases from GitHub"
+msgid "New Rufin releases on Flathub"
+msgstr "Новые релизы Rufin с GitHub"
+
 msgid "New Smart Playlist"
 msgstr "Новый умный плейлист"
 

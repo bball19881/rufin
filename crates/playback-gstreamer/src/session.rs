@@ -106,8 +106,13 @@ struct StreamFormat {
 
 impl StreamFormat {
     fn of(caps: &gst::CapsRef) -> Option<Self> {
-        // GStreamer reads any other audio as encoded, of no frame size.
-        if let Ok(info) = gst_audio::AudioInfo::from_caps(caps)
+        // Only raw audio has a frame size. GStreamer is asked about nothing else: for encoded
+        // caps of more than two channels it reads channel positions it never set and warns,
+        // for every block (GStreamer 1.28).
+        if caps
+            .structure(0)
+            .is_some_and(|structure| structure.name() == "audio/x-raw")
+            && let Ok(info) = gst_audio::AudioInfo::from_caps(caps)
             && info.bpf() > 0
         {
             return Some(Self {

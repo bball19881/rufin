@@ -710,6 +710,8 @@ function openFullscreen() {
   $("right-panel").classList.remove("open");
   section.hidden = false;
   $("app").toggleAttribute("data-fullscreen", true);
+  // The address says the player is open, so a reload (or the link) opens it again.
+  history.replaceState(null, "", `${location.pathname}${location.search}#now-playing`);
   applyLayout();
   if (!calm()) section.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: "ease-out" });
   fly($("fullscreen-cover"), bar);
@@ -759,6 +761,7 @@ function closeFullscreen() {
   // the player fades.
   $("fullscreen-row").prepend($("close-fullscreen"), $("fullscreen-lyrics-toggle"));
   $("app").removeAttribute("data-fullscreen");
+  history.replaceState(null, "", location.pathname + location.search);
   wakeFullscreen();
   const flight = fly($("fullscreen-cover"), $("mini-cover").getBoundingClientRect(), true);
   if (!flight) return done();

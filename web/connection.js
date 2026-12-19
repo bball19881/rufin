@@ -7,6 +7,7 @@ import {
   covers,
   $,
   notice,
+  openFullscreen,
   run,
   showNotice,
 } from "./ui.js";
@@ -31,9 +32,11 @@ let session = null;
 let initialPage = true;
 let leavingPage = false;
 let csrf = document.querySelector('meta[name="rufin-csrf"]').content;
-let token = csrf
-  ? ""
-  : new URLSearchParams(location.hash.slice(1)).get("token") || "";
+const hash = new URLSearchParams(location.hash.slice(1));
+let token = csrf ? "" : hash.get("token") || "";
+// #now-playing opens the full-screen player once something is playing, as a click on the mini
+// cover does: a link for a screen that only shows what plays.
+let openNowPlaying = hash.has("now-playing");
 
 async function login() {
   if (!token) return;
@@ -230,7 +233,13 @@ async function connect() {
     () => `/events${opened ? `?${new URLSearchParams({ page: JSON.stringify(opened) })}` : ""}`,
     (value) => {
       if (value.stream) state.stream = value.stream;
-      if (Object.hasOwn(value, "playback")) showPlayback(value.playback);
+      if (Object.hasOwn(value, "playback")) {
+        showPlayback(value.playback);
+        if (openNowPlaying && state.playback?.current) {
+          openNowPlaying = false;
+          openFullscreen();
+        }
+      }
       if (value.queue) showQueue(value.queue);
       if (value.source) showSourceProgress(value.source);
       if (value.lyrics) showLyrics(value.lyrics);
@@ -342,8 +351,9 @@ function init() {
   document.addEventListener("htmx:responseError", (event) => {
     if (event.detail.xhr.status === 401) disconnect();
   });
-  if (location.hash)
-    history.replaceState(null, "", location.pathname + location.search);
+  // The token leaves the address at once; #now-playing stays, so a reload opens the player again.
+  if (hash.has("token"))
+    history.replaceState(null, "", location.pathname + location.search + (openNowPlaying ? "#now-playing" : ""));
   $("login-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     token = $("token").value.trim();

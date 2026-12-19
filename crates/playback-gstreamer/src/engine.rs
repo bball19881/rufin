@@ -9327,6 +9327,168 @@ mod tests {
             .collect()
     }
 
+    /// Serves the files of `directory` over HTTP with byte ranges, as Rufin's file server
+    /// serves a share's, and returns its address.
+    fn serve_ranges(directory: &std::path::Path) -> String {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let directory = directory.to_owned();
+        std::thread::spawn(move || {
+            for socket in listener.incoming().flatten() {
+                let directory = directory.clone();
+                std::thread::spawn(move || {
+                    use std::io::BufRead;
+                    let mut reader = std::io::BufReader::new(&socket);
+                    let (mut request, mut range) = (String::new(), None);
+                    reader.read_line(&mut request).unwrap();
+                    loop {
+                        let mut line = String::new();
+                        if reader.read_line(&mut line).unwrap() <= 2 {
+                            break;
+                        }
+                        if let Some((start, end)) = line
+                            .to_ascii_lowercase()
+                            .strip_prefix("range: bytes=")
+                            .and_then(|range| range.trim().split_once('-'))
+                        {
+                            range = Some((start.parse::<usize>().unwrap(), end.parse().ok()));
+                        }
+                    }
+                    let name = request.split_whitespace().nth(1).unwrap();
+                    let body = std::fs::read(directory.join(name.trim_start_matches('/'))).unwrap();
+                    let last = body.len() - 1;
+                    let (start, end) = range
+                        .map_or((0, last), |(start, end): (_, Option<usize>)| {
+                            (start, end.unwrap_or(last).min(last))
+                        });
+                    let status = match range {
+                        Some(_) => format!(
+                            "206 Partial Content\r\nContent-Range: bytes {start}-{end}/{}",
+                            body.len()
+                        ),
+                        None => "200 OK".into(),
+                    };
+                    let mut socket = &socket;
+                    let _ = write!(
+                        socket,
+                        "HTTP/1.1 {status}\r\nAccept-Ranges: bytes\r\nContent-Length: {}\r\n\
+                         Connection: close\r\n\r\n",
+                        end + 1 - start
+                    );
+                    let _ = socket.write_all(&body[start..=end]);
+                });
+            }
+        });
+        address
+    }
+
+    /// FLAC, DSF, DSDIFF and Monkey's Audio streamed from a server, as a share's files are,
+    /// seek where the file itself does, forward and back to the start. Their parsers seek
+    /// only by reading elsewhere in the stream; FFmpeg demuxes the last three.
+    #[test]
+    fn a_streamed_file_seeks_where_its_file_does() {
+        ensure_gstreamer_initialized().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        // Noise, so that no two places play alike, and more of it than a few megabytes of
+        // memory hold, so that a seek back reads what came long before.
+        let mut state = 0x2545_f491_u32;
+        let mut noise = |length: usize| {
+            (0..length)
+                .map(|_| {
+                    state ^= state << 13;
+                    state ^= state >> 17;
+                    state ^= state << 5;
+                    state as u8
+                })
+                .collect::<Vec<_>>()
+        };
+        // Eight seconds of DSD64.
+        let (left, right) = (noise(705 * 4096), noise(705 * 4096));
+        write_dsf(&directory.path().join("noise.dsf"), &left, &right);
+        write_dff(&directory.path().join("noise.dff"), &noise(2 * 705 * 4096));
+        std::fs::write(
+            directory.path().join("steps.ape"),
+            include_bytes!("../tests/fixtures/steps.ape"),
+        )
+        .unwrap();
+        let flac = gst::parse::launch(
+            "audiotestsrc wave=white-noise volume=0.8 num-buffers=300 samplesperbuffer=4800 \
+             ! audio/x-raw,format=S16LE,rate=48000,channels=2 ! flacenc ! filesink name=file",
+        )
+        .unwrap()
+        .downcast::<gst::Bin>()
+        .unwrap();
+        // A property, as the launch syntax would read a Windows path's backslashes as escapes.
+        flac.by_name("file")
+            .unwrap()
+            .set_property("location", directory.path().join("noise.flac"));
+        flac.set_state(gst::State::Playing).unwrap();
+        flac.bus()
+            .unwrap()
+            .timed_pop_filtered(gst::ClockTime::from_seconds(30), &[gst::MessageType::Eos])
+            .unwrap();
+        flac.set_state(gst::State::Null).unwrap();
+        let address = serve_ranges(directory.path());
+        let bits = |samples: &[f32]| {
+            samples
+                .iter()
+                .map(|sample| sample.to_bits())
+                .collect::<Vec<_>>()
+        };
+        for (name, target) in [
+            ("noise.flac", 25_000),
+            ("noise.dsf", 6_000),
+            ("noise.dff", 6_000),
+            ("steps.ape", 16_850),
+        ] {
+            let file = gst::glib::filename_to_uri(directory.path().join(name), None).unwrap();
+            // What the file plays from `start`, after its first eighth of a second of the
+            // output's 8 kHz stereo: a DSD filter carries some of what it played before a seek
+            // over into it.
+            let from_file = |start| {
+                let mut reference = Rendering::new();
+                reference.start_at(1, ResolvedStream::new(file.as_str()), None, start, 0);
+                reference.run(&format!("{name} from its file"), |rendering| {
+                    rendering.samples.len() >= 5_024
+                });
+                bits(&reference.samples[1_024..5_024])
+            };
+            let mut streamed = Rendering::new();
+            streamed.start(1, ResolvedStream::new(format!("{address}/{name}")), None);
+            streamed.run(&format!("{name} streamed"), |rendering| {
+                rendering.samples.len() >= 4_000
+            });
+            assert!(
+                streamed
+                    .seen
+                    .iter()
+                    .any(|event| matches!(event, BackendEvent::Seekable { seekable: true, .. })),
+                "{name} streamed is not seekable"
+            );
+            // Forward, then back to the start as a track that starts while another plays
+            // seeks.
+            for target in [target, 0] {
+                let sought = streamed.samples.len();
+                streamed.engine.handle_command(BackendCommand::Seek {
+                    run: RunId::new(1),
+                    position_millis: target,
+                });
+                streamed.run(
+                    &format!("{name} after the seek to {target} ms"),
+                    |rendering| rendering.samples.len() >= sought + 5_024,
+                );
+                assert!(
+                    streamed
+                        .samples
+                        .get(sought + 1_024..sought + 5_024)
+                        .map(bits)
+                        == Some(from_file(target)),
+                    "{name}: the seek to {target} ms played elsewhere than the file's"
+                );
+            }
+        }
+    }
+
     /// A faster speed plays fewer samples: with the pitch kept the tone stays, without it the
     /// tone rises with the speed. The mixer plays every stream at one rate, so the speed is
     /// applied before it either way.

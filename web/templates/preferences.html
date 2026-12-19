@@ -326,7 +326,7 @@
           <div class="pref-group">
             {% call m::switch("/playback/stream_cache_enabled", localization::tr("Cache streamed tracks"), localization::tr("Fetches the next tracks before they play and keeps played ones")) %}{% endcall %}
             <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Size in gigabytes") }}</span></span><input type="number" min="1" step="1" data-setting="/playback/stream_cache_gigabytes" /></label>
-            {% call m::switch("/playback/stream_cache_skips_local", localization::tr("Skip on the local network"), localization::tr("A server reached at its local address is not cached")) %}{% endcall %}
+            {% call m::switch("/playback/stream_cache_skips_local", localization::tr("Skip on the local network"), localization::tr("A server or share on the local network is not cached")) %}{% endcall %}
           </div>
         </div>
         <div data-tabs="playback-tab" data-tab="auto-dj" hidden>

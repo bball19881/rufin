@@ -460,14 +460,27 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
     let cache_shell = Rc::clone(shell);
     stream_cache_skips_local.connect_active_notify(move |row| {
         let skips = row.is_active();
-        // No source says where its server is on this network: the switch goes back.
-        if skips && let Some(refusal) = cache_shell.products.playback.stream_cache_local_refusal() {
-            row.set_active(false);
-            cache_shell.control_feedback.show_feedback_toast(refusal);
+        if !skips {
+            (cache_shell.player_ui)
+                .update_playback_settings(|settings| settings.stream_cache_skips_local = false);
             return;
         }
-        (cache_shell.player_ui)
-            .update_playback_settings(|settings| settings.stream_cache_skips_local = skips);
+        let (row, shell) = (row.downgrade(), Rc::clone(&cache_shell));
+        gtk::glib::spawn_future_local(async move {
+            let refusal = (shell.products.playback.clone())
+                .stream_cache_local_refusal()
+                .await;
+            // No source says where its server is on this network: the switch goes back.
+            if let Some(refusal) = refusal {
+                if let Some(row) = row.upgrade() {
+                    row.set_active(false);
+                }
+                shell.control_feedback.show_feedback_toast(refusal);
+                return;
+            }
+            (shell.player_ui)
+                .update_playback_settings(|settings| settings.stream_cache_skips_local = true);
+        });
     });
 
     let output_dropdown = audio_output_dropdown(&shell, 220);

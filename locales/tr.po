@@ -527,7 +527,9 @@ msgstr "Yeni bir güncelleme mevcut, uygulamak için yeniden başlatın"
 msgid "A queue you replace or clear is kept here."
 msgstr ""
 
-msgid "A server reached at its local address is not cached"
+#, fuzzy
+#| msgid "A server reached at its local address is not cached"
+msgid "A server or share on the local network is not cached"
 msgstr "Yerel adresi üzerinden erişilen bir sunucu önbelleğe alınmaz"
 
 msgid "A track's synced lyrics show as the subtitle on its video"
@@ -5405,6 +5407,9 @@ msgstr "Rufin'in {path} için yerel erişime ihtiyacı var"
 msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
 msgstr ""
 
+msgid "Rufin's library of every source"
+msgstr ""
+
 msgid "Rufin's volume sets this device's own level."
 msgstr ""
 
@@ -6376,6 +6381,9 @@ msgstr "En yakın eşleşme kazanır; eşitlik durumunda daha yüksek olan."
 
 msgid "The connection no longer exists"
 msgstr "Bağlantı artık mevcut değil"
+
+msgid "The current source's server, then Rufin's library"
+msgstr ""
 
 msgid "The files are deleted where they are stored. This cannot be undone."
 msgstr "Dosyalar depolandıkları yerden silinir. Bu geri alınamaz."

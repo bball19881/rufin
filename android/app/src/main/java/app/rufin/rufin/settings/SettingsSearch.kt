@@ -185,7 +185,7 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         group("Stream quality on mobile data")
         row(translate("Cache streamed tracks"), translate("Stream cache"), translate("Fetches the next tracks before they play and keeps played ones"))
         rows("Stream cache", "Size in gigabytes", "Tracks ahead on mobile data")
-        row(translate("Skip on the local network"), translate("Stream cache"), translate("A server reached at its local address is not cached"))
+        row(translate("Skip on the local network"), translate("Stream cache"), translate("A server or share on the local network is not cached"))
     }
     page(MoreDestination.Playback, PlaybackTab.AutoDj) {
         row(translate("Server recommendations"), summary = translate("Share of the picks that come from the server; Rufin picks the rest"))
@@ -214,6 +214,12 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         group("Sources")
         model.sources?.sources.orEmpty().filter { it.name.isNotBlank() }.forEach { row(it.name, translate("Sources")) }
         rows("Sources", "Add Source")
+        rows("Search", "Search")
+        preferences.applicationSettings?.let {
+            runCatching { preferences.nativeSettings().searchSectionRows() }.getOrNull()?.forEach { section ->
+                row(translate(section.title), translate("Search"))
+            }
+        }
         group("Export Activity")
         group("Import Activity")
     }

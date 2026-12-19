@@ -1545,14 +1545,15 @@ impl Source {
         }
     }
 
-    /// Whether requests reach the server at its local address now: the one entered for it, or
-    /// a connection Plex found on this network.
-    pub fn on_local_address(&self) -> bool {
+    /// Whether requests reach the server on this network now: at the local address entered for
+    /// it, a connection Plex found here, or a share's address that is on this network.
+    pub async fn on_local_address(&self) -> bool {
         match &self.implementation {
             Implementation::Plex(source) => source.on_local_address(),
             Implementation::JellyfinEmby(source) => source.on_local_address(),
             Implementation::OpenSubsonic(source) => source.on_local_address(),
-            Implementation::Files(_) | Implementation::Local(_) | Implementation::Peer(_) => false,
+            Implementation::Files(source) => source.on_local_network().await,
+            Implementation::Local(_) | Implementation::Peer(_) => false,
         }
     }
 
@@ -1581,12 +1582,7 @@ impl Source {
                     let file = playable.file.as_ref().ok_or(SourceError::NotFound)?;
                     self.file_source(Some(&file.path))
                         .ok_or(SourceError::NotFound)?
-                        .stream(
-                            file,
-                            &playable.media_uri,
-                            playable.window,
-                            playable.format.as_deref(),
-                        )
+                        .stream(file, &playable.media_uri, playable.window)
                         .await
                 }
                 Implementation::JellyfinEmby(source) => {
@@ -1624,7 +1620,7 @@ impl Source {
         }
         if let Some(uri) = playable.local_uri() {
             let stream = if uri.starts_with("content:") {
-                crate::resolve_document_stream(&uri, playable.format.as_deref()).await?
+                crate::resolve_document_stream(&uri).await?
             } else {
                 ResolvedStream::new(uri)
             };
@@ -1718,7 +1714,9 @@ impl Source {
         ) {
             return None;
         }
-        let searched = self.reach(async {
+        // The servers' searches make a future of tens of kilobytes; boxed, it does not ride in
+        // every future that awaits a search, whose frames would hold copies of it.
+        let searched = Box::pin(self.reach(async {
             self.catalog_operation(catalog, async |changes| {
                 // As a walk, feed writes newer than the request win; the server searches the folder.
                 changes.start_observation().await?;
@@ -1778,7 +1776,7 @@ impl Source {
                 Ok(SearchPage { keys, more })
             })
             .await
-        });
+        }));
         Some(searched.await)
     }
 

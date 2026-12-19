@@ -118,6 +118,9 @@ struct SessionState {
     /// The first error the output posted, for the state change that failed on it.
     error: Option<gst::Message>,
     playing: bool,
+    /// The output played since it started over: its device holds what it was handed, and
+    /// its clock went on.
+    started: bool,
     /// How long a held output plays silence as it first plays a format, while the device
     /// locks to it.
     lock_delay: Duration,
@@ -234,6 +237,10 @@ impl OutputSession {
                 "output-buffer-duration-fraction",
                 gst::Fraction::new(MIXED_BLOCK.0, MIXED_BLOCK.1),
             )
+            // A feed places each block itself (`Feed::take`): on the frame after the last one,
+            // or past a hole it keeps. The mixer's own wait before it takes a hole, a second
+            // by default, played that hole a second late, inside the next stream's sound.
+            .property("discont-wait", 0_u64)
             .build()
             .map_err(failure)?;
         let format = gst::ElementFactory::make("capsfilter")
@@ -360,8 +367,49 @@ impl OutputSession {
         state.played_out = false;
         state.changing = None;
         state.error = None;
+        state.started = false;
         self.wait_for_lock(state);
         self.flushed();
+    }
+
+    /// A player seeks: an output that played starts over in the format it had and takes its
+    /// feeds again, so the stream after the seek plays from its first block. Only flushed, it
+    /// would play on for what its device holds and drop as much of what follows (GStreamer
+    /// 1.28's audio sinks: playbin3 into pulsesink alone does it). An output that has not
+    /// played holds nothing, and its timeline is new: it stays as it is.
+    fn start_again(&self) {
+        let Some((pipeline, rest)) = ({
+            let state = self.state.lock();
+            (state.built.as_ref())
+                .filter(|_| state.started)
+                .map(|built| (built.pipeline.clone(), built.tail.rest()))
+        }) else {
+            return;
+        };
+        // It stops before its feeds leave: a mixer left without an input ends, and an output
+        // that ends is taken to have played its stream out.
+        let _ = pipeline.set_state(rest);
+        let feeds = {
+            let mut state = self.state.lock();
+            let feeds = (state.feeds.iter())
+                .filter_map(|feed| feed.upgrade())
+                .collect::<Vec<_>>();
+            let format = state.format.clone();
+            self.start_over(&mut state);
+            if let Some((format, caps)) = format {
+                self.take_format(&mut state, format, &caps);
+            }
+            state.playing = false;
+            feeds
+        };
+        for feed in feeds {
+            if let Err(error) = feed.attach(None) {
+                warn!(%error, "a feed could not join the output again after a seek");
+            }
+        }
+        if let Err(error) = self.follow_feeds() {
+            warn!(%error, "the output did not start again after a seek");
+        }
     }
 
     /// The output waits out its lock delay the next time it plays: once for each format.
@@ -631,6 +679,7 @@ impl OutputSession {
             let pipeline = built.pipeline.clone();
             let output = built.tail.output().factory().map(|factory| factory.name());
             state.playing = playing;
+            state.started |= playing;
             state.error = None;
             (pipeline, playing, output)
         };
@@ -1158,8 +1207,11 @@ impl Feed {
                 let link = state.link.clone();
                 drop(state);
                 if let Some((src, _)) = link {
+                    // The flush ends in the mixer too, which drops what it mixes until then.
+                    // An output that played then starts over and takes the feed again.
                     self.session.flushed();
                     src.push_event(gst::event::FlushStop::builder(true).seqnum(seqnum).build());
+                    self.session.start_again();
                     self.session.watch(0);
                 }
             }

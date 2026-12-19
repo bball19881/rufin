@@ -43,7 +43,7 @@ fn main() -> ExitCode {
         None => false,
     };
     let settings = app::startup_settings(&paths::roots());
-    let language = localization::process_language(&settings.load().ui.appearance.language)
+    let language = localization::process_locale(&settings.load().ui.appearance.language)
         .filter(|language| env::var("LANGUAGE").ok().as_deref() != Some(language.as_str()));
     if let Some(language) = language {
         // GTK takes the launch token out of the environment when it loads, so starting the
@@ -79,6 +79,7 @@ fn main() -> ExitCode {
     let _desktop_platform = desktop_integration::Platform::initialize();
 
     let initial_settings = settings.load().ui.clone();
+    let language_preference = initial_settings.appearance.language.clone();
     let picture = video::picture_host();
     let bootstrap = move || async move {
         app::runtime_inputs(
@@ -94,7 +95,10 @@ fn main() -> ExitCode {
     let runtime = match app::worker_runtime() {
         Ok(runtime) => runtime,
         Err(error) => {
-            return finish_storage_reset(ui::run_startup_error_application(error.to_string()));
+            return finish_storage_reset(
+                ui::run_startup_error_application(error.to_string(), &language_preference),
+                &language_preference,
+            );
         }
     };
     let result = {
@@ -109,13 +113,13 @@ fn main() -> ExitCode {
         // Wait for file workers too; deleting data while they run can recreate it.
         drop(runtime);
         drop(_stderr_guard);
-        return finish_storage_reset(result);
+        return finish_storage_reset(result, &language_preference);
     }
     runtime.shutdown_timeout(std::time::Duration::from_secs(1));
     result.code
 }
 
-fn finish_storage_reset(mut result: ui::ApplicationExit) -> ExitCode {
+fn finish_storage_reset(mut result: ui::ApplicationExit, language_preference: &str) -> ExitCode {
     loop {
         let Some(reset) = result.storage_reset else {
             return result.code;
@@ -125,7 +129,7 @@ fn finish_storage_reset(mut result: ui::ApplicationExit) -> ExitCode {
             .and_then(|()| restart_after_storage_reset().map_err(|error| error.to_string()));
         match reset {
             Ok(code) => return code,
-            Err(error) => result = ui::run_startup_error_application(error),
+            Err(error) => result = ui::run_startup_error_application(error, language_preference),
         }
     }
 }

@@ -494,12 +494,7 @@ impl<T: NamedCollectionRow> NamedCollectionGridCell<T> {
             play_buttons.clone(),
             move |shell, item, placement| {
                 if let Some(target) = item.playback() {
-                    crate::menus::media_menus::play_target(
-                        &shell.products,
-                        &target,
-                        placement,
-                        false,
-                    );
+                    crate::menus::media_menus::play_target(&shell, &target, placement, false);
                 }
             },
         );

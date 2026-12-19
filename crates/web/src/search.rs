@@ -1,11 +1,13 @@
-//! What the command center finds: the first results of each kind for what is typed.
+//! What the command center finds: the first results of each section Search shows for what is
+//! typed.
 
 use super::*;
-use library::ReadCancellation;
-use rufin_core::route::{CollectionCategory, Route};
+use library::{ReadCancellation, SearchSection};
+use rufin_core::route::Route;
 use rufin_core::settings::app::{RecentSearchKind, RecentSearchResult};
+use rufin_core::settings::presentation;
 
-/// How many results of each kind the command center lists, as on GTK.
+/// How many results of each section the command center lists, as on GTK.
 const SHOWN: usize = 30;
 
 pub(super) fn routes() -> Router<ProductHandles> {
@@ -87,9 +89,10 @@ async fn forget(
     Ok(json_response(StatusCode::OK, json!({"changed":changed})))
 }
 
-/// The first tracks, albums and artists `q` finds in the selected library, by title or, with
-/// `mode=lyrics`, by their lyrics; each row as a page lists it, a track with the lyrics that
-/// matched. `page` is the Search page of the same query.
+/// The first results `q` finds of each section Search shows, in their order, by title or, with
+/// `mode=lyrics`, tracks by their lyrics; each row as a page lists it, a track with the lyrics
+/// that matched, and each station as the Radio page lists it. `page` is the Search page of the
+/// same query.
 async fn find(
     State(products): State<ProductHandles>,
     Query(parameters): Query<HashMap<String, String>>,
@@ -103,45 +106,52 @@ async fn find(
     if parameters.get("mode").map(String::as_str) == Some("lyrics") {
         token.options.search_mode = library::SearchMode::Lyrics;
     }
-    let mut found = json!({"tracks":[],"albums":[],"artists":[]});
     if token.options.filter.is_empty() {
-        return Ok(json_response(StatusCode::OK, found));
+        return Ok(json_response(StatusCode::OK, json!({"sections":[]})));
     }
     let opened = page::open(&products, token, 0, 0).await?;
     let settings = products.settings.load();
     let cancel = ReadCancellation::new();
-    for (category, name) in [
-        (CollectionCategory::Tracks, "tracks"),
-        (CollectionCategory::Albums, "albums"),
-        (CollectionCategory::Artists, "artists"),
-    ] {
+    let mut sections = Vec::new();
+    for section in opened.view.search_sections() {
+        let title = localization::tr(presentation::search_section_title(section));
+        if section == SearchSection::Stations {
+            let stations = opened
+                .view
+                .search_stations(0..SHOWN, &cancel)
+                .await
+                .map_err(page::read_error)?;
+            let stations = stations
+                .iter()
+                .map(|station| crate::stations::station_json(&products, station));
+            sections.push(
+                json!({"section":section,"title":title,"stations":stations.collect::<Vec<_>>()}),
+            );
+            continue;
+        }
         let rows = opened
             .view
-            .search_rows(category, 0..SHOWN, &cancel)
+            .search_rows(section, 0..SHOWN, &cancel)
             .await
             .map_err(page::read_error)?;
-        found[name] = rows
-            .iter()
-            .map(|(row, lyrics)| {
-                let mut item = browser::row_data(
-                    &products,
-                    row,
-                    true,
-                    &rufin_core::menu::menu(&products.source, &settings, row),
-                    &opened.token,
-                    Some(&opened.view),
-                );
-                if let Some(lyrics) = lyrics {
-                    item["lyrics"] = lyrics
-                        .parts
-                        .iter()
-                        .map(|part| json!({"text":part.text,"highlighted":part.highlighted}))
-                        .collect();
-                }
-                item
-            })
-            .collect();
+        let rows = rows.iter().map(|(row, lyrics)| {
+            let mut item = browser::row_data(
+                &products,
+                row,
+                true,
+                &rufin_core::menu::menu(&products.source, &settings, row),
+                &opened.token,
+                Some(&opened.view),
+            );
+            if let Some(lyrics) = lyrics {
+                item["lyrics"] = page::lyrics_json(lyrics);
+            }
+            item
+        });
+        sections.push(json!({"section":section,"title":title,"rows":rows.collect::<Vec<_>>()}));
     }
-    found["page"] = json!(opened.token);
-    Ok(json_response(StatusCode::OK, found))
+    Ok(json_response(
+        StatusCode::OK,
+        json!({"sections":sections,"page":opened.token}),
+    ))
 }

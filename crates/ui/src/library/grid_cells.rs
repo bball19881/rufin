@@ -701,7 +701,7 @@ impl AlbumGridCell {
             [play, play_next, play_last],
             move |shell, row, placement| {
                 crate::menus::media_menus::play_target(
-                    &shell.products,
+                    &shell,
                     &PlayTarget::of_album(&row),
                     placement,
                     false,
@@ -824,7 +824,7 @@ impl ArtistGridCell {
             [play, play_next, play_last],
             move |shell, row, placement| {
                 crate::menus::media_menus::play_target(
-                    &shell.products,
+                    &shell,
                     &PlayTarget::of_artist(&row),
                     placement,
                     false,

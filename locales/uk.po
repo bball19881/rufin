@@ -465,7 +465,7 @@ msgstr ""
 msgid "A queue you replace or clear is kept here."
 msgstr ""
 
-msgid "A server reached at its local address is not cached"
+msgid "A server or share on the local network is not cached"
 msgstr ""
 
 msgid "A track's synced lyrics show as the subtitle on its video"
@@ -4944,6 +4944,9 @@ msgstr ""
 msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
 msgstr ""
 
+msgid "Rufin's library of every source"
+msgstr ""
+
 msgid "Rufin's volume sets this device's own level."
 msgstr ""
 
@@ -5852,6 +5855,9 @@ msgid "The closest match wins; on a tie, the higher one."
 msgstr ""
 
 msgid "The connection no longer exists"
+msgstr ""
+
+msgid "The current source's server, then Rufin's library"
 msgstr ""
 
 msgid "The files are deleted where they are stored. This cannot be undone."

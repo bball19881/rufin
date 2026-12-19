@@ -77,8 +77,10 @@ impl Paths {
             .join("rufin-catalog.sqlite")
     }
 
+    /// Covers stay until the person clears them, so they live with the data: Android empties
+    /// the cache folder when it wants the space.
     pub fn artwork_dir(&self) -> PathBuf {
-        self.cache_dir().join(ARTWORK_DIRECTORY)
+        self.data_dir().join(ARTWORK_DIRECTORY)
     }
 
     pub fn playback_dir(&self) -> PathBuf {
@@ -98,6 +100,7 @@ impl Paths {
     }
 
     pub fn prepare(&self) -> Result<(), String> {
+        self.move_released_artwork();
         for path in [
             self.store_file().parent().map(Path::to_path_buf),
             Some(self.artwork_dir()),
@@ -111,5 +114,19 @@ impl Paths {
             fs::create_dir_all(path).map_err(|error| error.to_string())?;
         }
         Ok(())
+    }
+
+    /// Releases up to 0.22 kept the covers in the cache folder; they move once.
+    fn move_released_artwork(&self) {
+        let released = self.cache_dir().join(ARTWORK_DIRECTORY);
+        let current = self.artwork_dir();
+        if !released.is_dir() || current.exists() {
+            return;
+        }
+        let moved =
+            fs::create_dir_all(self.data_dir()).and_then(|()| fs::rename(&released, &current));
+        if let Err(error) = moved {
+            tracing::warn!(%error, from = %released.display(), "could not move the artwork cache");
+        }
     }
 }

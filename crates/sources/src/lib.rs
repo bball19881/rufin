@@ -117,9 +117,9 @@ pub(crate) async fn searched(
         albums: Vec::new(),
         artists: Vec::new(),
     };
-    for (kind, keys) in page.keys.iter().enumerate() {
+    for (section, keys) in library::SearchSection::SERVER.into_iter().zip(&page.keys) {
         let rows = catalog
-            .search_rows(kind, keys, None, true, &library::ReadCancellation::new())
+            .search_rows(section, keys, None, true, &library::ReadCancellation::new())
             .await
             .unwrap();
         for row in rows {

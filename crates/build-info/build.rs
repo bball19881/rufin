@@ -1,4 +1,4 @@
-use std::{env, path::Path, process::Command};
+use std::{env, fs, path::Path, process::Command};
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
@@ -46,14 +46,26 @@ fn repository_describe() -> Option<String> {
             println!("cargo:rerun-if-changed={}", path.display());
         }
     }
-    git(&[
+    let describe = git(&[
         "describe",
         "--tags",
         "--long",
-        "--dirty",
         "--always",
         "--abbrev=7",
         "--match",
         "v[0-9]*",
-    ])
+    ])?;
+    // The Linux packages build with packaging/linux's manifest and lockfile copied over the
+    // workspace's; the release source holds that copy, so it is no change of the source.
+    let top = git(&["rev-parse", "--show-toplevel"])?;
+    let modified = git(&["diff", "--name-only", "HEAD"])?.lines().any(|path| {
+        !matches!(path, "Cargo.toml" | "Cargo.lock")
+            || fs::read(Path::new(&top).join(path)).ok()
+                != fs::read(Path::new(&top).join("packaging/linux").join(path)).ok()
+    });
+    Some(if modified {
+        format!("{describe}-dirty")
+    } else {
+        describe
+    })
 }

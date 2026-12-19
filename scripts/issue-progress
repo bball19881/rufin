@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+stage="$1"
+range="${*: -1}"
+case "$stage" in
+    merged | nightly | stable) ;;
+    *)
+        echo "unknown stage $stage" >&2
+        exit 2
+        ;;
+esac
+
+mapfile -t pulls < <(git log --first-parent --format=%s "$range" | sed -nE 's/.*\(#([0-9]+)\)$/\1/p')
+links="$(
+    for pull in "${pulls[@]}"; do
+        # shellcheck disable=SC2016 # GraphQL's own variables
+        gh api graphql -F owner="${GITHUB_REPOSITORY%/*}" -F name="${GITHUB_REPOSITORY#*/}" -F pull="$pull" \
+            -f query='query($owner: String!, $name: String!, $pull: Int!) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $pull) {
+                  closingIssuesReferences(first: 50) { nodes { number state repository { nameWithOwner } } }
+                }
+              }
+            }' \
+            --jq ".data.repository.pullRequest.closingIssuesReferences.nodes[]
+              | select(.repository.nameWithOwner == \"$GITHUB_REPOSITORY\") | \"$pull \(.number) \(.state)\""
+    done
+)"
+if [[ "$stage" != merged ]]; then
+    links="$(sort -u -k2,2n <<< "$links")"
+fi
+
+while read -r pull issue state; do
+    [[ -n "$issue" ]] || continue
+    case "$stage" in
+        merged)
+            marker="merged #$pull"
+            message="This issue is addressed with #$pull, and the change will be live in the next Nightly release."
+            ;;
+        nightly)
+            marker="nightly v$2"
+            message="[Nightly V$2+]($3) now has this change for you to try (or wait for the next stable release)!"
+            ;;
+        stable)
+            marker="stable $2"
+            message="The change is now in the stable packages (V${2#v})+, this issue will be closed."
+            ;;
+    esac
+    tag="<!-- issue-progress: $marker -->"
+    if gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$issue/comments" --jq '.[].body' | grep -qF "$tag"; then
+        echo "#$issue already has $marker"
+    else
+        gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body "$message"$'\n\n'"$tag"
+    fi
+    if [[ "$stage" == stable && "$state" == OPEN ]]; then
+        gh issue close "$issue" --repo "$GITHUB_REPOSITORY" --reason completed
+    fi
+done <<< "$links"

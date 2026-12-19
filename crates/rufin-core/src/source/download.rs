@@ -11,20 +11,21 @@ use crate::runtime::source::SourceOperation;
 use crate::settings::StoredSettings;
 use sources::{SourceProgress, SourceProgressStage};
 
-/// Automatic artwork and lyrics downloads while either is on: one pass over every source when
+/// Storage's Download Automatically for artwork and lyrics, while either is on: the whole
+/// library's are fetched ahead of time and kept. One pass over every source when
 /// they start, then one over each source whose listing completes, and fetches for the tracks
 /// the change feed reports as added between. A pass skips what is cached and retries what
 /// failed.
-pub(crate) struct Assets(pub(crate) Weak<Shared>);
+pub(crate) struct AutomaticDownloads(pub(crate) Weak<Shared>);
 
-impl Feature for Assets {
+impl Feature for AutomaticDownloads {
     fn wanted(&self, settings: &StoredSettings, _: &Catalog) -> bool {
-        settings.cache_downloads() != (false, false)
+        settings.automatic_downloads() != (false, false)
     }
 
     /// The pass reads both switches when it starts.
     fn restarts(&self, previous: &StoredSettings, current: &StoredSettings) -> bool {
-        previous.cache_downloads() != current.cache_downloads()
+        previous.automatic_downloads() != current.automatic_downloads()
     }
 
     fn hears(&self, scope: &Scope) -> bool {
@@ -57,7 +58,7 @@ impl Feature for Assets {
 impl SourceOwner {
     /// Fetches artwork and lyrics for every source, or only for these: whole, or these tracks.
     async fn download_assets(&self, only: Option<&BTreeMap<SourceKey, Option<Vec<TrackKey>>>>) {
-        let (artwork, lyrics) = self.shared.settings.load().cache_downloads();
+        let (artwork, lyrics) = self.shared.settings.load().automatic_downloads();
         for configured in &self.shared.settings.load().sources.configured {
             let source_id = &configured.configuration.source_id;
             let Some(source_key) = self.shared.catalog.source_key(source_id) else {

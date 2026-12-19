@@ -233,7 +233,7 @@ impl Shared {
         if matches!(
             operation,
             SourceOperation::Idle | SourceOperation::Refreshing { .. }
-        ) && self.settings.load().cache_downloads() != (false, false)
+        ) && self.settings.load().automatic_downloads() != (false, false)
             && matches!(
                 *self.operation.borrow(),
                 SourceOperation::Downloading { .. }
@@ -526,7 +526,7 @@ impl SourceOwner {
             Arc::new(crate::playlist_files::Links(shared.clone())),
             Arc::new(crate::analysis::LibraryPass(shared.clone())),
             Arc::new(outbox::Outbox::new(shared.clone())),
-            Arc::new(download::Assets(shared)),
+            Arc::new(download::AutomaticDownloads(shared)),
             self.shared.downloads.rules(),
         ]
     }

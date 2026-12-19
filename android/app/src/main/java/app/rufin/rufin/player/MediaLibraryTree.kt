@@ -114,10 +114,12 @@ internal class MediaLibraryTree(private val service: RufinService, private val c
 
     private suspend fun stations(): List<MediaItem> {
         val page = radio.page()
-        fun item(station: Station, group: String?) = playable(stationId(station),
-            station.name, station.description.ifEmpty { null }, station.artworkBinding?.let(::artwork), group)
-        return page.stations.map { item(it, null) } + page.suggested.map { item(it, translate("Suggested")) }
+        return page.stations.map { stationItem(it, null) } + page.suggested.map { stationItem(it, translate("Suggested")) }
     }
+
+    /** A station as the Radio page lists it: it plays. */
+    private fun stationItem(station: Station, group: String?) = playable(stationId(station),
+        station.name, station.description.ifEmpty { null }, station.artworkBinding?.let(::artwork), group)
 
     /** A row opens its page where it has one, as a tap on it does in the app, and plays otherwise. */
     private fun rowItem(row: AndroidBrowseRow, playId: String, group: String?): MediaItem {
@@ -155,13 +157,11 @@ internal class MediaLibraryTree(private val service: RufinService, private val c
     suspend fun search(query: String, again: Boolean = false): List<MediaItem> = withContext(Dispatchers.IO) {
         searched?.takeIf { !again && it.first == query }?.let { return@withContext it.third }
         val found = library.search(query, SearchMode.TITLE)
+        // Each section Search shows, in its order under its title; a station is the Radio page's item.
         found.kinds.flatMapIndexed { kind, results ->
-            val group = translate(when (results.category) {
-                CollectionCategory.TRACKS -> "Tracks"
-                CollectionCategory.ALBUMS -> "Albums"
-                CollectionCategory.ARTISTS -> "Artists"
-            })
-            results.rows.mapIndexed { index, row -> rowItem(row, "$SEARCH$kind:$index:$query", group) }
+            results.rows.mapIndexed { index, row ->
+                row.station?.let { stationItem(it, results.title) } ?: rowItem(row, "$SEARCH$kind:$index:$query", results.title)
+            }
         }.also { searched = Triple(query, found, it) }
     }
 

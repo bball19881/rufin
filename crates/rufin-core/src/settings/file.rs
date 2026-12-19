@@ -118,6 +118,8 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
         "fullscreen.video_click_toggles_playback",
         "/video_click_toggles_playback",
     ),
+    ("search.scope", "/search_scope"),
+    ("search.sections", "/search_sections"),
     ("library.use_sort_tags", "/use_sort_tags"),
     ("library.folder_albums", "/folder_albums"),
     ("library.fit_covers", "/fit_covers"),

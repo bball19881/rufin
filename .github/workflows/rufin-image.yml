@@ -1,34 +1,13 @@
 name: Rufin image
 
-# Builds and starts the runtime image on amd64 and arm64. release.yml publishes it.
+# Builds and starts the runtime image on amd64 and arm64, for release.yml and nightly.yml, which
+# publish it.
 on:
-  push:
-    branches:
-      - master
-    paths:
-      - .cargo/**
-      - .dockerignore
-      - Cargo.lock
-      - Cargo.toml
-      - crates/**
-      - locales/**
-      - Dockerfile
-      - radio-stations/**
-      - resources/**
-      - vendor/**
-      - web/**
-      - xtask/**
-  workflow_dispatch:
   workflow_call:
     inputs:
       ref:
         required: true
         type: string
-      save:
-        description: Hand each image on as an artifact
-        default: false
-        required: false
-        type: boolean
       nightly_version:
         description: Nightly version to build the image as
         default: ""
@@ -39,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: rufin-image-${{ inputs.ref || github.ref }}
+  group: rufin-image-${{ inputs.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -59,7 +38,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.ref || github.sha }}
+          ref: ${{ inputs.ref }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -92,11 +71,9 @@ jobs:
           exit 1
 
       - name: Save image
-        if: inputs.save
         run: docker save "rufin:$GITHUB_SHA-${{ matrix.architecture }}" | gzip > "rufin-${{ matrix.architecture }}.tar.gz"
 
       - name: Upload image
-        if: inputs.save
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: rufin-image-${{ matrix.architecture }}

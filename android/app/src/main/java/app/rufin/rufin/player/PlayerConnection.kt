@@ -75,7 +75,7 @@ internal class PlayerConnection(private val connection: RufinConnection) {
     /** The places that show the picture of what plays. */
     internal val pictures = VideoPictures()
     /** The Video toggle: null while what plays has no video to offer, else whether every track with a video plays it. */
-    val videoToggle get() = playback?.videoToggle
+    val videoToggle by derivedStateOf(structuralEqualityPolicy()) { playback?.videoToggle }
     /** The picture that plays with the audio, once it has a size. */
     val picture by derivedStateOf(structuralEqualityPolicy()) {
         playback?.transport?.current?.stream?.picture?.takeIf { it.width > 0u && it.height > 0u }
@@ -92,7 +92,9 @@ internal class PlayerConnection(private val connection: RufinConnection) {
                 (it.state == TransportStatus.BUFFERING || it.state == TransportStatus.PAUSED)
         } == true
     }
-    val currentId get() = playback?.transport?.current?.id
+    // Derived, as is all read from [playback] here: the update changes with the position, twice a second while
+    // playing, and a plain read would recompose every reader with it.
+    val currentId by derivedStateOf(structuralEqualityPolicy()) { playback?.transport?.current?.id }
     /** A radio station plays: nothing to seek, skip, shuffle, repeat or favorite. */
     val live by derivedStateOf { playback?.transport?.current?.live != null }
     /** A room's host keeps playback: the listener neither goes back nor seeks, and Next is a vote. */
@@ -282,6 +284,8 @@ internal class PlayerConnection(private val connection: RufinConnection) {
     }
 
     private fun action(block: suspend () -> Unit) = connection.runAction(block)
+    /** Saves a setting from the player's side: [editPreferences], [lyricsPreference] and the visualizer's calls all
+     *  end here. Settings pages save through `PreferencesConnection.changePreference`, to the same settings. */
     private suspend fun changeSettings(change: (SettingsOwner) -> Unit) {
         val current = settingsOwner ?: return
         withContext(Dispatchers.IO) { change(current) }

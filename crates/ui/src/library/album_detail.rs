@@ -1636,7 +1636,7 @@ fn play_album_track(
     if let Some(position) = rows.ready_position(|row| {
         matches!(row, Row::AlbumTrack { track: shown, .. } if shown.track_key == track.track_key)
     }) {
-        rows.play(&shell.products, position as usize, placement, false);
+        rows.play(&shell, position as usize, placement, false);
     }
 }
 

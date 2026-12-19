@@ -58,6 +58,15 @@ pub struct AndroidBrowseDisplay {
     pub at_defaults: bool,
 }
 
+/// How a page lists before it has read anything: its display settings, the fields its rows show
+/// and whether it lists under a letter index.
+#[derive(uniffi::Record)]
+pub struct AndroidPageLayout {
+    pub display: AndroidBrowseDisplay,
+    pub fields: Vec<AndroidSortField>,
+    pub letters: bool,
+}
+
 #[derive(uniffi::Record)]
 pub struct AndroidFieldChoice {
     pub id: LibraryField,

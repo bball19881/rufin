@@ -326,7 +326,7 @@
           <div class="pref-group">
             {% call m::switch("/playback/stream_cache_enabled", localization::tr("Cache streamed tracks"), localization::tr("Fetches the next tracks before they play and keeps played ones")) %}{% endcall %}
             <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Size in gigabytes") }}</span></span><input type="number" min="1" step="1" data-setting="/playback/stream_cache_gigabytes" /></label>
-            {% call m::switch("/playback/stream_cache_skips_local", localization::tr("Skip on the local network"), localization::tr("A server reached at its local address is not cached")) %}{% endcall %}
+            {% call m::switch("/playback/stream_cache_skips_local", localization::tr("Skip on the local network"), localization::tr("A server or share on the local network is not cached")) %}{% endcall %}
           </div>
         </div>
         <div data-tabs="playback-tab" data-tab="auto-dj" hidden>
@@ -394,6 +394,11 @@
       <section id="pref-library" role="tabpanel" hidden>
         <div class="pref-group-header"><h4>{{ localization::tr("Sources") }}</h4><button type="button" id="pref-add-source">{% call m::icon("rufin-list-add-symbolic") %}{% endcall %}{{ localization::tr("Add Source") }}</button></div>
         <div class="pref-group" id="pref-sources"></div>
+        <h4>{{ localization::tr("Search") }}</h4>
+        <div class="pref-group">
+          <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Search") }}</span><small id="pref-search-scope-subtitle"></small></span><div class="segmented" role="radiogroup" aria-label="{{ localization::tr("Search") }}" id="pref-search-scope"></div></div>
+          <div class="pref-rows" id="pref-search-sections"></div>
+        </div>
         <h4>{{ localization::tr("Export Activity") }}</h4>
         <div class="pref-group">
           <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Export format") }}</span></span><select id="pref-activity-format"><option value="lastfm">Last.fm</option><option value="listenbrainz">ListenBrainz</option><option value="jsonl">JSONL</option></select></label>

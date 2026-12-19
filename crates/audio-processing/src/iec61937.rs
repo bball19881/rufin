@@ -214,6 +214,25 @@ pub fn iec61937_caps(parsed: &gst::CapsRef) -> Option<gst::Caps> {
         .map(|input| input.caps(false))
 }
 
+/// `event`, a segment without its stop. A burst goes out whole: a stop such as a container's
+/// duration, which a demuxer sets after a seek, can end inside the last frame's padding, and a
+/// sink would cut that burst short there.
+fn whole_bursts(event: &gst::Event) -> gst::Event {
+    let gst::EventView::Segment(segment) = event.view() else {
+        return event.clone();
+    };
+    match segment.segment().downcast_ref::<gst::ClockTime>() {
+        Some(segment) if segment.stop().is_some() => {
+            let mut open = segment.clone();
+            open.set_stop(gst::ClockTime::NONE);
+            gst::event::Segment::builder(&open)
+                .seqnum(event.seqnum())
+                .build()
+        }
+        _ => event.clone(),
+    }
+}
+
 mod imp {
     use super::*;
 
@@ -298,7 +317,7 @@ mod imp {
                     // The segment and later sticky events waited for the output caps.
                     self.sinkpad.sticky_events_foreach(|event| {
                         if event.type_() > gst::EventType::Caps {
-                            self.srcpad.push_event(event.clone());
+                            self.srcpad.push_event(whole_bursts(event));
                         }
                         ControlFlow::Continue(gst::EventForeachAction::Keep)
                     });
@@ -323,11 +342,11 @@ mod imp {
 
         fn sink_event(&self, pad: &gst::Pad, event: gst::Event) -> bool {
             // Between two tracks in the same format no caps event comes, only the next track's
-            // segment. Send the burst still waiting for its frames first, so it plays at its own
-            // track's time, and count the next track's bursts afresh.
+            // segment. The burst still waiting for its frames goes first, in its own track's
+            // segment; the parser marks the next track's first frame a discontinuity, which
+            // counts its bursts afresh.
             if matches!(event.view(), gst::EventView::Segment(_)) {
                 self.drain();
-                self.state().frames = 0;
             }
             match event.view() {
                 gst::EventView::Caps(caps) => {
@@ -362,6 +381,7 @@ mod imp {
                 {
                     true
                 }
+                gst::EventView::Segment(_) => self.srcpad.push_event(whole_bursts(&event)),
                 _ => gst::Pad::event_default(pad, Some(&*self.obj()), event),
             }
         }

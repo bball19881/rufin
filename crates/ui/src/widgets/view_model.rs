@@ -1174,9 +1174,9 @@ impl Rows<Row> {
     /// what [`PlayTarget::of_row`] plays outside a page.
     ///
     /// [`PlayTarget::of_row`]: rufin_core::view::PlayTarget::of_row
-    pub fn play(
+    pub(crate) fn play(
         &self,
-        products: &rufin_core::runtime::ProductHandles,
+        shell: &crate::shell::shell::Shell,
         index: usize,
         placement: rufin_core::playback::QueuePlacement,
         shuffled: bool,
@@ -1190,7 +1190,7 @@ impl Rows<Row> {
             _ => None,
         }) else {
             if let Some(target) = rufin_core::view::PlayTarget::of_row(&row) {
-                crate::menus::media_menus::play_target(products, &target, placement, shuffled);
+                crate::menus::media_menus::play_target(shell, &target, placement, shuffled);
             }
             return;
         };
@@ -1199,18 +1199,15 @@ impl Rows<Row> {
                 && let Some(request) =
                     view.play_section_track(section, track.track_key, index, placement, shuffled)
             {
-                products.playback.play_selection(request);
+                shell.products.playback.play_selection(request);
             }
             return;
         }
-        let playback = Arc::clone(&products.playback);
-        products.runtime.spawn(async move {
+        crate::menus::media_menus::play_when_read(shell, async move {
             let cancel = library::ReadCancellation::new();
-            match view.play(&row, index, placement, shuffled, &cancel).await {
-                Ok(Some(request)) => playback.play_selection(request),
-                Ok(None) => {}
-                Err(error) => tracing::warn!(%error, "could not play the row"),
-            }
+            view.play(&row, index, placement, shuffled, &cancel)
+                .await
+                .map_err(|error| error.to_string())
         });
     }
 

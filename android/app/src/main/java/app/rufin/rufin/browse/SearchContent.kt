@@ -132,55 +132,57 @@ private fun SearchResults(
         // Typing shows a few results of each kind under its heading, as the desktop's quick results do; Enter,
         // or a heading, shows one kind in full under tabs.
         LaunchedEffect(browse.searchQuery.text.toString()) { browse.searchSubmitted = false }
+        // The sections in the order core gives them; one that found nothing has no heading and no tab.
         val found = browse.searchKinds
-        val kinds = remember(found, browse.categories) {
-            browse.categories.mapNotNull { kind ->
-                found.firstOrNull { it.category == kind.category && it.rows.isNotEmpty() }?.let { kind to it }
-            }
-        }
+        val kinds = remember(found) { found.filter { it.rows.isNotEmpty() } }
         if (kinds.isEmpty()) {
             if (browse.loading) app.rufin.rufin.ui.PageLoading() else BrowseEmptyState()
             return
         }
+        val sections = kinds.map { it.section }
         if (!browse.searchSubmitted) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp + LocalPlayerBottomPadding.current)) {
-                kinds.forEach { (kind, results) ->
+            // Sections that come or go, or change places, show from the first one: the list starts at its top.
+            val state = remember(sections) { androidx.compose.foundation.lazy.LazyListState() }
+            LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 8.dp + LocalPlayerBottomPadding.current)) {
+                kinds.forEach { results ->
                     val rows = results.rows
-                    item(key = "kind:${kind.category}") {
-                        Row(Modifier.fillMaxWidth().clickable { browse.searchCategory = kind.category; browse.searchSubmitted = true }
+                    item(key = "kind:${results.section}") {
+                        Row(Modifier.fillMaxWidth().clickable { browse.searchSection = results.section; browse.searchSubmitted = true }
                             .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(kind.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Text(results.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                             // A server that may hold more than it gave so far counts at least these.
                             Text(if (results.more) "${results.count}+" else results.count.toString(),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             RufinIcon("rufin-go-next-symbolic", null, Modifier.padding(start = 4.dp).size(16.dp), MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    items(rows.take(QUICK_RESULTS), key = { "${kind.category}:${it.row.sourceId.orEmpty()}:${it.row.key}:${it.index}" }) { item ->
-                        val columns = item.row.fields.map { app.rufin.rufin.core.AndroidSortField(it.id, "") }
-                        FieldRow(item, player, columns.any { it.id == app.rufin.rufin.shared.library.LibraryField.IMAGE ||
-                            it.id == app.rufin.rufin.shared.library.LibraryField.TITLE_MERGED }, columns,
-                            browse::open, onMenu, browse::favorite, onPlaylist)
+                    items(rows.take(QUICK_RESULTS), key = { "${results.section}:${it.row.sourceId.orEmpty()}:${it.row.key}:${it.index}" }) { item ->
+                        if (item.row.station != null) StationRow(item, player, browse::open)
+                        else {
+                            val columns = item.row.fields.map { app.rufin.rufin.core.AndroidSortField(it.id, "") }
+                            FieldRow(item, player, columns.any { it.id == app.rufin.rufin.shared.library.LibraryField.IMAGE ||
+                                it.id == app.rufin.rufin.shared.library.LibraryField.TITLE_MERGED }, columns,
+                                browse::open, onMenu, browse::favorite, onPlaylist)
+                        }
                     }
                 }
             }
             return
         }
-        // Each kind in full is a page that reads its rows as it scrolls, as a list page does; the kinds lie side by
-        // side under their tabs, and the one a swipe or a tab settles on is the kind Search shows.
-        val categories = kinds.map { it.first.category }
-        key(categories) {
-            val pager = rememberPagerState(categories.indexOf(browse.searchCategory).coerceAtLeast(0)) { categories.size }
+        // Each section in full is a page that reads its rows as it scrolls, as a list page does; the sections lie side
+        // by side under their tabs, and the one a swipe or a tab settles on is the section Search shows.
+        key(sections) {
+            val pager = rememberPagerState(sections.indexOf(browse.searchSection).coerceAtLeast(0)) { sections.size }
             val fade = remember { Animatable(1f) }
-            LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { browse.searchCategory = categories[it] } }
+            LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { browse.searchSection = sections[it] } }
             Column(Modifier.fillMaxSize()) {
-                PagerTabs(pager, kinds.map { it.first.title }, fade)
+                PagerTabs(pager, kinds.map { it.title }, fade)
                 // Where rows take swipe actions the gesture is theirs, and only the tabs switch.
                 HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f).graphicsLayer { alpha = fade.value },
                     userScrollEnabled = !LocalRowSwipes.current, verticalAlignment = Alignment.Top) { index ->
-                    val category = categories[index]
-                    val searchFlow = remember(browse, category) {
-                        snapshotFlow { browse.searchKinds.firstOrNull { it.category == category } }
+                    val section = sections[index]
+                    val searchFlow = remember(browse, section) {
+                        snapshotFlow { browse.searchKinds.firstOrNull { it.section == section } }
                             .flatMapLatest { it?.let(browse::searchPages) ?: flowOf(PagingData.empty<BrowseItem>()) }
                     }
                     val rows = searchFlow.collectAsLazyPagingItems()
@@ -245,7 +247,19 @@ private fun SearchResults(
         BrowseMenuSheet(player.model, browse, item, player, { selected = null },
             { selected = null; onPlaylist(item) }, { metadata = item; selected = null },
             { browse.removeRecentSearch(recent.result); selected = null },
-            onNavigate = { route, title, _ -> browse.openRoute(route, title) })
+            onNavigate = { route, title -> browse.openRoute(route, title) })
     } }
     metadata?.row?.metadataItem?.let { item -> app.rufin.rufin.metadata.MetadataEditorScreen(player.model, item) { metadata = null } }
+}
+
+/** A station Search found, as Saved lists one: the Radio page's picture of it, its name and its genres. A tap
+ *  plays it as the Radio page's card does; it has no page and no menu there, so no long press either. */
+@Composable
+internal fun StationRow(item: BrowseItem, player: PlayerConnection, onActivate: (BrowseItem) -> Unit) {
+    val station = item.row.station ?: return
+    ListItem(supportingContent = { app.rufin.rufin.radio.StationGenres(station.genres) },
+        leadingContent = { app.rufin.rufin.radio.StationLogo(station.artworkBinding, player, 50.dp, animated = true) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable { onActivate(item) },
+    ) { BrowseTitle(item, player = player, title = station.name) }
 }

@@ -1029,7 +1029,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         VerticalDivider()
         PlayerQueue(player, Modifier.width(280.dp).fillMaxHeight().systemBarsPadding(),
             onAutoDjSettings = { openMore(MoreDestination.Playback) },
-            onNavigate = { route, title, _ -> browse.section = AppSection.Browse; browse.openRoute(route, title) })
+            onNavigate = { route, title -> browse.section = AppSection.Browse; browse.openRoute(route, title) })
     }
     }
     // Over the shell: from a phone's bottom bar, or beside the Actions button of a rail or of the sidebar.
@@ -1055,7 +1055,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
             if (reveal.value < 1f) { shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp); clip = true }
         }.focusGroup()) {
             CompositionLocalProvider(app.rufin.rufin.player.LocalPlayerEntryFocus provides playerFocus) {
-            PlayerScreen(player, preferences, onSettings = { destination -> fullPlayer = false; openMore(destination) }, onNavigate = { route, title, _ ->
+            PlayerScreen(player, preferences, onSettings = { destination -> fullPlayer = false; openMore(destination) }, onNavigate = { route, title ->
                 fullPlayer = false
                 browse.section = AppSection.Browse
                 browse.openRoute(route, title)
@@ -1097,7 +1097,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                 remember(row) { app.rufin.rufin.browse.queuedPlaylistRemoval(model, row) }
                     ?.let { (label, remove) -> label to { remove(); close() } }
             },
-            onNavigate = { route, title, _ -> fullPlayer = false; browse.section = AppSection.Browse; browse.openRoute(route, title) },
+            onNavigate = { route, title -> fullPlayer = false; browse.section = AppSection.Browse; browse.openRoute(route, title) },
             top = if (playerMenu == null) null else { {
                 PlayerMenuActions(player, onMix = { close(); mix = true }, onSleepTimer = { close(); sleepTimer = true },
                     onAutoDjSettings = { close(); fullPlayer = false; openMore(MoreDestination.Playback) })
@@ -1219,7 +1219,7 @@ private fun RootContent(model: RufinConnection, browse: BrowseConnection, player
     onMenu: (BrowseItem) -> Unit, onPlaylist: (BrowseItem) -> Unit, onAddSource: () -> Unit,
 ) {
     if (browse.library == null) {
-        PageLoading(shape = if (root == "Home") app.rufin.rufin.ui.PageShape.Home else app.rufin.rufin.ui.PageShape.Rows)
+        PageLoading(shape = if (root == "Home") app.rufin.rufin.ui.PageShape.Home else app.rufin.rufin.ui.PageShape.List(app.rufin.rufin.ui.Listing()))
         return
     }
     if (model.sources?.sources?.isEmpty() == true && root !in listOf("History", "Playlists", "SmartPlaylists", "Radio")) {
@@ -1493,32 +1493,33 @@ private fun BrowsePageContent(model: RufinConnection, browse: BrowseConnection, 
         if (active) browse.shownPages += page
         onDispose { browse.shownPages -= page }
     }
-    val rows = page.pages.collectAsLazyPagingItems()
+    // Rows of one category at a time: another category's start from nothing, so none of the last one's show.
+    val rows = remember(page, page.listed) { page.pages.map { it } }.collectAsLazyPagingItems()
     // A page that has its header shows it, and holds the shapes of its rows under it; one opened from a tile
-    // shows that tile's cover and name where its header will; any other shows the shapes of what it lists.
-    // A page on its way in keeps its placeholder until it is there: what it read is composed once, after the
-    // page change and the cover's flight, which then run over frames that draw nothing new.
+    // shows that tile's cover and name where its header will; any other shows the shapes of what it lists, as it
+    // lists them, and its content arrives over them. A page on its way in keeps its placeholder until it is there:
+    // what it read is composed once, after the page change and the cover's flight, which then run over frames that
+    // draw nothing new.
     val held = !settled && !page.arrived
-    val waiting = held || page.summary == null && page.homeSections.isEmpty() && rows.itemSnapshotList.items.isEmpty() &&
+    fun reading() = page.summary == null && page.homeSections.isEmpty() && rows.itemSnapshotList.items.isEmpty() &&
         (page.loading || rows.loadState.refresh is LoadState.Loading)
-    val arrival = app.rufin.rufin.ui.rememberArrival(waiting)
-    if (waiting) {
-        val from = location.opening.takeIf { location.route !is Route.Folders && location.route !is Route.PlaylistFolder }
-        if (from != null) app.rufin.rufin.browse.DetailPlaceholder(location, from, player)
-        else PageLoading(shape = when {
-            location.route is Route.Home -> app.rufin.rufin.ui.PageShape.Home
-            !LocalListPane.current && (options.displaySettings ?: page.displaySettings)?.layout == LibraryLayout.GRID -> app.rufin.rufin.ui.PageShape.Grid
-            else -> app.rufin.rufin.ui.PageShape.Rows
-        })
+    val from = location.opening.takeIf { location.route !is Route.Folders && location.route !is Route.PlaylistFolder }
+    if (from != null && (held || reading())) {
+        app.rufin.rufin.browse.DetailPlaceholder(location, from, player)
         return
     }
-    SideEffect { page.arrived = true }
     val summary = page.summary
+    // Favorites keeps its tabs in view: each tab holds its own placeholder.
     val choices = if (location.route is Route.Favorites) browse.categories else emptyList()
+    val listing = app.rufin.rufin.browse.rememberListing(browse.library, location.route, options.category, options.sort, options.displaySettings)
     val display = options.displaySettings ?: page.displaySettings ?: rows.itemSnapshotList.items.firstOrNull()?.displaySettings
     val covers = !LocalListPane.current && (if (display != null) display.layout == LibraryLayout.GRID else page.covers)
-    // A page with a header keeps it in view from its placeholder on: only its rows arrive.
-    Column(Modifier.fillMaxSize().graphicsLayer { alpha = if (summary == null) arrival() else 1f }) {
+    app.rufin.rufin.ui.Arriving(choices.isEmpty() && (held || reading()), placeholder = { arrival ->
+        PageLoading(shape = if (location.route is Route.Home) app.rufin.rufin.ui.PageShape.Home else app.rufin.rufin.ui.PageShape.List(listing),
+            arrival = arrival)
+    }) {
+    if (choices.isEmpty()) SideEffect { page.arrived = true }
+    Column(Modifier.fillMaxSize()) {
         if (location.route is Route.History) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChoiceChip(options.historySource == null, { options.historySource = null }, label = { Text(translate("All")) })
@@ -1564,8 +1565,8 @@ private fun BrowsePageContent(model: RufinConnection, browse: BrowseConnection, 
             Box(Modifier.weight(1f)) { list() }
             return@Column
         }
-        // Favorites' kinds are pages side by side under their tabs. The one shown lists its rows; one dragged in shows
-        // the shapes of rows until the swipe settles on it, and it reads its own.
+        // Favorites' kinds are pages side by side under their tabs. The one shown lists its rows once they are its
+        // own; one dragged in shows the shapes of its rows at once, until the swipe settles on it and they are read.
         val categories = choices.map { it.category }
         key(categories) {
             val pager = rememberPagerState(categories.indexOf(options.category).coerceAtLeast(0)) { categories.size }
@@ -1581,9 +1582,17 @@ private fun BrowsePageContent(model: RufinConnection, browse: BrowseConnection, 
             // Where rows take swipe actions the gesture is theirs, and only the tabs switch.
             HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f).graphicsLayer { alpha = fade.value },
                 userScrollEnabled = !LocalRowSwipes.current, verticalAlignment = Alignment.Top) { index ->
-                if (categories[index] == options.category) list() else PageLoading(shape = app.rufin.rufin.ui.PageShape.Rows)
+                val category = categories[index]
+                val shown = category == options.category
+                val tabListing = if (shown) listing else app.rufin.rufin.browse.rememberListing(browse.library, location.route, category, null, null)
+                app.rufin.rufin.ui.Arriving(!shown || held || page.listed != category || reading(), immediate = !shown,
+                    placeholder = { arrival -> PageLoading(shape = app.rufin.rufin.ui.PageShape.List(tabListing), arrival = arrival) }) {
+                    SideEffect { page.arrived = true }
+                    list()
+                }
             }
         }
+    }
     }
 }
 

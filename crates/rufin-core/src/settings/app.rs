@@ -256,6 +256,23 @@ pub enum StartRestore {
     Automatic,
 }
 
+/// Where Search looks.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum SearchScope {
+    /// The selected source: its server finds tracks, albums and artists, and Rufin's library
+    /// the rest, or all of them while the server does not answer.
+    #[default]
+    Live,
+    /// Rufin's library of every source.
+    Full,
+}
+
+impl SearchScope {
+    pub const ALL: [Self; 2] = [Self::Live, Self::Full];
+}
+
 macro_rules! preference_group {
     ($(#[$record_attribute:meta])* $name:ident, $group:ident, { $( $(#[$attribute:meta])* $field:ident: $ty:ty = $default:expr $(=> $setter:ident)?; )* }) => {
         #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -277,11 +294,18 @@ macro_rules! preference_group {
 }
 
 preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] ApplicationPreferences, application, {
+    /// The page Rufin opens on.
     #[serde(default = "default_starting_page")]
     starting_page: SidebarRouteItem = default_starting_page() => set_starting_page;
+    /// Nothing goes online but the user's own sources: no scrobbles or play reports, no cover,
+    /// metadata or lyrics lookups, no update checks and no other downloads. Read through
+    /// `Settings::private`, which the first run's setup turns on too.
     private_mode: bool = false => set_private_mode;
+    /// A cast device gets a server's media through this device, not the server's own address.
     #[serde(default)]
     cast_proxy_enabled: bool = false => set_cast_proxy_enabled;
+    /// Covers, artist images, album types and tag suggestions are looked up in external
+    /// services. Off keeps to what the sources and files give.
     #[serde(default = "default_true")]
     external_metadata_enabled: bool = true => set_external_metadata_enabled;
     /// The album cover providers asked, in order; those left out are off.
@@ -293,8 +317,10 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     /// The user's own fanart.tv key, sent beside Rufin's.
     #[serde(default)]
     fanart_api_key: String = String::new() => set_fanart_api_key;
+    /// A track shows its own cover where it has one, not its album's.
     #[serde(default)]
     prefer_distinct_track_covers: bool = false => set_prefer_distinct_track_covers;
+    /// Artists and albums sort by their sort tags instead of their names.
     #[serde(default)]
     use_sort_tags: bool = false => set_use_sort_tags;
     /// Files without an album artist tag share an album by their folder, not by their first
@@ -304,21 +330,33 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     /// A file's lone artist value names its featured artists as artists of their own.
     #[serde(default = "default_true")]
     split_featured_artists: bool = true => set_split_featured_artists;
+    /// Storage's Artwork choice, Download Automatically: the artwork of everything in the
+    /// library is fetched ahead of time and kept. Off (Download Lazily) keeps only what was
+    /// shown. `source/download.rs` runs it.
     #[serde(default)]
     download_artwork_automatically: bool = false => set_download_artwork_automatically;
+    /// Storage's Lyrics choice, Download Automatically: the lyrics of every track in the
+    /// library are fetched ahead of time and kept. Off (Download Lazily) keeps only what was
+    /// shown. `source/download.rs` runs it.
     #[serde(default)]
     download_lyrics_automatically: bool = false => set_download_lyrics_automatically;
     /// Each download in a folder a person chose gets an LRC file of the lyrics Rufin stores
     /// for it, kept in step with them.
     #[serde(default)]
     copy_lyrics_to_downloads: bool = false => set_copy_lyrics_to_downloads;
+    /// The offer to keep a server's lyrics, made in lyrics search while automatic lyrics
+    /// downloads are off, was dismissed.
     #[serde(default)]
     lyrics_cache_prompt_dismissed: bool = false => set_lyrics_cache_prompt_dismissed;
+    /// Desktop: a notification for the track that starts playing.
     notifications_enabled: bool = false => set_notifications_enabled;
+    /// A toast says what a playback control did, such as a new transition mode or output.
     #[serde(default = "default_true")]
     control_notifications_enabled: bool = true => set_control_notifications_enabled;
+    /// A notification when a newer Rufin is found.
     #[serde(default = "default_true")]
     release_notifications_enabled: bool = true => set_release_notifications_enabled;
+    /// Hours between checks for a newer Rufin; at 0 only a check the user asks for runs.
     #[serde(default = "default_release_check_interval_hours")]
     release_check_interval_hours: u32 = default_release_check_interval_hours() => set_release_check_interval_hours;
     #[serde(default)]
@@ -348,6 +386,7 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     /// Android: whether the whole-library analysis waits until the device charges.
     #[serde(default = "default_true")]
     analysis_while_charging: bool = true => set_analysis_while_charging;
+    /// Downloaded tracks and albums carry a badge.
     #[serde(default = "default_true")]
     show_downloaded_badges: bool = true => set_show_downloaded_badges;
     /// Grids: a red corner on the covers of favorites.
@@ -371,6 +410,7 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     /// Android: whether Rufin stays running, with a notification, while none of its screens shows.
     #[serde(default)]
     keep_running_in_background: bool = false => set_keep_running_in_background;
+    /// Auto DJ adds tracks when fewer than this many remain in the queue.
     #[serde(default = "default_auto_dj_refill_threshold")]
     auto_dj_refill_threshold: u8 = DEFAULT_AUTO_DJ_REFILL_THRESHOLD => set_auto_dj_refill_threshold;
     /// How many tracks one Auto DJ refill adds.
@@ -394,8 +434,15 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     /// follow.
     #[serde(default = "default_true")]
     auto_dj_steady_tempo: bool = true => set_auto_dj_steady_tempo;
+    /// The links to external sites that album and artist pages show.
     #[serde(default)]
     external_site_links: ExternalSiteLinkSettings = ExternalSiteLinkSettings::default() => set_external_site_links;
+    /// Where Search looks for titles and lyrics.
+    #[serde(default)]
+    search_scope: SearchScope = SearchScope::Live => set_search_scope;
+    /// Search's sections that show, in their order.
+    #[serde(default = "default_search_sections")]
+    search_sections: Vec<library::SearchSection> = default_search_sections();
     #[serde(default)]
     home_blocks: Vec<HomeBlockKind> = default_home_blocks();
     #[serde(default)]
@@ -403,6 +450,7 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     /// Home's Quick mix entries, in their order.
     #[serde(default = "super::quick_mix::default_quick_mix")]
     quick_mix: Vec<super::quick_mix::QuickMixEntry> = super::quick_mix::default_quick_mix();
+    /// Which entries item menus show.
     #[serde(default)]
     context_menu: ContextMenuSettings = ContextMenuSettings::default() => set_context_menu;
     #[serde(default)]
@@ -416,6 +464,7 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
 });
 
 preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] PlayerDisplayPreferences, player_display, {
+    /// Clearing the queue also drops the track that plays.
     #[serde(default)]
     clear_queue_includes_current: bool = false => set_clear_queue_includes_current;
     #[serde(default = "default_true")]
@@ -455,6 +504,7 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Play
     /// controls).
     #[serde(default = "default_true")]
     video_click_toggles_playback: bool = true => set_video_click_toggles_playback;
+    /// The seek bar draws the track's waveform, which audio analysis measures.
     #[serde(default)]
     seekbar_waveform_enabled: bool = false => set_seekbar_waveform_enabled;
 });
@@ -756,6 +806,7 @@ impl Settings {
             self.window_height = None;
         }
         sanitize_home_blocks(&mut self.application.home_blocks);
+        sanitize_search_sections(&mut self.application.search_sections);
         self.application.home.sanitize();
         sanitize_downloads(&mut self.downloads);
     }
@@ -879,6 +930,25 @@ impl Settings {
 }
 
 pub type SettingsHandle = Arc<super::SettingsOwner>;
+
+pub fn default_search_sections() -> Vec<library::SearchSection> {
+    use library::SearchSection;
+    vec![
+        SearchSection::Tracks,
+        SearchSection::Albums,
+        SearchSection::Artists,
+        SearchSection::Genres,
+        SearchSection::Playlists,
+    ]
+}
+
+/// Keeps the first of each section, and the default ones when none is left.
+fn sanitize_search_sections(sections: &mut Vec<library::SearchSection>) {
+    dedupe(sections);
+    if sections.is_empty() {
+        *sections = default_search_sections();
+    }
+}
 
 pub fn default_home_blocks() -> Vec<HomeBlockKind> {
     HomeBlockKind::all().to_vec()

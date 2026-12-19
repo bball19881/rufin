@@ -72,7 +72,7 @@ impl AlbumCover {
             ],
             |shell, album: &library::AlbumRow, placement| {
                 crate::menus::media_menus::play_target(
-                    &shell.products,
+                    &shell,
                     &crate::widgets::selection::PlayTarget::of_album(album),
                     placement,
                     false,

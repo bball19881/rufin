@@ -178,7 +178,7 @@ pub(crate) fn open_or_play(
         return open();
     }
     if let (Some(target), Some(placement)) = (target, track_placement(shell)) {
-        crate::menus::media_menus::play_target(&shell.products, &target, placement, false);
+        crate::menus::media_menus::play_target(&shell, &target, placement, false);
     }
 }
 

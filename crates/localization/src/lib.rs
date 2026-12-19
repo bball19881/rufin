@@ -15,6 +15,7 @@ mod android;
 use android as platform;
 #[cfg(target_os = "android")]
 pub use android::{install_catalogs, set_catalog_source};
+mod locale_name;
 mod request;
 pub use request::{
     InLanguage, Language, accepted_language, carried, current_language, current_tag, in_language,
@@ -72,6 +73,7 @@ const LANGUAGE_NAMES: &[(&str, &str)] = &[
     ("nn", "Norsk nynorsk"),
     ("pl", "Polski"),
     ("pt", "Português"),
+    ("pt_BR", "Português (Brasil)"),
     ("ro", "Română"),
     ("ru", "Русский"),
     ("sk", "Slovenčina"),
@@ -84,6 +86,8 @@ const LANGUAGE_NAMES: &[(&str, &str)] = &[
     ("uk", "Українська"),
     ("vi", "Tiếng Việt"),
     ("zh", "中文"),
+    ("zh_Hans", "简体中文"),
+    ("zh_Hant", "繁體中文"),
 ];
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -141,6 +145,38 @@ pub fn effective_language_preference(saved_language_preference: &str) -> String 
 pub fn process_language(saved_language_preference: &str) -> Option<String> {
     let language = effective_language_preference(saved_language_preference);
     (language != SYSTEM_LANGUAGE_PREFERENCE).then_some(language)
+}
+
+/// The `LANGUAGE` value for the language Rufin chose: its catalog's installed name.
+pub fn process_locale(saved_language_preference: &str) -> Option<String> {
+    process_language(saved_language_preference)
+        .map(|language| locale_name::installed_name(&language).to_string())
+}
+
+/// Points GTK's and libadwaita's translations at the catalogs a package bundles beside Rufin's,
+/// for the language Rufin chose. The Flatpak runtime carries only the system's languages.
+/// Call it once both have bound their own, which they do as they initialize.
+#[cfg(not(target_os = "android"))]
+pub fn bind_toolkit_catalogs(saved_language_preference: &str) -> Result<(), String> {
+    let Some(locale) = process_locale(saved_language_preference) else {
+        return Ok(());
+    };
+    let localedir = locale_dir();
+    for domain in ["gtk40", "libadwaita"] {
+        let catalog = localedir
+            .join(&locale)
+            .join("LC_MESSAGES")
+            .join(format!("{domain}.mo"));
+        if catalog.is_file() {
+            gettextrs::bindtextdomain(domain, &localedir).map_err(|error| {
+                format!(
+                    "could not bind {domain} translations at {}: {error}",
+                    localedir.display()
+                )
+            })?;
+        }
+    }
+    Ok(())
 }
 
 fn selected_language_preference(
@@ -226,7 +262,7 @@ mod platform {
     /// A language's compiled catalog, read where the process reads its own.
     pub(crate) fn request_catalog(id: &str) -> Option<String> {
         let path = super::locale_dir()
-            .join(id)
+            .join(super::locale_name::installed_name(id))
             .join("LC_MESSAGES")
             .join(format!("{}.mo", super::DOMAIN));
         super::request::mo_as_po(&std::fs::read(path).ok()?)
@@ -409,7 +445,10 @@ fn collect_mo_language_ids(localedir: &Path, ids: &mut BTreeSet<String>) {
     for entry in entries.flatten() {
         let path = entry.path();
         if path.join("LC_MESSAGES").join("rufin.mo").is_file()
-            && let Some(id) = entry.file_name().to_str().map(sanitize_language_preference)
+            && let Some(id) = entry
+                .file_name()
+                .to_str()
+                .map(|name| sanitize_language_preference(locale_name::catalog_name(name)))
             && id != SYSTEM_LANGUAGE_PREFERENCE
         {
             ids.insert(id);
@@ -437,11 +476,15 @@ fn collect_po_language_ids(localedir: &Path, ids: &mut BTreeSet<String>) {
     }
 }
 
+/// The catalog's own name for its language: its full id's, else its language code's.
 fn language_display_name(id: &str) -> String {
-    let code = language_code(id);
-    LANGUAGE_NAMES
-        .iter()
-        .find_map(|(language, name)| (*language == code).then_some((*name).to_string()))
+    let named = |wanted: &str| {
+        LANGUAGE_NAMES
+            .iter()
+            .find_map(|(language, name)| (*language == wanted).then_some((*name).to_string()))
+    };
+    named(id)
+        .or_else(|| named(language_code(id)))
         .unwrap_or_else(|| id.to_string())
 }
 

@@ -11,6 +11,16 @@
       </object>
     </child>
     <child>
+      <object class="AdwPreferencesGroup" id="search_group">
+        <property name="title" translatable="yes">Search</property>
+        <child>
+          <object class="AdwComboRow" id="search_scope_row">
+            <property name="title" translatable="yes">Search</property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
       <object class="AdwPreferencesGroup" id="activity_group">
         <property name="title" translatable="yes">Export Activity</property>
         <child>

@@ -121,7 +121,7 @@ pub const VERBS: &[Verb] = &[
     Verb {
         name: "search",
         arguments: "[--lyrics] [--json] SEARCH",
-        does: "List the tracks, albums and artists a search finds",
+        does: "List what a search finds in each section Search shows",
     },
     Verb {
         name: "status",

@@ -958,24 +958,62 @@ impl PlayerPipeline {
                                     .is_some_and(|factory| factory.name() == "urisourcebin")
                             })?;
                     let caps = values[2].get::<gst::Caps>().expect("have-type caps");
-                    let flac = caps
-                        .structure(0)
-                        .is_some_and(|caps| caps.name() == "audio/x-flac");
-                    // Lets the FLAC parser read a network stream at any offset, as it reads
-                    // a file, so a seek bisects to its target. A source read at any offset
-                    // itself, as a file is, gets no ring between it and the parser. The bin
-                    // outlives one stream.
+                    // Lets the stream's parser read a network stream at any offset, as it
+                    // reads a file, where it seeks only so: the stream is kept in a file
+                    // between the source and the parser. urisourcebin puts a queue there only
+                    // for a ring, and the queue keeps a file instead (below), so the ring's
+                    // size is any. A source read at any offset itself, as a file is, gets no
+                    // queue. The bin outlives one stream.
                     let read_anywhere = typefind
                         .static_pad("sink")
                         .is_some_and(|pad| pad.mode() == gst::PadMode::Pull);
-                    let ring_bytes = if flac && !read_anywhere {
-                        4 * 1024 * 1024_u64
-                    } else {
-                        0
-                    };
-                    source.set_property("ring-buffer-max-size", ring_bytes);
+                    let keep = !read_anywhere && seeks_by_reading_anywhere(&caps);
+                    source.set_property("ring-buffer-max-size", u64::from(keep));
                     None
                 });
+            }
+            if element
+                .factory()
+                .is_some_and(|factory| factory.name() == "queue2")
+                && element.property::<u64>("ring-buffer-max-size") > 0
+            {
+                // A ring keeps the last of the stream, yet tells the whole of what it wrote as
+                // held: queue2 (GStreamer 1.28) moves no start past what the ring overwrote of
+                // the range it writes. A seek back past the ring then reads overwritten bytes.
+                // A file keeps every byte, and goes when the stream closes.
+                element.set_property(
+                    "temp-template",
+                    gst::glib::tmp_dir()
+                        .join("rufin-stream-XXXXXX")
+                        .to_string_lossy()
+                        .as_ref(),
+                );
+                element.set_property("ring-buffer-max-size", 0_u64);
+            }
+            if element.factory().is_some_and(|factory| {
+                matches!(factory.name().as_str(), "queue2" | "downloadbuffer")
+            }) {
+                // A file that offers reads at any offset still passes on the network source's
+                // "read in order" flag, and FFmpeg's demuxers then read only in order and
+                // refuse every seek. What it holds or fetches again by range reads anywhere.
+                element.static_pad("src").expect("queue output").add_probe(
+                    gst::PadProbeType::QUERY_UPSTREAM | gst::PadProbeType::PULL,
+                    |_, info| {
+                        if let Some(query) = info.query_mut()
+                            && let gst::QueryViewMut::Scheduling(scheduling) = query.view_mut()
+                            && scheduling.has_scheduling_mode(gst::PadMode::Pull)
+                        {
+                            let (flags, min, max, align) = scheduling.result();
+                            scheduling.set(
+                                flags - gst::SchedulingFlags::SEQUENTIAL,
+                                min,
+                                max,
+                                align,
+                            );
+                        }
+                        gst::PadProbeReturn::Ok
+                    },
+                );
             }
             if element
                 .factory()
@@ -1037,7 +1075,11 @@ impl PlayerPipeline {
                     // FFmpeg's DSDIFF demuxer stamps every DSD packet 0 and starts the
                     // segment after a seek at 0, while gapless switches and the position run
                     // on that time. A seek's segment starts at its target, and each buffer
-                    // where the one before ended.
+                    // where the one before ended. It also tells no start time, which
+                    // gstavdemux adds to a seek's target (GStreamer 1.28): any target past 0
+                    // wraps round to a nanosecond before it, and 0 to no time at all, which
+                    // fails the seek, as a track that starts while another plays sends. A seek
+                    // to the start asks for one nanosecond, which lands on 0.
                     let times = Mutex::new((gst::ClockTime::ZERO, None::<gst::ClockTime>));
                     pad.add_probe(
                         gst::PadProbeType::BUFFER
@@ -1054,15 +1096,27 @@ impl PlayerPipeline {
                             if let Some(gst::PadProbeData::Event(event)) = info.data.as_mut() {
                                 match event.view() {
                                     gst::EventView::Seek(seek) => {
-                                        if let (
-                                            _,
-                                            _,
-                                            _,
-                                            gst::GenericFormattedValue::Time(start),
-                                            ..,
-                                        ) = seek.get()
+                                        let (rate, flags, start_type, start, stop_type, stop) =
+                                            seek.get();
+                                        let gst::GenericFormattedValue::Time(start) = start else {
+                                            return gst::PadProbeReturn::Ok;
+                                        };
+                                        times.1 = start;
+                                        if start_type == gst::SeekType::Set
+                                            && start == Some(gst::ClockTime::ZERO)
                                         {
-                                            times.1 = start;
+                                            *event = gst::event::Seek::builder(
+                                                rate,
+                                                flags,
+                                                start_type,
+                                                gst::GenericFormattedValue::Time(Some(
+                                                    gst::ClockTime::from_nseconds(1),
+                                                )),
+                                                stop_type,
+                                                stop,
+                                            )
+                                            .seqnum(event.seqnum())
+                                            .build();
                                         }
                                     }
                                     gst::EventView::Segment(value) => {
@@ -1478,7 +1532,7 @@ impl PlayerPipeline {
         )?;
         let undecoded = Undecoded::of(&**device, &offered, format, settings)
             .ok_or("The output no longer takes this audio undecoded")?;
-        let output = DirectOutput::new(device, &undecoded, &self.audio_output_name())?;
+        let output = DirectOutput::new(device, &undecoded, format, &self.audio_output_name())?;
         let input = output
             .element()
             .static_pad("sink")
@@ -1624,12 +1678,10 @@ impl PlayerPipeline {
                         (Some(Undecoded::Dsd(_)), Some(playing)) => {
                             dsd_format(playing) != dsd_format(format)
                         }
-                        // Dolby or DTS continues in the same session if the next track packs
-                        // into the same bursts (same codec, rate and burst size; the channel
-                        // layout may differ). Otherwise a new session starts.
-                        (Some(Undecoded::Bursts(_)), Some(playing)) => {
-                            audio_processing::iec61937_caps(playing)
-                                != audio_processing::iec61937_caps(format)
+                        // Dolby or DTS goes on in the session that packs the same bursts: the
+                        // same codec, rate and burst period, whatever the channel layout.
+                        (Some(Undecoded::Bursts(next)), Some(playing)) => {
+                            audio_processing::iec61937_caps(playing).as_ref() != Some(next)
                         }
                         // Anything else undecoded starts a session, and a decoded stream ends
                         // an undecoded one.
@@ -2620,6 +2672,22 @@ fn queue_following_stream(
         stream,
     );
     true
+}
+
+/// Whether the parser playbin picks for `caps` seeks only by reading the stream at another
+/// offset. FFmpeg's demuxers refuse every seek in a stream they can read only in order, and
+/// the FLAC parser lands a seek on its sample only by bisecting.
+fn seeks_by_reading_anywhere(caps: &gst::Caps) -> bool {
+    gst::ElementFactory::factories_with_type(
+        gst::ElementFactoryType::DECODABLE,
+        gst::Rank::MARGINAL,
+    )
+    .into_iter()
+    .filter(|factory| !factory.has_type(gst::ElementFactoryType::DECODER))
+    .find(|factory| factory.can_sink_all_caps(caps))
+    .is_some_and(|factory| {
+        factory.name() == "flacparse" || factory.plugin_name().as_deref() == Some("libav")
+    })
 }
 
 /// Hands playbin a stream. One with a download buffer is kept whole in a file there while it

@@ -113,7 +113,7 @@ macro_rules! playback_preference_fields {
                 /// How many gigabytes the stream cache may take.
                 #[serde(default = "default_stream_cache_gigabytes")]
                 stream_cache_gigabytes: u32 = default_stream_cache_gigabytes() => set_stream_cache_gigabytes;
-                /// A source reached at its local address is left out of the stream cache.
+                /// A source reached on the local network is left out of the stream cache.
                 #[serde(default = "default_true")]
                 stream_cache_skips_local: bool = true => set_stream_cache_skips_local;
                 #[serde(default)]

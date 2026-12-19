@@ -247,7 +247,7 @@ internal fun BrowseMenuSheet(
      *  its translated label and action. */
     onRemoveFromPlaylist: Pair<String, () -> Unit>? = null,
     /** Opens a place the menu links to; the menu closes itself once it has faded over the page change. */
-    onNavigate: (Route, String, String?) -> Unit,
+    onNavigate: (Route, String) -> Unit,
     onPlayNow: ((Boolean) -> Unit)? = null,
     top: (@Composable () -> Unit)? = null,
 ) {
@@ -325,7 +325,7 @@ internal fun BrowseMenuSheet(
                     val same = link.artworkIdentity?.let { it.contentEquals(item.row.artworkIdentity) } == true
                     browse.arrive(link, headerCover[0]?.takeIf { same && it.isAttached }?.boundsInWindow() ?: picture)
                     // The page changes under the menu from the tap on; the menu is gone once it has faded.
-                    onNavigate(link.route, link.title, links.sourceId)
+                    onNavigate(link.route, link.title)
                     back.launch { rise.dissolve(reduceMotion) }.invokeOnCompletion { onDismiss() }
                 }, onDismiss, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp))
             }
@@ -484,14 +484,8 @@ internal fun BrowseMenuSheet(
     if (delete) AlertDialog(onDismissRequest = { delete = false },
         title = { Text(translate("Delete \"{name}\"?").replace("{name}", item.row.title)) },
         confirmButton = { TextButton({ model.runAction {
-            if (playlistFolder != null) {
-                val source = model.sourceOwner ?: return@runAction
-                deletePlaylistFolder(source, playlistFolder.folderKey)
-                if ((browse.current?.route as? Route.PlaylistFolder)?.key == playlistFolder.folderKey) browse.back()
-            } else if (smartPlaylist != null) browse.library?.deleteSmartPlaylist(smartPlaylist.smartPlaylistKey)
-            else model.connectedService().runtime.value!!.getOrThrow().source().use { source ->
-                deletePlaylist(source, (item.row.route as Route.PlaylistDetail).v1)
-            }
+            deletePlaylistRows(model, browse.library, listOf(item.row))
+            if (playlistFolder != null && (browse.current?.route as? Route.PlaylistFolder)?.key == playlistFolder.folderKey) browse.back()
             delete = false
             onDismiss()
         } }) { Text(translate("Delete")) } },
@@ -949,4 +943,21 @@ internal class BrowseChoiceSource(
     } catch (cancelled: CancellationException) { throw cancelled }
     catch (error: Exception) { LoadResult.Error(error) }
     override fun getRefreshKey(state: PagingState<Int, BrowseItem>): Int? = state.anchorPosition
+}
+
+/** Deletes what each of [rows] is: a playlist folder, a smart playlist or a playlist. A menu and a selection both
+ *  delete through this. */
+internal suspend fun deletePlaylistRows(model: RufinConnection, library: AndroidLibrary?, rows: List<AndroidBrowseRow>) {
+    val owner = model.sourceOwner ?: return
+    model.connectedService().runtime.value!!.getOrThrow().source().use { source ->
+        rows.forEach { row ->
+            val folder = row.playlistFolder
+            val smart = row.smartPlaylist
+            when {
+                folder != null -> deletePlaylistFolder(owner, folder.folderKey)
+                smart != null -> library?.deleteSmartPlaylist(smart.smartPlaylistKey)
+                else -> (row.route as? Route.PlaylistDetail)?.let { deletePlaylist(source, it.v1) }
+            }
+        }
+    }
 }

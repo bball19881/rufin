@@ -170,6 +170,31 @@ struct Payload {
     settings: FileSourceSettings,
 }
 
+/// Whether a file server's address names this network: its host is, or resolves to, a
+/// private, link-local or loopback address.
+pub(crate) async fn on_local_network(address: &str) -> bool {
+    let Ok(url) = collection_url(address) else {
+        return false;
+    };
+    let port = url.port_or_known_default().unwrap_or(445);
+    let addresses = match url.host() {
+        Some(url::Host::Ipv4(ip)) => vec![std::net::IpAddr::V4(ip)],
+        Some(url::Host::Ipv6(ip)) => vec![std::net::IpAddr::V6(ip)],
+        Some(url::Host::Domain(name)) => match tokio::net::lookup_host((name, port)).await {
+            Ok(found) => found.map(|socket| socket.ip()).collect(),
+            Err(_) => Vec::new(),
+        },
+        None => Vec::new(),
+    };
+    !addresses.is_empty()
+        && addresses.iter().all(|ip| match ip.to_canonical() {
+            std::net::IpAddr::V4(ip) => ip.is_private() || ip.is_link_local() || ip.is_loopback(),
+            std::net::IpAddr::V6(ip) => {
+                ip.is_unique_local() || ip.is_unicast_link_local() || ip.is_loopback()
+            }
+        })
+}
+
 pub(crate) fn detail_folder_uri(
     configuration: &SourceConfiguration,
     first: &str,
@@ -220,6 +245,8 @@ pub struct FileSource {
     backend: FileBackend,
     directory_version: i64,
     input: Mutex<Option<Arc<FileInputServer>>>,
+    /// The address of the server that answered last.
+    reached: parking_lot::Mutex<Option<String>>,
     pub(crate) artwork: crate::file::walk::ArtworkState,
     pub(crate) walked: crate::file::walk::Walked,
 }
@@ -338,6 +365,7 @@ impl FileSource {
             },
             directory_version: DIRECTORY_VERSION,
             input: Mutex::new(None),
+            reached: parking_lot::Mutex::new(None),
             artwork: Default::default(),
             walked: Default::default(),
         }
@@ -438,6 +466,7 @@ impl FileSource {
             },
             directory_version,
             input: Mutex::new(None),
+            reached: parking_lot::Mutex::new(None),
             artwork: Default::default(),
             walked: Default::default(),
         })
@@ -473,6 +502,16 @@ impl FileSource {
         )?))
     }
 
+    /// Whether the server answers on this network: the address it answered at, or else the
+    /// first one entered, is on it. A document folder is on this device.
+    pub(crate) async fn on_local_network(&self) -> bool {
+        let Ok((settings, _)) = self.network() else {
+            return false;
+        };
+        let address = self.reached.lock().clone();
+        on_local_network(address.as_ref().unwrap_or(&settings.url)).await
+    }
+
     pub(crate) async fn input(&self) -> SourceResult<Arc<FileInputServer>> {
         let mut current = self.input.lock().await;
         if let Some(input) = &*current
@@ -497,6 +536,7 @@ impl FileSource {
                 Ok(input) => {
                     let input = FileInputServer::start(input).await?;
                     *current = Some(Arc::clone(&input));
+                    *self.reached.lock() = Some(address.clone());
                     return Ok(input);
                 }
                 Err(error @ SourceError::Network(_)) => failure = error,
@@ -674,16 +714,14 @@ impl FileSource {
         file: &library::PlayableFile,
         media_uri: &str,
         window: Option<(u64, u64)>,
-        format: Option<&str>,
     ) -> SourceResult<audio_processing::ResolvedStream> {
         let relative = self.relative(&file.path)?;
         let input = self.input().await?;
         let stream = input
-            .decoder_stream(
+            .playback_stream(
                 &self.input_path(input.input(), &relative)?,
                 file.revision.as_deref().unwrap_or_default(),
                 media_uri,
-                format,
             )
             .await?;
         Ok(match window {

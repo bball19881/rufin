@@ -29,28 +29,162 @@ pub struct SearchPreview {
 /// How many results the header's dropdown shows; the Search page lists every one.
 pub const SEARCH_PREVIEW_LIMIT: usize = 30;
 
-/// What a Search page found and the first rows of each category.
-type Found = (Arc<rufin_core::view::View>, [Vec<SearchItem>; 3]);
+/// A search result: a track, album or artist as Search shows it, another row of the library,
+/// or a station.
+pub(super) enum Found {
+    Item(Arc<SearchItem>),
+    Row(Arc<library::Row>),
+    Station(Arc<Station>),
+}
 
-/// The Search page `view` with the first window of each category's rows.
+/// How a section's results show: tracks, albums and artists as Search's own rows, the other
+/// kinds as their lists show them, stations as the Radio page's cards.
+pub(super) fn section_kind(section: SearchSection) -> SectionKind {
+    match section {
+        SearchSection::Tracks
+        | SearchSection::Albums
+        | SearchSection::Artists
+        | SearchSection::AlbumArtists => SectionKind::Items,
+        SearchSection::Genres
+        | SearchSection::Moods
+        | SearchSection::Playlists
+        | SearchSection::SmartPlaylists => SectionKind::Rows,
+        SearchSection::Stations => SectionKind::Stations,
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum SectionKind {
+    Items,
+    Rows,
+    Stations,
+}
+
+/// The results of one section.
+#[derive(Clone)]
+pub(super) enum SectionRows {
+    Items(Rows<SearchItem>),
+    Rows(Rows<library::Row>),
+    Stations(Rows<Station>),
+}
+
+/// The first rows a section read.
+enum Seed {
+    Items(Vec<SearchItem>),
+    Rows(Vec<library::Row>),
+    Stations(Vec<Station>),
+}
+
+impl SectionRows {
+    pub(super) fn len(&self) -> usize {
+        match self {
+            Self::Items(rows) => rows.len(),
+            Self::Rows(rows) => rows.len(),
+            Self::Stations(rows) => rows.len(),
+        }
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    fn found(&self, index: usize) -> Option<Found> {
+        match self {
+            Self::Items(rows) => rows.ready(index).map(Found::Item),
+            Self::Rows(rows) => rows.ready(index).map(Found::Row),
+            Self::Stations(rows) => rows.ready(index).map(Found::Station),
+        }
+    }
+
+    fn list_model(&self) -> crate::widgets::view_model::RowList {
+        match self {
+            Self::Items(rows) => rows.list_model(),
+            Self::Rows(rows) => rows.list_model(),
+            Self::Stations(rows) => rows.list_model(),
+        }
+    }
+
+    /// Shows `len` results with `seed` first, or none when the section was not searched.
+    fn replace(&self, len: usize, seed: Option<Seed>, same: bool) {
+        match (self, seed) {
+            (Self::Items(rows), Some(Seed::Items(seed))) => rows.replace(len, 0, seed, same),
+            (Self::Rows(rows), Some(Seed::Rows(seed))) => rows.replace(len, 0, seed, same),
+            (Self::Stations(rows), Some(Seed::Stations(seed))) => rows.replace(len, 0, seed, same),
+            (Self::Items(rows), _) => rows.replace(len, 0, Vec::new(), same),
+            (Self::Rows(rows), _) => rows.replace(len, 0, Vec::new(), same),
+            (Self::Stations(rows), _) => rows.replace(len, 0, Vec::new(), same),
+        }
+    }
+
+    fn on_read(&self, handler: Rc<dyn Fn()>) {
+        match self {
+            Self::Items(rows) => rows.on_read(handler),
+            Self::Rows(rows) => rows.on_read(handler),
+            Self::Stations(rows) => rows.on_read(handler),
+        }
+    }
+
+    fn show_changes(
+        &self,
+        source: &rufin_core::runtime::SourceHandle,
+        changed: &rufin_core::source::feed::Changed,
+        view: Option<&rufin_core::view::View>,
+    ) {
+        match self {
+            Self::Items(rows) => rows.show_changes(source, changed, view),
+            Self::Rows(rows) => rows.show_changes(source, changed, view),
+            Self::Stations(_) => {}
+        }
+    }
+}
+
+/// What a Search page found and the first rows of each section it shows.
+type FoundPage = (Arc<rufin_core::view::View>, Vec<(SearchSection, Seed)>);
+
+/// The first window of `section`'s results of the Search page `view`, from `range`.
+async fn read_section(
+    view: &rufin_core::view::View,
+    section: SearchSection,
+    range: std::ops::Range<usize>,
+    cancel: &ReadCancellation,
+) -> library::LibraryResult<Seed> {
+    Ok(match section_kind(section) {
+        SectionKind::Items => Seed::Items(search_items(
+            view.search_rows(section, range, cancel).await?,
+        )),
+        SectionKind::Rows => Seed::Rows(
+            (view.search_rows(section, range, cancel).await?)
+                .into_iter()
+                .map(|(row, _)| row)
+                .collect(),
+        ),
+        SectionKind::Stations => Seed::Stations(view.search_stations(range, cancel).await?),
+    })
+}
+
+/// The Search page `view` with the first window of each section's rows.
 async fn found(
     view: Arc<rufin_core::view::View>,
     cancel: &ReadCancellation,
-) -> library::LibraryResult<Found> {
-    let mut seeds = <[Vec<SearchItem>; 3]>::default();
-    for category in CollectionCategory::ALL {
-        let rows = view
-            .search_rows(category, 0..crate::widgets::view_model::WINDOW, cancel)
-            .await?;
-        seeds[category as usize] = search_items(rows);
+) -> library::LibraryResult<FoundPage> {
+    let mut seeds = Vec::new();
+    for section in view.search_sections() {
+        let seed = read_section(
+            &view,
+            section,
+            0..crate::widgets::view_model::WINDOW,
+            cancel,
+        )
+        .await?;
+        seeds.push((section, seed));
     }
     Ok((view, seeds))
 }
 
-/// How many rows `category` lists: the results found so far, and one more that stands for
+/// How many rows `section` lists: the results found so far, and one more that stands for
 /// the server's next page while it may hold more.
-fn listed(view: &rufin_core::view::View, category: CollectionCategory) -> usize {
-    let (len, more) = view.search_len(category);
+fn listed(view: &rufin_core::view::View, section: SearchSection) -> usize {
+    let (len, more) = view.search_len(section);
     len + usize::from(more)
 }
 
@@ -65,8 +199,11 @@ pub struct SearchSession {
     searched_in: RefCell<Option<rufin_core::runtime::SelectedLibrary>>,
     query: RefCell<String>,
     mode: Cell<library::SearchMode>,
-    /// The results by category, which the header and the Search page show.
-    pub(super) rows: [Rows<SearchItem>; 3],
+    /// The results of every section by [`SearchSection::index`], which the header and the
+    /// Search page show; a section the search did not show has none.
+    pub(super) rows: Vec<SectionRows>,
+    /// The sections the shown results are of, in their order.
+    sections: RefCell<Vec<SearchSection>>,
     /// The rows the header shows, held so their window stays read wherever the page scrolls.
     previewed: RefCell<Vec<RowItem>>,
     status: Cell<&'static str>,
@@ -75,22 +212,41 @@ pub struct SearchSession {
     debounce: RefCell<Option<glib::SourceId>>,
     cancellation: RefCell<Option<ReadCancellation>>,
     observers: RefCell<Vec<Weak<dyn Fn()>>>,
-    pub(super) category: Cell<CollectionCategory>,
+    /// The section the Search page shows.
+    pub(super) section: Cell<SearchSection>,
 }
 
 impl SearchSession {
     /// Shows what the Search page `view` found, `seeds` its first rows. The same search read
     /// again keeps its rows in place until their windows are read, so their selection stays.
-    fn show_found(&self, view: Option<Arc<rufin_core::view::View>>, seeds: [Vec<SearchItem>; 3]) {
+    fn show_found(
+        &self,
+        view: Option<Arc<rufin_core::view::View>>,
+        seeds: Vec<(SearchSection, Seed)>,
+    ) {
         let same = match (&view, &*self.view.borrow()) {
             (Some(view), Some(previous)) => view.same_list(previous),
             _ => false,
         };
         self.view.replace(view.clone());
-        for (category, seed) in CollectionCategory::ALL.into_iter().zip(seeds) {
-            let len = view.as_ref().map_or(0, |view| listed(view, category));
-            self.rows[category as usize].replace(len, 0, seed, same);
+        let mut seeds = seeds;
+        let sections = seeds
+            .iter()
+            .map(|(section, _)| *section)
+            .collect::<Vec<_>>();
+        for section in SearchSection::ALL {
+            let seed = (seeds.iter().position(|(seeded, _)| *seeded == section))
+                .map(|at| seeds.swap_remove(at).1);
+            let len = match (&view, &seed) {
+                (Some(view), Some(_)) => listed(view, section),
+                _ => 0,
+            };
+            self.rows[section.index()].replace(len, seed, same);
         }
+        if !sections.is_empty() && !sections.contains(&self.section.get()) {
+            self.section.set(sections[0]);
+        }
+        self.sections.replace(sections);
         self.previewed.replace(
             self.rows
                 .iter()
@@ -103,28 +259,41 @@ impl SearchSession {
         );
     }
 
-    /// Takes the length of `category` after a read of its rows, which may have found the
+    /// Takes the length of `section` after a read of its rows, which may have found the
     /// server's next page or the end of its results.
-    fn take_len(&self, category: CollectionCategory) {
+    fn take_len(&self, section: SearchSection) {
         let Some(view) = self.view.borrow().clone() else {
             return;
         };
-        let rows = &self.rows[category as usize];
-        let len = listed(&view, category);
+        let rows = &self.rows[section.index()];
+        let len = listed(&view, section);
         if rows.len() == len {
             return;
         }
         let emptied = rows.is_empty() != (len == 0);
-        rows.replace(len, 0, Vec::new(), true);
+        rows.replace(len, None, true);
         if emptied {
             self.revision.set(self.revision.get().wrapping_add(1));
             self.notify();
         }
     }
 
-    /// The read result at `index` of `category`.
-    fn item(&self, category: CollectionCategory, index: usize) -> Option<Arc<SearchItem>> {
-        self.rows[category as usize].ready(index)
+    /// The read result at `index` of `section`.
+    fn found_at(&self, section: SearchSection, index: usize) -> Option<Found> {
+        self.rows[section.index()].found(index)
+    }
+
+    /// The read track, album or artist at `index` of `section`.
+    fn item(&self, section: SearchSection, index: usize) -> Option<Arc<SearchItem>> {
+        match self.found_at(section, index)? {
+            Found::Item(item) => Some(item),
+            _ => None,
+        }
+    }
+
+    /// The sections the shown results are of, in their order.
+    pub fn sections(&self) -> Vec<SearchSection> {
+        self.sections.borrow().clone()
     }
 
     pub fn new(
@@ -132,31 +301,72 @@ impl SearchSession {
         runtime: tokio::runtime::Handle,
     ) -> Rc<Self> {
         let view = Rc::new(RefCell::new(None::<Arc<rufin_core::view::View>>));
-        let rows = CollectionCategory::ALL.map(|category| {
-            let view = Rc::clone(&view);
-            Rows::paged(
-                runtime.clone(),
-                0,
-                Rc::new(move |range, cancel| {
+        let rows = SearchSection::ALL
+            .into_iter()
+            .map(|section| {
+                let view = Rc::clone(&view);
+                let read = move |range, cancel: ReadCancellation| {
                     let view = view.borrow().clone();
-                    Box::pin(async move {
+                    async move {
                         let Some(view) = view else {
-                            return Ok(Vec::new());
+                            return Ok(None);
                         };
-                        view.search_rows(category, range, &cancel)
+                        read_section(&view, section, range, &cancel)
                             .await
-                            .map(search_items)
+                            .map(Some)
                             .map_err(|error| error.to_string())
-                    })
-                }),
-            )
-        });
+                    }
+                };
+                let runtime = runtime.clone();
+                match section_kind(section) {
+                    SectionKind::Items => SectionRows::Items(Rows::paged(
+                        runtime,
+                        0,
+                        Rc::new(move |range, cancel| {
+                            let read = read(range, cancel);
+                            Box::pin(async move {
+                                Ok(match read.await? {
+                                    Some(Seed::Items(items)) => items,
+                                    _ => Vec::new(),
+                                })
+                            })
+                        }),
+                    )),
+                    SectionKind::Rows => SectionRows::Rows(Rows::paged(
+                        runtime,
+                        0,
+                        Rc::new(move |range, cancel| {
+                            let read = read(range, cancel);
+                            Box::pin(async move {
+                                Ok(match read.await? {
+                                    Some(Seed::Rows(rows)) => rows,
+                                    _ => Vec::new(),
+                                })
+                            })
+                        }),
+                    )),
+                    SectionKind::Stations => SectionRows::Stations(Rows::paged(
+                        runtime,
+                        0,
+                        Rc::new(move |range, cancel| {
+                            let read = read(range, cancel);
+                            Box::pin(async move {
+                                Ok(match read.await? {
+                                    Some(Seed::Stations(stations)) => stations,
+                                    _ => Vec::new(),
+                                })
+                            })
+                        }),
+                    )),
+                }
+            })
+            .collect::<Vec<_>>();
         Rc::new_cyclic(|session: &Weak<Self>| {
-            for (category, rows) in CollectionCategory::ALL.into_iter().zip(&rows) {
+            for (section, rows) in SearchSection::ALL.into_iter().zip(&rows) {
                 let session = session.clone();
                 rows.on_read(Rc::new(move || {
                     if let Some(session) = session.upgrade() {
-                        session.take_len(category);
+                        session.take_len(section);
                     }
                 }));
             }
@@ -168,6 +378,7 @@ impl SearchSession {
                 query: RefCell::new(String::new()),
                 mode: Cell::new(library::SearchMode::Title),
                 rows,
+                sections: RefCell::new(Vec::new()),
                 previewed: Default::default(),
                 status: Cell::new("initial"),
                 revision: Cell::new(0),
@@ -175,7 +386,7 @@ impl SearchSession {
                 debounce: RefCell::new(None),
                 cancellation: RefCell::new(None),
                 observers: RefCell::new(Vec::new()),
-                category: Cell::new(CollectionCategory::default()),
+                section: Cell::new(SearchSection::Tracks),
             }
         })
     }
@@ -195,17 +406,14 @@ impl SearchSession {
             });
         let media_uri = result.media_uri.clone();
         let source = catalog.products.source.clone();
-        let playback = catalog.products.playback.clone();
-        catalog.products.runtime.spawn(async move {
+        crate::menus::media_menus::play_when_read(catalog.shell(), async move {
             let selected = source.selected_library();
             let cancel = ReadCancellation::new();
-            match source
+            source
                 .play_uri(&media_uri, selected.as_ref(), placement, false, &cancel)
                 .await
-            {
-                Ok(request) => playback.play_selection(request),
-                Err(error) => tracing::warn!(%error, "could not play the recent search"),
-            }
+                .map(Some)
+                .map_err(|error| error.to_string())
         });
     }
 
@@ -257,7 +465,7 @@ impl SearchSession {
             return;
         }
         if mode == library::SearchMode::Lyrics {
-            self.category.set(CollectionCategory::Tracks);
+            self.section.set(SearchSection::Tracks);
         }
         self.schedule();
     }
@@ -266,9 +474,16 @@ impl SearchSession {
         self.status.get()
     }
 
-    pub fn set_category(&self, category: CollectionCategory) {
-        self.category.set(category);
+    pub fn set_section(&self, section: SearchSection) {
+        self.section.set(section);
         self.notify();
+    }
+
+    /// Searches again when what Search shows changed: where it looks or its sections.
+    pub fn follow_settings(self: &Rc<Self>) {
+        if !self.query.borrow().is_empty() {
+            self.refresh();
+        }
     }
 
     pub fn set_query(self: &Rc<Self>, query: &str) {
@@ -298,7 +513,7 @@ impl SearchSession {
     fn schedule(self: &Rc<Self>) {
         self.cancel();
         self.searched_in.replace(self.source.selected_library());
-        self.show_found(None, Default::default());
+        self.show_found(None, Vec::new());
         self.revision.set(self.revision.get().wrapping_add(1));
         if self.query.borrow().is_empty()
             || (rufin_core::route::Route::Search.requires_selected_source(self.mode())
@@ -422,7 +637,7 @@ impl SearchSession {
     /// changed while it read.
     fn show(
         self: &Rc<Self>,
-        task: tokio::task::JoinHandle<library::LibraryResult<Found>>,
+        task: tokio::task::JoinHandle<library::LibraryResult<FoundPage>>,
         reading: rufin_core::shown::Reading,
         generation: u64,
     ) {
@@ -458,50 +673,67 @@ impl SearchSession {
         });
     }
 
-    pub fn previews(&self) -> [Vec<SearchPreview>; 3] {
+    /// The first results of each section the header shows, in the sections' order: a share
+    /// of [`SEARCH_PREVIEW_LIMIT`] each, tracks taking two places to the others' one.
+    pub fn previews(&self) -> Vec<(SearchSection, Vec<SearchPreview>)> {
+        let sections = self.sections();
         // The rows read from the top; the one that stands for a next page is not one.
-        let lengths = self.rows.each_ref().map(|rows| {
-            (0..SEARCH_PREVIEW_LIMIT)
-                .take_while(|position| rows.ready(*position).is_some())
-                .count()
-        });
-        let mut counts = [0; 3];
+        let lengths = sections
+            .iter()
+            .map(|section| {
+                (0..SEARCH_PREVIEW_LIMIT)
+                    .take_while(|position| self.found_at(*section, *position).is_some())
+                    .count()
+            })
+            .collect::<Vec<_>>();
+        let mut counts = vec![0; sections.len()];
         let mut total = 0;
         while total < SEARCH_PREVIEW_LIMIT {
             let previous = total;
-            for category in [
-                CollectionCategory::Tracks,
-                CollectionCategory::Tracks,
-                CollectionCategory::Albums,
-                CollectionCategory::Artists,
-            ] {
-                let index = category as usize;
-                if total < SEARCH_PREVIEW_LIMIT && counts[index] < lengths[index] {
-                    counts[index] += 1;
-                    total += 1;
+            for (index, section) in sections.iter().enumerate() {
+                let places = if *section == SearchSection::Tracks {
+                    2
+                } else {
+                    1
+                };
+                for _ in 0..places {
+                    if total < SEARCH_PREVIEW_LIMIT && counts[index] < lengths[index] {
+                        counts[index] += 1;
+                        total += 1;
+                    }
                 }
             }
             if total == previous {
                 break;
             }
         }
-        std::array::from_fn(|index| {
-            (0..counts[index])
-                .filter_map(|position| self.item(CollectionCategory::ALL[index], position))
-                .map(|item| SearchPreview {
-                    title: item.title().to_owned(),
-                    subtitle: item.subtitle().to_owned(),
-                    artwork: item.artwork(),
-                    lyrics: item.lyrics().cloned(),
-                })
-                .collect()
-        })
+        sections
+            .into_iter()
+            .zip(counts)
+            .map(|(section, count)| {
+                let previews = (0..count)
+                    .filter_map(|position| self.found_at(section, position))
+                    .map(|found| preview(&found))
+                    .collect();
+                (section, previews)
+            })
+            .collect()
     }
 
-    pub fn activate(&self, category: CollectionCategory, index: usize, catalog: &Rc<CatalogUi>) {
-        let item = self.item(category, index);
-        if let Some(item) = item {
-            item.activate(catalog);
+    /// Opens result `index` of `section`: a track or station plays, another result opens its
+    /// page.
+    pub fn activate(&self, section: SearchSection, index: usize, catalog: &Rc<CatalogUi>) {
+        match self.found_at(section, index) {
+            Some(Found::Item(item)) => item.activate(catalog),
+            Some(Found::Row(row)) => {
+                if let Some(route) = Route::of_row(&row) {
+                    catalog.open_route(route);
+                }
+            }
+            Some(Found::Station(station)) => {
+                crate::library::radio::play_card(catalog.shell(), &station, None);
+            }
+            None => {}
         }
     }
 
@@ -515,37 +747,38 @@ impl SearchSession {
         let Some(view) = self.view.borrow().clone() else {
             return;
         };
-        let playback = catalog.products.playback.clone();
-        self.runtime.spawn(async move {
+        crate::menus::media_menus::play_when_read(catalog.shell(), async move {
             let cancel = ReadCancellation::new();
-            match view.play(&row, 0, placement, false, &cancel).await {
-                Ok(Some(request)) => playback.play_selection(request),
-                Ok(None) => {}
-                Err(error) => tracing::warn!(%error, "could not play the search result"),
-            }
+            view.play(&row, 0, placement, false, &cancel)
+                .await
+                .map_err(|error| error.to_string())
         });
     }
 
     pub fn play(
         &self,
-        category: CollectionCategory,
+        section: SearchSection,
         index: usize,
         catalog: &Rc<CatalogUi>,
         placement: QueuePlacement,
     ) {
-        let item = self.item(category, index);
-        if let Some(item) = item {
-            item.play(catalog, placement);
+        match self.found_at(section, index) {
+            Some(Found::Item(item)) => item.play(catalog, placement),
+            Some(Found::Row(row)) => self.play_row((*row).clone(), placement, catalog),
+            Some(Found::Station(station)) => {
+                crate::library::radio::play_card(catalog.shell(), &station, None);
+            }
+            None => {}
         }
     }
 
     pub fn preview_matches(
         &self,
-        category: CollectionCategory,
+        section: SearchSection,
         index: usize,
         current: &crate::widgets::mounted_route::RouteCurrentTrack,
     ) -> bool {
-        self.item(category, index).is_some_and(|item| {
+        self.item(section, index).is_some_and(|item| {
             let (kind, uri) = match &*item {
                 SearchItem::Track(row, _) => (RecentSearchKind::Track, row.media_uri.as_str()),
                 SearchItem::Album(row) => (RecentSearchKind::Album, row.media_uri.as_str()),
@@ -562,21 +795,80 @@ impl SearchSession {
         search_result_matches(result.kind, &result.media_uri, current)
     }
 
-    /// The library row of a result, when it is read.
-    pub fn row(&self, category: CollectionCategory, index: usize) -> Option<library::Row> {
-        self.item(category, index).map(|item| item.row())
+    /// The library row of a result, when it is read; a station has none.
+    pub fn row(&self, section: SearchSection, index: usize) -> Option<library::Row> {
+        match self.found_at(section, index)? {
+            Found::Item(item) => Some(item.row()),
+            Found::Row(row) => Some((*row).clone()),
+            Found::Station(_) => None,
+        }
+    }
+
+    /// Whether result `index` of `section` has a menu: a station has none.
+    pub fn has_menu(&self, section: SearchSection) -> bool {
+        section != SearchSection::Stations
     }
 
     pub fn present_context(
         self: &Rc<Self>,
-        category: CollectionCategory,
+        section: SearchSection,
         index: usize,
         target: &gtk::Widget,
         catalog: &Rc<CatalogUi>,
     ) {
-        if let Some(item) = self.item(category, index) {
-            item.present_context(target, catalog, None);
+        match self.found_at(section, index) {
+            Some(Found::Item(item)) => item.present_context(target, catalog, None),
+            Some(Found::Row(row)) => {
+                present_row_menu(target, catalog.shell(), (*row).clone(), None, None)
+            }
+            _ => {}
         }
+    }
+}
+
+/// How the header shows a result: its name, what is under it and its picture.
+fn preview(found: &Found) -> SearchPreview {
+    let opaque = |binding: &Option<Vec<u8>>| {
+        binding
+            .as_deref()
+            .map(ArtworkBinding::opaque)
+            .unwrap_or_default()
+    };
+    match found {
+        Found::Item(item) => SearchPreview {
+            title: item.title().to_owned(),
+            subtitle: item.subtitle().to_owned(),
+            artwork: item.artwork(),
+            lyrics: item.lyrics().cloned(),
+        },
+        Found::Row(row) => {
+            let (title, artwork) = match &**row {
+                library::Row::Tag(tag) => (tag.name.clone(), opaque(&tag.artwork_binding)),
+                library::Row::Playlist(library::PlaylistListRow::Playlist(playlist)) => (
+                    playlist.name.clone(),
+                    crate::widgets::library_fields::playlist_artwork(playlist)
+                        .into_iter()
+                        .next()
+                        .unwrap_or_default(),
+                ),
+                library::Row::Playlist(library::PlaylistListRow::SmartPlaylist(smart)) => {
+                    (smart.name.clone(), opaque(&smart.artwork_binding))
+                }
+                _ => (String::new(), ArtworkBinding::default()),
+            };
+            SearchPreview {
+                title,
+                subtitle: String::new(),
+                artwork,
+                lyrics: None,
+            }
+        }
+        Found::Station(station) => SearchPreview {
+            title: station.name.clone(),
+            subtitle: station.description.clone(),
+            artwork: opaque(&station.artwork_binding),
+            lyrics: None,
+        },
     }
 }
 

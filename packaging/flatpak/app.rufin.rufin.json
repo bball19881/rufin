@@ -152,6 +152,27 @@
                 },
                 "cargo-sources.json"
             ]
+        },
+        {
+            "name": "toolkit-translations",
+            "buildsystem": "simple",
+            "build-commands": [
+                "for catalog in /app/share/locale/*/LC_MESSAGES/rufin.mo; do messages=$(dirname \"$catalog\"); locale=$(basename \"$(dirname \"$messages\")\"); for source in gtk:gtk40 libadwaita:libadwaita; do po=\"${source%%:*}/po/$locale.po\"; if [ -f \"$po\" ]; then msgfmt -o \"$messages/${source#*:}.mo\" \"$po\"; fi; done; done"
+            ],
+            "sources": [
+                {
+                    "type": "archive",
+                    "url": "https://download.gnome.org/sources/gtk/4.24/gtk-4.24.2.tar.xz",
+                    "sha256": "05561abc25d1b1400136bf79ab68830cb4b053d1922ae97e551b3f19755bf3cb",
+                    "dest": "gtk"
+                },
+                {
+                    "type": "archive",
+                    "url": "https://download.gnome.org/sources/libadwaita/1.10/libadwaita-1.10.0.tar.xz",
+                    "sha256": "b1bf56239269d101a6391ad4553c910eff9cc6170b803916405477ef60a66c84",
+                    "dest": "libadwaita"
+                }
+            ]
         }
     ]
 }

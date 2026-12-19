@@ -286,7 +286,7 @@ impl CatalogUi {
         search: Option<gtk::SearchEntry>,
         sort_fields: &'static [LibraryField],
     ) -> LibraryToolbarProjection {
-        self.library_toolbar_projection_with_options(key, search, false, sort_fields, 12)
+        self.library_toolbar_projection_with_options(key, search, false, sort_fields, 12, false)
     }
 
     fn library_toolbar_projection_with_detail(
@@ -301,6 +301,7 @@ impl CatalogUi {
             include_detail,
             available_sort_fields(key),
             12,
+            true,
         )
     }
 
@@ -311,6 +312,8 @@ impl CatalogUi {
         include_detail: bool,
         sort_fields: &'static [LibraryField],
         outer_spacing: i32,
+        // The playlist pages' own commands: import and new playlist or folder.
+        page_commands: bool,
     ) -> LibraryToolbarProjection {
         let toolbar = LibraryToolbarView::new();
         toolbar.set_spacing(outer_spacing);
@@ -329,16 +332,19 @@ impl CatalogUi {
         toolbar
             .imp()
             .import_button
-            .set_visible(key == LibraryListKey::Playlists);
+            .set_visible(page_commands && key == LibraryListKey::Playlists);
         toolbar
             .imp()
             .import_button
             .set_action_name(Some("win.import-playlist"));
         let command_button = toolbar.imp().command_button.get();
-        command_button.set_visible(matches!(
-            key,
-            LibraryListKey::Playlists | LibraryListKey::SmartPlaylists
-        ));
+        command_button.set_visible(
+            page_commands
+                && matches!(
+                    key,
+                    LibraryListKey::Playlists | LibraryListKey::SmartPlaylists
+                ),
+        );
         let resource = "routes/playlist_commands.ui";
         let builder = crate::ui_resource::builder(resource);
         let menu = crate::ui_resource::object::<gtk::gio::Menu>(

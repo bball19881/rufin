@@ -49,24 +49,7 @@
     </div>
     {% if !cards.is_empty() %}
     <div class="station-grid">{% for card in cards %}
-      <article class="station-card{% if card.station.playing %} playing{% endif %}" data-station="{{ card.data }}">
-        <form method="post" action="/api/queue/station" data-enhanced-form>
-          <input type="hidden" name="csrf" value="{{ form.csrf }}" />
-          <input type="hidden" name="return" value="{{ form.return_to }}" />
-          <input type="hidden" name="payload" value="{{ card.play }}" />
-          <div class="cover">{% if card.preview != "" %}<img src="{{ card.preview }}" alt="" />{% else %}{% call m::icon("rufin-radio-station-symbolic") %}{% endcall %}{% endif %}</div>
-          <div class="station-text">
-            <div class="station-title">
-              <button type="submit" class="station-name" data-action="play">{{ card.station.name }}</button>
-              {% if card.station.key.is_some() %}<div class="station-tools"><button type="button" class="station-end station-grip" data-action="station-move" title="{{ localization::tr("Drag to reorder") }}" aria-label="{{ localization::tr("Drag to reorder") }}">{% call m::icon("rufin-list-drag-handle-symbolic") %}{% endcall %}</button>{% if card.station.pin.is_some() %}<button type="button" class="station-end" data-action="station-pin" aria-pressed="{{ card.saved }}"{% if !card.channels.is_empty() %} aria-haspopup="menu"{% endif %} title="{{ card.pin }}" aria-label="{{ card.pin }}">{% if card.saved %}{% call m::icon("rufin-bookmark-filled-symbolic") %}{% endcall %}{% else %}{% call m::icon("rufin-bookmark-symbolic") %}{% endcall %}{% endif %}</button>{% endif %}<button type="button" class="station-end" data-action="station-edit" aria-haspopup="dialog" title="{{ localization::tr("Edit") }}" aria-label="{{ localization::tr("Edit") }}">{% call m::icon("rufin-document-edit-symbolic") %}{% endcall %}</button><button type="button" class="station-end" data-action="station-delete" title="{{ localization::tr("Delete") }}" aria-label="{{ localization::tr("Delete") }}">{% call m::icon("rufin-user-trash-symbolic") %}{% endcall %}</button></div>
-              {% else %}<button type="submit" formaction="/api/stations/listed" name="payload" value="{{ card.add }}" class="station-end" data-action="add" title="{{ add }}" aria-label="{{ add }}">{% call m::icon("rufin-list-add-symbolic") %}{% endcall %}</button>{% endif %}
-            </div>
-            {% if !compact && card.genres != "" %}<span class="station-genres">{% call m::icon("rufin-tag-outline-symbolic") %}{% endcall %}<span>{{ card.genres }}</span></span>{% endif %}
-            {% if !compact && card.station.description != "" %}<p class="station-description">{{ card.station.description }}</p>{% endif %}
-            {% if !card.channels.is_empty() %}<div class="station-channels">{% for (name, payload, playing) in card.channels %}<button type="submit" name="payload" value="{{ payload }}" class="station-channel" data-action="channel" data-channel="{{ name }}"{% if playing %} aria-current="true"{% endif %}>{{ name }}</button>{% endfor %}</div>{% endif %}
-          </div>
-        </form>
-      </article>
+      {% call m::station_card(card, form, add, compact, true) %}{% endcall %}
     {% endfor %}</div>
     {% endif %}
   </section>

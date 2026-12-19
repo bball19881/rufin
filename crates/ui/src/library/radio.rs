@@ -417,11 +417,11 @@ impl OnAirHeader {
 }
 
 /// A station's card in a grid.
-struct StationCard {
-    child: gtk::FlowBoxChild,
+pub(crate) struct StationCard {
+    pub(crate) child: gtk::FlowBoxChild,
     name: gtk::Label,
     pin: gtk::Button,
-    station: Rc<RefCell<Station>>,
+    pub(crate) station: Rc<RefCell<Station>>,
     /// The chips of the station's channels.
     chips: Vec<(String, gtk::Button)>,
 }
@@ -429,7 +429,7 @@ struct StationCard {
 impl StationCard {
     /// Marks the card and the chip of the channel that plays, and whether the station or a
     /// channel of it is pinned.
-    fn show_playing(&self, station: &Station) {
+    pub(crate) fn show_playing(&self, station: &Station) {
         set_class(&self.name, "track-row-playing", station.playing);
         show_pin(&self.pin, station);
         for (name, chip) in &self.chips {
@@ -718,20 +718,10 @@ impl RadioRoute {
     /// The page's shape at `width`: the header's, and as many columns of cards as fit.
     fn lay_out(&self, width: i32) {
         self.on_air.lay_out(width);
-        let columns = ((width + CARD_GAP) / (CARD_MIN_WIDTH + CARD_GAP)).max(1) as u32;
-        let previous = self.columns.replace(columns);
-        if previous == columns {
-            return;
-        }
         for grid in [&self.stations, &self.suggested] {
-            if columns > previous {
-                grid.set_max_children_per_line(columns);
-                grid.set_min_children_per_line(columns);
-            } else {
-                grid.set_min_children_per_line(columns);
-                grid.set_max_children_per_line(columns);
-            }
+            lay_out_station_grid(grid, width, self.columns.get());
         }
+        self.columns.set(station_columns(width));
     }
 
     /// Customize display: each switch saves its choice and reads the page again.
@@ -848,7 +838,7 @@ impl RadioRoute {
             let built = stations
                 .iter()
                 .map(|station| {
-                    let card = self.card(
+                    let card = station_card(
                         &shell,
                         station,
                         page.saved_on.as_deref(),
@@ -939,122 +929,145 @@ impl RadioRoute {
 
     /// Plays `station`, or its channel `channel`.
     fn play(&self, station: &Station, channel: Option<String>) {
-        let Some(shell) = self.shell.upgrade() else {
-            return;
-        };
-        let key = station.key;
-        let listed = station.listed.clone().filter(|_| key.is_none());
-        play_station(&shell, key, listed, channel);
-    }
-
-    fn card(
-        self: &Rc<Self>,
-        shell: &Rc<Shell>,
-        station: &Station,
-        saved_on: Option<&str>,
-        compact: bool,
-    ) -> StationCard {
-        let view = StationCardView::new();
-        let imp = view.imp();
-        imp.cover.append(
-            &station_cover(shell, station.artwork_binding.as_deref(), CARD_COVER_SIZE).widget(),
-        );
-        imp.name.set_text(&station.name);
-        let genres = station.genres.join(", ");
-        imp.genres.set_text(&genres);
-        imp.genres_row.set_visible(!compact && !genres.is_empty());
-        imp.description.set_text(&station.description);
-        imp.description
-            .set_visible(!compact && !station.description.is_empty());
-
-        let shown = Rc::new(RefCell::new(station.clone()));
-        let chips = station
-            .channels
-            .iter()
-            .map(|channel| {
-                let chip = gtk::Button::with_label(&channel.name);
-                chip.add_css_class("flat");
-                chip.add_css_class("detail-genre-chip");
-                let (route, station) = (Rc::downgrade(self), Rc::clone(&shown));
-                let name = channel.name.clone();
-                chip.connect_clicked(move |_| {
-                    if let Some(route) = route.upgrade() {
-                        let station = station.borrow().clone();
-                        route.play(&station, Some(name.clone()));
-                    }
-                });
-                imp.channels.append(&chip);
-                (channel.name.clone(), chip)
-            })
-            .collect::<Vec<_>>();
-        imp.channels.set_visible(!chips.is_empty());
-
-        if station.key.is_some() {
-            imp.edit.set_icon_name(EDIT_ICON);
-            imp.delete.set_icon_name(DELETE_ICON);
-            // Without Saved in the sidebar a station has no pin.
-            imp.pin.set_visible(station.pin.is_some());
-            let (pin_shell, pinned) = (Rc::downgrade(shell), Rc::clone(&shown));
-            imp.pin.connect_clicked(move |button| {
-                if let Some(shell) = pin_shell.upgrade() {
-                    pin_station(&shell, button, pinned.borrow().clone());
-                }
-            });
-            let (edit_shell, edited) = (Rc::downgrade(shell), Rc::clone(&shown));
-            imp.edit.connect_clicked(move |_| {
-                if let Some(shell) = edit_shell.upgrade() {
-                    present_edit_dialog(&shell, edited.borrow().clone());
-                }
-            });
-            let (delete_shell, deleted) = (Rc::downgrade(shell), Rc::clone(&shown));
-            imp.delete.connect_clicked(move |_| {
-                if let Some(shell) = delete_shell.upgrade() {
-                    delete_station(&shell, &deleted.borrow());
-                }
-            });
-            imp.manage.set_visible(true);
-        } else if let Some(listed) = station.listed.clone() {
-            let tooltip = match saved_on {
-                Some(server) => tr_with("Add to {saved_on}", &[("saved_on", server)]),
-                None => tr(msgid("Add")),
-            };
-            imp.add.set_tooltip_text(Some(&tooltip));
-            imp.add
-                .update_property(&[gtk::accessible::Property::Label(&tooltip)]);
-            let shell = Rc::downgrade(shell);
-            imp.add.connect_clicked(move |button| {
-                let Some(shell) = shell.upgrade() else {
-                    return;
-                };
-                button.set_sensitive(false);
-                let (source, listed) = (shell.products.source.clone(), listed.clone());
-                let button = button.downgrade();
-                run(
-                    &shell,
-                    async move { stations::add_listed(&source, listed).await },
-                    move |added| {
-                        // An added station leaves Suggested with the page's next read.
-                        if let (None, Some(button)) = (added, button.upgrade()) {
-                            button.set_sensitive(true);
-                        }
-                    },
-                );
-            });
-            imp.add.set_visible(true);
+        if let Some(shell) = self.shell.upgrade() {
+            play_card(&shell, station, channel);
         }
-
-        let child = gtk::FlowBoxChild::new();
-        child.set_child(Some(&view));
-        let card = StationCard {
-            child,
-            name: imp.name.get(),
-            pin: imp.pin.get(),
-            station: shown,
-            chips,
-        };
-        card.show_playing(station);
-        card
     }
+}
+
+/// How many columns of station cards fit `width`.
+pub(crate) fn station_columns(width: i32) -> u32 {
+    ((width + CARD_GAP) / (CARD_MIN_WIDTH + CARD_GAP)).max(1) as u32
+}
+
+/// Gives a grid of station cards as many columns as fit `width`, `previous` the ones it had.
+pub(crate) fn lay_out_station_grid(grid: &gtk::FlowBox, width: i32, previous: u32) {
+    let columns = station_columns(width);
+    if columns > previous {
+        grid.set_max_children_per_line(columns);
+        grid.set_min_children_per_line(columns);
+    } else if columns < previous {
+        grid.set_min_children_per_line(columns);
+        grid.set_max_children_per_line(columns);
+    }
+}
+
+/// Plays a card's station: an added one by its key, a suggested one by its place in Rufin's
+/// list, in `channel` when one is chosen.
+pub(crate) fn play_card(shell: &Rc<Shell>, station: &Station, channel: Option<String>) {
+    let key = station.key;
+    let listed = station.listed.clone().filter(|_| key.is_none());
+    play_station(shell, key, listed, channel);
+}
+
+/// The card the Radio page shows a station as, which Search shows too: `saved_on` names where
+/// an added station goes, and `compact` leaves its genres and description out.
+pub(crate) fn station_card(
+    shell: &Rc<Shell>,
+    station: &Station,
+    saved_on: Option<&str>,
+    compact: bool,
+) -> StationCard {
+    let view = StationCardView::new();
+    let imp = view.imp();
+    imp.cover.append(
+        &station_cover(shell, station.artwork_binding.as_deref(), CARD_COVER_SIZE).widget(),
+    );
+    imp.name.set_text(&station.name);
+    let genres = station.genres.join(", ");
+    imp.genres.set_text(&genres);
+    imp.genres_row.set_visible(!compact && !genres.is_empty());
+    imp.description.set_text(&station.description);
+    imp.description
+        .set_visible(!compact && !station.description.is_empty());
+
+    let shown = Rc::new(RefCell::new(station.clone()));
+    let chips = station
+        .channels
+        .iter()
+        .map(|channel| {
+            let chip = gtk::Button::with_label(&channel.name);
+            chip.add_css_class("flat");
+            chip.add_css_class("detail-genre-chip");
+            let (chip_shell, station) = (Rc::downgrade(shell), Rc::clone(&shown));
+            let name = channel.name.clone();
+            chip.connect_clicked(move |_| {
+                if let Some(shell) = chip_shell.upgrade() {
+                    let station = station.borrow().clone();
+                    play_card(&shell, &station, Some(name.clone()));
+                }
+            });
+            imp.channels.append(&chip);
+            (channel.name.clone(), chip)
+        })
+        .collect::<Vec<_>>();
+    imp.channels.set_visible(!chips.is_empty());
+
+    if station.key.is_some() {
+        imp.edit.set_icon_name(EDIT_ICON);
+        imp.delete.set_icon_name(DELETE_ICON);
+        // Without Saved in the sidebar a station has no pin.
+        imp.pin.set_visible(station.pin.is_some());
+        let (pin_shell, pinned) = (Rc::downgrade(shell), Rc::clone(&shown));
+        imp.pin.connect_clicked(move |button| {
+            if let Some(shell) = pin_shell.upgrade() {
+                pin_station(&shell, button, pinned.borrow().clone());
+            }
+        });
+        let (edit_shell, edited) = (Rc::downgrade(shell), Rc::clone(&shown));
+        imp.edit.connect_clicked(move |_| {
+            if let Some(shell) = edit_shell.upgrade() {
+                present_edit_dialog(&shell, edited.borrow().clone());
+            }
+        });
+        let (delete_shell, deleted) = (Rc::downgrade(shell), Rc::clone(&shown));
+        imp.delete.connect_clicked(move |_| {
+            if let Some(shell) = delete_shell.upgrade() {
+                delete_station(&shell, &deleted.borrow());
+            }
+        });
+        imp.manage.set_visible(true);
+    } else if let Some(listed) = station.listed.clone() {
+        let tooltip = match saved_on {
+            Some(server) => tr_with("Add to {saved_on}", &[("saved_on", server)]),
+            None => tr(msgid("Add")),
+        };
+        imp.add.set_tooltip_text(Some(&tooltip));
+        imp.add
+            .update_property(&[gtk::accessible::Property::Label(&tooltip)]);
+        let shell = Rc::downgrade(shell);
+        imp.add.connect_clicked(move |button| {
+            let Some(shell) = shell.upgrade() else {
+                return;
+            };
+            button.set_sensitive(false);
+            let (source, listed) = (shell.products.source.clone(), listed.clone());
+            let button = button.downgrade();
+            run(
+                &shell,
+                async move { stations::add_listed(&source, listed).await },
+                move |added| {
+                    // An added station leaves Suggested with the page's next read.
+                    if let (None, Some(button)) = (added, button.upgrade()) {
+                        button.set_sensitive(true);
+                    }
+                },
+            );
+        });
+        imp.add.set_visible(true);
+    }
+
+    let child = gtk::FlowBoxChild::new();
+    child.set_child(Some(&view));
+    let card = StationCard {
+        child,
+        name: imp.name.get(),
+        pin: imp.pin.get(),
+        station: shown,
+        chips,
+    };
+    card.show_playing(station);
+    card
 }
 
 /// Deletes an added station. One of Rufin's list comes back from Suggested; any other is asked

@@ -54,6 +54,7 @@ async fn list(State(products): State<ProductHandles>) -> Result<Response<Body>, 
                     source: Some(view.list.source_id.clone()),
                     folder: scope.folder.clone().filter(|_| selected),
                     options: view.list.options(),
+                    section: None,
                 };
                 let picture = view
                     .picture

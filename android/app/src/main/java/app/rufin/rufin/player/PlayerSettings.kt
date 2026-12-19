@@ -294,11 +294,13 @@ internal fun PlaybackPreferences(player: PlayerConnection, preferences: Preferen
                             }
                         }
                         SettingsSwitch(translate("Skip on the local network"), playback.streamCacheSkipsLocal,
-                            summary = translate("A server reached at its local address is not cached"), enabled = enabled) { skips ->
-                            // No source says where its server is on this network, as GTK tells.
-                            val refusal = if (skips) player.playbackOwner?.streamCacheLocalRefusal() else null
-                            if (refusal != null) preferences.showFeedback(refusal)
-                            else change { setStreamCacheSkipsLocal(skips) }
+                            summary = translate("A server or share on the local network is not cached"), enabled = enabled) { skips ->
+                            scope.launch {
+                                // No source says where its server is on this network, as GTK tells.
+                                val refusal = if (skips) player.playbackOwner?.streamCacheLocalRefusal() else null
+                                if (refusal != null) preferences.showFeedback(refusal)
+                                else change { setStreamCacheSkipsLocal(skips) }
+                            }
                         }
                     }
                 }

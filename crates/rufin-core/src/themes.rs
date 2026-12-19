@@ -1,3 +1,6 @@
+//! Themes: the built-in ones and those read from the themes folder, the colors each gives a
+//! client, and the picture its tile shows.
+
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::Path};
 

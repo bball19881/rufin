@@ -1,3 +1,9 @@
+//! The browser's Preferences. `POST /api/preferences` saves the settings in `SETTINGS`. Other
+//! settings have a route of their own: scrobbling (`scrobbling.rs`), the equalizer and
+//! bit-perfect playback, which checks the output first (`equalizer.rs`), stream and download
+//! quality, half stars and tag writes (`source.rs`), shortcuts (`shortcuts.rs`), outputs
+//! (`output.rs`) and the relay (here).
+
 use super::*;
 use rufin_core::runtime::CacheKind;
 use rufin_core::settings::{Settings, SettingsSection};
@@ -44,6 +50,7 @@ const SETTINGS: &[&str] = &[
     "/use_sort_tags",
     "/folder_albums",
     "/split_featured_artists",
+    "/search_scope",
     "/fit_covers",
     "/external_metadata_enabled",
     "/cover_providers",
@@ -98,8 +105,6 @@ const SETTINGS: &[&str] = &[
     "/external_site_links/musicbrainz",
     "/external_site_links/server",
     "/playback/audio_output",
-    "/playback/bit_perfect_outputs",
-    "/playback/bit_perfect_options",
     "/playback/transition_mode",
     "/playback/crossfade_seconds",
     "/playback/skip_same_album_crossfade",
@@ -264,6 +269,14 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         .into_iter()
         .map(|row| json!({"block": row.block, "title": localization::tr(&row.title), "visible": row.visible, "can_toggle": row.can_toggle, "has_options": row.has_options, "items": row.items, "rows": row.rows}))
         .collect::<Vec<_>>();
+    // Where Search looks, and its sections as the section editor lists them.
+    let search = json!({
+        "scopes": rufin_core::settings::app::SearchScope::ALL.map(|scope| {
+            let (title, subtitle) = rufin_core::settings::presentation::search_scope_text(scope);
+            json!({"scope": scope, "title": localization::tr(title), "subtitle": localization::tr(subtitle)})
+        }),
+        "sections": products.settings.search_section_rows().into_iter().map(|row| json!({"section": row.section, "title": localization::tr(&row.title), "icon": rufin_core::settings::presentation::search_section_icon(row.section), "visible": row.visible, "can_toggle": row.can_toggle})).collect::<Vec<_>>(),
+    });
     let lyrics_providers = rufin_core::settings::ExternalLyricsProvider::all()
         .into_iter()
         .map(|provider| provider_json(json!(provider.key()), localization::tr(provider.title())))
@@ -287,7 +300,7 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         "playlists": quick_mix.playlists.into_iter().map(quick_mix_choice).collect::<Vec<_>>(),
     });
     Ok(
-        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "pane_styles": rufin_core::settings::PaneStyle::ALL.map(|style| json!({"style": style, "title": localization::tr(style.title())})), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "playback_rows": playback_rows, "transition": transition, "analysis": rufin_core::settings::analysis_texts(), "ranges": ranges, "page_size": page_size, "queue_size": queue_size, "lyrics": lyrics}),
+        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "search": search, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "pane_styles": rufin_core::settings::PaneStyle::ALL.map(|style| json!({"style": style, "title": localization::tr(style.title())})), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "playback_rows": playback_rows, "transition": transition, "analysis": rufin_core::settings::analysis_texts(), "ranges": ranges, "page_size": page_size, "queue_size": queue_size, "lyrics": lyrics}),
     )
 }
 
@@ -445,6 +458,16 @@ enum Edit {
         /// The rows its columns stack; 0 leaves that to what it holds.
         rows: Option<u8>,
     },
+    /// A Search section shown or hidden, moved by `delta`, or dropped before or after `target`.
+    SearchSection {
+        section: library::SearchSection,
+        visible: Option<bool>,
+        #[serde(default)]
+        delta: i32,
+        target: Option<library::SearchSection>,
+        #[serde(default)]
+        after: bool,
+    },
     /// A Quick mix choice: the entry `entry` removed, or dropped before or after the entry
     /// `target`; the template `template` or the smart playlist `playlist` appended.
     QuickMix {
@@ -465,18 +488,20 @@ async fn write(
     let settings = products.settings.clone();
     let artwork = products.artwork.clone();
     let source = products.source.clone();
-    let playback = Arc::clone(&products.playback);
+    // No source says where its server is on this network, as GTK tells.
+    if let Edit::Set { path, value } = &edit
+        && path == "/playback/stream_cache_skips_local"
+        && *value == json!(true)
+        && let Some(refusal) = Arc::clone(&products.playback)
+            .stream_cache_local_refusal()
+            .await
+    {
+        return Err(bad_request(refusal));
+    }
     crate::language::blocking(move || match edit {
         Edit::Set { path, value } => {
             if !SETTINGS.contains(&path.as_str()) {
                 return Err(bad_request(format!("{path} is not a preference")));
-            }
-            // No source says where its server is on this network, as GTK tells.
-            if path == "/playback/stream_cache_skips_local"
-                && value == json!(true)
-                && let Some(refusal) = playback.stream_cache_local_refusal()
-            {
-                return Err(bad_request(refusal));
             }
             // Covers and artist images still missing are asked for again, as GTK does.
             let retry_artwork = match path.as_str() {
@@ -598,6 +623,30 @@ async fn write(
             if let Some(target) = target {
                 settings
                     .reorder_home_block(block, target, after)
+                    .map_err(bad_request)?;
+            }
+            Ok(())
+        }
+        Edit::SearchSection {
+            section,
+            visible,
+            delta,
+            target,
+            after,
+        } => {
+            if let Some(visible) = visible {
+                settings
+                    .set_search_section_visible(section, visible)
+                    .map_err(bad_request)?;
+            }
+            if delta != 0 {
+                settings
+                    .move_search_section(section, delta)
+                    .map_err(bad_request)?;
+            }
+            if let Some(target) = target {
+                settings
+                    .reorder_search_section(section, target, after)
                     .map_err(bad_request)?;
             }
             Ok(())

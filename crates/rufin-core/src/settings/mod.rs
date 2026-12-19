@@ -1,3 +1,8 @@
+//! Everything a person chooses and Rufin remembers between runs: the settings as they are
+//! stored (`StoredSettings`) with their defaults, the handle that reads and saves them, and the
+//! words clients show for them (`presentation`). Each setting field says what it does; `file`
+//! lists every one a person chooses under its name in `rufin.toml`.
+
 mod activity;
 pub(crate) mod file;
 mod player;
@@ -53,7 +58,7 @@ pub use layout::{
 };
 pub use sidebar::{
     HomeBlockOptions, HomeBlockRow, HomeSettings, MAX_HOME_BLOCK_ITEMS, MAX_HOME_BLOCK_ROWS,
-    SidebarPin, SidebarRouteItem, SidebarRouteItemSettings, SidebarSettings,
+    SearchSectionRow, SidebarPin, SidebarRouteItem, SidebarRouteItemSettings, SidebarSettings,
 };
 
 use parking_lot::Mutex;
@@ -264,7 +269,7 @@ fn home_blocks_before_quick_mix() -> Vec<library::HomeBlockKind> {
 
 impl StoredSettings {
     /// Whether artwork and lyrics download automatically.
-    pub(crate) fn cache_downloads(&self) -> (bool, bool) {
+    pub(crate) fn automatic_downloads(&self) -> (bool, bool) {
         (
             self.ui.application.download_artwork_automatically,
             self.ui.application.download_lyrics_automatically,
@@ -929,8 +934,9 @@ impl SettingsOwner {
     ) -> Result<bool, SettingsError> {
         self.file
             .update(|stored| {
-                Ok(sidebar::set_home_block_visible(
+                Ok(sidebar::set_shown(
                     &mut stored.ui.application.home_blocks,
+                    &library::HomeBlockKind::all(),
                     block,
                     visible,
                 ))
@@ -945,7 +951,7 @@ impl SettingsOwner {
     ) -> Result<bool, SettingsError> {
         self.file
             .update(|stored| {
-                Ok(sidebar::move_home_block(
+                Ok(sidebar::move_shown(
                     &mut stored.ui.application.home_blocks,
                     block,
                     delta as isize,
@@ -962,8 +968,64 @@ impl SettingsOwner {
     ) -> Result<bool, SettingsError> {
         self.file
             .update(|stored| {
-                Ok(sidebar::reorder_home_block(
+                Ok(sidebar::reorder_shown(
                     &mut stored.ui.application.home_blocks,
+                    source,
+                    target,
+                    after,
+                ))
+            })
+            .map_err(Into::into)
+    }
+
+    /// Search's sections as the section editor lists them.
+    pub fn search_section_rows(&self) -> Vec<sidebar::SearchSectionRow> {
+        sidebar::search_section_rows(&self.file.load().ui.application.search_sections)
+    }
+
+    pub fn set_search_section_visible(
+        &self,
+        section: library::SearchSection,
+        visible: bool,
+    ) -> Result<bool, SettingsError> {
+        self.file
+            .update(|stored| {
+                Ok(sidebar::set_shown(
+                    &mut stored.ui.application.search_sections,
+                    &library::SearchSection::ALL,
+                    section,
+                    visible,
+                ))
+            })
+            .map_err(Into::into)
+    }
+
+    pub fn move_search_section(
+        &self,
+        section: library::SearchSection,
+        delta: i32,
+    ) -> Result<bool, SettingsError> {
+        self.file
+            .update(|stored| {
+                Ok(sidebar::move_shown(
+                    &mut stored.ui.application.search_sections,
+                    section,
+                    delta as isize,
+                ))
+            })
+            .map_err(Into::into)
+    }
+
+    pub fn reorder_search_section(
+        &self,
+        source: library::SearchSection,
+        target: library::SearchSection,
+        after: bool,
+    ) -> Result<bool, SettingsError> {
+        self.file
+            .update(|stored| {
+                Ok(sidebar::reorder_shown(
+                    &mut stored.ui.application.search_sections,
                     source,
                     target,
                     after,

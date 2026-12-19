@@ -36,6 +36,7 @@ jobs:
       site_stale: ${{ steps.state.outputs.site_stale }}
       aur_stale: ${{ steps.state.outputs.aur_stale }}
       changes: ${{ steps.changes.outputs.changes }}
+      range: ${{ steps.changes.outputs.range }}
 
     steps:
       - name: Check out repository
@@ -126,6 +127,7 @@ jobs:
           else
             range="v$RELEASE..$SHA"
           fi
+          echo "range=$range" >> "$GITHUB_OUTPUT"
           delimiter="changes-$(openssl rand -hex 16)"
           {
             echo "changes<<$delimiter"
@@ -211,7 +213,6 @@ jobs:
     uses: ./.github/workflows/rufin-image.yml
     with:
       ref: ${{ needs.prepare.outputs.sha }}
-      save: true
       nightly_version: ${{ needs.prepare.outputs.version }}
 
   publish:
@@ -373,6 +374,31 @@ jobs:
           fi
           gh release upload "$tag" dist/* --clobber --repo "$NIGHTLY_REPOSITORY"
           gh release edit "$tag" --repo "$NIGHTLY_REPOSITORY" --draft=false --latest
+
+  issues:
+    name: Issues
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Comment on the fixed issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          RANGE: ${{ needs.prepare.outputs.range }}
+        run: |
+          scripts/issue-progress nightly "$VERSION" \
+            "$GITHUB_SERVER_URL/$NIGHTLY_REPOSITORY/releases/tag/v$VERSION" "$RANGE"
 
   # The Flatpak repository is made from the release's bundles, so it never needs the build.
   site:

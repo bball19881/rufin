@@ -49,18 +49,37 @@ struct AudioGraphState {
     ramp: Option<f64>,
     tempo: Option<gst::Element>,
     current_loudness: Option<TrackLoudness>,
+    /// The stream decodes to floating point, which can pass full scale.
+    float: bool,
     tags: gst::TagList,
     pending: Option<(BackendAudioSettings, Option<gst::Element>)>,
 }
 
 impl AudioGraphState {
+    /// The gain is what the stream's loudness gives, from the next block on: a ramp under way
+    /// or left by an earlier stream ends. GStreamer's volume follows a curve it holds even with
+    /// its binding off (gstvolume.c, `volume_transform_ip`), so the curve goes with it.
     fn apply_loudness(&mut self) {
         self.ramp = None;
         self.loudness.set_control_binding_disabled("volume", true);
+        self.loudness_curve.unset_all();
         apply_loudness_gain(&self.loudness, self.loudness_gain());
     }
 
+    /// Applies the gain where a change of tags or settings moved it from `before`. One that
+    /// leaves it as it is, such as a decoder's bitrate, leaves a ramp under way.
+    fn reapply_loudness(&mut self, before: f64) {
+        if (self.loudness_gain() - before).abs() > 1e-9 {
+            self.apply_loudness();
+        }
+    }
+
     fn loudness_gain(&self) -> f64 {
+        if self.settings.bit_perfect {
+            return (self.current_loudness.as_ref())
+                .filter(|_| self.float)
+                .map_or(0.0, held_headroom_db);
+        }
         self.current_loudness
             .as_ref()
             .and_then(|loudness| normalizing_gain(&self.settings, loudness, &self.tags))
@@ -169,6 +188,7 @@ impl AudioGraph {
             ramp: None,
             tempo,
             current_loudness,
+            float: false,
             tags: gst::TagList::new(),
             pending: None,
         }));
@@ -210,6 +230,7 @@ impl AudioGraph {
                 gst::PadProbeReturn::Ok
             },
         );
+        let decoded = Arc::downgrade(&state);
         convert_in
             .static_pad("sink")
             .expect("audio converter input")
@@ -221,6 +242,17 @@ impl AudioGraph {
                         .and_then(|start| start.stream())
                         .and_then(|stream| stream.caps())
                         .is_some_and(|parsed| super::direct::lossy(&parsed));
+                    // Its gain was set at its start, before its format was known.
+                    let float = gstreamer_audio::AudioInfo::from_caps(caps.caps())
+                        .is_ok_and(|info| info.format_info().is_float());
+                    if let Some(state) = decoded.upgrade() {
+                        let mut state = state.lock();
+                        let before = state.loudness_gain();
+                        state.float = float;
+                        if (state.loudness_gain() - before).abs() > 1e-9 {
+                            state.apply_loudness();
+                        }
+                    }
                     stream_format(&caps.caps_owned(), lossy);
                 }
                 gst::PadProbeReturn::Ok
@@ -422,9 +454,10 @@ impl AudioGraph {
             && (state.tempo == tempo || self.sink.current_state() < gst::State::Paused)
         {
             apply_tempo(&self.tempo_bin, state.tempo.as_ref(), tempo.as_ref());
+            let before = state.loudness_gain();
             state.settings = settings.clone();
             state.tempo = tempo;
-            state.apply_loudness();
+            state.reapply_loudness(before);
             return Ok(());
         }
         let scheduled = state.pending.is_some();
@@ -448,9 +481,10 @@ impl AudioGraph {
                         return gst::PadProbeReturn::Remove;
                     };
                     apply_tempo(&bin, state.tempo.as_ref(), tempo.as_ref());
+                    let before = state.loudness_gain();
                     state.settings = settings;
                     state.tempo = tempo;
-                    state.apply_loudness();
+                    state.reapply_loudness(before);
                     pad.mark_reconfigure();
                     gst::PadProbeReturn::Remove
                 });
@@ -713,11 +747,12 @@ fn install_loudness_boundary(
             }
             gst::EventView::Tag(tag) => {
                 let mut state = state.lock();
+                let before = state.loudness_gain();
                 state
                     .tags
                     .make_mut()
                     .insert(tag.tag(), gst::TagMergeMode::Replace);
-                state.apply_loudness();
+                state.reapply_loudness(before);
             }
             _ => {}
         }
@@ -851,6 +886,19 @@ fn clipping_safe_gain_db(gain_db: f64, peak: Option<f64>) -> f64 {
         .filter(|peak| peak.is_finite() && *peak > 0.0)
         .map_or(1.0, |peak| peak.min(1.0));
     gain_db.min(-20.0 * peak.log10())
+}
+
+/// The gain a decode to floating point plays at on a held output, where nothing else lowers
+/// it: one that puts its measured peak, the track's else its album's, at full scale. Past full
+/// scale it would clip where the output's integer samples end; an integer decode can't pass it,
+/// and plays unchanged.
+fn held_headroom_db(loudness: &TrackLoudness) -> f64 {
+    [&loudness.track, &loudness.album]
+        .into_iter()
+        .flatten()
+        .find_map(|measurement| measurement.true_peak.or(measurement.replay_gain_peak))
+        .filter(|peak| peak.is_finite() && *peak > 1.0)
+        .map_or(0.0, |peak| -20.0 * peak.log10())
 }
 
 #[cfg(test)]
@@ -2246,6 +2294,226 @@ mod tests {
                 block[799]
             );
         }
+    }
+
+    /// A player's audio fed a constant level block by block at 8 kHz, and what it hands on.
+    struct Fed {
+        pipeline: gst::Pipeline,
+        source: gst_app::AppSrc,
+        sink: gst_app::AppSink,
+        graph: AudioGraph,
+        stream: SharedQueuedLoudness,
+        samples: Vec<f64>,
+        /// The stream's own frame the next block starts at.
+        at: u64,
+    }
+
+    impl Fed {
+        const LEVEL: f64 = 0.25;
+
+        fn new(settings: &BackendAudioSettings) -> Self {
+            initialize_gstreamer();
+            let stream = empty_stream();
+            let graph = test_graph(settings, DEFAULT_PLAYBACK_RATE, Arc::clone(&stream)).unwrap();
+            let sink = graph.end.clone().downcast::<gst_app::AppSink>().unwrap();
+            let mut caps = sink.caps().unwrap();
+            caps.truncate();
+            let source = gst_app::AppSrc::builder()
+                .caps(&caps)
+                .format(gst::Format::Time)
+                .build();
+            let pipeline = gst::Pipeline::new();
+            pipeline
+                .add_many([source.upcast_ref(), graph.sink()])
+                .unwrap();
+            source.link(graph.sink()).unwrap();
+            pipeline.set_state(gst::State::Playing).unwrap();
+            Self {
+                pipeline,
+                source,
+                sink,
+                graph,
+                stream,
+                samples: Vec::new(),
+                at: 0,
+            }
+        }
+
+        /// Pushes `frames`, whole 40 ms blocks, and takes them from the output.
+        fn play(&mut self, frames: u64) {
+            assert_eq!(frames % 320, 0, "the splitter would hold a partial block");
+            let bytes = (0..frames)
+                .flat_map(|_| Self::LEVEL.to_le_bytes())
+                .collect::<Vec<_>>();
+            let mut buffer = gst::Buffer::from_slice(bytes);
+            {
+                let buffer = buffer.get_mut().unwrap();
+                buffer.set_pts(gst::ClockTime::from_nseconds(self.at * 125_000));
+                buffer.set_duration(gst::ClockTime::from_nseconds(frames * 125_000));
+            }
+            self.source.push_buffer(buffer).unwrap();
+            self.at += frames;
+            let wanted = self.samples.len() + frames as usize;
+            while self.samples.len() < wanted {
+                let sample = (self.sink.try_pull_sample(gst::ClockTime::from_seconds(5)))
+                    .expect("the player hands its blocks on");
+                let map = sample.buffer().unwrap().map_readable().unwrap();
+                self.samples.extend(
+                    map.as_slice()
+                        .chunks_exact(8)
+                        .map(|bytes| f64::from_le_bytes(bytes.try_into().unwrap())),
+                );
+            }
+        }
+
+        /// The next stream starts on this player, as a gapless one does, from its own time zero.
+        fn next_stream(&mut self, loudness: TrackLoudness) {
+            *self.stream.lock() = Some(loudness);
+            let start = gst::event::StreamStart::builder("next")
+                .group_id(gst::GroupId::next())
+                .build();
+            let mut segment = gst::FormattedSegment::<gst::ClockTime>::new();
+            segment.set_base(gst::ClockTime::from_nseconds(self.at * 125_000));
+            assert!(self.source.send_event(start));
+            assert!(self.source.send_event(gst::event::Segment::new(&segment)));
+            self.at = 0;
+        }
+
+        fn levels(samples: &[f64]) -> (f64, f64) {
+            samples
+                .iter()
+                .fold((f64::MAX, f64::MIN), |(low, high), sample| {
+                    (low.min(*sample), high.max(*sample))
+                })
+        }
+    }
+
+    impl Drop for Fed {
+        fn drop(&mut self) {
+            let _ = self.pipeline.set_state(gst::State::Null);
+        }
+    }
+
+    fn replay_gain(db: f64) -> TrackLoudness {
+        TrackLoudness {
+            track: Some(Box::new(LoudnessMeasurement {
+                integrated_lufs: None,
+                true_peak: None,
+                replay_gain_db: Some(db),
+                replay_gain_peak: None,
+            })),
+            album: None,
+        }
+    }
+
+    fn level_at(db: f64) -> f64 {
+        Fed::LEVEL * 10_f64.powf(db / 20.0)
+    }
+
+    /// A track measured while it played moved its gain slowly; the track after it on the same
+    /// player plays at its own gain throughout, and none of that move comes back in it.
+    #[test]
+    fn the_stream_after_a_measured_one_plays_at_its_own_gain() {
+        let mut fed = Fed::new(&BackendAudioSettings {
+            loudness_normalization: LoudnessNormalization::ReplayGain,
+            loudness_normalization_scope: LoudnessNormalizationScope::Track,
+            audio_output: Some("appsink".into()),
+            ..BackendAudioSettings::default()
+        });
+        fed.play(1_920);
+        fed.graph.ramp_loudness(Some(replay_gain(-6.0)));
+        fed.play(30_080);
+        let ended = *fed.samples.last().unwrap();
+        assert!(
+            (ended - level_at(-6.0)).abs() < 0.0001,
+            "the measured track ends at {ended}"
+        );
+        fed.next_stream(replay_gain(-3.0));
+        fed.play(32_000);
+        let (low, high) = Fed::levels(&fed.samples[32_000..]);
+        let own = level_at(-3.0);
+        assert!(
+            (low - own).abs() < 0.000_001 && (high - own).abs() < 0.000_001,
+            "the next track moved between {low} and {high}, not at {own}"
+        );
+    }
+
+    /// A target set after a track's gain moved slowly applies to the rest of it.
+    #[test]
+    fn a_target_set_after_a_measured_gain_moved_applies() {
+        let settings = BackendAudioSettings {
+            loudness_normalization: LoudnessNormalization::EbuR128,
+            loudness_normalization_scope: LoudnessNormalizationScope::Track,
+            ebu_r128_target_lufs: -23.0,
+            audio_output: Some("appsink".into()),
+            ..BackendAudioSettings::default()
+        };
+        let mut fed = Fed::new(&settings);
+        fed.play(1_920);
+        fed.graph.ramp_loudness(Some(TrackLoudness {
+            track: Some(Box::new(measurement(-17.0, None))),
+            album: None,
+        }));
+        fed.play(30_080);
+        let ended = *fed.samples.last().unwrap();
+        assert!(
+            (ended - level_at(-6.0)).abs() < 0.0001,
+            "the ramp ends at {ended}"
+        );
+        let louder = BackendAudioSettings {
+            ebu_r128_target_lufs: -20.0,
+            ..settings
+        };
+        fed.graph
+            .reconfigure(&louder, DEFAULT_PLAYBACK_RATE)
+            .unwrap();
+        fed.play(8_000);
+        let (low, high) = Fed::levels(&fed.samples[32_000..]);
+        let target = level_at(-3.0);
+        assert!(
+            (low - target).abs() < 0.000_001 && (high - target).abs() < 0.000_001,
+            "after the new target the track plays between {low} and {high}, not at {target}"
+        );
+    }
+
+    /// A decoder's tags that leave the gain as it is, such as its bitrate, arrive while a
+    /// measured gain moves in: it goes on moving, without a step.
+    #[test]
+    fn tags_that_leave_the_gain_do_not_cut_its_slow_move() {
+        let mut fed = Fed::new(&BackendAudioSettings {
+            loudness_normalization: LoudnessNormalization::ReplayGain,
+            loudness_normalization_scope: LoudnessNormalizationScope::Track,
+            audio_output: Some("appsink".into()),
+            ..BackendAudioSettings::default()
+        });
+        fed.play(1_920);
+        fed.graph.ramp_loudness(Some(replay_gain(-6.0)));
+        fed.play(4_160);
+        let mut tags = gst::TagList::new();
+        tags.get_mut()
+            .unwrap()
+            .add::<gst::tags::Bitrate>(&900_000, gst::TagMergeMode::Replace);
+        assert!(fed.source.send_event(gst::event::Tag::new(tags)));
+        fed.play(25_920);
+        let (full, lowered) = (Fed::LEVEL, level_at(-6.0));
+        let ended = *fed.samples.last().unwrap();
+        assert!(
+            (ended - lowered).abs() < 0.0001,
+            "the track ends at {ended}"
+        );
+        let step = (fed.samples.windows(2))
+            .map(|pair| (pair[1] - pair[0]).abs())
+            .fold(0.0_f64, f64::max);
+        assert!(step < 0.0001, "the gain stepped by {step}");
+        let moving = (fed.samples.iter())
+            .filter(|sample| {
+                (**sample - full).abs() > 0.0005 && (**sample - lowered).abs() > 0.0005
+            })
+            .count();
+        assert!(
+            (20_000..=24_000).contains(&moving),
+            "the gain moved over {moving} frames"
+        );
     }
 
     #[test]

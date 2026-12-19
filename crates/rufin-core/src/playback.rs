@@ -1148,10 +1148,8 @@ impl PlaybackOwner {
     }
 
     /// A track's own file, read whole while it streams, is in `file` until its stream closes.
-    pub(crate) fn keep_streamed(&self, media_uri: String, file: std::path::PathBuf, size: u64) {
-        let downloads = self.source.downloads().clone();
-        self.runtime
-            .spawn(downloads.keep_streamed(media_uri, file, size));
+    pub(crate) fn keep_streamed(&self, media_uri: String, file: &std::path::Path) {
+        self.source.downloads().keep_streamed(media_uri, file);
     }
 
     pub(crate) fn stream_inputs_changed(&self) {
@@ -1541,6 +1539,11 @@ impl PlaybackOwner {
 }
 
 impl PlaybackOwner {
+    /// Plays what `request` names. Nearly everything that starts playing ends here, and each
+    /// client reaches it from several places, not one: a page's rows (`View::play`,
+    /// `View::play_all`), an item outside a page (`SourceHandle::play_target`, `play_uri`), a
+    /// selection, a station (`stations::play`), a mix and a Quick mix. Two things do not: a
+    /// radio from an item (`play_radio`) and a row of the queue itself (`activate`).
     pub fn play_selection(&self, request: PlayRequest) {
         if self.play_room(&request) {
             return;
@@ -1567,15 +1570,6 @@ impl PlaybackOwner {
 
 #[cfg_attr(feature = "bindings", uniffi::export)]
 impl PlaybackOwner {
-    /// Why the stream cache cannot leave out the sources on the local network: none of them
-    /// says where its server is there. None when one does.
-    pub fn stream_cache_local_refusal(&self) -> Option<String> {
-        let settings = self.settings.load();
-        let mut sources = settings.sources.configured.iter();
-        (!sources.any(|source| source.configuration.knows_local_address()))
-            .then(|| localization::tr("You need to configure a local address"))
-    }
-
     /// Whether the device's network is metered, as mobile data is: streams are then asked
     /// for the quality chosen for it.
     pub fn set_metered(&self, metered: bool) {
@@ -2009,15 +2003,12 @@ where
         .window
         .filter(|_| chosen.is_some() || cue.is_some())
     {
-        return Ok(direct_stream(
-            chosen.unwrap_or_else(|| file_uri.to_owned()),
-            playable.format.as_deref(),
-        )
-        .await
-        .map_err(failure)?
-        .with_content_type(content_type)
-        .with_cached(cached)
-        .with_window(start, end));
+        return Ok(direct_stream(chosen.unwrap_or_else(|| file_uri.to_owned()))
+            .await
+            .map_err(failure)?
+            .with_content_type(content_type)
+            .with_cached(cached)
+            .with_window(start, end));
     }
     if let Some(uri) = chosen.or_else(|| library::normalize_direct_media_uri(file_uri)) {
         // A copy's rate is what its size comes to over the track.
@@ -2026,7 +2017,7 @@ where
             .filter(|_| from_download && playable.duration_millis > 0)
             .and_then(|copy| copy.size)
             .and_then(|size| u32::try_from(size * 8 / playable.duration_millis).ok());
-        return Ok(direct_stream(uri, playable.format.as_deref())
+        return Ok(direct_stream(uri)
             .await
             .map_err(failure)?
             .with_content_type(content_type)
@@ -2159,15 +2150,12 @@ fn look(uri: &str, size: Option<u64>) -> Found {
     }
 }
 
-async fn direct_stream(
-    uri: String,
-    format: Option<&str>,
-) -> Result<audio_processing::ResolvedStream, String> {
+async fn direct_stream(uri: String) -> Result<audio_processing::ResolvedStream, String> {
     if library::document_media_id(&uri).is_some() {
         return Err(sources::SourceError::NotFound.to_string());
     }
     if url::Url::parse(&uri).is_ok_and(|uri| uri.scheme() == "content") {
-        sources::resolve_document_stream(&uri, format)
+        sources::resolve_document_stream(&uri)
             .await
             .map_err(string_error)
     } else {
@@ -2489,6 +2477,25 @@ impl PlaybackOwner {
             })
             .await
             .map_err(|error| PlaybackError::Message(error.to_string()))?
+    }
+
+    /// Why the stream cache cannot leave out the sources on the local network: none of them
+    /// says where its server is there. None when one does.
+    pub async fn stream_cache_local_refusal(self: Arc<Self>) -> Option<String> {
+        let settings = self.settings.load();
+        let knows = self
+            .runtime
+            .spawn(async move {
+                for source in &settings.sources.configured {
+                    if source.configuration.knows_local_address().await {
+                        return true;
+                    }
+                }
+                false
+            })
+            .await
+            .unwrap_or(false);
+        (!knows).then(|| localization::tr("You need to configure a local address"))
     }
 
     pub async fn queue_page(

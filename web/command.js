@@ -7,12 +7,8 @@ import { bindMiddleClick, cardCover, navigate, playUris, rowMenu, setFavorite } 
 import { mediaSelection, playlistMedia, queueMedia } from "./drag.js";
 import { goToMenu, playRadio } from "./menus.js";
 import { openPreferences } from "./preferences.js";
+import { play as playStation } from "./radio.js";
 
-const KINDS = [
-  ["tracks", "Tracks", "track"],
-  ["albums", "Albums", "album"],
-  ["artists", "Artists", "artist"],
-];
 const KIND_NAMES = { track: "Track", album: "Album", artist: "Artist" };
 // How many settings a search lists; typing more narrows them.
 const SETTINGS_SHOWN = 8;
@@ -230,18 +226,23 @@ const pageOf = (kind, uri) => ({
   folder: state.selectedLibrary || undefined,
 });
 
-function picture(kind, uri, preview) {
+function picture(kind, uri, preview, fallback = "rufin-symbolic") {
   const node = el("span", `cover mini${kind === "artist" ? " round" : ""}`);
-  node.append(icon("rufin-symbolic"));
-  void cover(node, uri, covers.signal, preview).catch(() => {});
+  node.append(icon(fallback));
+  if (uri) void cover(node, uri, covers.signal, preview).catch(() => {});
   return node;
 }
 
-// A result or a remembered one. Enter plays; Shift+Enter and a click open the page of an album
-// or an artist.
+// Recent searches keep tracks, albums and artists; an album artist is an artist.
+const RECENT_KINDS = ["track", "album", "artist"];
+
+// A result or a remembered one. Enter plays; Shift+Enter and a click open the page of a
+// collection.
 function mediaRow(kind, item, text) {
-  const remember = () =>
-    api("/search/recent", "POST", { kind, uri: item.uri, title: item.title, subtitle: item.subtitle || "" }).catch(() => {});
+  const remember = async () => {
+    if (RECENT_KINDS.includes(kind))
+      await api("/search/recent", "POST", { kind, uri: item.uri, title: item.title, subtitle: item.subtitle || "" }).catch(() => {});
+  };
   const node = row(picture(kind, item.cover || item.uri, item.preview), text, {
     hint: "Play",
     opens: kind !== "track",
@@ -287,6 +288,17 @@ function resultRow(kind, found) {
     page: kind === "track" ? null : found.play || found.page,
     row: found,
   }, text);
+}
+
+// A station found, as the Radio page shows it: its picture and name. It plays as its card does.
+function stationRow(station) {
+  const query = station.picture && { picture: station.picture };
+  const node = row(picture("station", query, station.artwork_previews?.[0], "rufin-radio-station-symbolic"), el("span", "command-title", station.name), {
+    hint: "Play",
+    go: () => playStation(station),
+  });
+  node.classList.add("command-result");
+  return node;
 }
 
 function recentRow(recent) {
@@ -359,11 +371,20 @@ function render() {
           go: () => found?.query === text && navigate(found.page),
         }),
       );
-      for (const [name, title, kind] of KINDS) {
-        const items = found?.query === text && found.lyrics === lyrics ? found[name] : [];
+      // The sections Search shows, in their order; one with nothing found has no heading.
+      const sections = found?.query === text && found.lyrics === lyrics ? found.sections : [];
+      for (const section of sections) {
+        const items = section.stations || section.rows;
         if (!items.length) continue;
-        heading(tr(title));
-        for (const item of items) nodes.push(resultRow(kind, item));
+        // View all opens the Search page on this section, as on GTK.
+        const all = el("button", "command-link", tr("View all"));
+        all.type = "button";
+        all.addEventListener("click", () => {
+          close();
+          run(() => navigate({ ...found.page, section: section.section }));
+        });
+        heading(section.title, all);
+        for (const item of items) nodes.push(section.stations ? stationRow(item) : resultRow(item.kind, item));
       }
     } else {
       nodes.push(...named(playing()));

@@ -1,6 +1,8 @@
 //! Bit-perfect output: an output Rufin holds for itself gets each stream's decoded samples as
 //! they are, in the one tuple resolved for that stream. Nothing changes them on the way: no
-//! effects, volume or dither. Decoded streams reach it through the output session's mixer,
+//! effects, volume or dither. A lossy decode, which can pass full scale where no integer
+//! sample can, plays below its measured peak, and a limiter meets what is still past it.
+//! Decoded streams reach it through the output session's mixer,
 //! which hands one stream on as it came and sums two that overlap. DSD isn't decoded at all
 //! where the output takes it: as DSD itself, or packed into PCM samples (DoP) for the
 //! converter behind an output that takes only PCM; it and compressed audio for the receiver
@@ -309,10 +311,11 @@ impl SinkKind {
 }
 
 impl DirectOutput {
-    /// Passes `device` a stream `undecoded`.
+    /// Passes `device` a `stream` `undecoded`.
     pub(super) fn new(
         device: &Arc<dyn DirectDevice>,
         undecoded: &Undecoded,
+        stream: &gst::CapsRef,
         name: &str,
     ) -> Result<Self, BackendFailure> {
         let failure = |error: gst::glib::BoolError| BackendFailure::from(error.to_string());
@@ -395,6 +398,42 @@ impl DirectOutput {
             }
         };
         let sink = kind.make(&**device, name)?;
+        // A stream that follows another in this session goes on from the sample after it. Its
+        // first buffer comes marked to resync, as a parser, a demuxer or audiobuffersplit marks
+        // the first after a segment, and the sink then places it by its timestamp. Until
+        // GStreamer 1.30 it rounds that down, onto the other stream's last sample
+        // (gstaudiobasesink.c, "Fix rounding when calculating render start/stop"); unmarked, it
+        // follows on. After a flush the sink starts over anyway.
+        let resync = gst::BufferFlags::DISCONT | gst::BufferFlags::RESYNC;
+        let (played, joins) = (AtomicBool::new(false), AtomicBool::new(false));
+        sink.static_pad("sink").expect("sink input").add_probe(
+            gst::PadProbeType::BUFFER
+                | gst::PadProbeType::EVENT_DOWNSTREAM
+                | gst::PadProbeType::EVENT_FLUSH,
+            move |_, info| {
+                match &mut info.data {
+                    Some(gst::PadProbeData::Event(event)) => match event.type_() {
+                        gst::EventType::Segment => {
+                            joins.store(played.load(Ordering::Relaxed), Ordering::Relaxed)
+                        }
+                        gst::EventType::FlushStop => {
+                            played.store(false, Ordering::Relaxed);
+                            joins.store(false, Ordering::Relaxed);
+                        }
+                        _ => {}
+                    },
+                    Some(gst::PadProbeData::Buffer(buffer)) => {
+                        played.store(true, Ordering::Relaxed);
+                        if joins.swap(false, Ordering::Relaxed) && buffer.flags().intersects(resync)
+                        {
+                            buffer.make_mut().unset_flags(resync);
+                        }
+                    }
+                    _ => {}
+                }
+                gst::PadProbeReturn::Ok
+            },
+        );
         let before_sink = chain.last().expect("output path").clone();
         let chain = [chain, vec![sink.clone()]].concat();
         let bin = gst::Bin::new();
@@ -409,18 +448,10 @@ impl DirectOutput {
         // A queued stream that decodes asks what it may send before its start ends this
         // session: it is told decoded audio goes, as the decoded path would, and then ends at
         // that start instead of failing to negotiate.
-        let playing = match undecoded {
-            Undecoded::Dsd(_) => "audio/x-dsd",
-            Undecoded::Bursts(bursts) => match bursts
-                .structure(0)
-                .and_then(|bursts| bursts.get::<&str>(audio_processing::IEC61937_CODEC).ok())
-            {
-                Some("eac3") => "audio/x-eac3",
-                Some("dts") => "audio/x-dts",
-                _ => "audio/x-ac3",
-            },
-        };
-        let mut takes = gst::Caps::new_empty_simple(playing);
+        let mut takes = gst::Caps::new_empty();
+        if let Some(playing) = stream.structure(0) {
+            takes.merge(gst::Caps::new_empty_simple(playing.name().as_str()));
+        }
         takes.merge(gst::Caps::new_empty_simple("audio/x-raw"));
         input.add_probe(gst::PadProbeType::QUERY_DOWNSTREAM, move |_, info| {
             let Some(query) = info.query_mut() else {
@@ -541,7 +572,8 @@ fn mute_on(pad: &gst::Pad, silence: u8) -> Arc<AtomicBool> {
 /// What follows the mixer of an output session on a held output: the samples leave in the
 /// tuple resolved for the session's format, in 40 ms blocks, with nothing on the way that
 /// changes them. One stream at its own level comes out as it went in; two that overlap
-/// come out as their sum.
+/// come out as their sum. Only a sample past full scale, which a lossy decode can hold and
+/// a lossless one can't, meets a limiter instead of the converter's clipping.
 pub(super) struct HeldTail {
     bin: gst::Element,
     sink: gst::Element,
@@ -571,13 +603,13 @@ impl HeldTail {
         // first sample of a first block that isn't (gstaudiobasesink.c, "Clipped start").
         split.set_property("output-buffer-duration", gst::Fraction::new(1, 25));
         let sink = device.make_sink(name)?;
-        let chain = [&convert, &tuple, &split, &sink];
+        let limiter = audio_processing::effects::SafetyLimiter::new(&format!("{name}-limiter"));
+        let chain = [limiter.upcast_ref(), &convert, &tuple, &split, &sink];
         let bin = gst::Bin::new();
         bin.add_many(chain).map_err(failure)?;
         gst::Element::link_many(chain).map_err(failure)?;
-        let ghost =
-            gst::GhostPad::with_target(&convert.static_pad("sink").expect("converter input"))
-                .map_err(failure)?;
+        let ghost = gst::GhostPad::with_target(&limiter.static_pad("sink").expect("limiter input"))
+            .map_err(failure)?;
         ghost.set_active(true).map_err(failure)?;
         bin.add_pad(&ghost).map_err(failure)?;
         let muted = mute_on(&tuple.static_pad("src").expect("filter output"), 0);

@@ -315,6 +315,11 @@ impl Shell {
         {
             self.refresh_mounted_home();
         }
+        if previous.application.search_scope != current.application.search_scope
+            || previous.application.search_sections != current.application.search_sections
+        {
+            self.search_session.follow_settings();
+        }
         if lyrics_shown {
             self.player_ui.render_lyrics_presentation();
         }
@@ -1472,7 +1477,7 @@ fn sidebar_pin_row(shell: &Rc<Shell>, pin: SidebarPinItem) -> gtk::Overlay {
         let shell = Rc::downgrade(shell);
         install_row_transport_controls(&row, move |placement| {
             if let Some(shell) = shell.upgrade() {
-                crate::menus::media_menus::play_target(&shell.products, &target, placement, false);
+                crate::menus::media_menus::play_target(&shell, &target, placement, false);
             }
         });
     }
@@ -1497,7 +1502,7 @@ fn install_sidebar_pin_middle_click(row: &gtk::Overlay, shell: &Rc<Shell>, pin: 
             row,
             Rc::downgrade(shell),
             move |shell, placement| {
-                crate::menus::media_menus::play_target(&shell.products, &target, placement, false);
+                crate::menus::media_menus::play_target(&shell, &target, placement, false);
             },
         );
     }
@@ -1548,7 +1553,7 @@ fn compact_sidebar_pin(shell: &Rc<Shell>, pin: SidebarPinItem) -> gtk::Overlay {
                 return;
             };
             crate::menus::media_menus::play_target(
-                &playback_shell.products,
+                &playback_shell,
                 &playback_target,
                 QueuePlacement::Now,
                 false,
@@ -2001,12 +2006,7 @@ fn install_sidebar_pin_double_click(
         let Some(shell) = shell.upgrade() else { return };
         if presses >= 2 && presses % 2 == 0 {
             gesture.set_state(gtk::EventSequenceState::Claimed);
-            crate::menus::media_menus::play_target(
-                &shell.products,
-                &playback,
-                QueuePlacement::Now,
-                false,
-            );
+            crate::menus::media_menus::play_target(&shell, &playback, QueuePlacement::Now, false);
         }
     });
     target.add_controller(click);

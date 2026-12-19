@@ -230,7 +230,7 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
     destinations.SaveableStateProvider(visible.name) {
     when (visible) {
         MoreDestination.Root -> {}
-        MoreDestination.Library -> SourcesPage(model, onAddSource, onEditSource)
+        MoreDestination.Library -> SourcesPage(model, preferences, onAddSource, onEditSource)
         MoreDestination.General,
         MoreDestination.Privacy,
         MoreDestination.Advanced -> AppSettingsPage(visible, model, preferences, player, browse, navigate)

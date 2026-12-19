@@ -539,100 +539,16 @@ fn route_undecoded(
     let entry = make_element("identity", "rufin-audio-entry")?;
     bin.add(&entry).map_err(|error| error.to_string())?;
     entry.link(first).map_err(|error| error.to_string())?;
-    let reaches = Arc::new(reaches);
-    // Each branch's first and last element.
-    let mut branches = Vec::new();
-    for route in [
-        Route::Bursts("ac3parse"),
-        Route::Bursts("dcaparse"),
-        Route::Dsd,
-        Route::Whole,
-    ] {
-        let chain = match route {
-            Route::Bursts(parser) => {
-                let framer = audio_processing::Iec61937Framer::new().upcast::<gst::Element>();
-                let bursts = make_element("capsfilter", &format!("rufin-audio-{parser}-bursts"))?;
-                bursts.set_property(
-                    "caps",
-                    gstreamer_audio::AudioCapsBuilder::new_interleaved()
-                        .format(gstreamer_audio::AudioFormat::S16le)
-                        .channels(2)
-                        .build(),
-                );
-                let facts = Arc::clone(&reaches);
-                framer.static_pad("src").expect("framer output").add_probe(
-                    gst::PadProbeType::EVENT_DOWNSTREAM,
-                    move |_, info| {
-                        if let Some(gst::EventView::Caps(caps)) =
-                            info.event().map(|event| event.view())
-                        {
-                            facts(&caps.caps_owned());
-                        }
-                        gst::PadProbeReturn::Ok
-                    },
-                );
-                // A burst a block: a stream that leaves the output leaves no burst cut short.
-                vec![
-                    make_element(parser, &format!("rufin-audio-{parser}"))?,
-                    framer,
-                    bursts,
-                ]
-            }
-            Route::Dsd => {
-                let regroup = make_element("dsdconvert", "rufin-audio-dsd-regroup")?;
-                let facts = Arc::clone(&reaches);
-                regroup
-                    .static_pad("sink")
-                    .expect("converter input")
-                    .add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, move |_, info| {
-                        if let Some(gst::EventView::Caps(caps)) =
-                            info.event().map(|event| event.view())
-                        {
-                            facts(&caps.caps_owned());
-                        }
-                        gst::PadProbeReturn::Ok
-                    });
-                let bytes = make_element("capsfilter", "rufin-audio-dsd-bytes")?;
-                bytes.set_property("caps", audio_processing::DopPacker::input_caps());
-                vec![regroup, bytes]
-            }
-            Route::Whole => {
-                let whole = make_element("identity", "rufin-audio-whole")?;
-                let facts = Arc::clone(&reaches);
-                whole.static_pad("sink").expect("identity input").add_probe(
-                    gst::PadProbeType::EVENT_DOWNSTREAM,
-                    move |_, info| {
-                        if let Some(gst::EventView::Caps(caps)) =
-                            info.event().map(|event| event.view())
-                        {
-                            facts(&caps.caps_owned());
-                        }
-                        gst::PadProbeReturn::Ok
-                    },
-                );
-                vec![whole]
-            }
-            Route::Decoded => unreachable!(),
-        };
-        bin.add_many(&chain).map_err(|error| error.to_string())?;
-        gst::Element::link_many(&chain).map_err(|error| error.to_string())?;
-        branches.push((route, chain[0].clone(), chain[chain.len() - 1].clone()));
-    }
-    let ends = |route: Route| match route {
-        Route::Decoded => Some((first.clone(), last.clone())),
-        _ => (branches.iter())
-            .find(|(known, ..)| *known == route)
-            .map(|(_, head, tail)| (head.clone(), tail.clone())),
-    };
-    let ways = [
+    let reaches: Arc<dyn Fn(&gst::Caps) + Send + Sync> = Arc::new(reaches);
+    // The way streams take now, and the first and last element of each way made so far, the
+    // decoded chain's among them. A branch is made as the first stream that takes it starts:
+    // a player that passes nothing undecoded holds none, and an element a build of GStreamer
+    // lacks fails only a stream that needs it.
+    let ways = Mutex::new((
         Route::Decoded,
-        Route::Bursts("ac3parse"),
-        Route::Bursts("dcaparse"),
-        Route::Dsd,
-        Route::Whole,
-    ]
-    .map(|route| (route, ends(route)));
-    let (feed, current) = (feed.clone(), Mutex::new(Route::Decoded));
+        vec![(Route::Decoded, first.clone(), last.clone())],
+    ));
+    let (owner, feed) = (bin.downgrade(), feed.clone());
     let takes = Arc::clone(&undecoded);
     entry.static_pad("src").expect("entry output").add_probe(
         gst::PadProbeType::EVENT_DOWNSTREAM,
@@ -662,23 +578,40 @@ fn route_undecoded(
                 Some(_) if packed => Route::Bursts("ac3parse"),
                 _ => Route::Decoded,
             };
-            let mut current = current.lock();
-            if *current != route {
-                let way = |route: Route| {
-                    (ways.iter())
-                        .find(|(known, _)| *known == route)
-                        .and_then(|(_, ends)| ends.clone())
-                };
-                if let (Some((_, old_tail)), Some((head, tail))) = (way(*current), way(route)) {
+            let mut ways = ways.lock();
+            let way = |ways: &[(Route, gst::Element, gst::Element)], route: Route| {
+                (ways.iter())
+                    .find(|(known, ..)| *known == route)
+                    .map(|(_, head, tail)| (head.clone(), tail.clone()))
+            };
+            if ways.0 != route
+                && let Some(bin) = owner.upgrade()
+            {
+                let ends = way(&ways.1, route).or_else(|| match branch(&bin, route, &reaches) {
+                    Ok((head, tail)) => {
+                        ways.1.push((route, head.clone(), tail.clone()));
+                        Some((head, tail))
+                    }
+                    Err(error) => {
+                        let _ = bin.post_message(
+                            gst::message::Error::builder(gst::CoreError::MissingPlugin, &error)
+                                .src(&bin)
+                                .build(),
+                        );
+                        None
+                    }
+                });
+                if let (Some((_, old_tail)), Some((head, tail))) = (way(&ways.1, ways.0), ends) {
                     let _ = old_tail.unlink(&feed);
                     if let Some(peer) = pad.peer() {
                         let _ = pad.unlink(&peer);
                     }
                     let _ = pad.link(&head.static_pad("sink").expect("branch input"));
                     let _ = tail.link(&feed);
-                    *current = route;
+                    ways.0 = route;
                 }
             }
+            drop(ways);
             passes(passing.then_some(parsed));
             gst::PadProbeReturn::Ok
         },
@@ -715,6 +648,67 @@ fn route_undecoded(
         },
     );
     Ok(entry)
+}
+
+/// Makes the branch a stream takes on `route` to the feed in `bin`, playing as `bin` does,
+/// and returns its first and last element. `reaches` hears what reaches the feed from it: the
+/// bursts' caps, the DSD's, or the stream's own.
+fn branch(
+    bin: &gst::Bin,
+    route: Route,
+    reaches: &Arc<dyn Fn(&gst::Caps) + Send + Sync>,
+) -> Result<(gst::Element, gst::Element), String> {
+    // Tells `reaches` of the caps that pass `pad`.
+    let tell = |pad: gst::Pad| {
+        let facts = Arc::clone(reaches);
+        pad.add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, move |_, info| {
+            if let Some(gst::EventView::Caps(caps)) = info.event().map(|event| event.view()) {
+                facts(&caps.caps_owned());
+            }
+            gst::PadProbeReturn::Ok
+        });
+    };
+    let chain = match route {
+        Route::Bursts(parser) => {
+            let framer = audio_processing::Iec61937Framer::new().upcast::<gst::Element>();
+            let bursts = make_element("capsfilter", &format!("rufin-audio-{parser}-bursts"))?;
+            bursts.set_property(
+                "caps",
+                gstreamer_audio::AudioCapsBuilder::new_interleaved()
+                    .format(gstreamer_audio::AudioFormat::S16le)
+                    .channels(2)
+                    .build(),
+            );
+            tell(framer.static_pad("src").expect("framer output"));
+            // A burst a block: a stream that leaves the output leaves no burst cut short.
+            vec![
+                make_element(parser, &format!("rufin-audio-{parser}"))?,
+                framer,
+                bursts,
+            ]
+        }
+        Route::Dsd => {
+            let regroup = make_element("dsdconvert", "rufin-audio-dsd-regroup")?;
+            tell(regroup.static_pad("sink").expect("converter input"));
+            let bytes = make_element("capsfilter", "rufin-audio-dsd-bytes")?;
+            bytes.set_property("caps", audio_processing::DopPacker::input_caps());
+            vec![regroup, bytes]
+        }
+        Route::Whole => {
+            let whole = make_element("identity", "rufin-audio-whole")?;
+            tell(whole.static_pad("sink").expect("identity input"));
+            vec![whole]
+        }
+        Route::Decoded => return Err("The decoded chain is no branch".into()),
+    };
+    bin.add_many(&chain).map_err(|error| error.to_string())?;
+    gst::Element::link_many(&chain).map_err(|error| error.to_string())?;
+    for element in &chain {
+        element
+            .sync_state_with_parent()
+            .map_err(|error| error.to_string())?;
+    }
+    Ok((chain[0].clone(), chain[chain.len() - 1].clone()))
 }
 
 /// What follows the mixer of an output session: the equalizer and effects, the volume, a

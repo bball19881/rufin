@@ -137,6 +137,7 @@ where
         release_update_events,
         paths.release_history_file(),
         diagnostics.build().version,
+        &diagnostics.build().package,
         take_previous_update_result,
     );
     let release_history = release_updates.initial_history();

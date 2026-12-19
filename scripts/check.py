@@ -751,7 +751,7 @@ def serve(folder):
                     reply = {"ok": False, "out": str(error)}
             self.wfile.write(json.dumps(reply).encode() + b"\n")
 
-    server = socketserver.UnixStreamServer(str(folder / "ctl.sock"), Control)
+    server = control_socket(folder, lambda path: socketserver.UnixStreamServer(path, Control))
     (folder / "ready").write_text("")
     server.serve_forever()
 
@@ -759,11 +759,21 @@ def serve(folder):
 # ---------------------------------------------------------------- the CLI
 
 
+def control_socket(folder, use):
+    """Socket paths are limited to 108 bytes, which a deep checkout's run folder exceeds; the
+    folder's descriptor names it in a few."""
+    descriptor = os.open(folder, os.O_PATH)
+    try:
+        return use(f"/proc/self/fd/{descriptor}/ctl.sock")
+    finally:
+        os.close(descriptor)
+
+
 def request(folder, **body):
     with socket.socket(socket.AF_UNIX) as connection:
         connection.settimeout(150)
         try:
-            connection.connect(str(folder / "ctl.sock"))
+            control_socket(folder, connection.connect)
         except OSError:
             sys.exit(f"no run in {folder}; start one")
         connection.sendall(json.dumps(body).encode() + b"\n")

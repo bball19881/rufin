@@ -149,6 +149,13 @@ fn update_flathub_manifest_path(manifest: &Path, tag: &str) -> Result<()> {
     }
 
     let output = update_flathub_manifest_source_text(&input, &tag, &commit)?;
+    // Flathub's build names its package, so the app follows Flathub's releases; the bundles
+    // on GitHub's releases build from the same manifest and follow GitHub's.
+    let output = match output.matches("-DRUFIN_PACKAGE=Flatpak ").count() {
+        1 => output.replace("-DRUFIN_PACKAGE=Flatpak ", "-DRUFIN_PACKAGE=Flathub "),
+        _ if output.matches("-DRUFIN_PACKAGE=Flathub ").count() == 1 => output,
+        _ => return Err(format!("{} does not name its package once", manifest.display()).into()),
+    };
     write_string(manifest, &output)?;
     println!("Updated {} to {} ({})", manifest.display(), tag, commit);
     Ok(())

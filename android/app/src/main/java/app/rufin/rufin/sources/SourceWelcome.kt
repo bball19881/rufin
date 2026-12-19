@@ -163,7 +163,7 @@ internal fun SourceWizard(model: RufinConnection, welcome: SourceWelcome, close:
                             ExternalMetadataSwitch(preferences, player, translate("Artist pictures, covers and tags from MusicBrainz, Last.fm and Wikidata"))
                             ExternalLyricsSwitch(player, translate("Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"))
                             KaraokeModeSwitch(player, translate("Uses available karaoke lyrics or fetches them from the internet"))
-                            UpdateCheckInterval(preferences, translate("New Rufin releases from GitHub"))
+                            UpdateCheckInterval(preferences, preferences.releaseCheckSubtitle?.let(::translate))
                             PrivateModeSwitch(preferences, translate("Turns off lookups, scrobbling, play reporting and update checks"))
                         }
                         SettingsGroup(translate("Scrobbling")) {

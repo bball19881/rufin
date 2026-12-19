@@ -46,6 +46,8 @@ async fn translations() -> Response<Body> {
 #[template(path = "index.html")]
 struct Index<'a> {
     pub version: String,
+    /// Where the update check looks, untranslated.
+    pub release_check_subtitle: String,
     pub avatars: &'static [rufin_core::room::RoomAvatarSet],
     pub page: &'a Page,
 }
@@ -2161,6 +2163,7 @@ async fn index(
     }
     let html = Index {
         version: products.diagnostics.build().version_line(),
+        release_check_subtitle: products.release_updates.check_subtitle(),
         avatars: rufin_core::room::avatar_sets(),
         page: &page,
     }

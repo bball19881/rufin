@@ -606,8 +606,17 @@ fn route_undecoded(
                     if let Some(peer) = pad.peer() {
                         let _ = pad.unlink(&peer);
                     }
-                    let _ = pad.link(&head.static_pad("sink").expect("branch input"));
-                    let _ = tail.link(&feed);
+                    // The way is the starting stream's, chosen by its own caps. Checking caps
+                    // as the pads link asks upstream, which can already decode the stream
+                    // after this one and refuse the way: the stream then goes nowhere.
+                    let _ = pad.link_full(
+                        &head.static_pad("sink").expect("branch input"),
+                        gst::PadLinkCheck::HIERARCHY,
+                    );
+                    let _ = tail.static_pad("src").expect("branch output").link_full(
+                        &feed.static_pad("sink").expect("feed input"),
+                        gst::PadLinkCheck::HIERARCHY,
+                    );
                     ways.0 = route;
                 }
             }

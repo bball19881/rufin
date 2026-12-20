@@ -4,10 +4,6 @@ use adw::prelude::*;
 
 use crate::widgets::layout::{AllocationOwner, width_allocation_owner};
 
-pub fn style_compact_field_row(row: &impl IsA<gtk::Widget>) {
-    row.add_css_class("compact-field-row");
-}
-
 pub fn compact_field_row_group(row: &impl IsA<gtk::Widget>) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::new();
     group.set_hexpand(true);

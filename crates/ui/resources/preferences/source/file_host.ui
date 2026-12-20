@@ -19,9 +19,6 @@
         <child>
           <object class="AdwEntryRow" id="name">
             <property name="title" translatable="yes">Name</property>
-            <style>
-              <class name="compact-field-row" />
-            </style>
           </object>
         </child>
       </object>
@@ -32,9 +29,6 @@
         <child>
           <object class="AdwEntryRow" id="url">
             <property name="title" translatable="yes">Server Address</property>
-            <style>
-              <class name="compact-field-row" />
-            </style>
           </object>
         </child>
       </object>
@@ -89,17 +83,11 @@
         <child>
           <object class="AdwEntryRow" id="username">
             <property name="title" translatable="yes">Username</property>
-            <style>
-              <class name="compact-field-row" />
-            </style>
           </object>
         </child>
         <child>
           <object class="AdwPasswordEntryRow" id="password">
             <property name="title" translatable="yes">Password</property>
-            <style>
-              <class name="compact-field-row" />
-            </style>
           </object>
         </child>
       </object>
@@ -154,9 +142,6 @@
         <child>
           <object class="AdwEntryRow" id="domain">
             <property name="title" translatable="yes">SMB Domain</property>
-            <style>
-              <class name="compact-field-row" />
-            </style>
           </object>
         </child>
         <child>

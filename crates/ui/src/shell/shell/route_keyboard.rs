@@ -115,7 +115,10 @@ impl Shell {
             }
             if key_has_no_shortcut_modifiers(state)
                 && shell.route_keyboard_available()
-                && !focus_blocks_page_navigation(current_focus.as_ref())
+                && !focus_blocks_page_navigation(
+                    current_focus.as_ref(),
+                    &shell.route_viewport.route_host,
+                )
                 && let Some(direction) = page_navigation_direction(key)
             {
                 return shell.navigate_current_route_items(direction);
@@ -301,9 +304,11 @@ fn focus_blocks_selection_shortcut(focus: Option<&gtk::Widget>) -> bool {
     focus.is_some_and(|focus| focus_is_text_input(focus) || focus_is_in_dialog(focus))
 }
 
-fn focus_blocks_page_navigation(focus: Option<&gtk::Widget>) -> bool {
+/// Arrows move through the page's items only from inside the page, or with nothing focused;
+/// elsewhere they stay GTK's, which moves through the sidebar, a toolbar or a list.
+fn focus_blocks_page_navigation(focus: Option<&gtk::Widget>, page: &impl IsA<gtk::Widget>) -> bool {
     focus.is_some_and(|focus| {
-        focus_is_in_dialog(focus)
+        !focus.is_ancestor(page)
             || focus_is_text_input(focus)
             || focus.is::<gtk::Range>()
             || focus.ancestor(gtk::Range::static_type()).is_some()

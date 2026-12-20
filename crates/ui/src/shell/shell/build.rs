@@ -295,6 +295,7 @@ pub async fn build(
         startup_loading_host,
         startup_loading_status,
     };
+    tab_through_each_route(&normal_nav_routes);
     let navigation_view = NavigationWidgets {
         sidebar_modes,
         split_view,
@@ -701,4 +702,18 @@ fn install_focus_dismissal(window: &gtk::ApplicationWindow, targets: Vec<gtk::Wi
         }
     });
     window.add_controller(click);
+}
+
+/// AdwSidebar makes its rows one Tab stop, moved through with the arrows; Tab goes through each
+/// route instead, as through a GtkListBox's rows. Its list is its own and lives as long as it.
+fn tab_through_each_route(sidebar: &adw::Sidebar) {
+    let mut pending: Vec<gtk::Widget> = sidebar.first_child().into_iter().collect();
+    while let Some(widget) = pending.pop() {
+        if let Some(list) = widget.downcast_ref::<gtk::ListBox>() {
+            list.set_tab_behavior(gtk::ListTabBehavior::All);
+            return;
+        }
+        pending.extend(widget.first_child());
+        pending.extend(widget.next_sibling());
+    }
 }

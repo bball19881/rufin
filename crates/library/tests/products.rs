@@ -168,7 +168,7 @@ async fn radio_resolves_playlist_ownership_and_filters_native_recommendations() 
         assert_eq!(
             fixture
                 .catalog
-                .recommended_track_keys(fixture.source, &seed, &ids, false, &cancel)
+                .recommended_track_keys(fixture.source, &seed, &ids, Default::default(), &cancel)
                 .await
                 .unwrap(),
             fixture.tracks[2..]
@@ -184,7 +184,13 @@ async fn radio_resolves_playlist_ownership_and_filters_native_recommendations() 
         assert!(
             fixture
                 .catalog
-                .recommended_track_keys(fixture.source, &seed, &["track-0".into()], false, &cancel)
+                .recommended_track_keys(
+                    fixture.source,
+                    &seed,
+                    &["track-0".into()],
+                    Default::default(),
+                    &cancel
+                )
                 .await
                 .unwrap()
                 .is_empty()
@@ -456,6 +462,54 @@ async fn tracks_at(
         keys.push(key);
     }
     keys
+}
+
+#[tokio::test]
+async fn radio_keeps_to_the_music_folder() {
+    let mut fixture = fixture().await;
+    // Tracks of the source outside its music folder.
+    let outside = tracks_at(&fixture, &[(None, None); 3]).await;
+    fixture.catalog = super::support::reopen(fixture.catalog, &fixture.path).await;
+    let cancel = ReadCancellation::new();
+    let seed = RadioSeed::Track(fixture.track_uris[0].clone());
+    let ids = ["track-1", "tempo-0", "track-2"].map(String::from);
+    for folder in [None, Some(fixture.folder)] {
+        let taste = library::RadioTaste {
+            folder,
+            ..Default::default()
+        };
+        let mut own = fixture
+            .catalog
+            .radio_candidates(
+                fixture.source,
+                seed.clone(),
+                &[],
+                taste,
+                &[],
+                20,
+                0,
+                0,
+                &cancel,
+            )
+            .await
+            .unwrap();
+        own.sort();
+        let server = fixture
+            .catalog
+            .recommended_track_keys(fixture.source, &seed, &ids, taste, &cancel)
+            .await
+            .unwrap();
+        match folder {
+            None => {
+                assert_eq!(own, [&fixture.tracks[1..], &outside].concat());
+                assert_eq!(server, [fixture.tracks[1], outside[0], fixture.tracks[2]]);
+            }
+            Some(_) => {
+                assert_eq!(own, fixture.tracks[1..]);
+                assert_eq!(server, fixture.tracks[1..3]);
+            }
+        }
+    }
 }
 
 /// The first pick of each of `draws` radios of the fixture's first track, out of the added

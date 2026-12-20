@@ -32,6 +32,9 @@ pub(crate) async fn radio_candidates(
         skip_low_rated: settings.application.auto_dj_skip_low_rated,
         steady_tempo: (settings.application.auto_dj_steady_tempo).then_some(steady_tempo),
         here,
+        folder: selected
+            .as_ref()
+            .and_then(|selected| selected.music_folder_key),
     };
     let seed_source = catalog
         .radio_source(&seed, cancellation)
@@ -60,13 +63,7 @@ pub(crate) async fn radio_candidates(
                     .await
             {
                 server = catalog
-                    .recommended_track_keys(
-                        source_key,
-                        &seed,
-                        &ids,
-                        taste.skip_low_rated,
-                        cancellation,
-                    )
+                    .recommended_track_keys(source_key, &seed, &ids, taste, cancellation)
                     .await
                     .map_err(|error| error.to_string())?;
                 server.truncate(requested);

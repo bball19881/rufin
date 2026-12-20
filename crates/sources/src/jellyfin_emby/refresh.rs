@@ -51,7 +51,7 @@ impl JellyfinEmbySource {
         let source_id = observation.source_id;
 
         for raw_id in upserts {
-            let mut url = self.item_url(&raw_id)?;
+            let mut url = self.item_url(&raw_id).await?;
             url.query_pairs_mut()
                 .append_pair("UserId", &self.user_id)
                 .append_pair("Fields", MIXED_ITEM_FIELDS);
@@ -157,7 +157,10 @@ impl JellyfinEmbySource {
         source_id: &str,
         raw_item_id: &str,
     ) -> SourceResult<Option<Vec<library::FolderObservation>>> {
-        let mut url = endpoint(&self.base_url(), &format!("Items/{raw_item_id}/Ancestors"))?;
+        let mut url = endpoint(
+            &self.base_url().await,
+            &format!("Items/{raw_item_id}/Ancestors"),
+        )?;
         url.query_pairs_mut().append_pair("UserId", &self.user_id);
         let ancestors = match self.get_json::<Vec<Value>>(url).await {
             Ok(ancestors) => ancestors,
@@ -447,12 +450,14 @@ impl JellyfinEmbySource {
         let mut pages = PageState::default();
         loop {
             check_cancelled(cancelled)?;
-            let mut url = self.items_url(
-                pages.offset(),
-                COLLECTION_PAGE_SIZE,
-                "Audio,MusicVideo,MusicAlbum,MusicArtist,MusicGenre",
-                MIXED_ITEM_FIELDS,
-            )?;
+            let mut url = self
+                .items_url(
+                    pages.offset(),
+                    COLLECTION_PAGE_SIZE,
+                    "Audio,MusicVideo,MusicAlbum,MusicArtist,MusicGenre",
+                    MIXED_ITEM_FIELDS,
+                )
+                .await?;
             if let Some(after) = after {
                 url.query_pairs_mut().append_pair("MinDateLastSaved", after);
             }
@@ -498,14 +503,14 @@ impl JellyfinEmbySource {
     }
 
     /// A page of items; without fields it holds ids and, unless asked for, no user data.
-    fn items_url(
+    async fn items_url(
         &self,
         offset: usize,
         limit: usize,
         types: &str,
         fields: &str,
     ) -> SourceResult<reqwest::Url> {
-        let mut url = endpoint(&self.base_url(), "Items")?;
+        let mut url = endpoint(&self.base_url().await, "Items")?;
         url.query_pairs_mut()
             .append_pair("UserId", &self.user_id)
             .append_pair("Recursive", "true")
@@ -533,12 +538,14 @@ impl JellyfinEmbySource {
         let mut pages = PageState::default();
         loop {
             check_cancelled(cancelled)?;
-            let mut url = self.items_url(
-                pages.offset(),
-                COLLECTION_PAGE_SIZE,
-                "Audio,MusicVideo,MusicAlbum,MusicArtist",
-                "",
-            )?;
+            let mut url = self
+                .items_url(
+                    pages.offset(),
+                    COLLECTION_PAGE_SIZE,
+                    "Audio,MusicVideo,MusicAlbum,MusicArtist",
+                    "",
+                )
+                .await?;
             url.query_pairs_mut().append_pair("EnableUserData", "true");
             if emby {
                 url.query_pairs_mut()
@@ -576,15 +583,16 @@ impl JellyfinEmbySource {
         let indexed = observation.catalog.indexed_tracks(observation.source);
         if emby {
             let page = self
-                .get_json::<Value>(self.items_url(0, 0, TRACK_TYPES, "")?)
+                .get_json::<Value>(self.items_url(0, 0, TRACK_TYPES, "").await?)
                 .await?;
             if indexed > field(&page, "TotalRecordCount").unwrap_or(indexed) {
                 let listed = listed.insert(HashSet::new());
                 let mut pages = PageState::default();
                 loop {
                     check_cancelled(cancelled)?;
-                    let mut url =
-                        self.items_url(pages.offset(), COLLECTION_PAGE_SIZE, TRACK_TYPES, "")?;
+                    let mut url = self
+                        .items_url(pages.offset(), COLLECTION_PAGE_SIZE, TRACK_TYPES, "")
+                        .await?;
                     url.query_pairs_mut().append_pair("EnableUserData", "false");
                     let page = self.get_json::<Value>(url).await?;
                     let rows = items(&page["Items"]);
@@ -624,7 +632,7 @@ impl JellyfinEmbySource {
             let result: SourceResult<()> = async {
                 for id in missing {
                     check_cancelled(cancelled)?;
-                    let mut url = self.item_url(raw_item_id(&id))?;
+                    let mut url = self.item_url(raw_item_id(&id)).await?;
                     url.query_pairs_mut()
                         .append_pair("UserId", &self.user_id)
                         .append_pair("Fields", MIXED_ITEM_FIELDS);
@@ -658,7 +666,10 @@ impl JellyfinEmbySource {
         let source_id = observation.source_id;
 
         check_cancelled(cancelled)?;
-        let mut url = endpoint(&self.base_url(), &format!("Users/{}/Views", self.user_id))?;
+        let mut url = endpoint(
+            &self.base_url().await,
+            &format!("Users/{}/Views", self.user_id),
+        )?;
         url.query_pairs_mut()
             .append_pair("IncludeExternalContent", "false");
         let response = self.get_json::<Value>(url).await?;
@@ -685,7 +696,9 @@ impl JellyfinEmbySource {
         cancelled: &(dyn Fn() -> bool + Send + Sync),
     ) -> SourceResult<(Vec<String>, bool, Option<i64>)> {
         check_cancelled(cancelled)?;
-        let mut url = self.items_url(pages.offset(), COLLECTION_PAGE_SIZE, TRACK_TYPES, "")?;
+        let mut url = self
+            .items_url(pages.offset(), COLLECTION_PAGE_SIZE, TRACK_TYPES, "")
+            .await?;
         url.query_pairs_mut()
             .append_pair("ParentId", raw_item_id(folder_id))
             .append_pair("EnableUserData", "false");

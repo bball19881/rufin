@@ -760,10 +760,12 @@ fn name_section(text: &str) -> (gtk::Box, adw::EntryRow, gtk::Button) {
     crate::objects!(builder, resource, {
         section: gtk::Box,
         fields_group: adw::PreferencesGroup,
+        local_group: adw::PreferencesGroup,
         rows: adw::PreferencesGroup,
         name: adw::EntryRow,
         save: gtk::Button,
     });
+    local_group.set_visible(false);
     rows.set_visible(false);
     name.set_text(text);
     fields_group.add(&name);
@@ -1667,6 +1669,7 @@ fn credential_host_view(
     crate::objects!(builder, resource, {
         section: gtk::Box,
         fields_group: adw::PreferencesGroup,
+        local_group: adw::PreferencesGroup,
         rows: adw::PreferencesGroup,
         name: adw::EntryRow,
         url: adw::EntryRow,
@@ -1690,7 +1693,10 @@ fn credential_host_view(
     }
     fields_group.add(&name);
     fields_group.add(&url);
-    fields_group.add(&local_url);
+    local_group.set_description(Some(&tr(
+        &rufin_core::settings::presentation::local_address_tip(),
+    )));
+    local_group.add(&local_url);
 
     set_required(&url, &tr("Server Address"), true);
     set_required(&username, &tr("Username"), true);

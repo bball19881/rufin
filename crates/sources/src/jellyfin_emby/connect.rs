@@ -277,7 +277,7 @@ impl JellyfinEmbySource {
                     .as_ref()
                     .expect("Connect session has saved credentials");
                 let mut config = JellyfinEmbyClientConfig::new(
-                    self.socket_base_url().as_str(),
+                    self.socket_base_url().await.as_str(),
                     self.trust_invalid_cert,
                     self.device_id.as_ref(),
                 )?;

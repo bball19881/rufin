@@ -27,7 +27,7 @@ impl JellyfinEmbySource {
             None => format!("Audio/{raw}/stream"),
         };
         let token = self.session_access_token().await?;
-        let mut url = endpoint(&self.base_url(), &path)?;
+        let mut url = endpoint(&self.base_url().await, &path)?;
         url.query_pairs_mut()
             .append_pair("UserId", &self.user_id)
             .append_pair("DeviceId", &self.device_id)
@@ -63,7 +63,7 @@ impl JellyfinEmbySource {
         stream: ResolvedStream,
         session: &str,
     ) -> SourceResult<ResolvedStream> {
-        let mut stop = endpoint(&self.base_url(), "Videos/ActiveEncodings")?;
+        let mut stop = endpoint(&self.base_url().await, "Videos/ActiveEncodings")?;
         stop.query_pairs_mut()
             .append_pair("DeviceId", &self.device_id)
             .append_pair("PlaySessionId", session);
@@ -86,7 +86,7 @@ impl JellyfinEmbySource {
         tracks: &[String],
         public: Option<bool>,
     ) -> SourceResult<PlaylistId> {
-        let mut url = endpoint(&self.base_url(), "Playlists")?;
+        let mut url = endpoint(&self.base_url().await, "Playlists")?;
         url.query_pairs_mut()
             .append_pair("Name", name)
             .append_pair("Ids", &raw_track_ids(tracks).join(","))
@@ -106,11 +106,11 @@ impl JellyfinEmbySource {
         name: &str,
     ) -> SourceResult<()> {
         let raw = raw_item_id(playlist);
-        let mut item: Value = self.get_json(self.item_url(raw)?).await?;
+        let mut item: Value = self.get_json(self.item_url(raw).await?).await?;
         item["Name"] = Value::String(name.to_owned());
         self.send_unit(
             self.client
-                .post(endpoint(&self.base_url(), &format!("Items/{raw}"))?)
+                .post(endpoint(&self.base_url().await, &format!("Items/{raw}"))?)
                 .json(&item),
         )
         .await
@@ -118,7 +118,7 @@ impl JellyfinEmbySource {
 
     pub(super) async fn emby_lyrics(&self, track: &str) -> SourceResult<Option<LyricsBundle>> {
         let raw = raw_item_id(track);
-        let mut url = self.item_url(raw)?;
+        let mut url = self.item_url(raw).await?;
         url.query_pairs_mut()
             .append_pair("Fields", "MediaSources,MediaStreams");
         let item: Value = match self.get_json(url).await {
@@ -148,7 +148,7 @@ impl JellyfinEmbySource {
             return Ok(None);
         };
         let url = endpoint(
-            &self.base_url(),
+            &self.base_url().await,
             &format!("Items/{raw}/{source_id}/Subtitles/{index}/Stream.js"),
         )?;
         let dto: Value = match self.get_json(url).await {

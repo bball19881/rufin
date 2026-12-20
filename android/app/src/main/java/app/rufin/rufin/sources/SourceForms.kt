@@ -59,12 +59,12 @@ internal fun SourceSecretField(label: String, state: TextFieldState, enabled: Bo
 /** A server address, with core's https:// and http:// completions under it while it has no scheme. */
 @Composable
 internal fun SourceAddressField(label: String, value: String, change: (String) -> Unit, enabled: Boolean = true,
-    required: Boolean = false) {
+    required: Boolean = false, hint: String? = null) {
     var focused by remember { mutableStateOf(false) }
     val suggestions = remember(value) { addressSuggestions(value) }
     Box {
-        SourceTextField(label, value, change, enabled, modifier = Modifier.onFocusChanged { focused = it.isFocused },
-            required = required)
+        SourceTextField(label, value, change, enabled, hint = hint,
+            modifier = Modifier.onFocusChanged { focused = it.isFocused }, required = required)
         // The menu follows the field's focus. A tap outside it is no dismissal: Android reports
         // every key of the on-screen keyboard as one.
         DropdownMenu(focused && enabled && suggestions.isNotEmpty(), {},
@@ -84,7 +84,8 @@ internal fun SourceSwitch(label: String, checked: Boolean, change: (Boolean) -> 
 internal fun SourceCredentials(form: SourceForm, working: Boolean, editing: Boolean, apiKey: Boolean = false) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SourceAddressField("Server Address", form.url, { form.url = it }, !working, required = true)
-        SourceAddressField("Local Address", form.localUrl, { form.localUrl = it }, !working)
+        SourceAddressField("Local Address", form.localUrl, { form.localUrl = it }, !working,
+            hint = remember { localAddressTip() })
         if (!apiKey) SourceTextField("Username", form.username, { form.username = it }, !working, autofill = ContentType.Username,
             required = true)
         SourceSecretField(if (apiKey) "API key" else "Password", form.secret, !working,

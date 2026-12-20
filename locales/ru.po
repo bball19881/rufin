@@ -3630,6 +3630,11 @@ msgid "Lyrics from LRCLIB when a track has none"
 msgstr ""
 "Текст песни из LRCLIB, NetEase, Genius и SimpMusic, если в треке его нет"
 
+#, fuzzy
+#| msgid "No source"
+msgid "Lyrics from {source}"
+msgstr "Источник не найден"
+
 msgid "Lyrics loaded"
 msgstr "Текст песни загружен"
 

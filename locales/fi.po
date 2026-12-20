@@ -3825,6 +3825,11 @@ msgstr "Sanoitukset ja visualisointi kannen alapuolella"
 msgid "Lyrics from LRCLIB when a track has none"
 msgstr ""
 
+#, fuzzy
+#| msgid "No source"
+msgid "Lyrics from {source}"
+msgstr "Ei lähdettä"
+
 msgid "Lyrics loaded"
 msgstr "Sanoitukset ladattu"
 

@@ -3646,6 +3646,11 @@ msgstr ""
 "Liedtexte von LRCLIB, NetEase, Genius und SimpMusic, wenn für einen Titel "
 "keine vorhanden sind"
 
+#, fuzzy
+#| msgid "No source"
+msgid "Lyrics from {source}"
+msgstr "Keine Quelle"
+
 msgid "Lyrics loaded"
 msgstr "Liedtexte geladen"
 

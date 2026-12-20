@@ -3951,6 +3951,11 @@ msgid "Lyrics from LRCLIB when a track has none"
 msgstr ""
 "Lirik dari LRCLIB, NetEase, Genius dan SimpMusic saat lagu tidak punya lirik"
 
+#, fuzzy
+#| msgid "No source"
+msgid "Lyrics from {source}"
+msgstr "Tidak ada sumber"
+
 msgid "Lyrics loaded"
 msgstr "Lirik dimuat"
 

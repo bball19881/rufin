@@ -3706,6 +3706,11 @@ msgstr ""
 "Låttexter från LRCLIB, NetEase, Genius och SimpMusic när ett spår saknar "
 "låttext"
 
+#, fuzzy
+#| msgid "No source"
+msgid "Lyrics from {source}"
+msgstr "Ingen källa"
+
 msgid "Lyrics loaded"
 msgstr "Låttexten har lästs in"
 

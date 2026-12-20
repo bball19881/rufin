@@ -39,10 +39,6 @@ impl PlayerUi {
 
         const KEY: &str = "japanese-dictionary";
         match status {
-            JapaneseDictionaryStatus::Downloading => shell.control_feedback.set_sticky(
-                KEY,
-                Notice::working(localization::tr("Downloading Japanese dictionary..."), None),
-            ),
             JapaneseDictionaryStatus::Failed => {
                 let lyrics = shell.products.lyrics.clone();
                 shell.control_feedback.set_sticky(

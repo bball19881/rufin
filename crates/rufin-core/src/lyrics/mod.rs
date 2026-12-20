@@ -1865,10 +1865,7 @@ impl LyricsHandle {
         if started {
             let service = Arc::clone(service);
             self.service.runtime.spawn_blocking(move || {
-                let result = ::lyrics::prepare_dictionary(&service.dictionary_directory, || {
-                    service.dictionary_changed(|_| Some(JapaneseDictionaryStatus::Downloading));
-                });
-                match result {
+                match ::lyrics::prepare_dictionary(&service.dictionary_directory) {
                     Ok(path) => {
                         ::lyrics::release_japanese_reader();
                         service.dictionary_changed(|_| Some(JapaneseDictionaryStatus::Ready(path)));

@@ -71,7 +71,9 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.draw.drawWithContent
@@ -600,17 +602,15 @@ private fun HomeBandPage(item: BrowseItem, player: PlayerConnection, onMenu: (Br
             Box(Modifier.fillMaxWidth().onSizeChanged { bandSize = it.toSize() }.then(showcaseBand(artwork.image?.band))) {
                 Column(Modifier.fillMaxWidth().padding(start = 16.dp + cover + 16.dp, end = 16.dp, top = bar + 24.dp, bottom = 12.dp)
                     .heightIn(min = cover * .9f - 20.dp), verticalArrangement = Arrangement.Bottom) {
-                    CompositionLocalProvider(LocalContentColor provides OnBand) {
+                    // The text is the album's own, so a step that brings another album to this page starts its
+                    // marquee afresh; only the album shown glides, so one a swipe brings in arrives at its start.
+                    CompositionLocalProvider(LocalContentColor provides OnBand) { key(item.row.key) {
                     BrowseTitle(projected, Modifier.fillMaxWidth(), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                        marquee = true)
-                    if (item.row.subtitle.isNotBlank()) Text(item.row.subtitle, Modifier.rufinMarquee().padding(top = 2.dp),
+                        marquee = true, glides = shown)
+                    if (item.row.subtitle.isNotBlank()) Text(item.row.subtitle, Modifier.rufinMarquee(shown).padding(top = 2.dp),
                         style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    FactsRow(Modifier.padding(top = 8.dp), bleed = 16.dp) {
-                        FactsPill(listOfNotNull(item.row.yearText?.let { Triple("rufin-x-office-calendar-symbolic", "Year", it) },
-                            Triple("rufin-tracks-symbolic", "Tracks", trackCountText(item.row.trackCount)),
-                            Triple("rufin-preferences-system-time-symbolic", "Duration", item.row.durationText)))
-                    }
-                    }
+                    BandFacts(item.row, Modifier.padding(top = 8.dp), bleed = 16.dp)
+                    } }
                 }
             }
             // The buttons start under the band's edge, beside the cover.
@@ -707,6 +707,8 @@ private fun rememberPlaying(item: BrowseItem, player: PlayerConnection?): Boolea
 internal fun BrowseTitle(item: BrowseItem, modifier: Modifier = Modifier,
     maxLines: Int = 1, style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyLarge,
     player: PlayerConnection? = null, marquee: Boolean = false,
+    /** Whether the marquee glides now; it rests at its start otherwise. */
+    glides: Boolean = true,
     title: String = item.row.title,
     /** Whether the title shows the playing bars; a grid card shows them on its cover. */
     playingIndicator: Boolean = true) {
@@ -715,7 +717,7 @@ internal fun BrowseTitle(item: BrowseItem, modifier: Modifier = Modifier,
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (row.playlistFolder != null) RufinIcon("rufin-folders-symbolic", null, Modifier.size(18.dp))
         if (playing && playingIndicator) PlayingIndicator()
-        Text(title, Modifier.weight(1f, fill = false).then(if (marquee) Modifier.rufinMarquee() else Modifier),
+        Text(title, Modifier.weight(1f, fill = false).then(if (marquee) Modifier.rufinMarquee(glides) else Modifier),
             maxLines = maxLines, overflow = TextOverflow.Ellipsis, style = style,
             color = if (playing) MaterialTheme.colorScheme.secondary else LocalContentColor.current)
     }
@@ -973,6 +975,25 @@ private fun HomeShowcase(item: BrowseItem, player: PlayerConnection, onActivate:
             }
         }
     }
+    }
+}
+
+/** The showcase's year, tracks and duration on a line that stays put under a swipe. When they pass its room
+ *  the count drops its word ("10" by the tracks icon); `bleed` runs them that far past its end, to the
+ *  screen's edge, and past that they are cut. */
+@Composable
+private fun BandFacts(row: AndroidBrowseRow, modifier: Modifier, bleed: Dp) {
+    @Composable fun pill(tracks: String) = FactsPill(listOfNotNull(row.yearText?.let { Triple("rufin-x-office-calendar-symbolic", "Year", it) },
+        Triple("rufin-tracks-symbolic", "Tracks", tracks), Triple("rufin-preferences-system-time-symbolic", "Duration", row.durationText)))
+    Layout({ pill(trackCountText(row.trackCount)); pill(row.trackCount.toString()) }, modifier.layout { measurable, constraints ->
+            val room = if (constraints.hasBoundedWidth) constraints.maxWidth + bleed.roundToPx() else constraints.maxWidth
+            val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = room))
+            layout(placeable.width.coerceAtMost(constraints.maxWidth), placeable.height) { placeable.placeRelative(0, 0) }
+        }.clipToBounds()) { pills, constraints ->
+        val loose = constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity)
+        val full = pills[0].measure(loose)
+        val shown = if (full.width <= constraints.maxWidth) full else pills[1].measure(loose)
+        layout(shown.width.coerceAtMost(constraints.maxWidth), shown.height) { shown.placeRelative(0, 0) }
     }
 }
 

@@ -596,6 +596,20 @@ impl HeldTail {
 #[cfg(test)]
 pub(super) static TEST_LEVELS: Mutex<Vec<f64>> = Mutex::new(Vec::new());
 
+/// The sinks held test outputs made, oldest first: a test output reads back what the oldest
+/// one still open runs at, as a card reads back its first substream.
+#[cfg(test)]
+static TEST_SINKS: Mutex<Vec<gst::glib::WeakRef<gst::Element>>> = Mutex::new(Vec::new());
+
+#[cfg(test)]
+fn test_sink(sink: gstreamer_app::AppSink) -> gst::Element {
+    let sink = sink.upcast::<gst::Element>();
+    let mut sinks = TEST_SINKS.lock();
+    sinks.retain(|made| made.upgrade().is_some());
+    sinks.push(sink.downgrade());
+    sink
+}
+
 /// A held test output: an appsink that takes exactly `tuples`.
 #[cfg(test)]
 #[derive(Debug)]
@@ -623,11 +637,28 @@ impl DirectDevice for TestDevice {
         if self.paced {
             sink.set_max_buffers(8);
         }
-        Ok(sink.upcast())
+        Ok(test_sink(sink))
     }
 
     fn readback(&self) -> Result<Option<OutputTuple>, String> {
-        Ok(None)
+        let open = (TEST_SINKS.lock().iter())
+            .filter_map(gst::glib::WeakRef::upgrade)
+            .find(|sink| sink.current_state() >= gst::State::Ready);
+        let Some(caps) = open.and_then(|sink| sink.static_pad("sink")?.current_caps()) else {
+            return Ok(None);
+        };
+        let info = gstreamer_audio::AudioInfo::from_caps(&caps)
+            .map_err(|_| format!("The test output runs in {caps}"))?;
+        let format = (SampleFormat::ALL.into_iter())
+            .find(|format| format.gst_name() == info.format().to_str())
+            .ok_or_else(|| format!("The test output runs in {caps}"))?;
+        Ok(Some(OutputTuple {
+            format,
+            valid_bits: format.bits(),
+            rate: info.rate(),
+            channels: info.channels() as u16,
+            channel_mask: None,
+        }))
     }
 
     fn set_level(&self, gain: f64, _: bool) -> bool {
@@ -657,7 +688,7 @@ impl DirectDevice for TestDevice {
         if self.paced {
             sink.set_max_buffers(8);
         }
-        Ok(sink.upcast())
+        Ok(test_sink(sink))
     }
 
     /// A receiver that decodes everything, where the tuples carry its bursts.
@@ -679,6 +710,6 @@ impl DirectDevice for TestDevice {
         if self.paced {
             sink.set_max_buffers(8);
         }
-        Ok(sink.upcast())
+        Ok(test_sink(sink))
     }
 }

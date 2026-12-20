@@ -557,6 +557,18 @@ impl OutputSession {
                 super::audio::hold_pulse_loop();
             }
         });
+        // A held path lets go of the device before another one opens it: a card with one
+        // substream refuses a second opener, and one with several gives it the next substream,
+        // which is not the one its readback reads (the kernel's loopback card played Dolby that
+        // followed PCM on its second).
+        if matches!(tail, Tail::Held(_)) {
+            let held = (self.state.lock().built.as_ref())
+                .filter(|built| matches!(built.tail, Tail::Held(_)))
+                .map(|built| built.pipeline.clone());
+            if let Some(held) = held {
+                let _ = held.set_state(gst::State::Null);
+            }
+        }
         // The device opens here, so one that is not there fails before anything plays to it.
         let bus = pipeline.bus().expect("pipeline bus");
         if pipeline.set_state(gst::State::Ready).is_err() {

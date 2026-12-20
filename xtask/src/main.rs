@@ -13,6 +13,7 @@ mod lint;
 mod locale_name;
 mod media;
 mod packaged_playback;
+mod plugin_levels;
 mod process;
 mod release;
 mod rpm;

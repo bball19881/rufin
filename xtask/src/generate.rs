@@ -21,6 +21,7 @@ pub(crate) fn run(mut args: Vec<String>) -> Result<()> {
         "windows-uninstaller" => crate::windows_installer::uninstaller_command(args),
         "media-verification-files" => crate::media::verification_files_command(args),
         "rpm-srpm" => crate::rpm::srpm_command(args),
+        "plugin-levels" => crate::plugin_levels::command(args),
         command => Err(format!("unknown generate command: {command}").into()),
     }
 }

@@ -63,6 +63,8 @@ fn prepare_version(version: &str, notes: &str) -> Result<()> {
     update_metainfo_release(version, &release_date, notes)?;
     crate::android::fastlane()?;
     update_issue_template_versions(version)?;
+    // What this release adds to the plugin API ships as its level, which then stays as it is.
+    crate::plugin_levels::ship(version)?;
 
     Ok(())
 }

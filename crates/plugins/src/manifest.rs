@@ -6,8 +6,18 @@ use serde::Deserialize;
 use crate::Error;
 use crate::fields::{self, Field, FieldKind};
 
-/// The newest manifest and calls this Rufin understands. A level only adds.
-pub const LEVEL: u32 = 1;
+/// The newest manifest and calls this Rufin understands: the newest level `levels.toml`
+/// records, which `just generate` writes from the code. A level only adds.
+pub const LEVEL: u32 = parse_level(env!("RUFIN_PLUGIN_LEVEL"));
+
+const fn parse_level(text: &str) -> u32 {
+    let (digits, mut level, mut at) = (text.as_bytes(), 0, 0);
+    while at < digits.len() {
+        level = level * 10 + (digits[at] - b'0') as u32;
+        at += 1;
+    }
+    level
+}
 
 /// A plain name of letters, digits and dashes, such as `netease`: one plugin per id, whoever
 /// wrote it.

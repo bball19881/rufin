@@ -291,6 +291,7 @@ _ci:
     @just _check-cmake
     @cargo run --locked -p xtask -- generate flatpak-sources --check
     @cargo run --locked -p xtask -- generate i18n-template --check
+    @cargo run --locked -p xtask -- generate plugin-levels --check
     @cargo fmt --all -- --check
     @if command -v ast-grep >/dev/null 2>&1; then \
         just _ast-grep; \
@@ -440,6 +441,7 @@ _generate:
     @cargo fmt --all
     @cargo run --locked -p xtask -- generate i18n-template
     @cargo run --locked -p xtask -- generate flatpak-sources
+    @cargo run --locked -p xtask -- generate plugin-levels
     @cargo run --locked -q -p japanese-dictionary
 
 # Check the commits since BASE: whitespace, dependency policy, formatting, the translation template, and Clippy and unused dependencies for the crates they touch.

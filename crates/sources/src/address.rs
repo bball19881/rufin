@@ -69,7 +69,9 @@ impl<T: Clone + PartialEq> Chosen<T> {
 
     async fn choose_now(&self, find: impl AsyncFnOnce() -> Option<T>) -> bool {
         let probe = 1 + self.probes.fetch_add(1, Ordering::SeqCst);
-        let Some(found) = find().await else {
+        // Boxed: requests wait for the first choice, and its probe is a request of its own,
+        // which would otherwise nest in every request's future.
+        let Some(found) = Box::pin(find()).await else {
             return false;
         };
         let mut current = self.current.write();

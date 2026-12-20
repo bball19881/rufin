@@ -10,15 +10,6 @@
       <class name="video-osd" />
     </style>
     <child>
-      <object class="GtkToggleButton" id="video_switch">
-        <style>
-          <class name="osd" />
-          <class name="circular" />
-          <class name="video-switch" />
-        </style>
-      </object>
-    </child>
-    <child>
       <object class="GtkButton" id="fullscreen">
         <property name="icon-name">rufin-view-fullscreen-symbolic</property>
         <property name="tooltip-text" translatable="yes">Fullscreen</property>

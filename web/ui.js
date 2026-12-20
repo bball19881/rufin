@@ -9,6 +9,13 @@ export function tr(message, values = {}) {
 
 const $ = (id) => document.getElementById(id);
 
+// The fullscreen player's buttons: the narrow row reads Close, Video, More, Lyrics, then Queue;
+// the bar's seat Close, Lyrics, More, Video.
+const seatToggles = (seat, narrow) =>
+  seat.prepend(
+    ...["close-fullscreen", ...(narrow ? ["fullscreen-video", "fullscreen-more", "fullscreen-lyrics-toggle"] : ["fullscreen-lyrics-toggle", "fullscreen-more", "fullscreen-video"])].map($),
+  );
+
 const el = (tag, className = "", text = "") => {
   const node = document.createElement(tag);
   node.className = className;
@@ -665,9 +672,11 @@ function applyFullscreen(width) {
   section.toggleAttribute("data-lyrics", at.lyrics && !at.under);
   section.toggleAttribute("data-under", at.under && at.shape === "cover");
   section.toggleAttribute("data-queue", at.queue);
-  // Close and Lyrics take the bar's now-playing seat, or the narrow form's row above the bar.
-  const seat = at.narrow ? $("fullscreen-row") : document.querySelector(".player-track");
-  if ($("close-fullscreen").parentElement !== seat) seat.prepend($("close-fullscreen"), $("fullscreen-lyrics-toggle"));
+  // Close, Lyrics, More and Video take the bar's now-playing seat, or the narrow form's row
+  // above the bar, where Video comes before More.
+  const narrow = at.narrow;
+  const seat = narrow ? $("fullscreen-row") : document.querySelector(".player-track");
+  if ($("close-fullscreen").parentElement !== seat) seatToggles(seat, narrow);
   $("fullscreen-lyrics-toggle").hidden = !hasLyrics();
   $("fullscreen-lyrics-toggle").setAttribute("aria-pressed", String(at.lyrics));
   $("fullscreen-queue-toggle").setAttribute("aria-pressed", String(at.queue));
@@ -764,7 +773,7 @@ function closeFullscreen() {
   };
   // The header's slots and the bar's seat return at once; the cover travels to the bar while
   // the player fades.
-  $("fullscreen-row").prepend($("close-fullscreen"), $("fullscreen-lyrics-toggle"));
+  seatToggles($("fullscreen-row"), true);
   $("app").removeAttribute("data-fullscreen");
   wakeFullscreen();
   const flight = fly($("fullscreen-cover"), $("mini-cover").getBoundingClientRect(), true);

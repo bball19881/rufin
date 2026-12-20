@@ -633,8 +633,8 @@ private fun BoxScope.VideoHeading(player: PlayerConnection, onMore: () -> Unit) 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(player.currentItem?.metadata?.title.orEmpty(), Modifier.weight(1f, fill = false), maxLines = 1,
                     overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                PlayerIconButton("rufin-player-more-symbolic", "More actions", onMore, Modifier.padding(start = 4.dp).height(28.dp)
-                    .wrapContentHeight(unbounded = true).requiredSize(44.dp), iconSize = 14.dp, glyph = true)
+                PlayerIconButton("rufin-view-more-symbolic", "More actions", onMore, Modifier.padding(start = 4.dp).height(28.dp)
+                    .wrapContentHeight(unbounded = true).requiredSize(44.dp), iconSize = 12.dp, glyph = true)
             }
             player.currentItem?.metadata?.artist?.takeIf(String::isNotEmpty)?.let {
                 Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis,

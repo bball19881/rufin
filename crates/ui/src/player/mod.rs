@@ -120,6 +120,8 @@ impl PlayerUi {
             self.refresh_fullscreen_mode();
         }
         self.apply_bottom_player_layout();
+        // Only the mini players carry the Video switch on their picture.
+        self.sync_picture();
     }
     pub fn replace_player(&self, player: PlaybackView) {
         let mut playback = self.playback.borrow_mut();

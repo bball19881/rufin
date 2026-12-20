@@ -144,6 +144,7 @@ pub struct PlayerControls {
     pub cover: ArtworkTile,
     pub title: gtk::Label,
     pub menu_button: gtk::Button,
+    pub video_toggle: gtk::ToggleButton,
     pub artist: gtk::Label,
     pub artist_links: RefCell<Option<DetailLinkBinding>>,
     artist_fade: crate::widgets::edge_fade::TextFade,
@@ -209,6 +210,7 @@ pub struct NowPlayingControls {
     pub cover: ArtworkTile,
     pub title: gtk::Label,
     pub menu_button: gtk::Button,
+    pub video_toggle: gtk::ToggleButton,
     pub artist: gtk::Label,
     artist_fade: crate::widgets::edge_fade::TextFade,
     pub album: gtk::Label,
@@ -510,6 +512,7 @@ pub fn build_bottom_player(visualizer: &crate::player::visualizer::Visualizer) -
         cover,
         title,
         menu_button,
+        video_toggle,
         artist,
         artist_fade,
         album,
@@ -607,6 +610,7 @@ pub fn build_bottom_player(visualizer: &crate::player::visualizer::Visualizer) -
         cover,
         title,
         menu_button,
+        video_toggle,
         artist,
         artist_links: RefCell::new(None),
         artist_fade,
@@ -676,6 +680,7 @@ pub fn build_now_playing_controls(builder: &gtk::Builder, resource: &str) -> Now
         album_fade: crate::widgets::edge_fade::TextFade,
         title: gtk::Label,
         menu_button: gtk::Button,
+        video_toggle: gtk::ToggleButton,
         artist: gtk::Label,
         album: gtk::Label,
         live: gtk::Label,
@@ -696,10 +701,15 @@ pub fn build_now_playing_controls(builder: &gtk::Builder, resource: &str) -> Now
     now_playing.append(&cover.widget());
 
     bind_widget_accessible_label(&menu_button, "More actions");
-    menu_button.set_size_request(
-        BOTTOM_PLAYER_TITLE_MENU_BUTTON_SIZE,
-        BOTTOM_PLAYER_TITLE_MENU_BUTTON_SIZE,
-    );
+    for button in [
+        menu_button.upcast_ref::<gtk::Widget>(),
+        video_toggle.upcast_ref(),
+    ] {
+        button.set_size_request(
+            BOTTOM_PLAYER_TITLE_MENU_BUTTON_SIZE,
+            BOTTOM_PLAYER_TITLE_MENU_BUTTON_SIZE,
+        );
+    }
     title_row.set_height_request(BOTTOM_PLAYER_TITLE_ROW_HEIGHT);
     crate::widgets::text_slide::install(&title_slide, &title_viewport, &title);
     crate::widgets::text_slide::install(&artist_slide, &artist_viewport, &artist);
@@ -714,6 +724,7 @@ pub fn build_now_playing_controls(builder: &gtk::Builder, resource: &str) -> Now
         cover,
         title,
         menu_button,
+        video_toggle,
         artist,
         artist_fade,
         album,
@@ -1486,6 +1497,7 @@ impl crate::player::PlayerUi {
         }
         // A station row has no menu of its own, and its name leads to the Radio page.
         controls.menu_button.set_visible(!live);
+        self.views.fullscreen_player.more_button.set_visible(!live);
         controls
             .station_icon
             .set_visible(live && !controls.album.text().is_empty());
@@ -1538,6 +1550,7 @@ impl crate::player::PlayerUi {
         }
         controls.title.set_sensitive(presentation.current);
         controls.menu_button.set_sensitive(presentation.current);
+        (self.views.fullscreen_player.more_button).set_sensitive(presentation.current);
         controls
             .artist
             .set_sensitive(presentation.current && !presentation.artist.is_empty());
@@ -3267,15 +3280,16 @@ pub(crate) fn connect_player_controls(shell: &Rc<Shell>) {
     ] {
         install_current_track_context_menu(target, shell);
     }
-    let menu_shell = Rc::clone(shell);
-    shell
-        .player_ui
-        .views
-        .player_controls
-        .menu_button
-        .connect_clicked(move |button| {
+    // More beside the bar's title and among the fullscreen player's buttons.
+    for button in [
+        &shell.player_ui.views.player_controls.menu_button,
+        &shell.player_ui.views.fullscreen_player.more_button,
+    ] {
+        let menu_shell = Rc::clone(shell);
+        button.connect_clicked(move |button| {
             present_current_track_context_menu(button, &menu_shell, None)
         });
+    }
     let fullscreen_shell = Rc::clone(shell);
     add_widget_click(
         shell

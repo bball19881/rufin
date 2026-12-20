@@ -6,6 +6,8 @@
 
 [[level]]
 number = 1
+shipped = "0.23.0"
+fingerprint = "a541aff7a8cdaddc"
 names = [
     "action-row album",
     "action-row artist",

@@ -18,14 +18,14 @@ body:
       label: Rufin version
       description: Shown in About Rufin, in the main menu
       options:
-        - 0.22.0 (latest release)
+        - 0.23.0 (latest release)
         - Nightly
         - master (development)
+        - 0.22.0
         - 0.21.0
         - 0.20.0
         - 0.19.0
         - 0.18.0
-        - 0.17.1
       default: 0
     validations:
       required: true

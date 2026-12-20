@@ -1087,18 +1087,18 @@ button.lyric-row:hover {
 #app[data-fullscreen]:not([data-mini]) :is(#sidebar-toggle, #back, #forward, #source-menu-button) {
   display: none;
 }
-/* Close and Lyrics take the bar's now-playing seat. */
-#app[data-fullscreen]:not([data-mini]) .player-track > :not(#close-fullscreen, #fullscreen-lyrics-toggle) {
+/* Close, Lyrics, More and Video take the bar's now-playing seat. */
+#app[data-fullscreen]:not([data-mini]) .player-track > :not(#close-fullscreen, #fullscreen-lyrics-toggle, #fullscreen-more, #fullscreen-video) {
   display: none;
 }
 #close-fullscreen {
   margin-inline-end: 6px;
 }
-#fullscreen-lyrics-toggle[hidden] {
+:is(#fullscreen-lyrics-toggle, #fullscreen-video, #player-video)[hidden] {
   display: none;
 }
 /* The toggles show their on state with the active-toggle fill, never the accent. */
-#app[data-fullscreen]:not([data-mini]) :is(#fullscreen-lyrics-toggle, #fullscreen-queue-toggle, #toggle-right)[aria-pressed="true"] {
+#app[data-fullscreen]:not([data-mini]) :is(#fullscreen-lyrics-toggle, #fullscreen-queue-toggle, #fullscreen-video, #toggle-right)[aria-pressed="true"] {
   color: var(--window-fg-color, var(--text));
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
@@ -1188,25 +1188,6 @@ button.lyric-row:hover {
   width: var(--cover-width, var(--cover-size, 96px));
   height: var(--cover-height, var(--cover-size, 96px));
   box-shadow: 0 18px 48px rgb(0 0 0 / 35%);
-}
-#fullscreen-video {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 2;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border-radius: 50%;
-  color: white;
-  background: rgb(0 0 0 / 0.55);
-}
-#fullscreen-video[aria-pressed="true"] {
-  color: var(--accent-foreground, white);
-  background: var(--accent);
-}
-#fullscreen-video[hidden] {
-  display: none;
 }
 .fullscreen-details {
   display: flex;
@@ -1598,11 +1579,21 @@ button.lyric-row:hover {
   gap: 2px;
 }
 .player-title-row strong { min-width: 0; }
-#player-menu {
+#player-menu,
+#player-video {
   flex: 0 0 24px;
   width: 24px;
   height: 24px;
   padding: 4px;
+}
+/* GTK's More draws its dots over the whole icon: at 12px they stand as high as the title. */
+#player-menu .icon {
+  width: 12px;
+  height: 12px;
+}
+/* The Video toggle is lit while on, as GTK's beside the title. */
+#player-video[aria-pressed="true"] {
+  color: var(--accent);
 }
 
 /* The album's row, which a radio station ends with Live where the bar shows no times. */
@@ -1653,7 +1644,7 @@ button.lyric-row:hover {
 }
 #app:not([data-live]) :is(#seek-live, #player-live),
 #app:not([data-bar="compact"]) #player-live,
-#app[data-live] :is(#duration, #player-menu) {
+#app[data-live] :is(#duration, #player-menu, #fullscreen-more) {
   display: none;
 }
 #app[data-live] #seek {

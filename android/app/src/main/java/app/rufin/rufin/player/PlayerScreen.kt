@@ -672,15 +672,12 @@ private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, picture:
                                     .semantics { onClick(fullscreen) { player.pictures.fullscreen = true; true } },
                                     held, drawn, androidx.compose.ui.unit.DpSize(full, full / slot.shape))
                                 if (subtitles) PictureLyricsLine(player, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), MaterialTheme.typography.titleMedium)
-                                VideoSwitch(player, Modifier.align(Alignment.TopEnd).padding(8.dp))
                             }
                         }
                     }
-                    // A track whose video is off shows its cover, which carries the switch to turn it back on.
                     is CoverSlot.Art -> Box(Modifier.size(side).graphicsLayer { translationX = offset }
                         .onGloballyPositioned { onBounds(it.boundsInRoot()) }) {
                         PlayerCover(player, slot.cover, Modifier.fillMaxSize().onSizeChanged { onArtworkSize(maxOf(it.width, it.height)) })
-                        VideoSwitch(player, Modifier.align(Alignment.TopEnd).padding(8.dp))
                     }
                 }
             }
@@ -692,21 +689,6 @@ private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, picture:
             contentAlignment = Alignment.CenterStart) {
             if (showCurrentLine) CurrentLyricsPreview(player, Modifier.fillMaxWidth().wrapContentHeight(unbounded = true)
                 .onSizeChanged { preview = with(density) { it.height.toDp() } })
-        }
-    }
-}
-
-/** The Video switch, on the picture and on the cover of a track that has a video: off keeps the sound and shows the
- *  cover, on plays the picture again. A track without a video has none. */
-@Composable
-internal fun VideoSwitch(player: PlayerConnection, modifier: Modifier = Modifier) {
-    val on = player.videoToggle ?: return
-    Surface(player::toggleVideo, modifier.size(36.dp).focusRing(RoundedCornerShape(10.dp)).semantics { selected = on },
-        // On as the player's tools are on: in the accent.
-        shape = RoundedCornerShape(10.dp), color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) {
-        Box(contentAlignment = Alignment.Center) {
-            RufinIcon("rufin-video-x-generic-symbolic", translate(if (on) "Switch to track" else "Switch to video"), Modifier.size(18.dp), glyph = true)
         }
     }
 }
@@ -732,8 +714,9 @@ private fun PlayerContext(player: PlayerConnection, modifier: Modifier) {
     }
 }
 
-/** The output pill on the left; Share, Lyrics, Settings and Queue on the right. Beside a wide player's pane, which holds
- *  the lyrics and the queue, only Share and Settings. */
+/** The output pill on the left; Share, Lyrics, Settings and Queue on the right, and Video left of Share while the track
+ *  has a video, so the others keep their places. Beside a wide player's pane, which holds the lyrics and the queue, only
+ *  Video, Share and Settings. */
 @Composable
 private fun PlayerActions(player: PlayerConnection, onOutput: () -> Unit, onShare: () -> Unit, lyrics: Boolean,
     onLyrics: () -> Unit, onSettings: () -> Unit, onQueue: (() -> Unit)?) {
@@ -751,6 +734,11 @@ private fun PlayerActions(player: PlayerConnection, onOutput: () -> Unit, onShar
             }
         }
         Row {
+            // Off keeps the sound and shows the cover; on plays the picture again.
+            player.videoToggle?.let { on ->
+                ToolButton("rufin-video-x-generic-symbolic", if (on) "Switch to track" else "Switch to video", selected = on,
+                    action = player::toggleVideo)
+            }
             ToolButton("rufin-share-symbolic", "Share", action = onShare)
             if (lyrics) ToolButton("rufin-text-center-symbolic", "Lyrics", action = onLyrics)
             ToolButton("rufin-mixer-sliders-symbolic", "Settings", action = onSettings)

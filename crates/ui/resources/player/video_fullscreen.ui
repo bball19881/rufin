@@ -52,7 +52,7 @@
                 </child>
                 <child>
                   <object class="GtkButton" id="more">
-                    <property name="icon-name">rufin-player-more-symbolic</property>
+                    <property name="icon-name">rufin-view-more-symbolic</property>
                     <property name="valign">center</property>
                     <property name="tooltip-text" translatable="yes">More actions</property>
                     <style>

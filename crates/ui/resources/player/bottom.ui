@@ -69,9 +69,17 @@
         </child>
         <child>
           <object class="GtkButton" id="menu_button">
-            <property name="icon-name">rufin-player-more-symbolic</property>
+            <property name="icon-name">rufin-view-more-symbolic</property>
             <property name="valign">center</property>
             <property name="sensitive">false</property>
+            <style><class name="icon-button"/><class name="flat"/><class name="circular"/><class name="player-title-menu-button"/><class name="player-title-more"/></style>
+          </object>
+        </child>
+        <!-- The Video toggle follows More, so More keeps its place as it comes and goes. -->
+        <child>
+          <object class="GtkToggleButton" id="video_toggle">
+            <property name="visible">false</property>
+            <property name="valign">center</property>
             <style><class name="icon-button"/><class name="flat"/><class name="circular"/><class name="player-title-menu-button"/></style>
           </object>
         </child>

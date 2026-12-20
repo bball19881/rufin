@@ -2471,6 +2471,11 @@ button.favorite-heart.pop image.favorite-burst-6 {
   opacity: 1;
 }
 
+/* GTK's More draws its dots over the whole icon: at 12px they stand as high as the title. */
+.player-title-more image {
+  -gtk-icon-size: 12px;
+}
+
 /* The Video toggle is lit while on, as the transport's toggles are. */
 .player-title-menu-button:checked {
   color: var(--accent-color);
@@ -3796,7 +3801,6 @@ button.player-close-seat,
 /* The bottom player's menu dots, as tall beside this larger title as they stand beside its own. */
 .video-fullscreen-more {
   margin: -6px 0;
-  -gtk-icon-size: 22px;
 }
 
 .video-fullscreen-controls button {
@@ -3908,32 +3912,6 @@ button.player-close-seat,
 overlay:hover > .video-osd,
 .video-osd:focus-within {
   opacity: 1;
-}
-
-/* The Video switch's icon says what it switches to, so on or off it is filled like the
-   Fullscreen button beside it. The sidebar's is a plain icon button like the lyrics' tools. */
-button.video-switch.osd:checked {
-  background-color: RGB(0 0 0 / 65%);
-}
-
-button.video-switch.osd:checked:hover {
-  background-color: color-mix(in srgb, black calc(0.85 * 65%), currentColor calc(0.15 * 65%));
-}
-
-button.video-switch.osd:checked:active {
-  background-color: color-mix(in srgb, black calc(0.75 * 65%), currentColor calc(0.25 * 65%));
-}
-
-/* The bar cover's switch is small: it overrides the circular button's size. */
-button.video-switch.bar-video-switch {
-  min-height: 22px;
-  min-width: 22px;
-  padding: 0;
-  margin: 2px;
-}
-
-button.video-switch.bar-video-switch image {
-  -gtk-icon-size: 12px;
 }
 
 .video-fullscreen-queue {

@@ -549,7 +549,6 @@
             <div id="fullscreen-block">
               <div id="fullscreen-cover-box">
                 <div class="cover" id="fullscreen-cover"></div>
-                <button type="button" class="icon-button" id="fullscreen-video" aria-pressed="false" aria-label="{{ localization::tr("Video") }}" title="{{ localization::tr("Video") }}" hidden>{% call m::icon("rufin-video-x-generic-symbolic") %}{% endcall %}</button>
               </div>
               <div class="fullscreen-details">
                 <strong id="fullscreen-title"></strong>
@@ -566,6 +565,9 @@
         </div>
         <div id="fullscreen-row">
           <button type="button" id="close-fullscreen" class="icon-button" title="{{ localization::tr("Close fullscreen player") }}" aria-label="{{ localization::tr("Close fullscreen player") }}">{% call m::icon("rufin-go-down-symbolic") %}{% endcall %}</button>
+          <!-- Video comes and goes at More's outer side, so More keeps its place: before it here, after it in the bar's seat. -->
+          <button type="button" id="fullscreen-video" class="icon-button" aria-pressed="false" title="{{ localization::tr("Switch to video") }}" aria-label="{{ localization::tr("Switch to video") }}" hidden>{% call m::icon("rufin-video-x-generic-symbolic") %}{% endcall %}</button>
+          <button type="button" id="fullscreen-more" class="icon-button" aria-haspopup="menu" title="{{ localization::tr("More actions") }}" aria-label="{{ localization::tr("More actions") }}">{% call m::icon("rufin-view-more-symbolic") %}{% endcall %}</button>
           <button type="button" id="fullscreen-lyrics-toggle" class="icon-button" data-pane="lyrics" aria-pressed="false" title="{{ localization::tr("Lyrics") }}" aria-label="{{ localization::tr("Lyrics") }}">{% call m::icon("rufin-text-center-symbolic") %}{% endcall %}</button>
           <button type="button" id="fullscreen-queue-toggle" class="icon-button" data-pane="queue" aria-pressed="false" title="{{ localization::tr("Queue") }}" aria-label="{{ localization::tr("Queue") }}">{% call m::icon("rufin-queue-symbolic") %}{% endcall %}</button>
         </div>
@@ -609,8 +611,9 @@
             <div class="player-title-row">
               <strong id="player-title">{% if page.playing.is_empty() %}{{ localization::tr("Nothing playing") }}{% else %}{{ page.playing }}{% endif %}</strong>
               <button type="button" id="player-menu" class="icon-button" popovertarget="track-menu" aria-haspopup="menu" aria-label="{{ localization::tr("More actions") }}" title="{{ localization::tr("More actions") }}" {% if !page.has_current() %}disabled{% endif %}>
-                {% call m::icon("rufin-player-more-symbolic") %}{% endcall %}
+                {% call m::icon("rufin-view-more-symbolic") %}{% endcall %}
               </button>
+              <button type="button" id="player-video" class="icon-button" aria-pressed="false" title="{{ localization::tr("Switch to video") }}" aria-label="{{ localization::tr("Switch to video") }}" hidden>{% call m::icon("rufin-video-x-generic-symbolic") %}{% endcall %}</button>
             </div>
             <button class="metadata-link" id="player-artist">{{ page.artist }}</button>
             <div class="player-album-row">

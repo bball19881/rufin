@@ -33,12 +33,11 @@ const SEEK_STEP_MILLIS: i64 = 10_000;
 const LIST_COVER_SIZE: i32 = 40;
 
 pub struct VideoParts {
-    /// The buttons on the fullscreen player's cover or picture.
+    /// The buttons on the fullscreen player's cover or picture: Fullscreen, and the Video switch
+    /// of the mini players, which have no row of buttons to hold it.
     pub(super) osd: gtk::Box,
     pub(super) osd_fullscreen: gtk::Button,
     pub(super) osd_switch: gtk::ToggleButton,
-    /// The Video switch on the bar's cover, which the pointer over it shows.
-    pub(super) bar_switch: gtk::ToggleButton,
     /// Whether the track has a video, and whether it shows: the Video switches' state.
     pub(super) toggle: Cell<Option<bool>>,
     /// The subtitles on Now Playing's picture and on the sidebar's.
@@ -126,72 +125,55 @@ impl Layout {
     }
 }
 
-/// The buttons on a picture: the Video switch, and Fullscreen, which opens the video's view.
-/// The sidebar's share the lyrics' bottom row: plain icon buttons at its end, as the lyrics'
-/// tools hold the pane's top.
-pub(super) fn build_osd(sidebar: bool) -> (gtk::Box, gtk::Button, gtk::ToggleButton) {
+/// Fullscreen on a picture, which opens the video's view. The sidebar's shares the lyrics'
+/// bottom row: a plain icon button at its end, as the lyrics' tools hold the pane's top.
+pub(super) fn build_osd(sidebar: bool) -> (gtk::Box, gtk::Button) {
     let resource = "player/video_osd.ui";
     let builder = crate::ui_resource::builder(resource);
     crate::objects!(builder, resource, {
         osd: gtk::Box,
         fullscreen: gtk::Button,
-        video_switch: gtk::ToggleButton,
     });
-    configure_video_switch(&video_switch);
     if sidebar {
         osd.set_valign(gtk::Align::End);
         osd.add_css_class("sidebar-video-osd");
-        for button in [
-            fullscreen.upcast_ref::<gtk::Widget>(),
-            video_switch.upcast_ref(),
-        ] {
-            button.remove_css_class("osd");
-            for class in ["icon-button", "flat", "circular"] {
-                button.add_css_class(class);
-            }
+        fullscreen.remove_css_class("osd");
+        for class in ["icon-button", "flat", "circular"] {
+            fullscreen.add_css_class(class);
         }
     }
-    (osd, fullscreen, video_switch)
+    (osd, fullscreen)
 }
 
-/// The Video switch: the icon of what it switches to, a track's while the video shows, with
-/// its name in the tooltip.
+/// A Video switch: on while the video shows, with what a press does in its tooltip.
 pub(super) fn configure_video_switch(switch: &gtk::ToggleButton) {
     let name = |switch: &gtk::ToggleButton| {
-        let (icon, text) = if switch.is_active() {
-            ("rufin-tracks-symbolic", tr("Switch to track"))
+        let text = if switch.is_active() {
+            tr("Switch to track")
         } else {
-            ("rufin-video-x-generic-symbolic", tr("Switch to video"))
+            tr("Switch to video")
         };
-        switch.set_icon_name(icon);
         switch.set_tooltip_text(Some(&text));
         switch.update_property(&[gtk::accessible::Property::Label(&text)]);
     };
     name(switch);
     switch.connect_active_notify(name);
+    switch.set_icon_name("rufin-video-x-generic-symbolic");
     switch.set_focus_on_click(false);
-    switch.add_css_class("video-switch");
 }
 
-pub fn build_video_parts(cover: &ArtworkTile, bar_cover: &ArtworkTile) -> VideoParts {
-    let (osd, fullscreen, osd_switch) = build_osd(false);
+pub fn build_video_parts(cover: &ArtworkTile) -> VideoParts {
+    let (osd, fullscreen) = build_osd(false);
+    let osd_switch = gtk::ToggleButton::new();
+    for class in ["osd", "circular"] {
+        osd_switch.add_css_class(class);
+    }
+    osd.prepend(&osd_switch);
     cover.area.add_overlay(&osd);
-    // The bar's cover is small: its switch is the icon alone, in its corner, while the pointer
-    // is over the cover.
-    let bar_switch = gtk::ToggleButton::new();
-    configure_video_switch(&bar_switch);
-    bar_switch.add_css_class("osd");
-    bar_switch.add_css_class("circular");
-    bar_switch.add_css_class("bar-video-switch");
-    bar_switch.set_halign(gtk::Align::End);
-    bar_switch.set_valign(gtk::Align::Start);
-    bar_switch.set_visible(false);
-    bar_cover.area.add_overlay(&bar_switch);
     VideoParts {
         osd,
         osd_fullscreen: fullscreen,
         osd_switch,
-        bar_switch,
         toggle: Cell::new(None),
         lines: std::cell::OnceCell::new(),
         track: RefCell::new(None),
@@ -212,29 +194,10 @@ pub(crate) fn connect_video_controls(shell: &Rc<super::PlayerUi>) {
             }
         });
     }
-    for switch in [
-        &shell.views.video.osd_switch,
-        &shell.views.video.bar_switch,
-        &shell.right_panel.video_switch,
-    ] {
-        connect_video_switch(shell, switch);
+    for switch in shell.video_switches() {
+        configure_video_switch(&switch);
+        connect_video_switch(shell, &switch);
     }
-    // The bar's switch shows while the pointer is over its cover and the track has a video.
-    let hover = gtk::EventControllerMotion::new();
-    let weak = Rc::downgrade(shell);
-    hover.connect_enter(move |_, _, _| {
-        if let Some(shell) = weak.upgrade() {
-            let video = shell.views.video.toggle.get().is_some();
-            shell.views.video.bar_switch.set_visible(video);
-        }
-    });
-    let weak = Rc::downgrade(shell);
-    hover.connect_leave(move |_| {
-        if let Some(shell) = weak.upgrade() {
-            shell.views.video.bar_switch.set_visible(false);
-        }
-    });
-    shell.views.player_controls.cover.area.add_controller(hover);
     let (stage_line, side_line) = (shell.subtitle(), shell.subtitle());
     for line in [&stage_line, &side_line] {
         line.set_visible(false);
@@ -283,13 +246,13 @@ impl super::PlayerUi {
         self.views.video.fullscreen.borrow().is_some()
     }
 
-    /// Every Video switch: on the pictures and the bar's cover.
-    pub(super) fn video_switches(&self) -> Vec<gtk::ToggleButton> {
-        let video = &self.views.video;
-        vec![
-            video.osd_switch.clone(),
-            video.bar_switch.clone(),
-            self.right_panel.video_switch.clone(),
+    /// Every Video switch: beside the bar's title, among the fullscreen player's buttons, and on
+    /// the mini players' picture.
+    pub(super) fn video_switches(&self) -> [gtk::ToggleButton; 3] {
+        [
+            self.views.video.osd_switch.clone(),
+            self.views.player_controls.video_toggle.clone(),
+            self.views.fullscreen_player.video_toggle.clone(),
         ]
     }
 

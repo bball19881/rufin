@@ -251,8 +251,9 @@
       </object>
     </child>
     <child>
-      <!-- A narrow window's toggles: Close at the start, Lyrics and Queue at the end. The bar's
-           start holds Close and Lyrics in a wider one. -->
+      <!-- A narrow window's toggles: Close at the start; Video, More, Lyrics and Queue at the
+           end. The bar's start holds Close, Lyrics, More and Video in a wider one. Video comes
+           and goes at the outer side of More, which keeps its place. -->
       <object class="GtkBox" id="toggles">
         <property name="visible">false</property>
         <style>
@@ -281,6 +282,26 @@
             <style>
               <class name="fullscreen-player-view-switcher" />
             </style>
+            <child>
+              <object class="GtkToggleButton" id="video_toggle">
+                <property name="visible">false</property>
+                <style>
+                  <class name="flat" />
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="more_button">
+                <property name="icon-name">rufin-view-more-symbolic</property>
+                <property name="tooltip-text" translatable="yes">More actions</property>
+                <accessibility>
+                  <property name="label" translatable="yes">More actions</property>
+                </accessibility>
+                <style>
+                  <class name="flat" />
+                </style>
+              </object>
+            </child>
             <child>
               <object class="GtkToggleButton" id="lyrics_toggle">
                 <property name="icon-name">rufin-text-center-symbolic</property>

@@ -56,7 +56,6 @@ pub struct RightPanelWidgets {
     /// The picture's fullscreen button, over whatever else lies on the picture's panel.
     pub(super) video_osd: gtk::Box,
     pub(super) video_fullscreen: gtk::Button,
-    pub(super) video_switch: gtk::ToggleButton,
     visualizer_controls: gtk::Box,
     modules: [gtk::Overlay; 3],
     controls: [(SidebarPanel, PanelControls); 2],
@@ -103,8 +102,7 @@ pub(crate) fn build_right_panel(
     media_overlay.add_overlay(visualizer_area);
     media_overlay.add_overlay(&video);
     media_overlay.add_overlay(&lyrics_host);
-    let (video_osd, video_fullscreen, video_switch) =
-        crate::player::video_fullscreen::build_osd(true);
+    let (video_osd, video_fullscreen) = crate::player::video_fullscreen::build_osd(true);
     media_overlay.add_overlay(&video_osd);
     visualizer_module.add_overlay(&visualizer_controls);
     let controls =
@@ -137,7 +135,6 @@ pub(crate) fn build_right_panel(
         picture,
         video_osd,
         video_fullscreen,
-        video_switch,
         visualizer_controls,
         modules: [queue_region, media_overlay, visualizer_module],
         controls,

@@ -107,9 +107,12 @@ pub struct FullscreenPlayerParts {
     pub(crate) queue_host: adw::Bin,
     /// The queue panel, which the queue's pane shows, and a video's view in a wide window.
     pub(crate) queue: Rc<QueuePanel>,
-    /// A narrow window's row: Close, then Lyrics and Queue.
+    /// A narrow window's row: Close, then Video, More, Lyrics and Queue.
     toggles: gtk::Box,
     views: gtk::Box,
+    /// The track's menu, and the Video switch while the track has a video.
+    pub more_button: gtk::Button,
+    pub video_toggle: gtk::ToggleButton,
     lyrics_toggle: gtk::ToggleButton,
     queue_toggle: gtk::ToggleButton,
     /// Which panes are open, as the toggles left them.
@@ -275,7 +278,8 @@ impl FullscreenPlayerParts {
         }
     }
 
-    /// Moves Close and Lyrics to the bar's seat, or back to the toggles row.
+    /// Moves Close, Lyrics, More and Video to the bar's seat in that order, or back to the
+    /// toggles row: Close at its start, and Video, More and Lyrics before Queue at its end.
     pub(crate) fn host_toggles(&self, seat: Option<&gtk::Box>) {
         let (close_host, views_host) = match seat {
             Some(seat) => (seat, seat),
@@ -288,6 +292,8 @@ impl FullscreenPlayerParts {
                 true,
             ),
             (self.lyrics_toggle.upcast_ref(), views_host, false),
+            (self.more_button.upcast_ref(), views_host, false),
+            (self.video_toggle.upcast_ref(), views_host, false),
         ] {
             if widget.parent().as_ref() == Some(host.upcast_ref()) {
                 continue;
@@ -682,6 +688,8 @@ pub fn build_fullscreen_player(
         toggles: gtk::Box,
         close_button: gtk::Button,
         views: gtk::Box,
+        more_button: gtk::Button,
+        video_toggle: gtk::ToggleButton,
         lyrics_toggle: gtk::ToggleButton,
         queue_toggle: gtk::ToggleButton,
         topbar: gtk::Box,
@@ -766,6 +774,8 @@ pub fn build_fullscreen_player(
         queue,
         toggles,
         views,
+        more_button,
+        video_toggle,
         lyrics_toggle,
         queue_toggle,
         lyrics_open: Cell::new(pane.lyrics),

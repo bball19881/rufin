@@ -113,7 +113,6 @@ mod tests {
             "scalable/actions/rufin-view-list-ordered-symbolic.svg",
             "scalable/actions/rufin-text-justify-center-symbolic.svg",
             "scalable/actions/rufin-open-menu-symbolic.svg",
-            "scalable/actions/rufin-player-more-symbolic.svg",
             "scalable/actions/rufin-preferences-desktop-appearance-symbolic.svg",
             "scalable/actions/rufin-search-symbolic.svg",
             "scalable/actions/rufin-tag-outline-symbolic.svg",

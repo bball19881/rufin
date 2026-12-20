@@ -45,7 +45,7 @@ impl super::PlayerUi {
         };
         crate::video::set_offered(offered);
         shell.products.playback.set_picture_enabled(shown);
-        // The Video toggle, beside More in the bar and among Now Playing's toggles.
+        // The Video toggle, after More beside the bar's title and among Now Playing's buttons.
         let toggle = {
             let settings = shell.settings.current.borrow();
             let player = self.selected_playback();
@@ -70,15 +70,18 @@ impl super::PlayerUi {
             state,
             None | Some(playback::TransportStatus::Stopped | playback::TransportStatus::Failed)
         );
-        // The Video switches, on the pictures and the covers of a track with a video.
+        // The Video switches, while the track has a video.
         self.views.video.toggle.set(toggle);
         for switch in self.video_switches() {
             if switch.is_active() != has_video {
                 switch.set_active(has_video);
             }
         }
-        if toggle.is_none() {
-            self.views.video.bar_switch.set_visible(false);
+        for row in [
+            &self.views.player_controls.video_toggle,
+            &self.views.fullscreen_player.video_toggle,
+        ] {
+            row.set_visible(toggle.is_some());
         }
         // The whole-window view stays through a change of track and leaves with the video.
         if self.video_fullscreen_open() && !(shown && has_video) {
@@ -127,8 +130,6 @@ impl super::PlayerUi {
         for over in line.into_iter().chain([&self.views.video.osd]) {
             over.insert_before(stage, gtk::Widget::NONE);
         }
-        let bar = &self.views.player_controls.cover.area;
-        (self.views.video.bar_switch).insert_before(bar, gtk::Widget::NONE);
         // In the sidebar the picture has the visualizer's panel, which shows for it.
         let panel = &self.right_panel;
         let in_sidebar = picture.as_ref().filter(|_| sidebar);
@@ -162,11 +163,17 @@ impl super::PlayerUi {
             .visualizer
             .sidebar_area
             .set_visible(panel.visualizer_visible.get() && in_sidebar.is_none());
-        // The mini players' picture has the switch and Fullscreen; a video's cover the switch.
+        // Now Playing's picture has Fullscreen; the mini players', which have no row of buttons,
+        // the switch too, on a video's cover as well.
+        let mini = self.mini.get() != super::MiniPlayer::Off;
+        self.views
+            .video
+            .osd_switch
+            .set_visible(mini && toggle.is_some());
         self.views
             .video
             .osd
-            .set_visible(now_playing && toggle.is_some());
+            .set_visible(now_playing && (picture.is_some() || mini && toggle.is_some()));
         self.views
             .video
             .osd_fullscreen

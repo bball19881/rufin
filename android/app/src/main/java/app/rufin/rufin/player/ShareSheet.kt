@@ -24,6 +24,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
@@ -169,17 +171,16 @@ internal fun ShareSheet(player: PlayerConnection, subject: ShareSubject, initial
         CardColours.THEME -> scheme.onPrimary
         CardColours.STATIC -> if (style.fixed.luminance() > .5f) Color.Black.copy(alpha = .87f) else Color.White
     }, tween(duration), label = "shareCardContent")
-    val shown = kinds[pager.targetPage]
     RufinSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             // The kinds name their cards over the pager; the other card peeks in beside the one shown and grows as
-            // it comes in.
+            // it comes in. Every page is measured, so the pager is as tall as its tallest card on every page.
             if (kinds.size > 1) PagerTabs(pager, kinds.map { kind -> when (kind) { ShareKind.SONG -> translate(subject.card)
                 ShareKind.LYRICS -> translate("Lyrics"); ShareKind.LINK -> translate("Link") } }, fade,
                 Modifier.widthIn(max = 480.dp).padding(bottom = 16.dp))
             HorizontalPager(pager, Modifier.fillMaxWidth().widthIn(max = 480.dp).graphicsLayer { alpha = fade.value }, contentPadding = PaddingValues(horizontal = 44.dp),
-                pageSpacing = 12.dp, verticalAlignment = Alignment.CenterVertically) { page ->
+                pageSpacing = 12.dp, beyondViewportPageCount = kinds.size, verticalAlignment = Alignment.CenterVertically) { page ->
                 val scaled = Modifier.graphicsLayer {
                     val away = ((pager.currentPage - page) + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
                     val scale = 1f - .08f * away
@@ -193,17 +194,16 @@ internal fun ShareSheet(player: PlayerConnection, subject: ShareSubject, initial
                 }
             }
             Spacer(Modifier.height(8.dp))
-            AnimatedVisibility(shown != ShareKind.LINK, enter = expandVertically(tween(duration)) + fadeIn(tween(duration)),
-                exit = shrinkVertically(tween(duration)) + fadeOut(tween(duration / 2))) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(Modifier.height(12.dp))
-                    ColourChoice(style)
-                }
+            // Each page's controls keep their room on every page and fade with the pager, so a page change only
+            // slides the pages and the sheet keeps its height.
+            Column(Modifier.onPages(pager, kinds.indices.filter { kinds[it] != ShareKind.LINK }),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(12.dp))
+                ColourChoice(style)
             }
-            AnimatedVisibility(shown == ShareKind.LYRICS && onEditLyrics != null,
-                enter = expandVertically(tween(duration)) + fadeIn(tween(duration)),
-                exit = shrinkVertically(tween(duration)) + fadeOut(tween(duration / 2))) {
-                FilledTonalButton({ onEditLyrics?.invoke(selection) }, Modifier.padding(top = 12.dp)) {
+            if (ShareKind.LYRICS in kinds && onEditLyrics != null) {
+                FilledTonalButton({ onEditLyrics(selection) },
+                    Modifier.onPages(pager, listOf(kinds.indexOf(ShareKind.LYRICS))).padding(top = 12.dp)) {
                     RufinIcon("rufin-document-edit-symbolic", null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(translate("Edit Lyrics"))
@@ -226,6 +226,16 @@ internal fun ShareSheet(player: PlayerConnection, subject: ShareSubject, initial
                 Text(translate("Share"), style = MaterialTheme.typography.titleMedium)
             }
         }
+    }
+}
+
+/** Lays out what `pages` show on every page and draws it only on and towards them, fading with the pager. */
+private fun Modifier.onPages(pager: PagerState, pages: List<Int>) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height) {
+        val position = pager.currentPage + pager.currentPageOffsetFraction
+        val shown = pages.sumOf { (1f - (position - it).absoluteValue).coerceAtLeast(0f).toDouble() }.toFloat().coerceAtMost(1f)
+        if (shown > 0f) placeable.placeWithLayer(0, 0) { alpha = shown }
     }
 }
 

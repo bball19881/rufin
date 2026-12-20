@@ -994,7 +994,6 @@ impl SourceSetupFlow for DriveSetupFlow {
 /// A drive's form: only its name, the drive's own title when left empty, and Connect.
 fn drive_form(name: &str) -> (gtk::Box, adw::EntryRow, gtk::Button) {
     let (section, name, _) = name_section(name);
-    style_compact_field_row(&name);
     let connect = text_button("rufin-network-server-symbolic", "Connect");
     connect.add_css_class("suggested-action");
     connect_entry_row_activation(&name, &connect);
@@ -1682,12 +1681,9 @@ fn credential_host_view(
     });
     crate::widgets::forms::attach_address_suggestions(&url);
     name.set_text(&snapshot.name);
-    style_compact_field_row(&name);
     url.set_text(&snapshot.url);
-    style_compact_field_row(&url);
     crate::widgets::forms::attach_address_suggestions(&local_url);
     local_url.set_text(&snapshot.local_url);
-    style_compact_field_row(&local_url);
     if !compact {
         fields_group.set_title(&tr("Server"));
     }
@@ -1701,9 +1697,7 @@ fn credential_host_view(
     set_required(&url, &tr("Server Address"), true);
     set_required(&username, &tr("Username"), true);
     username.set_text(&snapshot.username);
-    style_compact_field_row(&username);
     password.set_text(&snapshot.password);
-    style_compact_field_row(&password);
     cert_verify.set_active(snapshot.cert_verify);
     rows.add(&username);
     rows.add(&password);
@@ -2247,6 +2241,4 @@ fn replace_add_server_content(content: &gtk::Box, child: gtk::Widget) {
     content.append(&child);
 }
 
-use crate::widgets::field_layout::{
-    install_compact_field_row_responsiveness_at, style_compact_field_row,
-};
+use crate::widgets::field_layout::install_compact_field_row_responsiveness_at;

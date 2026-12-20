@@ -604,21 +604,7 @@ list row:focus,
 row:selected,
 row:selected:focus,
 row:focus {
-  outline: none;
   box-shadow: none;
-}
-
-.flat:focus,
-.album-cover-button:focus,
-.pill-button:focus,
-.detail-genre-chip:focus,
-.detail-pill:focus,
-.detail-round:focus,
-.detail-external-link-button:focus,
-.queue-link:focus,
-.queue-favorite-button:focus,
-.favorite-toggle:focus {
-  outline: none;
 }
 
 .window-controls .icon-button:focus,
@@ -627,7 +613,6 @@ row:focus {
 .queue-toolbar .icon-button:focus,
 .queue-toolbar .icon-button:active,
 .queue-toolbar .icon-button:checked {
-  outline: none;
   background: transparent;
   box-shadow: none;
 }
@@ -1648,10 +1633,7 @@ button.suggested-action:disabled {
   min-height: 42px;
 }
 
-.compact-field-row:focus,
-.compact-field-row:focus-within,
-row.entry.focused,
-row.entry:focus-within {
+row.entry:focus-within:not(:focus-visible) {
   outline: none;
   box-shadow: none;
 }
@@ -1981,6 +1963,16 @@ button.home-shelf-arrow:hover {
   background-color: color-mix(in srgb, currentColor 12%, var(--shell-panel-bg-color));
 }
 
+/* Keyboard focus lands on the name, but the ring goes around the whole chip. */
+.home-quick-mix-tile:focus-within:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent-color) 50%, transparent);
+  outline-offset: -2px;
+}
+
+button.home-quick-mix-open:focus:focus-visible {
+  outline: none;
+}
+
 button.home-quick-mix-open,
 button.home-quick-mix-open:hover,
 button.home-quick-mix-open:active {
@@ -2261,6 +2253,11 @@ button.cover-corner.active-toggle {
 
 button.cover-corner:hover {
   background-color: transparent;
+}
+
+/* The accent ring would vanish on the accent tab. */
+button.cover-corner.active-toggle:focus:focus-visible {
+  outline-color: var(--accent-fg-color);
 }
 
 /* At rest the corner stays only on favorites, while the window's badges are on. */
@@ -2894,16 +2891,18 @@ link.inline-detail-link:active {
   text-decoration: none;
 }
 
+/* A label paints its link's outline only around the link with keyboard focus, and a link never
+   matches :focus, so the ring is set on every link. */
+link {
+  outline: 2px solid color-mix(in srgb, var(--accent-color) 50%, transparent);
+  outline-offset: 0;
+  border-radius: 4px;
+}
+
 label:hover link.inline-detail-link:hover {
   color: inherit;
   text-decoration-line: underline;
   text-decoration-color: color-mix(in srgb, currentColor 65%, var(--window-bg-color));
-}
-
-label link.inline-detail-link:focus:focus-visible {
-  outline: none;
-  text-decoration-line: underline;
-  text-decoration-color: var(--accent-color);
 }
 
 .cached-row {
@@ -2967,7 +2966,6 @@ button.download-queue-pause image {
 .window-controls menubutton.icon-button > button:focus,
 .window-controls menubutton.icon-button > button:active,
 .window-controls menubutton.icon-button > button:checked {
-  outline: none;
   background: transparent;
   box-shadow: none;
 }

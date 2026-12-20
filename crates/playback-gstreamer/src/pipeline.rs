@@ -20,6 +20,9 @@ use std::sync::atomic::AtomicU64;
 pub(super) enum Join {
     /// Its stream is in the mixer from its first block.
     Now,
+    /// Its stream is in the mixer from where a seek takes it, as it starts somewhere else
+    /// than where it prerolls: the block it prerolls with first is not what plays.
+    AtSeek,
     /// It prepares its stream and joins later: over the stream that plays, in the session's
     /// format, or after that stream's end, in its own.
     Later { overlaps: bool },
@@ -375,6 +378,10 @@ impl PlayerPipeline {
             set_playbin_kinds(pipeline, picture, subtitle);
             match join {
                 Join::Now => self.feed().attach(None)?,
+                Join::AtSeek => {
+                    self.feed().await_seek();
+                    self.feed().attach(None)?;
+                }
                 Join::Later { overlaps } => self.feed().set_joins(overlaps),
             }
             self.set_stream(&item.stream)?;

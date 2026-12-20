@@ -1501,6 +1501,9 @@ struct FeedState {
     rejoins: bool,
     /// The block the player's sink prerolled with, until the thread has looked at it.
     prerolled: Option<gst::Sample>,
+    /// The player starts where a seek takes it. Until that seek's flush, the block it
+    /// prerolled with is not handed on: a held output takes no flush, and would play it.
+    awaits_seek: bool,
     /// The block a paused player prerolled with, handed on already.
     early: Option<gst::Buffer>,
     /// The last block taken from the player.
@@ -1604,6 +1607,7 @@ impl Feed {
                 carried: false,
                 rejoins: false,
                 prerolled: None,
+                awaits_seek: false,
                 early: None,
                 last: None,
                 running: false,
@@ -1726,6 +1730,7 @@ impl Feed {
             gst::EventView::FlushStop(_) => {
                 let mut state = self.state.lock();
                 state.prerolled = None;
+                state.awaits_seek = false;
                 state.early = None;
                 state.last = None;
                 state.next = None;
@@ -1760,11 +1765,17 @@ impl Feed {
         }
     }
 
+    /// The player starts where a seek takes it: what it prerolls with before goes nowhere.
+    pub(super) fn await_seek(&self) {
+        self.state.lock().awaits_seek = true;
+    }
+
     /// The player starts something: its blocks are taken once the feed is in the mixer.
     pub(super) fn open(&self, player: PipelineId) {
         let mut state = self.state.lock();
         state.open = true;
         state.player = player;
+        state.awaits_seek = false;
         state.join = None;
         state.starting = None;
         state.joins = false;
@@ -2263,7 +2274,12 @@ impl Feed {
             // prerolled then would play that block and wait for the player.
             let prerolled = feed
                 .player_prerolled()
-                .then(|| feed.state.lock().prerolled.take())
+                .then(|| {
+                    let mut state = feed.state.lock();
+                    (!state.awaits_seek)
+                        .then(|| state.prerolled.take())
+                        .flatten()
+                })
                 .flatten();
             // A player that paused between two blocks prerolled with the next while the sink
             // still held the one before: that one goes on first, and the prerolled block as

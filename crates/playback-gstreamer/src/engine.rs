@@ -1658,6 +1658,7 @@ impl GstEngine {
                 .or_else(|| Some(fade_in).filter(|fade| !fade.is_zero() && !settings.bit_perfect)),
             match tail {
                 Some(_) => Join::Later { overlaps: true },
+                None if needs_preroll_seek => Join::AtSeek,
                 None => Join::Now,
             },
         );
@@ -2088,7 +2089,11 @@ impl GstEngine {
             playback_rate,
             startup_state,
             None,
-            Join::Now,
+            if needs_preroll_seek {
+                Join::AtSeek
+            } else {
+                Join::Now
+            },
         )?;
         let tap = self.visualizer_tap(slot, visualizer_enabled);
         self.pipeline_for_slot_mut(slot).set_visualizer_tap(tap);

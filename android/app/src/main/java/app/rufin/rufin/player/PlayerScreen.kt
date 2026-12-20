@@ -154,8 +154,10 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
     val lyricsScroll = rememberLazyListState()
     val application = player.settings
     var artworkPixels by remember { mutableIntStateOf(0) }
-    // Flip covers have no room for the cover: it becomes the player's blurred background.
-    val artwork = rememberArtwork(player.currentItem?.artworkBinding, player, if (tiny) 256 else artworkPixels, animated = true)
+    // Flip covers have no room for the cover: it becomes the player's blurred background. Elsewhere the cover is
+    // read from its original image, as GTK's player reads it, not from a thumbnail made for its size.
+    val artwork = rememberArtwork(player.currentItem?.artworkBinding, player, if (tiny) 256 else artworkPixels, animated = true,
+        original = !tiny)
     val lyricsEnabled = application?.display?.fullscreenLyricsVisible != false
     val currentLineEnabled = application?.display?.fullscreenCurrentLyricsLineVisible != false
     // The visualizer fills the player under everything else.
@@ -249,9 +251,13 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
         if (from == player.currentId) return@LaunchedEffect
         swipe = null
         swiped = player.currentId
-        // The new track's cover takes over from its neighbour's place, and goes on from there.
-        trackOffset.snapTo(trackOffset.value - direction * trackStep[0])
-        trackOffset.animateTo(0f, tween(if (reduceMotion) 0 else 220))
+        // The new track's cover takes over from its neighbour's place, and goes on from there. The slide runs
+        // outside this effect, which starts over each time the id changes: a track that fails to start changes it
+        // again as its run goes, and that must not stop the cover halfway.
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            trackOffset.snapTo(trackOffset.value - direction * trackStep[0])
+            trackOffset.animateTo(0f, tween(if (reduceMotion) 0 else 220))
+        }
     }
     // Picking lines to share shows the lyrics even where the player hides them.
     LaunchedEffect(lyricsEnabled) { if (lyricsOpen && !lyricsEnabled && lyricsSelection == null) lyricsOpen = false }
@@ -654,10 +660,10 @@ private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, picture:
                 val step = with(LocalDensity.current) { ((width + side) / 2 + 24.dp).toPx() }
                 SideEffect { onStep(step) }
                 if (offset > 0f) neighbours.first?.let { binding ->
-                    Artwork(rememberArtwork(binding, player, pixels), Modifier.size(side).graphicsLayer { translationX = offset - step })
+                    Artwork(rememberArtwork(binding, player, pixels, original = true), Modifier.size(side).graphicsLayer { translationX = offset - step })
                 }
                 if (offset < 0f) neighbours.second?.let { binding ->
-                    Artwork(rememberArtwork(binding, player, pixels), Modifier.size(side).graphicsLayer { translationX = offset + step })
+                    Artwork(rememberArtwork(binding, player, pixels, original = true), Modifier.size(side).graphicsLayer { translationX = offset + step })
                 }
                 when (slot) {
                     is CoverSlot.Picture -> {

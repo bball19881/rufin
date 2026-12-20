@@ -79,7 +79,7 @@ internal class WidgetCovers(private val context: Context, private val player: An
         val key = "${player.artworkIdentity(binding)}:$w:$h:$radius"
         shown.get(key)?.let { return it }
         val read = withContext(Dispatchers.Default) {
-            try { player.artwork(binding, max(w, h).toUInt())?.let(::playerArtwork) } catch (_: Exception) { null }
+            try { player.artwork(binding, max(w, h).toUInt(), false)?.let(::playerArtwork) } catch (_: Exception) { null }
         } ?: return null
         val shaped = shaped(read.bitmap, w, h, radius * density)
         read.bitmap.recycle()

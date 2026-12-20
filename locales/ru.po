@@ -696,6 +696,11 @@ msgstr "Активность"
 msgid "Adaptive"
 msgstr "Адаптивный"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add Folder"
+msgstr "Добавить папку"
+
 msgid "Add Manually"
 msgstr "Добавить вручную"
 
@@ -713,9 +718,6 @@ msgstr "Добавить эту папку"
 
 msgid "Add WebDAV folder"
 msgstr "Добавить папку WebDAV"
-
-msgid "Add a matching server prefix"
-msgstr "Введите соответствующий префикс сервера"
 
 msgid "Add a music folder"
 msgstr "Добавить папку с музыкой"
@@ -1588,9 +1590,6 @@ msgstr "Очистить кэш EBU R128"
 
 msgid "Clear Japanese dictionary"
 msgstr "Очистить японский словарь"
-
-msgid "Clear Mapping"
-msgstr "Очистить сопоставления"
 
 msgid "Clear album"
 msgstr "Очистить альбом"
@@ -2805,6 +2804,11 @@ msgstr "Ровный"
 msgid "Folder name"
 msgstr "Имя папки"
 
+#, fuzzy
+#| msgid "Resource not found"
+msgid "Folder not found"
+msgstr "Ресурс не найден"
+
 msgid "Folder path"
 msgstr "Путь к папке"
 
@@ -3543,14 +3547,13 @@ msgstr "Доступ к локальным файлам"
 msgid "Local File Mapping"
 msgstr "Локальное сопоставление файлов"
 
-msgid "Local Folders"
+#, fuzzy
+#| msgid "Local Folders"
+msgid "Local Folder"
 msgstr "Локальные папки"
 
-msgid "Local Prefix"
-msgstr "Локальный префикс"
-
-msgid "Local file access configured"
-msgstr "Доступ к локальным файлам настроен"
+msgid "Local Folders"
+msgstr "Локальные папки"
 
 msgid "Local file access is required before these tags can be saved."
 msgstr "Для сохранения этих тегов требуется доступ к локальным файлам."
@@ -3572,9 +3575,6 @@ msgstr "Локальные файлы и папки"
 
 msgid "Local library"
 msgstr "Локальная библиотека"
-
-msgid "Local music folder"
-msgstr "Локальная папка с музыкой"
 
 msgid "Local network permission is required for remote connections"
 msgstr "Для удалённых подключений требуется разрешение локальной сети"
@@ -4155,9 +4155,6 @@ msgstr "Пока нет альбомов этого исполнителя"
 msgid "No artwork found"
 msgstr "Обложка не найдена"
 
-msgid "No cached server path yet"
-msgstr "Пока нет кэшированных путей к серверу"
-
 msgid "No downloads queued"
 msgstr "Нет загрузок в очереди"
 
@@ -4247,6 +4244,14 @@ msgstr "Нет результатов для запроса \"{query}\""
 
 msgid "No results"
 msgstr "Результатов не найдено"
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "No server path is under this folder"
+msgstr "В этой папке ничего нет"
+
+msgid "No server path is under {folder}"
+msgstr ""
 
 msgid "No servers found, add one manually or try again"
 msgstr "Не найдено серверов, добавьте вручную или попробуйте еще раз"
@@ -4676,6 +4681,9 @@ msgstr "Путь к исходному файлу"
 
 msgid "Path"
 msgstr "Путь"
+
+msgid "Paths as the server reports them"
+msgstr ""
 
 msgid "Pause"
 msgstr "Приостановить"
@@ -5218,6 +5226,11 @@ msgstr "Удалить загрузку"
 
 msgid "Remove Downloads"
 msgstr "Удалить загрузки"
+
+#, fuzzy
+#| msgid "Remove folder"
+msgid "Remove Folder"
+msgstr "Удалить папку"
 
 msgid "Remove Rule and Delete Downloads"
 msgstr "Убрать правило и удалить загрузки"
@@ -5865,11 +5878,13 @@ msgstr "Переопределение адреса сервера"
 msgid "Server Address"
 msgstr "Адрес сервера"
 
+#, fuzzy
+#| msgid "Parent Folder"
+msgid "Server Folder"
+msgstr "Родительская папка"
+
 msgid "Server Library"
 msgstr "Библиотека сервера"
-
-msgid "Server Prefix"
-msgstr "Префикс сервера"
 
 msgid "Server Sample"
 msgstr "Пример сервера"
@@ -5888,9 +5903,6 @@ msgstr "Не удалось выполнить поиск сервера: {error
 
 msgid "Server is unreachable"
 msgstr "Сервер недоступен"
-
-msgid "Server prefix doesn't match"
-msgstr "Префикс сервера не совпадает"
 
 msgid "Server recommendations"
 msgstr "Рекомендации сервера"
@@ -7648,6 +7660,11 @@ msgstr "{filter}: {value}"
 msgid "{first} and {last}"
 msgstr "{first} и {last}"
 
+#, fuzzy
+#| msgid "Could not share: {error}"
+msgid "{folder} cannot be read: {error}"
+msgstr "Не удалось поделиться: {error}"
+
 msgid "{key} moved here from “{action}”"
 msgstr "{key} перемещено сюда из «{action}»"
 
@@ -7701,6 +7718,14 @@ msgstr[2] "{number} из {count}"
 
 msgid "{n} lines have no time yet"
 msgstr "У {n} строк пока нет временной метки"
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "{path} is not in any folder"
+msgstr "В этой папке ничего нет"
+
+msgid "{path} is not in {folder}"
+msgstr ""
 
 msgid "{position} of {total}"
 msgstr "{position} из {total}"
@@ -7832,6 +7857,30 @@ msgstr "Параметр автоматического обновления {ap
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Добро пожаловать в программу установки Rufin"
+
+#~ msgid "Add a matching server prefix"
+#~ msgstr "Введите соответствующий префикс сервера"
+
+#~ msgid "Clear Mapping"
+#~ msgstr "Очистить сопоставления"
+
+#~ msgid "Local Prefix"
+#~ msgstr "Локальный префикс"
+
+#~ msgid "Local file access configured"
+#~ msgstr "Доступ к локальным файлам настроен"
+
+#~ msgid "Local music folder"
+#~ msgstr "Локальная папка с музыкой"
+
+#~ msgid "No cached server path yet"
+#~ msgstr "Пока нет кэшированных путей к серверу"
+
+#~ msgid "Server Prefix"
+#~ msgstr "Префикс сервера"
+
+#~ msgid "Server prefix doesn't match"
+#~ msgstr "Префикс сервера не совпадает"
 
 #~ msgid "Downloading Japanese dictionary..."
 #~ msgstr "Загрузка японского словаря..."
@@ -8546,9 +8595,6 @@ msgstr "Добро пожаловать в программу установки
 
 #~ msgid "Sponsor"
 #~ msgstr "Поддержать"
-
-#~ msgid "Resource not found"
-#~ msgstr "Ресурс не найден"
 
 #~ msgid "Increases memory usage"
 #~ msgstr "Увеличивает использование памяти"

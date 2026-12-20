@@ -563,6 +563,11 @@ msgstr "Aktiviteetti"
 msgid "Adaptive"
 msgstr "Aktiviteetti"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add Folder"
+msgstr "Lisää kansio"
+
 msgid "Add Manually"
 msgstr "Lisää manuaalisesti"
 
@@ -582,9 +587,6 @@ msgstr "Lisää kansio"
 
 msgid "Add WebDAV folder"
 msgstr "Lisää WebDAV-kansio"
-
-msgid "Add a matching server prefix"
-msgstr "Lisää vastaava palvelimen etuliite"
 
 msgid "Add a music folder"
 msgstr "Lisää musiikkikansio"
@@ -1610,9 +1612,6 @@ msgstr "Tyhjennä EBU R128 -välimuisti"
 #| msgid "Downloading Japanese dictionary..."
 msgid "Clear Japanese dictionary"
 msgstr "Ladataan japaninkielistä sanastoa..."
-
-msgid "Clear Mapping"
-msgstr ""
 
 #, fuzzy
 #| msgid "Play album"
@@ -2929,6 +2928,11 @@ msgstr ""
 msgid "Folder name"
 msgstr "Kansion nimi"
 
+#, fuzzy
+#| msgid "Resource not found"
+msgid "Folder not found"
+msgstr "Resurssia ei löytynyt"
+
 msgid "Folder path"
 msgstr "Kansion polku"
 
@@ -3737,14 +3741,13 @@ msgstr ""
 msgid "Local File Mapping"
 msgstr ""
 
-msgid "Local Folders"
+#, fuzzy
+#| msgid "Local Folders"
+msgid "Local Folder"
 msgstr "Paikalliset kansiot"
 
-msgid "Local Prefix"
-msgstr "Paikallinen etuliite"
-
-msgid "Local file access configured"
-msgstr ""
+msgid "Local Folders"
+msgstr "Paikalliset kansiot"
 
 msgid "Local file access is required before these tags can be saved."
 msgstr ""
@@ -3759,9 +3762,6 @@ msgstr "Paikalliset tiedostot ja kansiot"
 
 msgid "Local library"
 msgstr "Paikallinen kirjasto"
-
-msgid "Local music folder"
-msgstr "Paikallinen musiikkikansio"
 
 msgid "Local network permission is required for remote connections"
 msgstr ""
@@ -4422,9 +4422,6 @@ msgstr "Tältä esittäjältä ei ole albumeja vielä"
 msgid "No artwork found"
 msgstr "Kuvitusta ei löytynyt"
 
-msgid "No cached server path yet"
-msgstr ""
-
 msgid "No downloads queued"
 msgstr "Ei latauksia jonossa"
 
@@ -4530,6 +4527,14 @@ msgstr "Ei tuloksia haulla \"{query}\""
 
 msgid "No results"
 msgstr "Ei tuloksia"
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "No server path is under this folder"
+msgstr "Tässä kansiossa ei ole mitään"
+
+msgid "No server path is under {folder}"
+msgstr ""
 
 msgid "No servers found, add one manually or try again"
 msgstr "Palvelimia ei löytynyt, lisää manuaalisesti tai yritä uudelleen"
@@ -4998,6 +5003,9 @@ msgstr ""
 
 msgid "Path"
 msgstr "Polku"
+
+msgid "Paths as the server reports them"
+msgstr ""
 
 msgid "Pause"
 msgstr "Keskeytä"
@@ -5615,6 +5623,11 @@ msgstr "Poista lataus"
 
 msgid "Remove Downloads"
 msgstr "Poista lataukset"
+
+#, fuzzy
+#| msgid "Remote folders"
+msgid "Remove Folder"
+msgstr "Etäkansiot"
 
 msgid "Remove Rule and Delete Downloads"
 msgstr "Poista sääntö ja poista lataukset"
@@ -6367,11 +6380,13 @@ msgstr "Palvelimen osoite"
 msgid "Server Address"
 msgstr "Palvelimen osoite"
 
+#, fuzzy
+#| msgid "Open Folder"
+msgid "Server Folder"
+msgstr "Avaa kansio"
+
 msgid "Server Library"
 msgstr "Palvelinkirjasto"
-
-msgid "Server Prefix"
-msgstr "Palvelimen etuliite"
 
 msgid "Server Sample"
 msgstr ""
@@ -6394,9 +6409,6 @@ msgstr ""
 
 msgid "Server is unreachable"
 msgstr "Palvelin ei ole saavutettavissa"
-
-msgid "Server prefix doesn't match"
-msgstr ""
 
 #, fuzzy
 #| msgid "Server Actions"
@@ -8426,6 +8438,11 @@ msgstr "Alkuperäinen: {value}"
 msgid "{first} and {last}"
 msgstr "{first} ja {last}"
 
+#, fuzzy
+#| msgid "Could not share: {error}"
+msgid "{folder} cannot be read: {error}"
+msgstr "Ei voitu jakaa: {error}"
+
 msgid "{key} moved here from “{action}”"
 msgstr ""
 
@@ -8483,6 +8500,14 @@ msgstr[0] "{number}/{count}"
 msgstr[1] "{number}/{count}"
 
 msgid "{n} lines have no time yet"
+msgstr ""
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "{path} is not in any folder"
+msgstr "Tässä kansiossa ei ole mitään"
+
+msgid "{path} is not in {folder}"
 msgstr ""
 
 #, fuzzy
@@ -8625,6 +8650,18 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Tervetuloa Rufinin asennukseen"
+
+#~ msgid "Add a matching server prefix"
+#~ msgstr "Lisää vastaava palvelimen etuliite"
+
+#~ msgid "Local Prefix"
+#~ msgstr "Paikallinen etuliite"
+
+#~ msgid "Local music folder"
+#~ msgstr "Paikallinen musiikkikansio"
+
+#~ msgid "Server Prefix"
+#~ msgstr "Palvelimen etuliite"
 
 #~ msgid "Downloading Japanese dictionary..."
 #~ msgstr "Ladataan japaninkielistä sanastoa..."
@@ -9127,9 +9164,6 @@ msgstr "Tervetuloa Rufinin asennukseen"
 #~| msgid "Waiting for connection"
 #~ msgid "Waiting for media provider"
 #~ msgstr "Odotetaan yhteyttä"
-
-#~ msgid "Resource not found"
-#~ msgstr "Resurssia ei löytynyt"
 
 #~ msgid ""
 #~ "These folders are combined into the Local source and shown through folder "

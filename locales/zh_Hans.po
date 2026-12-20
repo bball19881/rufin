@@ -561,6 +561,11 @@ msgstr "播放记录"
 msgid "Adaptive"
 msgstr "自适应"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add Folder"
+msgstr "添加文件夹"
+
 msgid "Add Manually"
 msgstr "手动添加"
 
@@ -578,9 +583,6 @@ msgstr "添加此文件夹"
 
 msgid "Add WebDAV folder"
 msgstr "添加 WebDAV 文件夹"
-
-msgid "Add a matching server prefix"
-msgstr "添加匹配的服务器前缀"
 
 msgid "Add a music folder"
 msgstr "添加音乐文件夹"
@@ -1462,9 +1464,6 @@ msgstr "清除 EBU R128 缓存"
 
 msgid "Clear Japanese dictionary"
 msgstr "清除日语词典缓存"
-
-msgid "Clear Mapping"
-msgstr "清除映射"
 
 msgid "Clear album"
 msgstr "清除专辑"
@@ -2681,6 +2680,9 @@ msgstr "平直"
 msgid "Folder name"
 msgstr "文件夹名"
 
+msgid "Folder not found"
+msgstr ""
+
 msgid "Folder path"
 msgstr "文件夹路径"
 
@@ -3423,14 +3425,13 @@ msgstr "本地文件访问"
 msgid "Local File Mapping"
 msgstr "本地文件映射"
 
-msgid "Local Folders"
+#, fuzzy
+#| msgid "Local Folders"
+msgid "Local Folder"
 msgstr "本地文件夹"
 
-msgid "Local Prefix"
-msgstr "本地前缀"
-
-msgid "Local file access configured"
-msgstr "已配置本地文件权限"
+msgid "Local Folders"
+msgstr "本地文件夹"
 
 msgid "Local file access is required before these tags can be saved."
 msgstr "授予本地文件权限后才能保存标签。"
@@ -3444,9 +3445,6 @@ msgstr "本地文件和文件夹"
 
 msgid "Local library"
 msgstr "本地媒体库"
-
-msgid "Local music folder"
-msgstr "本地音乐文件夹"
 
 msgid "Local network permission is required for remote connections"
 msgstr "远程连接需要本地网络权限"
@@ -4030,9 +4028,6 @@ msgstr "艺人暂无专辑"
 msgid "No artwork found"
 msgstr "未找到封面"
 
-msgid "No cached server path yet"
-msgstr "暂无缓存的服务器路径"
-
 msgid "No downloads queued"
 msgstr "下载队列为空"
 
@@ -4126,6 +4121,14 @@ msgstr "未找到与 “{query}” 相关的结果"
 
 msgid "No results"
 msgstr "无结果"
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "No server path is under this folder"
+msgstr "文件夹为空"
+
+msgid "No server path is under {folder}"
+msgstr ""
 
 msgid "No servers found, add one manually or try again"
 msgstr "未发现服务器，请手动添加或重试"
@@ -4564,6 +4567,9 @@ msgstr "数据源内路径"
 
 msgid "Path"
 msgstr "路径"
+
+msgid "Paths as the server reports them"
+msgstr ""
 
 msgid "Pause"
 msgstr "暂停"
@@ -5103,6 +5109,11 @@ msgstr "移除下载内容"
 
 msgid "Remove Downloads"
 msgstr "移除下载内容"
+
+#, fuzzy
+#| msgid "Remove folder"
+msgid "Remove Folder"
+msgstr "移除文件夹"
 
 msgid "Remove Rule and Delete Downloads"
 msgstr "移除规则并删除下载内容"
@@ -5754,11 +5765,13 @@ msgstr "覆盖服务器地址"
 msgid "Server Address"
 msgstr "服务器地址"
 
+#, fuzzy
+#| msgid "Open Folder"
+msgid "Server Folder"
+msgstr "打开文件夹"
+
 msgid "Server Library"
 msgstr "服务器媒体库"
-
-msgid "Server Prefix"
-msgstr "服务器前缀"
 
 msgid "Server Sample"
 msgstr "服务器示例"
@@ -5777,9 +5790,6 @@ msgstr "服务器自动发现失败：{error}"
 
 msgid "Server is unreachable"
 msgstr "无法连接服务器"
-
-msgid "Server prefix doesn't match"
-msgstr "服务器前缀不匹配"
 
 #, fuzzy
 #| msgid "Override server recommendations"
@@ -7561,6 +7571,11 @@ msgstr "原始：{value}"
 msgid "{first} and {last}"
 msgstr ""
 
+#, fuzzy
+#| msgid "Could not share: {error}"
+msgid "{folder} cannot be read: {error}"
+msgstr "无法分享：{error}"
+
 msgid "{key} moved here from “{action}”"
 msgstr ""
 
@@ -7614,6 +7629,14 @@ msgstr[0] "曲目数量"
 
 msgid "{n} lines have no time yet"
 msgstr "{n} 行缺少时间戳"
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "{path} is not in any folder"
+msgstr "文件夹为空"
+
+msgid "{path} is not in {folder}"
+msgstr ""
 
 msgid "{position} of {total}"
 msgstr "{position} / {total}"
@@ -7748,6 +7771,30 @@ msgstr "{app_name} 的自动更新选项不可用。"
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "欢迎使用 Rufin 安装程序"
+
+#~ msgid "Add a matching server prefix"
+#~ msgstr "添加匹配的服务器前缀"
+
+#~ msgid "Clear Mapping"
+#~ msgstr "清除映射"
+
+#~ msgid "Local Prefix"
+#~ msgstr "本地前缀"
+
+#~ msgid "Local file access configured"
+#~ msgstr "已配置本地文件权限"
+
+#~ msgid "Local music folder"
+#~ msgstr "本地音乐文件夹"
+
+#~ msgid "No cached server path yet"
+#~ msgstr "暂无缓存的服务器路径"
+
+#~ msgid "Server Prefix"
+#~ msgstr "服务器前缀"
+
+#~ msgid "Server prefix doesn't match"
+#~ msgstr "服务器前缀不匹配"
 
 #~ msgid "Downloading Japanese dictionary..."
 #~ msgstr "正在下载日语词典…"

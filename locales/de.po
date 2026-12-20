@@ -707,6 +707,11 @@ msgstr "Aktivität"
 msgid "Adaptive"
 msgstr "Adaptiv"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add Folder"
+msgstr "Ordner hinzufügen"
+
 msgid "Add Manually"
 msgstr "Manuell hinzufügen"
 
@@ -724,9 +729,6 @@ msgstr "Diesen Ordner hinzufügen"
 
 msgid "Add WebDAV folder"
 msgstr "WebDAV-Ordner hinzufügen"
-
-msgid "Add a matching server prefix"
-msgstr "Passendes Server-Präfix hinzufügen"
 
 msgid "Add a music folder"
 msgstr "Musikordner hinzufügen"
@@ -1596,9 +1598,6 @@ msgstr "EBU-R128-Cache leeren"
 
 msgid "Clear Japanese dictionary"
 msgstr "Japanisches Wörterbuch löschen"
-
-msgid "Clear Mapping"
-msgstr "Zuordnung aufheben"
 
 msgid "Clear album"
 msgstr "Album entfernen"
@@ -2820,6 +2819,11 @@ msgstr "Neutral"
 msgid "Folder name"
 msgstr "Ordnername"
 
+#, fuzzy
+#| msgid "Resource not found"
+msgid "Folder not found"
+msgstr "Ressource nicht gefunden"
+
 msgid "Folder path"
 msgstr "Ordnerpfad"
 
@@ -3558,14 +3562,13 @@ msgstr "Zugriff auf lokale Dateien"
 msgid "Local File Mapping"
 msgstr "Zuordnung lokaler Dateien"
 
-msgid "Local Folders"
+#, fuzzy
+#| msgid "Local Folders"
+msgid "Local Folder"
 msgstr "Lokale Ordner"
 
-msgid "Local Prefix"
-msgstr "Lokales Präfix"
-
-msgid "Local file access configured"
-msgstr "Zugriff auf lokale Dateien konfiguriert"
+msgid "Local Folders"
+msgstr "Lokale Ordner"
 
 msgid "Local file access is required before these tags can be saved."
 msgstr ""
@@ -3584,9 +3587,6 @@ msgstr "Lokale Dateien und Ordner"
 
 msgid "Local library"
 msgstr "Lokale Bibliothek"
-
-msgid "Local music folder"
-msgstr "Lokaler Musikordner"
 
 msgid "Local network permission is required for remote connections"
 msgstr ""
@@ -4173,9 +4173,6 @@ msgstr "Noch keine Alben von diesem Künstler"
 msgid "No artwork found"
 msgstr "Kein Cover gefunden"
 
-msgid "No cached server path yet"
-msgstr "Kein Server-Pfad zwischengespeichert"
-
 msgid "No downloads queued"
 msgstr "Keine Downloads in der Warteschlange"
 
@@ -4265,6 +4262,14 @@ msgstr "Keine Ergebnisse für „{query}“"
 
 msgid "No results"
 msgstr "Keine Ergebnisse"
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "No server path is under this folder"
+msgstr "Dieser Ordner ist leer"
+
+msgid "No server path is under {folder}"
+msgstr ""
 
 msgid "No servers found, add one manually or try again"
 msgstr ""
@@ -4696,6 +4701,9 @@ msgstr "Pfad in der Quelle"
 
 msgid "Path"
 msgstr "Pfad"
+
+msgid "Paths as the server reports them"
+msgstr ""
 
 msgid "Pause"
 msgstr "Pause"
@@ -5239,6 +5247,11 @@ msgstr "Download entfernen"
 
 msgid "Remove Downloads"
 msgstr "Downloads entfernen"
+
+#, fuzzy
+#| msgid "Remove folder"
+msgid "Remove Folder"
+msgstr "Ordner entfernen"
 
 msgid "Remove Rule and Delete Downloads"
 msgstr "Regel entfernen und Downloads löschen"
@@ -5892,11 +5905,13 @@ msgstr "Serveradresse überschreiben"
 msgid "Server Address"
 msgstr "Server-Adresse"
 
+#, fuzzy
+#| msgid "Parent Folder"
+msgid "Server Folder"
+msgstr "Übergeordneter Ordner"
+
 msgid "Server Library"
 msgstr "Server-Bibliothek"
-
-msgid "Server Prefix"
-msgstr "Server-Präfix"
 
 msgid "Server Sample"
 msgstr "Server-Beispiel"
@@ -5915,9 +5930,6 @@ msgstr "Server-Erkennung fehlgeschlagen: {error}"
 
 msgid "Server is unreachable"
 msgstr "Server ist nicht erreichbar"
-
-msgid "Server prefix doesn't match"
-msgstr "Serverpräfix stimmt nicht überein"
 
 msgid "Server recommendations"
 msgstr "Serverempfehlungen"
@@ -7661,6 +7673,11 @@ msgstr "{filter}: {value}"
 msgid "{first} and {last}"
 msgstr "{first} und {last}"
 
+#, fuzzy
+#| msgid "Could not share: {error}"
+msgid "{folder} cannot be read: {error}"
+msgstr "Freigabe fehlgeschlagen: {error}"
+
 msgid "{key} moved here from “{action}”"
 msgstr "{key} wurde von „{action}“ hierher verschoben"
 
@@ -7713,6 +7730,14 @@ msgstr[1] "{number} von {count}"
 
 msgid "{n} lines have no time yet"
 msgstr "Zeilen ohne Zeitmarke: {n}"
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "{path} is not in any folder"
+msgstr "Dieser Ordner ist leer"
+
+msgid "{path} is not in {folder}"
+msgstr ""
 
 msgid "{position} of {total}"
 msgstr "{position} von {total}"
@@ -7843,6 +7868,30 @@ msgstr "Die Option für automatische Updates von {app_name} ist ungültig."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Willkommen beim Rufin-Setup"
+
+#~ msgid "Add a matching server prefix"
+#~ msgstr "Passendes Server-Präfix hinzufügen"
+
+#~ msgid "Clear Mapping"
+#~ msgstr "Zuordnung aufheben"
+
+#~ msgid "Local Prefix"
+#~ msgstr "Lokales Präfix"
+
+#~ msgid "Local file access configured"
+#~ msgstr "Zugriff auf lokale Dateien konfiguriert"
+
+#~ msgid "Local music folder"
+#~ msgstr "Lokaler Musikordner"
+
+#~ msgid "No cached server path yet"
+#~ msgstr "Kein Server-Pfad zwischengespeichert"
+
+#~ msgid "Server Prefix"
+#~ msgstr "Server-Präfix"
+
+#~ msgid "Server prefix doesn't match"
+#~ msgstr "Serverpräfix stimmt nicht überein"
 
 #~ msgid "Downloading Japanese dictionary..."
 #~ msgstr "Japanisches Wörterbuch wird heruntergeladen …"
@@ -8532,9 +8581,6 @@ msgstr "Willkommen beim Rufin-Setup"
 
 #~ msgid "Sponsor"
 #~ msgstr "Sponsor"
-
-#~ msgid "Resource not found"
-#~ msgstr "Ressource nicht gefunden"
 
 #~ msgid "Increases memory usage"
 #~ msgstr "Erhöht den Speicherverbrauch"

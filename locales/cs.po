@@ -575,6 +575,11 @@ msgid "Adaptive"
 msgstr "Akce serveru"
 
 #, fuzzy
+#| msgid "Add folder"
+msgid "Add Folder"
+msgstr "Přidat složku"
+
+#, fuzzy
 #| msgid "Add Rule"
 msgid "Add Manually"
 msgstr "Přidat pravidlo"
@@ -603,9 +608,6 @@ msgstr "Přidat složku"
 #| msgid "Add folder"
 msgid "Add WebDAV folder"
 msgstr "Přidat složku"
-
-msgid "Add a matching server prefix"
-msgstr "Přidejte odpovídající prefix serveru"
 
 #, fuzzy
 #| msgid "Local music folder"
@@ -1716,9 +1718,6 @@ msgstr "Hledat texty"
 
 msgid "Clear Japanese dictionary"
 msgstr ""
-
-msgid "Clear Mapping"
-msgstr "Vymazat mapování"
 
 #, fuzzy
 #| msgid "Play album"
@@ -3258,6 +3257,9 @@ msgstr "Plochý"
 msgid "Folder name"
 msgstr "Přejmenovat"
 
+msgid "Folder not found"
+msgstr ""
+
 #, fuzzy
 #| msgid "Folder"
 msgid "Folder path"
@@ -4124,14 +4126,13 @@ msgstr "Přístup k místním souborům"
 msgid "Local File Mapping"
 msgstr "Mapování lokálních souborů"
 
-msgid "Local Folders"
+#, fuzzy
+#| msgid "Local Folders"
+msgid "Local Folder"
 msgstr "Místní složky"
 
-msgid "Local Prefix"
-msgstr "Místní Prefix"
-
-msgid "Local file access configured"
-msgstr "Nastaven přístup k místním souborům"
+msgid "Local Folders"
+msgstr "Místní složky"
 
 msgid "Local file access is required before these tags can be saved."
 msgstr ""
@@ -4149,9 +4150,6 @@ msgstr "Místní hudební složka"
 
 msgid "Local library"
 msgstr "Místní knihovna"
-
-msgid "Local music folder"
-msgstr "Místní hudební složka"
 
 msgid "Local network permission is required for remote connections"
 msgstr ""
@@ -4858,9 +4856,6 @@ msgstr "Tento interpret zatím nemá žádná alba"
 msgid "No artwork found"
 msgstr "Nebyly nalezeny žádné sítové zařízení"
 
-msgid "No cached server path yet"
-msgstr "Cesta k serveru zatím není uložena v mezipaměti"
-
 #, fuzzy
 #| msgid "Download queued"
 msgid "No downloads queued"
@@ -4985,6 +4980,14 @@ msgstr ""
 #| msgid_plural "{count} results"
 msgid "No results"
 msgstr "{count} výsledek"
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "No server path is under this folder"
+msgstr "V této složce nic není"
+
+msgid "No server path is under {folder}"
+msgstr ""
 
 msgid "No servers found, add one manually or try again"
 msgstr ""
@@ -5483,6 +5486,9 @@ msgid "Path in Source"
 msgstr "Uložené zdroje"
 
 msgid "Path"
+msgstr ""
+
+msgid "Paths as the server reports them"
 msgstr ""
 
 msgid "Pause"
@@ -6145,6 +6151,11 @@ msgstr "Odebrat ze seznamu stahování"
 
 msgid "Remove Downloads"
 msgstr "Smazat stažené soubory"
+
+#, fuzzy
+#| msgid "Remove folder"
+msgid "Remove Folder"
+msgstr "Odebrat složku"
 
 msgid "Remove Rule and Delete Downloads"
 msgstr "Odebrat pravidlo a smazat stažené soubory"
@@ -6954,11 +6965,13 @@ msgstr "Adresa serveru"
 msgid "Server Address"
 msgstr "Adresa serveru"
 
+#, fuzzy
+#| msgid "Folder"
+msgid "Server Folder"
+msgstr "Složka"
+
 msgid "Server Library"
 msgstr "Knihovna na serveru"
-
-msgid "Server Prefix"
-msgstr "Prefix serveru"
 
 msgid "Server Sample"
 msgstr "Ukázka serveru"
@@ -6981,9 +6994,6 @@ msgstr "Server se nepodařilo nalézt: {error}"
 
 msgid "Server is unreachable"
 msgstr "Server je nedostupný"
-
-msgid "Server prefix doesn't match"
-msgstr "Prefix serveru se neshoduje"
 
 #, fuzzy
 #| msgid "Use Jellyfin Instant Mix for recommendations"
@@ -9087,6 +9097,11 @@ msgstr "Originál"
 msgid "{first} and {last}"
 msgstr ""
 
+#, fuzzy
+#| msgid "Could not update favorites"
+msgid "{folder} cannot be read: {error}"
+msgstr "Nelze aktualizovat oblíbené"
+
 msgid "{key} moved here from “{action}”"
 msgstr ""
 
@@ -9145,6 +9160,14 @@ msgstr[1] "Počet skladeb"
 msgstr[2] "Počet skladeb"
 
 msgid "{n} lines have no time yet"
+msgstr ""
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "{path} is not in any folder"
+msgstr "V této složce nic není"
+
+msgid "{path} is not in {folder}"
 msgstr ""
 
 #, fuzzy
@@ -9276,6 +9299,30 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#~ msgid "Add a matching server prefix"
+#~ msgstr "Přidejte odpovídající prefix serveru"
+
+#~ msgid "Clear Mapping"
+#~ msgstr "Vymazat mapování"
+
+#~ msgid "Local Prefix"
+#~ msgstr "Místní Prefix"
+
+#~ msgid "Local file access configured"
+#~ msgstr "Nastaven přístup k místním souborům"
+
+#~ msgid "Local music folder"
+#~ msgstr "Místní hudební složka"
+
+#~ msgid "No cached server path yet"
+#~ msgstr "Cesta k serveru zatím není uložena v mezipaměti"
+
+#~ msgid "Server Prefix"
+#~ msgstr "Prefix serveru"
+
+#~ msgid "Server prefix doesn't match"
+#~ msgstr "Prefix serveru se neshoduje"
 
 #~ msgid "Genius"
 #~ msgstr "Genius"

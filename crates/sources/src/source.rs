@@ -1734,7 +1734,9 @@ impl Source {
                     .await
             }
             Implementation::OpenSubsonic(source) => {
-                source.resolve_download(&self.track_object_id(&playable.media_uri)?, quality)
+                source
+                    .resolve_download(&self.track_object_id(&playable.media_uri)?, quality)
+                    .await
             }
         }
     }

@@ -59,9 +59,9 @@ impl JellyfinEmbySource {
         })
     }
 
-    pub(super) fn item_url(&self, raw: &str) -> SourceResult<Url> {
+    pub(super) async fn item_url(&self, raw: &str) -> SourceResult<Url> {
         endpoint(
-            &self.base_url(),
+            &self.base_url().await,
             &match self.kind {
                 ServerKind::Jellyfin => format!("Items/{raw}"),
                 ServerKind::Emby => format!("Users/{}/Items/{raw}", self.user_id),
@@ -74,7 +74,7 @@ impl JellyfinEmbySource {
         source_id: &str,
         raw: &str,
     ) -> SourceResult<Option<library::AlbumObservation>> {
-        let mut url = self.item_url(raw)?;
+        let mut url = self.item_url(raw).await?;
         url.query_pairs_mut()
             .append_pair("UserId", &self.user_id)
             .append_pair("Fields", ALBUM_FIELDS);
@@ -120,7 +120,7 @@ impl JellyfinEmbySource {
                 staged_albums.insert(raw_item_id(id).to_string());
             }
             let mut album_folders = std::collections::HashMap::new();
-            let mut url = endpoint(&self.base_url(), "Items")?;
+            let mut url = endpoint(&self.base_url().await, "Items")?;
             url.query_pairs_mut()
                 .append_pair("UserId", &self.user_id)
                 .append_pair("Recursive", "true")
@@ -261,7 +261,7 @@ impl JellyfinEmbySource {
     async fn instant_mix(&self, seed: &str, limit: usize) -> SourceResult<Vec<String>> {
         let raw = raw_item_id(seed);
         // The instant mix is the server's recommendation, and the one its plugins replace.
-        let mut url = endpoint(&self.base_url(), &format!("Items/{raw}/InstantMix"))?;
+        let mut url = endpoint(&self.base_url().await, &format!("Items/{raw}/InstantMix"))?;
         url.query_pairs_mut()
             .append_pair("UserId", &self.user_id)
             .append_pair("Limit", &limit.clamp(1, 500).to_string());
@@ -284,7 +284,7 @@ impl JellyfinEmbySource {
         let path = parent
             .map(|_| "Items".to_string())
             .unwrap_or_else(|| format!("Users/{}/Views", self.user_id));
-        let mut url = endpoint(&self.base_url(), &path)?;
+        let mut url = endpoint(&self.base_url().await, &path)?;
         if let Some(folder) = parent {
             url.query_pairs_mut()
                 .append_pair("UserId", &self.user_id)
@@ -397,7 +397,7 @@ impl JellyfinEmbySource {
         parent: Option<&str>,
     ) -> SourceResult<Vec<Value>> {
         let limit = library::SEARCH_PAGE;
-        let mut url = endpoint(&self.base_url(), "Items")?;
+        let mut url = endpoint(&self.base_url().await, "Items")?;
         url.query_pairs_mut()
             .append_pair("UserId", &self.user_id)
             .append_pair("Recursive", "true")
@@ -425,7 +425,7 @@ impl JellyfinEmbySource {
         parent: Option<&str>,
     ) -> SourceResult<Vec<Value>> {
         let limit = library::SEARCH_PAGE;
-        let mut url = endpoint(&self.base_url(), "Artists")?;
+        let mut url = endpoint(&self.base_url().await, "Artists")?;
         url.query_pairs_mut().append_pair("UserId",&self.user_id).append_pair("SearchTerm",query).append_pair("StartIndex",&offset.to_string()).append_pair("Limit",&limit.to_string()).append_pair("Fields","ParentId,UserData,ItemCounts,ChildCount,AlbumCount,SongCount,ImageTags,ImageBlurHashes,ProviderIds,SortName");
         if let Some(parent) = parent {
             url.query_pairs_mut().append_pair("ParentId", parent);
@@ -452,7 +452,7 @@ impl JellyfinEmbySource {
         let mut pages = PageState::default();
         loop {
             let mut url = endpoint(
-                &self.base_url(),
+                &self.base_url().await,
                 &format!("Playlists/{raw_playlist_id}/Items"),
             )?;
             {
@@ -504,8 +504,12 @@ impl JellyfinEmbySource {
         match encoding {
             Some(encoding) => {
                 self.jellyfin_transcode(track_object_id, encoding, session_identifier)
+                    .await
             }
-            None => self.jellyfin_original(track_object_id, session_identifier),
+            None => {
+                self.jellyfin_original(track_object_id, session_identifier)
+                    .await
+            }
         }
     }
 
@@ -516,7 +520,7 @@ impl JellyfinEmbySource {
         channels: Option<u32>,
     ) -> SourceResult<crate::ResolvedDownload> {
         if self.kind == ServerKind::Jellyfin {
-            return self.jellyfin_download(track, quality, channels);
+            return self.jellyfin_download(track, quality, channels).await;
         }
         let encoding = quality.encoding();
         Ok(crate::ResolvedDownload::ready(
@@ -553,7 +557,7 @@ impl JellyfinEmbySource {
                     let raw = raw_item_id(playlist);
                     let action = if public { "MakePublic" } else { "MakePrivate" };
                     self.send_unit(self.client.post(endpoint(
-                        &self.base_url(),
+                        &self.base_url().await,
                         &format!("Items/{raw}/{action}"),
                     )?))
                     .await?;
@@ -568,7 +572,10 @@ impl JellyfinEmbySource {
         match self.kind {
             ServerKind::Jellyfin => {
                 let item: Value = match self
-                    .get_json(endpoint(&self.base_url(), &format!("Playlists/{raw}"))?)
+                    .get_json(endpoint(
+                        &self.base_url().await,
+                        &format!("Playlists/{raw}"),
+                    )?)
                     .await
                 {
                     Ok(item) => item,
@@ -579,7 +586,7 @@ impl JellyfinEmbySource {
                 Ok(item["OpenAccess"].as_bool())
             }
             ServerKind::Emby => {
-                let mut url = self.item_url(raw)?;
+                let mut url = self.item_url(raw).await?;
                 url.query_pairs_mut().append_pair("Fields", "ShareLevel");
                 let item: Value = self.get_json(url).await?;
                 // Emby's own access dialog uses CanMakePublic for the current visibility.
@@ -596,7 +603,7 @@ impl JellyfinEmbySource {
 impl JellyfinEmbySource {
     pub(crate) async fn set_favorite(&self, object_id: &str, favorite: bool) -> SourceResult<()> {
         let mut url = endpoint(
-            &self.base_url(),
+            &self.base_url().await,
             &match self.kind {
                 ServerKind::Jellyfin => format!("UserFavoriteItems/{}", raw_item_id(object_id)),
                 ServerKind::Emby => format!(
@@ -627,7 +634,7 @@ impl JellyfinEmbySource {
         }
         tracing::info!("Sending Jellyfin user rating request");
         let mut url = endpoint(
-            &self.base_url(),
+            &self.base_url().await,
             &format!("UserItems/{}/UserData", raw_item_id(object_id)),
         )?;
         url.query_pairs_mut().append_pair("userId", &self.user_id);
@@ -653,7 +660,7 @@ impl JellyfinEmbySource {
             "Primary"
         };
         let mut url = endpoint(
-            &self.base_url(),
+            &self.base_url().await,
             &format!(
                 "Items/{}/Images/{}",
                 raw_item_id(&image_ref.item_id),
@@ -699,7 +706,7 @@ impl JellyfinEmbySource {
     /// Deletes a playlist, or a track with its file.
     pub async fn delete_item(&self, object_id: &str) -> SourceResult<()> {
         let url = endpoint(
-            &self.base_url(),
+            &self.base_url().await,
             &format!("Items/{}", raw_item_id(object_id)),
         )?;
         self.send_unit(self.client.delete(url)).await
@@ -711,7 +718,7 @@ impl JellyfinEmbySource {
     ) -> SourceResult<()> {
         for track_ids in track_ids.chunks(50) {
             let mut url = endpoint(
-                &self.base_url(),
+                &self.base_url().await,
                 &format!("Playlists/{}/Items", raw_item_id(playlist_id)),
             )?;
             url.query_pairs_mut()
@@ -728,7 +735,7 @@ impl JellyfinEmbySource {
     ) -> SourceResult<()> {
         for entry_ids in entry_ids.chunks(50) {
             let mut url = endpoint(
-                &self.base_url(),
+                &self.base_url().await,
                 &format!("Playlists/{}/Items", raw_item_id(playlist_id)),
             )?;
             url.query_pairs_mut()
@@ -744,7 +751,7 @@ impl JellyfinEmbySource {
         new_index: usize,
     ) -> SourceResult<()> {
         let url = endpoint(
-            &self.base_url(),
+            &self.base_url().await,
             &format!(
                 "Playlists/{}/Items/{}/Move/{}",
                 raw_item_id(playlist_id),
@@ -799,7 +806,7 @@ impl JellyfinEmbySource {
                     };
                     let fetched = async {
                         let url = endpoint(
-                            &self.base_url(),
+                            &self.base_url().await,
                             &format!(
                                 "Videos/{raw}/{source_id}/Subtitles/{index}/Stream.{extension}"
                             ),
@@ -869,7 +876,7 @@ impl JellyfinEmbySource {
             tracing::info!(service = self.kind.source_kind(), run = report.run.get(),
                 phase = ?report.phase, "Sending playback report");
         }
-        let url = endpoint(&self.base_url(), path)?;
+        let url = endpoint(&self.base_url().await, path)?;
         let mut body =
             serde_json::to_value(PlaybackReportDto::from_report(track_object_id, report))?;
         if self.kind == ServerKind::Emby
@@ -903,7 +910,7 @@ impl JellyfinEmbySource {
                 "playback start time is outside the server's range",
             ))?;
         let mut url = endpoint(
-            &self.base_url(),
+            &self.base_url().await,
             &match self.kind {
                 ServerKind::Jellyfin => format!("UserPlayedItems/{}", raw_item_id(object_id)),
                 ServerKind::Emby => {
@@ -1104,7 +1111,7 @@ impl JellyfinEmbySource {
             "Playlist" => PLAYLIST_FIELDS,
             _ => MIXED_ITEM_FIELDS,
         };
-        let mut url = endpoint(&self.base_url(), "Items")?;
+        let mut url = endpoint(&self.base_url().await, "Items")?;
         url.query_pairs_mut()
             .append_pair("UserId", &self.user_id)
             .append_pair("Recursive", "true")
@@ -1124,7 +1131,7 @@ impl JellyfinEmbySource {
         offset: usize,
         limit: usize,
     ) -> SourceResult<(Value, Option<i64>)> {
-        let mut url = endpoint(&self.base_url(), path)?;
+        let mut url = endpoint(&self.base_url().await, path)?;
         url.query_pairs_mut()
             .append_pair("UserId", &self.user_id)
             .append_pair("StartIndex", &offset.to_string())
@@ -1142,7 +1149,7 @@ impl JellyfinEmbySource {
         offset: usize,
         limit: usize,
     ) -> SourceResult<Value> {
-        let mut url = endpoint(&self.base_url(), "MusicGenres")?;
+        let mut url = endpoint(&self.base_url().await, "MusicGenres")?;
         url.query_pairs_mut()
             .append_pair("UserId", &self.user_id)
             .append_pair("StartIndex", &offset.to_string())
@@ -1900,15 +1907,15 @@ mod tests {
                 updated["UserData"] = serde_json::json!({"PlayCount":3,"IsFavorite":favorite});
                 for (endpoint, body) in [
                     (
-                        source.item_url("track").unwrap().path().to_string(),
+                        source.item_url("track").await.unwrap().path().to_string(),
                         updated,
                     ),
                     (
-                        source.item_url("album").unwrap().path().to_string(),
+                        source.item_url("album").await.unwrap().path().to_string(),
                         album.clone(),
                     ),
                     (
-                        super::endpoint(&source.base_url(), "Items/track/Ancestors")
+                        super::endpoint(&source.base_url().await, "Items/track/Ancestors")
                             .unwrap()
                             .path()
                             .to_string(),

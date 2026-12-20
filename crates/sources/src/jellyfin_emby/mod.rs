@@ -481,15 +481,18 @@ fn local_url(raw: Option<&str>) -> SourceResult<Option<String>> {
 }
 
 impl JellyfinEmbySource {
-    /// The address requests use now, with Emby's API path.
-    fn base_url(&self) -> Url {
+    /// The address requests use, with Emby's API path.
+    async fn base_url(&self) -> Url {
         self.kind
-            .api_base(&self.address.current())
+            .api_base(&self.socket_base_url().await)
             .expect("an API path joins any server address")
     }
 
-    fn socket_base_url(&self) -> Url {
-        self.address.current()
+    /// The address requests use, once the first choice of this run was made.
+    async fn socket_base_url(&self) -> Url {
+        self.address
+            .current(async |local| self.answers_at(local).await)
+            .await
     }
 
     pub(crate) fn on_local_address(&self) -> bool {
@@ -500,28 +503,31 @@ impl JellyfinEmbySource {
     /// address changed.
     pub(crate) async fn select_address(&self) -> bool {
         self.address
-            .select(async |local| {
-                let Ok(url) = self
-                    .kind
-                    .api_base(local)
-                    .and_then(|base| endpoint(&base, "System/Info/Public"))
-                else {
-                    return false;
-                };
-                let request = self
-                    .client
-                    .get(url)
-                    .timeout(crate::address::LOCAL_PROBE_TIMEOUT);
-                match send_json::<Value>(self.kind, request).await {
-                    Ok(info) => match (&self.server_id, id(&info["Id"])) {
-                        (Some(saved), Some(found)) => *saved == found,
-                        (None, found) => found.is_some(),
-                        (Some(_), None) => false,
-                    },
-                    Err(_) => false,
-                }
-            })
+            .select(async |local| self.answers_at(local).await)
             .await
+    }
+
+    /// Whether this same server answers at `address`.
+    async fn answers_at(&self, address: &Url) -> bool {
+        let Ok(url) = self
+            .kind
+            .api_base(address)
+            .and_then(|base| endpoint(&base, "System/Info/Public"))
+        else {
+            return false;
+        };
+        let request = self
+            .client
+            .get(url)
+            .timeout(crate::address::LOCAL_PROBE_TIMEOUT);
+        match send_json::<Value>(self.kind, request).await {
+            Ok(info) => match (&self.server_id, id(&info["Id"])) {
+                (Some(saved), Some(found)) => *saved == found,
+                (None, found) => found.is_some(),
+                (Some(_), None) => false,
+            },
+            Err(_) => false,
+        }
     }
 }
 
@@ -610,18 +616,16 @@ mod address_tests {
         };
         let address = |server: &MockServer| normalize_base_url(&server.uri()).unwrap();
 
+        // A first request waits for the choice.
         let home = open_with(local.uri());
-        assert_eq!(home.socket_base_url(), address(&public));
-        home.select_address().await;
-        assert_eq!(home.socket_base_url(), address(&local));
+        assert_eq!(home.socket_base_url().await, address(&local));
 
         let elsewhere = open_with(other.uri());
-        elsewhere.select_address().await;
-        assert_eq!(elsewhere.socket_base_url(), address(&public));
+        assert_eq!(elsewhere.socket_base_url().await, address(&public));
 
         local.reset().await;
         home.select_address().await;
-        assert_eq!(home.socket_base_url(), address(&public));
+        assert_eq!(home.socket_base_url().await, address(&public));
     }
 }
 

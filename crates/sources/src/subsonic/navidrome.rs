@@ -352,7 +352,7 @@ impl SubsonicSource {
         endpoint: &str,
         query: &[(&str, String)],
     ) -> SourceResult<T> {
-        let mut url = navidrome_endpoint(&self.base_url(), &format!("api/{endpoint}"))?;
+        let mut url = navidrome_endpoint(&self.base_url().await, &format!("api/{endpoint}"))?;
         url.query_pairs_mut()
             .extend_pairs(query.iter().map(|(key, value)| (*key, value.as_str())));
         let url = &url;
@@ -415,7 +415,7 @@ impl SubsonicSource {
         id: &str,
         description: &str,
     ) -> SourceResult<()> {
-        let url = navidrome_endpoint(&self.base_url(), &format!("api/share/{id}"))?;
+        let url = navidrome_endpoint(&self.base_url().await, &format!("api/share/{id}"))?;
         let body = serde_json::json!({"description": description, "downloadable": true});
         let (url, body) = (&url, &body);
         self.navidrome_authenticated(|token| async move {
@@ -442,7 +442,7 @@ impl SubsonicSource {
             ));
         }
         let raw = crate::policy::raw_item_id(object);
-        let url = navidrome_endpoint(&self.base_url(), &format!("api/playlist/{raw}/image"))?;
+        let url = navidrome_endpoint(&self.base_url().await, &format!("api/playlist/{raw}/image"))?;
         let url = &url;
         self.navidrome_authenticated(|token| async move {
             let request = match change {
@@ -545,7 +545,7 @@ impl SubsonicSource {
     ) -> SourceResult<()> {
         let body = json!({"rules": self.criteria(rules)?});
         let raw = crate::policy::raw_item_id(object);
-        let url = navidrome_endpoint(&self.base_url(), &format!("api/playlist/{raw}"))?;
+        let url = navidrome_endpoint(&self.base_url().await, &format!("api/playlist/{raw}"))?;
         let (url, body) = (&url, &body);
         self.navidrome_authenticated(|token| async move {
             let request = self
@@ -572,7 +572,7 @@ impl SubsonicSource {
             "public": public.unwrap_or(false),
             "rules": self.criteria(rules)?,
         });
-        let url = navidrome_endpoint(&self.base_url(), "api/playlist")?;
+        let url = navidrome_endpoint(&self.base_url().await, "api/playlist")?;
         let (url, body) = (&url, &body);
         let created: Value = self
             .navidrome_authenticated(|token| async move {
@@ -609,7 +609,7 @@ impl SubsonicSource {
         })?;
         let login = navidrome_login(
             &self.navidrome_client,
-            &self.base_url(),
+            &self.base_url().await,
             &self.username,
             password,
         )

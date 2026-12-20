@@ -436,7 +436,7 @@ impl SubsonicSource {
         track_object_id: &str,
         encoding: Option<library::AudioEncoding>,
     ) -> SourceResult<ResolvedStream> {
-        let stream = self.resolve_audio(track_object_id, encoding)?;
+        let stream = self.resolve_audio(track_object_id, encoding).await?;
         // An encoding has no length to seek in; a server that starts one at a time says so.
         if encoding.is_some()
             && self
@@ -450,7 +450,7 @@ impl SubsonicSource {
         Ok(stream)
     }
 
-    pub(crate) fn resolve_download(
+    pub(crate) async fn resolve_download(
         &self,
         track: &str,
         quality: crate::AudioQuality,
@@ -458,19 +458,21 @@ impl SubsonicSource {
         let Some(encoding) = quality.encoding() else {
             return self
                 .resolve_audio(track, None)
+                .await
                 .map(|stream| crate::ResolvedDownload::ready(stream, None));
         };
         if encoding.stereo() {
             return self
                 .resolve_audio(track, None)
+                .await
                 .map(|stream| crate::ResolvedDownload::encode(stream, quality));
         }
-        let stream = self.resolve_audio(track, Some(encoding))?;
+        let stream = self.resolve_audio(track, Some(encoding)).await?;
         Ok(crate::ResolvedDownload::ready(stream, Some(encoding.codec)))
     }
 
     /// The track's own file, or the server's encoding of it.
-    fn resolve_audio(
+    async fn resolve_audio(
         &self,
         track_id: &str,
         encoding: Option<library::AudioEncoding>,
@@ -485,7 +487,7 @@ impl SubsonicSource {
                 .map_or("raw", |encoding| encoding.codec.name())
                 .into(),
         ));
-        let url = self.authenticated_url("stream", &extra)?;
+        let url = self.authenticated_url("stream", &extra).await?;
         let redacted = redacted_subsonic_url(&url);
         Ok(ResolvedStream::with_redacted(url.to_string(), redacted)
             .with_content_type(encoding.map(|encoding| encoding.codec.content_type().into()))
@@ -533,7 +535,7 @@ impl SubsonicSource {
         {
             extra.push(("size", size.to_string()));
         }
-        let url = self.authenticated_url("getCoverArt", &extra)?;
+        let url = self.authenticated_url("getCoverArt", &extra).await?;
         subsonic_bytes(self.client.get(url)).await
     }
 }
@@ -714,7 +716,7 @@ impl SubsonicSource {
         }
         subsonic_json(
             self.client
-                .post(self.authenticated_url(method, &[])?)
+                .post(self.authenticated_url(method, &[]).await?)
                 .form(extra),
         )
         .await
@@ -1548,8 +1550,8 @@ impl SubsonicSource {
             .unwrap_or(object_id)
     }
 
-    fn authenticated_url(&self, method: &str, extra: &[(&str, String)]) -> SourceResult<Url> {
-        let mut url = endpoint(&self.base_url(), method)?;
+    async fn authenticated_url(&self, method: &str, extra: &[(&str, String)]) -> SourceResult<Url> {
+        let mut url = endpoint(&self.base_url().await, method)?;
         {
             let mut query = url.query_pairs_mut();
             query.extend_pairs(self.credential.common_query(&self.username, &[]));
@@ -1565,7 +1567,7 @@ impl SubsonicSource {
         method: &str,
         extra: &[(&str, String)],
     ) -> SourceResult<Value> {
-        let url = self.authenticated_url(method, extra)?;
+        let url = self.authenticated_url(method, extra).await?;
         subsonic_json(self.client.get(url))
             .await
             .map(|response: SubsonicApiResponse| response.body)
@@ -1576,7 +1578,7 @@ impl SubsonicSource {
         method: &str,
         extra: &[(&str, String)],
     ) -> SourceResult<()> {
-        let url = self.authenticated_url(method, extra)?;
+        let url = self.authenticated_url(method, extra).await?;
         subsonic_json(self.client.get(url)).await.map(|_| ())
     }
 
@@ -2429,10 +2431,11 @@ mod tests {
         }
     }
 
-    #[test]
-    fn stream_urls_carry_server_ids_that_contain_colons_unchanged() {
+    #[tokio::test]
+    async fn stream_urls_carry_server_ids_that_contain_colons_unchanged() {
         let stream = source("https://music.test")
             .resolve_audio("subsonic:track:t:2401070209", None)
+            .await
             .expect("stream");
         let url = Url::parse(stream.uri()).expect("stream URL");
         let id = url

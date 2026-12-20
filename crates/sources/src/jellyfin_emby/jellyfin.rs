@@ -2,15 +2,15 @@ use super::*;
 use serde::Serialize;
 
 impl JellyfinEmbySource {
-    pub(crate) fn jellyfin_download(
+    pub(crate) async fn jellyfin_download(
         &self,
         track: &str,
         quality: crate::AudioQuality,
         channels: Option<u32>,
     ) -> SourceResult<crate::ResolvedDownload> {
-        let original = || self.jellyfin_original(track, None);
+        let original = self.jellyfin_original(track, None).await?;
         let Some(encoding) = quality.encoding() else {
-            return Ok(crate::ResolvedDownload::ready(original()?, None));
+            return Ok(crate::ResolvedDownload::ready(original, None));
         };
         let channels = if encoding.stereo() {
             2
@@ -21,22 +21,22 @@ impl JellyfinEmbySource {
         if encoding.codec != library::AudioCodec::Flac
             && encoding.bitrate_kbps.is_some_and(|rate| rate > limit)
         {
-            return Ok(crate::ResolvedDownload::encode(original()?, quality));
+            return Ok(crate::ResolvedDownload::encode(original, quality));
         }
         Ok(crate::ResolvedDownload::ready(
-            self.jellyfin_transcode(track, encoding, None)?,
+            self.jellyfin_transcode(track, encoding, None).await?,
             Some(encoding.codec),
         ))
     }
 
     /// The track's own file.
-    pub(super) fn jellyfin_original(
+    pub(super) async fn jellyfin_original(
         &self,
         track: &str,
         session: Option<&str>,
     ) -> SourceResult<ResolvedStream> {
         let mut url = endpoint(
-            &self.base_url(),
+            &self.base_url().await,
             &format!("Audio/{}/stream", raw_item_id(track)),
         )?;
         url.query_pairs_mut()
@@ -53,14 +53,14 @@ impl JellyfinEmbySource {
 
     /// The server's encoding of the track. It has no length to seek in, so it starts again
     /// at a source time.
-    pub(super) fn jellyfin_transcode(
+    pub(super) async fn jellyfin_transcode(
         &self,
         track: &str,
         encoding: library::AudioEncoding,
         session: Option<&str>,
     ) -> SourceResult<ResolvedStream> {
         let mut url = endpoint(
-            &self.base_url(),
+            &self.base_url().await,
             &format!("Audio/{}/Universal", raw_item_id(track)),
         )?;
         let container = match encoding.codec {
@@ -99,7 +99,7 @@ impl JellyfinEmbySource {
         track_ids: &[String],
         public: Option<bool>,
     ) -> SourceResult<PlaylistId> {
-        let url = endpoint(&self.base_url(), "Playlists")?;
+        let url = endpoint(&self.base_url().await, "Playlists")?;
         let body = CreatePlaylistDto {
             name: name.to_string(),
             ids: raw_track_ids(track_ids),
@@ -120,7 +120,7 @@ impl JellyfinEmbySource {
         public: Option<bool>,
     ) -> SourceResult<()> {
         let url = endpoint(
-            &self.base_url(),
+            &self.base_url().await,
             &format!("Playlists/{}", raw_item_id(playlist_id)),
         )?;
         let body = UpdatePlaylistDto {
@@ -132,7 +132,10 @@ impl JellyfinEmbySource {
 
     pub(crate) async fn write_lyrics(&self, track_id: &str, lyrics: &str) -> SourceResult<()> {
         let raw_track_id = raw_item_id(track_id);
-        let mut url = endpoint(&self.base_url(), &format!("Audio/{raw_track_id}/Lyrics"))?;
+        let mut url = endpoint(
+            &self.base_url().await,
+            &format!("Audio/{raw_track_id}/Lyrics"),
+        )?;
         url.query_pairs_mut().append_pair("fileName", "lyrics.lrc");
         self.send_unit(
             self.client
@@ -159,7 +162,10 @@ impl JellyfinEmbySource {
             .and_then(|replaces| before.iter().find(|(path, _)| path == replaces))
             .cloned()
         {
-            let url = endpoint(&self.base_url(), &format!("Videos/{raw}/Subtitles/{index}"))?;
+            let url = endpoint(
+                &self.base_url().await,
+                &format!("Videos/{raw}/Subtitles/{index}"),
+            )?;
             self.send_unit(self.client.delete(url)).await?;
             before.retain(|(listed, _)| *listed != path);
         }
@@ -171,7 +177,7 @@ impl JellyfinEmbySource {
             is_hearing_impaired: false,
             data: base64::engine::general_purpose::STANDARD.encode(subtitles),
         };
-        let url = endpoint(&self.base_url(), &format!("Videos/{raw}/Subtitles"))?;
+        let url = endpoint(&self.base_url().await, &format!("Videos/{raw}/Subtitles"))?;
         self.send_unit(self.client.post(url).json(&body)).await?;
         // The server lists the file once the refresh it queued for the video has run.
         for _ in 0..20 {
@@ -190,7 +196,7 @@ impl JellyfinEmbySource {
 
     /// The subtitle files beside video `raw` the server lists, each with its stream's index.
     async fn external_subtitles(&self, raw: &str) -> SourceResult<Vec<(String, u32)>> {
-        let mut url = self.item_url(raw)?;
+        let mut url = self.item_url(raw).await?;
         url.query_pairs_mut().append_pair("Fields", "MediaSources");
         let item = self.get_json::<Value>(url).await?;
         Ok(items(&item["MediaSources"])
@@ -213,12 +219,15 @@ impl JellyfinEmbySource {
         track_id: &str,
     ) -> SourceResult<Option<LyricsBundle>> {
         let raw_track_id = raw_item_id(track_id);
-        let local_url = endpoint(&self.base_url(), &format!("Audio/{raw_track_id}/Lyrics"))?;
+        let local_url = endpoint(
+            &self.base_url().await,
+            &format!("Audio/{raw_track_id}/Lyrics"),
+        )?;
         match self.send_json::<Value>(self.client.get(local_url)).await {
             Ok(item) => Ok(Some(lyrics_from_item(&item))),
             // Jellyfin keeps lyrics for audio alone; a video's are its subtitle streams.
             Err(SourceError::NotFound) => {
-                let mut url = self.item_url(raw_track_id)?;
+                let mut url = self.item_url(raw_track_id).await?;
                 url.query_pairs_mut().append_pair("Fields", "MediaSources");
                 match self.get_json::<Value>(url).await {
                     Ok(item) if item["MediaType"].as_str() == Some("Video") => {

@@ -495,6 +495,12 @@ pub fn home_provider_title(section_id: &str, title: Option<&str>) -> String {
 }
 use localization::msgid;
 
+/// The tip under a server's Local Address field.
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub fn local_address_tip() -> String {
+    msgid("Optional, if you entered a public address and want faster connection on LAN.").to_owned()
+}
+
 /// Where the update check looks, under its interval in the first run's setup.
 pub fn release_check_subtitle(channel: crate::release_update::ReleaseChannel) -> &'static str {
     use crate::release_update::ReleaseChannel;

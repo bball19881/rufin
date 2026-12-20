@@ -3418,6 +3418,9 @@ msgstr ""
 msgid "Lyrics from LRCLIB when a track has none"
 msgstr ""
 
+msgid "Lyrics from {source}"
+msgstr ""
+
 msgid "Lyrics loaded"
 msgstr ""
 

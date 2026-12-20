@@ -3503,6 +3503,11 @@ msgstr "歌词和频谱显示在封面下方"
 msgid "Lyrics from LRCLIB when a track has none"
 msgstr "曲目缺少歌词时，从 LRCLIB、网易云音乐、Genius 和 SimpMusic 获取歌词"
 
+#, fuzzy
+#| msgid "No source"
+msgid "Lyrics from {source}"
+msgstr "无数据源"
+
 msgid "Lyrics loaded"
 msgstr "已加载歌词"
 

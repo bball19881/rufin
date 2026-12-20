@@ -3428,6 +3428,11 @@ msgstr "歌詞和頻譜顯示在封面下方"
 msgid "Lyrics from LRCLIB when a track has none"
 msgstr ""
 
+#, fuzzy
+#| msgid "No source"
+msgid "Lyrics from {source}"
+msgstr "無來源"
+
 msgid "Lyrics loaded"
 msgstr "歌詞已載入"
 

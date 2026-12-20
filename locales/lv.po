@@ -4198,6 +4198,11 @@ msgstr "Atvērt tekstus un vizualizāciju"
 msgid "Lyrics from LRCLIB when a track has none"
 msgstr ""
 
+#, fuzzy
+#| msgid "No source"
+msgid "Lyrics from {source}"
+msgstr "Nav avota"
+
 msgid "Lyrics loaded"
 msgstr "Teksti ir ielādēti"
 

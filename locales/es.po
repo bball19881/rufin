@@ -3696,6 +3696,11 @@ msgstr ""
 "Letras de LRCLIB, NetEase, Genius y SimpMusic cuando la pista no tenga "
 "ninguna"
 
+#, fuzzy
+#| msgid "No source"
+msgid "Lyrics from {source}"
+msgstr "Sin fuente"
+
 msgid "Lyrics loaded"
 msgstr "Letras cargadas"
 

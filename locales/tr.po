@@ -3763,6 +3763,11 @@ msgid "Lyrics from LRCLIB when a track has none"
 msgstr ""
 "Bir parçada yoksa LRCLIB, NetEase, Genius ve SimpMusic'ten şarkı sözleri"
 
+#, fuzzy
+#| msgid "No source"
+msgid "Lyrics from {source}"
+msgstr "Kaynak yok"
+
 msgid "Lyrics loaded"
 msgstr "Şarkı sözleri yüklendi"
 

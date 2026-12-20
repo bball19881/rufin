@@ -3746,6 +3746,11 @@ msgstr ""
 "Laulusõnad teenustest LRCLIB, NetEase, Genius ja SimpMusic, kui loos endas "
 "laulusõnu pole"
 
+#, fuzzy
+#| msgid "No source"
+msgid "Lyrics from {source}"
+msgstr "Allikat pole"
+
 msgid "Lyrics loaded"
 msgstr "Laulusõnad on laaditud"
 

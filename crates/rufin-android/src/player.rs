@@ -560,12 +560,20 @@ impl AndroidPlayer {
             .map(|preview| AndroidArtwork::from(&preview.image))
     }
 
+    /// `original` reads the source's own image instead of a thumbnail made for `size`, as GTK's player does.
     pub async fn artwork(
         &self,
         identity: Vec<u8>,
         size: u32,
+        original: bool,
     ) -> Result<Option<AndroidArtwork>, AndroidError> {
-        let request = self.artwork_request(&identity, size);
+        let binding = rufin_core::artwork::ArtworkBinding::opaque(&identity);
+        let request = if original {
+            rufin_core::artwork::ArtworkRequest::original(binding, size)
+        } else {
+            rufin_core::artwork::ArtworkRequest::new(binding, size)
+        }
+        .with_external(self.products.settings.load().artwork_policy());
         let artwork = self.products.artwork.clone();
         self.products
             .runtime

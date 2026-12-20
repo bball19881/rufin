@@ -64,7 +64,7 @@ internal object HomeShortcuts {
             try {
                 if (saved != null) library?.savedPicture(saved.id)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
                 else (row.station?.artworkBinding ?: row.artworkIdentity)?.let { binding ->
-                    player?.artwork(binding, 432u)?.let { app.rufin.rufin.ui.playerArtwork(it).bitmap }
+                    player?.artwork(binding, 432u, false)?.let { app.rufin.rufin.ui.playerArtwork(it).bitmap }
                 }
             } catch (_: Exception) { null }
         }

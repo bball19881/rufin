@@ -46,9 +46,11 @@ import app.rufin.rufin.settings.LocalFitCovers
 import app.rufin.rufin.settings.LocalReduceMotion
 import java.util.TreeMap
 
-/** `animated` lets the cover play when it is an animated image: a showcase's, a pin's, the player's. */
+/** `animated` lets the cover play when it is an animated image: a showcase's, a pin's, the player's. `original`
+ *  reads the source's own image rather than a thumbnail made for `pixels`: the player's cover, as GTK's. */
 @Composable
-internal fun rememberArtwork(identityBytes: ByteArray?, player: PlayerConnection, pixels: Int, animated: Boolean = false): Cover {
+internal fun rememberArtwork(identityBytes: ByteArray?, player: PlayerConnection, pixels: Int, animated: Boolean = false,
+    original: Boolean = false): Cover {
     val binding = remember(identityBytes) { identityBytes?.toList() } ?: return Cover.Missing
     val bridge = player.bridge
     val identity = remember(bridge, binding, player.artworkGeneration) { bridge?.artworkIdentity(binding.toByteArray()) }
@@ -56,15 +58,15 @@ internal fun rememberArtwork(identityBytes: ByteArray?, player: PlayerConnection
     return key(identity) {
         // A smaller copy already read, such as the grid's for a detail page's cover, shows at once
         // while this size decodes, so the cover never passes through a plain tile or the preview.
-        val cached = remember(bridge, pixels) { player.artworkCache.nearest(identity, pixels) }
-        val loaded by produceState(cached?.let { Cover(it, false) } ?: Cover.Pending, bridge, pixels, binding) {
+        val cached = remember(bridge, pixels, original) { player.artworkCache.nearest(identity, pixels, original) }
+        val loaded by produceState(cached?.let { Cover(it, false) } ?: Cover.Pending, bridge, pixels, original, binding) {
             if (cached != null) value = Cover(cached, false)
             if (bridge != null && pixels > 0) {
                 try {
                     if (value.image == null) withContext(Dispatchers.Default) {
                         bridge.artworkPreview(binding.toByteArray())?.let(::playerArtwork)
                     }?.let { value = Cover(it, false) }
-                    val image = player.artworkCache.load(bridge, identity, binding.toByteArray(), pixels)
+                    val image = player.artworkCache.load(bridge, identity, binding.toByteArray(), pixels, original)
                     value = Cover(image ?: value.image, image == null)
                 }
                 catch (cancelled: CancellationException) { throw cancelled }
@@ -124,45 +126,54 @@ internal data class Cover(val image: PlayerArtwork?, val missing: Boolean, val p
 /** A decoded cover, its average colour, and the three stops of the showcase band it heads. */
 internal data class PlayerArtwork(val bitmap: Bitmap, val color: Color, val band: List<Color>)
 
+/** Decoded covers by image and size. A copy read from the original image stands in for a thumbnail's,
+ *  never the other way round. */
 internal class ArtworkCache {
-    private data class Key(val identity: String, val pixels: Int)
+    private data class Key(val identity: String, val pixels: Int, val original: Boolean)
     private class Load(val mutex: Mutex = Mutex(), var readers: Int = 0)
     private val loads = HashMap<Key, Load>()
-    private val sizes = HashMap<String, TreeMap<Int, Key>>()
+    /** The sizes each image is decoded at, those read from the original kept apart. */
+    private val sizes = HashMap<Pair<String, Boolean>, TreeMap<Int, Key>>()
     private val decoded = object : LruCache<Key, PlayerArtwork>(32 * 1024 * 1024) {
         override fun sizeOf(key: Key, value: PlayerArtwork) = value.bitmap.allocationByteCount
         override fun entryRemoved(evicted: Boolean, key: Key, oldValue: PlayerArtwork, newValue: PlayerArtwork?) {
             if (newValue != null) return
             synchronized(this) {
-                sizes[key.identity]?.let { available ->
+                val family = key.identity to key.original
+                sizes[family]?.let { available ->
                     available.remove(key.pixels)
-                    if (available.isEmpty()) sizes.remove(key.identity)
+                    if (available.isEmpty()) sizes.remove(family)
                 }
             }
         }
     }
 
-    fun peek(identity: String, pixels: Int): PlayerArtwork? = synchronized(decoded) {
-        decoded.get(Key(identity, pixels)) ?: sizes[identity]?.ceilingEntry(pixels)?.value?.let(decoded::get)
+    /** A copy at `pixels` or larger, read from the original when `original` asks for it. */
+    fun peek(identity: String, pixels: Int, original: Boolean): PlayerArtwork? = synchronized(decoded) {
+        (if (original) listOf(true) else listOf(true, false))
+            .mapNotNull { sizes[identity to it]?.ceilingEntry(pixels)?.value }
+            .minByOrNull { it.pixels }?.let(decoded::get)
     }
 
-    /** `peek`'s copy, or else the largest smaller one. */
-    fun nearest(identity: String, pixels: Int): PlayerArtwork? = synchronized(decoded) {
-        peek(identity, pixels) ?: sizes[identity]?.floorEntry(pixels)?.value?.let(decoded::get)
+    /** `peek`'s copy, or else the largest smaller one of either kind, to show while that one is read. */
+    fun nearest(identity: String, pixels: Int, original: Boolean): PlayerArtwork? = synchronized(decoded) {
+        peek(identity, pixels, original) ?: listOf(true, false)
+            .mapNotNull { sizes[identity to it]?.floorEntry(pixels)?.value }
+            .maxByOrNull { it.pixels }?.let(decoded::get)
     }
 
-    suspend fun load(player: AndroidPlayer, identity: String, binding: ByteArray, pixels: Int): PlayerArtwork? {
-        val key = Key(identity, pixels)
-        peek(identity, pixels)?.let { return it }
+    suspend fun load(player: AndroidPlayer, identity: String, binding: ByteArray, pixels: Int, original: Boolean): PlayerArtwork? {
+        val key = Key(identity, pixels, original)
+        peek(identity, pixels, original)?.let { return it }
         val load = synchronized(loads) { loads.getOrPut(key) { Load() }.also { it.readers++ } }
         try {
             return load.mutex.withLock {
-                peek(identity, pixels)?.let { return@withLock it }
+                peek(identity, pixels, original)?.let { return@withLock it }
                 val artwork = withContext(Dispatchers.Default) {
-                    player.artwork(binding, pixels.toUInt())?.let(::playerArtwork)
+                    player.artwork(binding, pixels.toUInt(), original)?.let(::playerArtwork)
                 } ?: return@withLock null
                 synchronized(decoded) {
-                    sizes.getOrPut(identity) { TreeMap() }[pixels] = key
+                    sizes.getOrPut(identity to original) { TreeMap() }[pixels] = key
                     decoded.put(key, artwork)
                     artwork
                 }

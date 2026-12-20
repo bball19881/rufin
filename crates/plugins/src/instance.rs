@@ -104,7 +104,7 @@ impl Default for Limits {
     fn default() -> Self {
         Self {
             memory: 64 * 1024 * 1024,
-            run: Duration::from_millis(250),
+            run: Duration::from_secs(1),
         }
     }
 }

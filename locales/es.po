@@ -69,6 +69,11 @@ msgstr ""
 "{listens} escuchas."
 
 msgid ""
+"Commit and push your changes first: the entry names the commit its folder "
+"has checked out."
+msgstr ""
+
+msgid ""
 "Connecting an existing profile will remove all data in this device, do you "
 "really want to continue?"
 msgstr ""
@@ -138,6 +143,11 @@ msgid ""
 msgstr ""
 "Si Discord no está instalado como flatpak, necesitas brindarle acceso socket "
 "a Rufin. Si está instalado como flatpak, esto no es necesario."
+
+msgid ""
+"Its entry opens to be edited: put this in it, for commit {commit}, then "
+"press Propose changes and Create pull request."
+msgstr ""
 
 msgid ""
 "Leave out the silence before and after each track's sound; albums keep their "
@@ -233,6 +243,11 @@ msgid ""
 msgstr ""
 "Abre Rufin Connect en el otro dispositivo, conéctalos por medio del botón "
 "Unirse o copiando el código de invitación"
+
+msgid ""
+"Plugins are programs written by other people. Rufin shows what each one may "
+"reach before you install it, but it cannot vouch for what they do."
+msgstr ""
 
 msgid ""
 "Prefer tracks near the tempo of the one before; tracks without a tempo are "
@@ -339,6 +354,16 @@ msgstr ""
 "esto puede ser cambiado después en Ajustes."
 
 msgid ""
+"Rufin forgets {name} here and on your paired devices. Files on it stay where "
+"they are, and a sync folder on it turns off."
+msgstr ""
+
+msgid ""
+"Rufin's plugin repository opens with an entry for it at commit {commit}: "
+"press Propose new file, then Create pull request."
+msgstr ""
+
+msgid ""
 "Run by the Iroh project. They see who connects to whom, never what is sent."
 msgstr ""
 "Hospedado por el proyecto Iroh. Ellos pueden ver quién se conecta con quién, "
@@ -370,6 +395,11 @@ msgid ""
 "The cover's color in the fullscreen player, the app accent elsewhere, with "
 "lighter and darker tones"
 msgstr "Seguir el acento de la aplicación con tonos más claros y oscuros"
+
+msgid ""
+"This Rufin came from F-Droid. Plugins are downloaded from elsewhere, so they "
+"bypass F-Droid's checks."
+msgstr ""
 
 msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
@@ -524,6 +554,9 @@ msgstr "6 horas"
 msgid "A device on another network needs a relay and an invitation"
 msgstr "Un dispositivo en otra red necesita un relay y una invitación"
 
+msgid "A music service in Add Source"
+msgstr ""
+
 msgid "A new update is available, restart to apply"
 msgstr "Hay una actualización disponible, reinicie para aplicarla"
 
@@ -534,6 +567,14 @@ msgstr ""
 #| msgid "A server reached at its local address is not cached"
 msgid "A server or share on the local network is not cached"
 msgstr "Un servidor alcanzado en su ubicación local no está en caché"
+
+#, fuzzy
+#| msgid "Add Source"
+msgid "A source in Add Source"
+msgstr "Añadir fuente"
+
+msgid "A source lists plugins."
+msgstr ""
 
 msgid "A track's synced lyrics show as the subtitle on its video"
 msgstr ""
@@ -715,8 +756,23 @@ msgstr "Agregar pistas cuando menos de esto muchos permanecen"
 msgid "Add up to 50 songs at once and vote to skip. More asks the host."
 msgstr ""
 
+#, fuzzy
+#| msgid "Add a music folder"
+msgid "Add {name} folder"
+msgstr "Agregar carpeta de música"
+
 msgid "Add"
 msgstr "Añadir"
+
+#, fuzzy
+#| msgid "Added by {name}"
+msgid "Added by hand"
+msgstr "Añadido por {name}"
+
+#, fuzzy
+#| msgid "Added to"
+msgid "Added by you"
+msgstr "Añadido a"
 
 msgid "Added by {name}"
 msgstr "Añadido por {name}"
@@ -870,11 +926,27 @@ msgstr "Siempre"
 msgid "All"
 msgstr "Todos"
 
+msgid "Allow Plugins..."
+msgstr ""
+
+msgid "Allow Plugins?"
+msgstr ""
+
+#, fuzzy
+#| msgid "Now playing updates"
+msgid "Allow and Update"
+msgstr "Actualizaciones de Reproduciendo Ahora"
+
 msgid "Allow downloading"
 msgstr "Permitir descargar"
 
 msgid "Allow permanently deleting tracks"
 msgstr "Permitir la eliminación permanente de pistas"
+
+#, fuzzy
+#| msgid "Music on this device"
+msgid "Allow plugins to use it on this device"
+msgstr "Música en este dispositivo"
 
 msgid "Allow remote connections"
 msgstr "Permitir conexiones en remoto"
@@ -1308,6 +1380,9 @@ msgstr "Por Letras"
 msgid "By Title"
 msgstr "Por Título"
 
+msgid "By {author}, from {source}."
+msgstr ""
+
 msgid "C"
 msgstr "C"
 
@@ -1355,6 +1430,14 @@ msgstr "Red de casting"
 
 msgid "Casting"
 msgstr "Transmitiendo"
+
+msgid "Catalog address or folder"
+msgstr ""
+
+#, fuzzy
+#| msgid "Stream address"
+msgid "Catalog address"
+msgstr "Dirección de la transmisión"
 
 #, fuzzy
 #| msgid "Track {number}"
@@ -1441,6 +1524,11 @@ msgstr "Elegir Carpeta"
 
 msgid "Choose Server"
 msgstr "Elegir servidor"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a File"
+msgstr "Elegir Carpeta"
 
 #, fuzzy
 #| msgid "Choose Folder"
@@ -1610,6 +1698,9 @@ msgstr "Cerrar el reproductor a pantalla completa"
 
 msgid "Close"
 msgstr "Cerrar"
+
+msgid "Cloud"
+msgstr ""
 
 msgid "Club"
 msgstr "Club"
@@ -2462,6 +2553,9 @@ msgid "Enter a server address, username, and password"
 msgstr ""
 "Ingresa la dirección del servidor, un nombre de usuario y su contraseña"
 
+msgid "Enter the address of a plugin source"
+msgstr ""
+
 msgid "Enter the code shown on the new device."
 msgstr "Ingresa el código mostrado en el nuevo dispositvo."
 
@@ -2678,6 +2772,11 @@ msgstr ""
 "Los archivos necesitan etiquetas de estado de ánimo/BPM escritas en ellos. "
 "No soportado por Jellyfin"
 
+#, fuzzy
+#| msgid "Filter type"
+msgid "Files you pick"
+msgstr "Tipo de filtro"
+
 msgid "Files"
 msgstr "Archivos"
 
@@ -2745,6 +2844,11 @@ msgstr "Ruta de la carpeta"
 msgid "Folder"
 msgstr "Carpeta"
 
+#, fuzzy
+#| msgid "Folders"
+msgid "Folders you pick"
+msgstr "Carpetas"
+
 msgid "Folders"
 msgstr "Carpetas"
 
@@ -2763,6 +2867,11 @@ msgid "For {device}"
 msgstr "Para {device}"
 
 msgid "Forget Source"
+msgstr "Olvidar Fuente"
+
+#, fuzzy
+#| msgid "Forget Source"
+msgid "Forget"
 msgstr "Olvidar Fuente"
 
 msgid "Forgotten favorites"
@@ -2809,6 +2918,11 @@ msgstr "Frecuencia"
 msgid "Friday"
 msgstr "Viernes"
 
+#, fuzzy
+#| msgid "No source"
+msgid "From {source}."
+msgstr "Sin fuente"
+
 msgid "From {year}"
 msgstr "Del {year}"
 
@@ -2844,9 +2958,6 @@ msgstr "Ganancia"
 
 msgid "General"
 msgstr "General"
-
-msgid "Genius"
-msgstr "Genius"
 
 msgid "Genre radio"
 msgstr "Radio del género"
@@ -3014,6 +3125,9 @@ msgstr ""
 msgid "Hz"
 msgstr "Hz"
 
+msgid "I understand the risks"
+msgstr ""
+
 msgid "ISRC"
 msgstr ""
 
@@ -3083,6 +3197,11 @@ msgstr ""
 msgid "Install available updates when Rufin starts"
 msgstr "Instalar actualizaciones disponibles cuando Rufin se inicia"
 
+#, fuzzy
+#| msgid "Installed"
+msgid "Install"
+msgstr "Instalado"
+
 msgid "Installed"
 msgstr "Instalado"
 
@@ -3095,6 +3214,17 @@ msgstr "Integraciones"
 msgid "Integrity"
 msgstr "Integridad"
 
+msgid "Internet: any site"
+msgstr ""
+
+#, fuzzy
+#| msgid "Enter a server address and API key"
+msgid "Internet: the server address you enter"
+msgstr "Ingresa una dirección de servidor y una clave de API"
+
+msgid "Internet: {sites}"
+msgstr ""
+
 msgid "Invite link"
 msgstr "Enlace de invitación"
 
@@ -3103,6 +3233,33 @@ msgstr "Invitar"
 
 msgid "Iroh relay"
 msgstr "Relay Iroh"
+
+#, fuzzy
+#| msgid "Add a source to configure downloads."
+msgid "Is told of downloads"
+msgstr "Agrega una fuente para configurar descargas."
+
+#, fuzzy
+#| msgid "Favorites and ratings"
+msgid "Is told of favorites and ratings"
+msgstr "Favoritos y puntuaciones"
+
+msgid "Is told what plays"
+msgstr ""
+
+msgid "Is told what you listened to"
+msgstr ""
+
+msgid "Is told when the library changes"
+msgstr ""
+
+#, fuzzy
+#| msgid "Show paused status"
+msgid "It answered {status}"
+msgstr "Mostrar estado pausado"
+
+msgid "It keeps working as it is until you decide."
+msgstr ""
 
 msgid "Item ID"
 msgstr "ID del elemento"
@@ -3116,8 +3273,28 @@ msgstr "Menús de elemento"
 msgid "Items"
 msgstr "Elementos"
 
+msgid "Its folder is not in a git repository"
+msgstr ""
+
+msgid "Its git repository has no commit yet"
+msgstr ""
+
 msgid "Its level is fixed: set the volume on your amplifier or headphones."
 msgstr ""
+
+msgid "Its sign-in stopped working: check its settings"
+msgstr ""
+
+msgid "Its source does not offer this plugin"
+msgstr ""
+
+msgid "Its source offers nothing newer"
+msgstr ""
+
+#, fuzzy
+#| msgid "Guest / public access"
+msgid "Its update asks for more access"
+msgstr "Invitado / Acceso público"
 
 msgid "January {year}"
 msgstr "Enero del {year}"
@@ -3178,6 +3355,9 @@ msgstr ""
 msgid "Keep running in the background"
 msgstr "Seguir corriendo de fondo"
 
+msgid "Keeps installed plugins current from the sources that are on"
+msgstr ""
+
 msgid "Keeps your devices in sync"
 msgstr "Mantiene sincronizado tus dispositivos"
 
@@ -3198,9 +3378,6 @@ msgstr "Espectro LED"
 
 msgid "LIVE"
 msgstr "EN VIVO"
-
-msgid "LRCLIB"
-msgstr "LRCLIB"
 
 msgid "Labels"
 msgstr "Etiquetas"
@@ -3346,8 +3523,16 @@ msgstr "Enlace"
 msgid "Linked file"
 msgstr "Archivo vinculado"
 
+#, fuzzy
+#| msgid "Link to file..."
+msgid "Links to {site}"
+msgstr "Enlace al archivo..."
+
 msgid "Links"
 msgstr "Enlaces"
+
+msgid "List it in Rufin's plugin repository"
+msgstr ""
 
 msgid "ListenBrainz API"
 msgstr "API de ListenBrainz"
@@ -3503,7 +3688,10 @@ msgstr "Letras"
 msgid "Lyrics and visualizer under the cover"
 msgstr "Letras y visualizador bajo la portada"
 
-msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
+#, fuzzy
+#| msgid ""
+#| "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
+msgid "Lyrics from LRCLIB when a track has none"
 msgstr ""
 "Letras de LRCLIB, NetEase, Genius y SimpMusic cuando la pista no tenga "
 "ninguna"
@@ -3516,6 +3704,11 @@ msgstr "Desplazar letras (ms)"
 
 msgid "Lyrics on the picture"
 msgstr "Letras en la imagen"
+
+#, fuzzy
+#| msgid "Lyrics loaded"
+msgid "Lyrics provider"
+msgstr "Letras cargadas"
 
 msgid "Lyrics storage"
 msgstr "Almacenamiento de letras"
@@ -3588,6 +3781,11 @@ msgstr ""
 
 msgid "Members can control playback"
 msgstr ""
+
+#, fuzzy
+#| msgid "Select {title}"
+msgid "Menu action: {title}"
+msgstr "Seleccionar {title}"
 
 msgid "Menu"
 msgstr "Menú"
@@ -3718,6 +3916,16 @@ msgstr "Más saltados"
 
 msgid "Motion"
 msgstr "Movimiento"
+
+#, fuzzy
+#| msgid "Move down"
+msgid "Move Down"
+msgstr "Bajar"
+
+#, fuzzy
+#| msgid "Move up"
+msgid "Move Up"
+msgstr "Subir"
 
 msgid "Move down"
 msgstr "Bajar"
@@ -3917,14 +4125,14 @@ msgstr "Descubrimiento cercano"
 msgid "Needed to keep running in the background"
 msgstr "Necesario para seguir corriendo en el fondo"
 
+msgid "Needs a newer Rufin"
+msgstr ""
+
 msgid "Needs attention"
 msgstr "Necesita atención"
 
 msgid "Needs review"
 msgstr "Necesita revisión"
-
-msgid "NetEase"
-msgstr "NetEase"
 
 msgid "Network used to send local and proxied media to casting devices"
 msgstr ""
@@ -4061,6 +4269,9 @@ msgstr "No hay mapeo del archivo local"
 msgid "No local files or folders configured"
 msgstr "No hay archivos o carpetas locales configuradas"
 
+msgid "No longer offered by {source}. It keeps working and gets no updates."
+msgstr ""
+
 msgid "No lyrics available."
 msgstr "No hay letras disponibles."
 
@@ -4094,6 +4305,12 @@ msgstr "No se encontraron entradas reproducibles"
 msgid "No playlists yet"
 msgstr "Aún no hay listas de reproducción"
 
+msgid "No plugin is downloaded or run here until you allow plugins."
+msgstr ""
+
+msgid "No plugins offered"
+msgstr ""
+
 msgid "No results for \"{query}\""
 msgstr "No hubo resultados para \"{query}\""
 
@@ -4105,9 +4322,6 @@ msgstr "No se encontraron servidores, añade uno manualmente o prueba de nuevo"
 
 msgid "No smart playlists yet"
 msgstr "Aún no hay Listas Inteligentes"
-
-msgid "No source"
-msgstr "Sin fuente"
 
 msgid "No sources configured"
 msgstr "Sin fuentes configuradas"
@@ -4129,6 +4343,9 @@ msgstr "Ninguno"
 
 msgid "Normalization scope"
 msgstr "Alcance de normalización"
+
+msgid "Not Now"
+msgstr ""
 
 msgid "Not available while listening together"
 msgstr "No disponible mientras escuchan juntos"
@@ -4153,8 +4370,16 @@ msgstr "No en tu biblioteca"
 msgid "Not in your library. Sitting this one out."
 msgstr "No en tu biblioteca. Dejando este fuera."
 
+msgid "Not known until its source is read"
+msgstr ""
+
 msgid "Not needed for most servers"
 msgstr "No es necesario para la mayoría de servidores"
+
+#, fuzzy
+#| msgid "Music on this device"
+msgid "Not on this device yet"
+msgstr "Música en este dispositivo"
 
 msgid "Not played recently"
 msgstr "No reproducidas recientemente"
@@ -4181,6 +4406,11 @@ msgstr "Todavía no hay nada aquí"
 
 msgid "Nothing in this folder"
 msgstr "No hay nada en esta carpeta"
+
+#, fuzzy
+#| msgid "Nothing queued"
+msgid "Nothing outside Rufin"
+msgstr "No hay nada en la cola"
 
 msgid "Nothing played yet"
 msgstr "Todavía no se reprodujo nada"
@@ -4284,6 +4514,9 @@ msgstr "Una fila muestra álbumes y artistas en tarjetas"
 msgid "Online Lookups"
 msgstr "Búsqueda en línea"
 
+msgid "Only a plugin from a folder source is submitted"
+msgstr ""
+
 msgid "Only fill missing information"
 msgstr "Solo rellenar información faltante"
 
@@ -4347,6 +4580,11 @@ msgid "Open on Plex"
 msgstr "Abrir en Plex"
 
 msgid "Open on server"
+msgstr "Abrir en el servidor"
+
+#, fuzzy
+#| msgid "Open on server"
+msgid "Open on {site}"
 msgstr "Abrir en el servidor"
 
 msgid "Open release notes"
@@ -4428,6 +4666,11 @@ msgstr "Ganancia de salida"
 
 msgid "Output"
 msgstr "Salida"
+
+#, fuzzy
+#| msgid "Play count"
+msgid "Outputs to play on"
+msgstr "Contador de reproducción"
 
 msgid "Overview"
 msgstr "Vista previa"
@@ -4667,6 +4910,25 @@ msgstr "Cuenta de Plex"
 msgid "Plex"
 msgstr "Plex"
 
+msgid "Plugin"
+msgstr ""
+
+#, fuzzy
+#| msgid "Playing on this device"
+msgid "Plugins are not allowed on this device"
+msgstr "Reproduciendo en este dispositivo"
+
+#, fuzzy
+#| msgid "Playing on this device"
+msgid "Plugins are off on this device"
+msgstr "Reproduciendo en este dispositivo"
+
+msgid "Plugins"
+msgstr ""
+
+msgid "Podcasts"
+msgstr ""
+
 msgid "Pop"
 msgstr "Pop"
 
@@ -4851,6 +5113,9 @@ msgstr "Calificaciones"
 msgid "Reading tags..."
 msgstr "Leyendo etiquetas..."
 
+msgid "Ready to submit."
+msgstr ""
+
 msgid "Ready"
 msgstr "Listo"
 
@@ -4982,6 +5247,11 @@ msgstr "Remixes"
 msgid "Remote folders on a Windows share or NAS"
 msgstr "Carpetas en remoto en un elemento compartido de Windows o NAS"
 
+#, fuzzy
+#| msgid "Remote folders"
+msgid "Remote folders on {name}"
+msgstr "Carpetas en remoto"
+
 msgid "Remote folders over WebDAV"
 msgstr "Carpetas en remoto por medio de WebDAV"
 
@@ -4993,6 +5263,11 @@ msgstr "Letras en remoto"
 
 msgid "Remove All Downloads"
 msgstr "Eliminar Todas las Descargas"
+
+#, fuzzy
+#| msgid "Connection"
+msgid "Remove Connection"
+msgstr "Conexión"
 
 msgid "Remove Download"
 msgstr "Eliminar Descarga"
@@ -5012,6 +5287,11 @@ msgstr "Quitar reglas, mantener descargas"
 #, fuzzy
 #| msgid "Remove rule"
 msgid "Remove Shortcut"
+msgstr "Quitar regla"
+
+#, fuzzy
+#| msgid "Remove rule"
+msgid "Remove Source"
 msgstr "Quitar regla"
 
 msgid "Remove all downloads"
@@ -5078,6 +5358,11 @@ msgstr "Quitar pistas no disponibles"
 
 msgid "Remove video"
 msgstr "Eliminar video"
+
+#, fuzzy
+#| msgid "Remove image"
+msgid "Remove {name}?"
+msgstr "Quitar imagen"
 
 msgid "Remove"
 msgstr "Eliminar"
@@ -5190,6 +5475,11 @@ msgstr "Respuesta"
 msgid "Restart now"
 msgstr "Reiniciar ahora"
 
+#, fuzzy
+#| msgid "Restart now"
+msgid "Restart"
+msgstr "Reiniciar ahora"
+
 msgid "Restore User State"
 msgstr "Restaurar Estado de Usuario"
 
@@ -5213,8 +5503,15 @@ msgstr "Recuperar"
 msgid "Restoring by itself always loads it paused"
 msgstr ""
 
-msgid "Results from radio-browser.info."
+#, fuzzy
+#| msgid "Results from radio-browser.info."
+msgid "Results from {directory}."
 msgstr "Resultados de radio-browser.info."
+
+#, fuzzy
+#| msgid "Results per section"
+msgid "Results in Search"
+msgstr "Resultados por sección"
 
 msgid "Results per section"
 msgstr "Resultados por sección"
@@ -5311,6 +5608,12 @@ msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
 msgstr ""
 
 msgid "Rufin's library of every source"
+msgstr ""
+
+msgid "Rufin's plugin repository cannot list it yet:"
+msgstr ""
+
+msgid "Rufin's plugin repository"
 msgstr ""
 
 msgid "Rufin's volume sets this device's own level."
@@ -5443,6 +5746,11 @@ msgstr ""
 msgid "Scrobble plays"
 msgstr "Reproducciones Scrobble"
 
+#, fuzzy
+#| msgid "Scrobbling"
+msgid "Scrobbler"
+msgstr "Scrobbling"
+
 msgid "Scrobbling"
 msgstr "Scrobbling"
 
@@ -5484,6 +5792,11 @@ msgstr "Buscar letras"
 
 msgid "Search playlists"
 msgstr "Buscar listas de reproducción"
+
+#, fuzzy
+#| msgid "Search Again"
+msgid "Search plugins"
+msgstr "Buscar de nuevo"
 
 msgid "Search preferences"
 msgstr "Buscar ajustes"
@@ -5678,6 +5991,11 @@ msgid_plural "Set {count} play counts."
 msgstr[0] "Colocar {count} reproducción."
 msgstr[1] "Colocar {count} reproducciones."
 
+#, fuzzy
+#| msgid "Select"
+msgid "Set"
+msgstr "Seleccionar"
+
 msgid "Settings and sources"
 msgstr "Ajustes y fuentes"
 
@@ -5859,14 +6177,16 @@ msgstr "Iniciando sesión..."
 msgid "Silence before playback, for receivers slow to lock"
 msgstr ""
 
+#, fuzzy
+#| msgid "Similar artists from ListenBrainz"
+msgid "Similar artists for Radio and Auto DJ"
+msgstr "Artistas similares desde ListenBrainz"
+
 msgid "Similar artists from ListenBrainz"
 msgstr "Artistas similares desde ListenBrainz"
 
 msgid "Similar artists"
 msgstr "Artistas similares"
-
-msgid "SimpMusic"
-msgstr "SimpMusic"
 
 msgid "Single"
 msgstr "Single"
@@ -5934,6 +6254,9 @@ msgstr "Listas inteligentes"
 
 msgid "Smart playlists"
 msgstr "Listas inteligentes"
+
+msgid "Social"
+msgstr ""
 
 msgid "Soft spectrum"
 msgstr "Espectro suave"
@@ -6014,6 +6337,11 @@ msgstr "Soundtrack"
 msgid "Soundtracks"
 msgstr "Bandas sonoras"
 
+#, fuzzy
+#| msgid "Source type"
+msgid "Source code"
+msgstr "Tipo de fuente"
+
 msgid "Source is no longer available"
 msgstr "La fuente ya no está disponible"
 
@@ -6084,8 +6412,14 @@ msgstr "Iniciando..."
 msgid "Static"
 msgstr "Estático"
 
+msgid "Station search in Add Station"
+msgstr ""
+
 msgid "Stations are saved on {saved_on}."
 msgstr "Las estaciones se guardan en {saved_on}."
+
+msgid "Stations on the Radio page"
+msgstr ""
 
 msgid "Stations"
 msgstr "Estaciones"
@@ -6107,6 +6441,9 @@ msgstr "Termina de transmitir para escuchar juntos"
 
 msgid "Stop"
 msgstr "Parar"
+
+msgid "Stopped: {why}"
+msgstr ""
 
 msgid "Storage"
 msgstr "Almacenamiento"
@@ -6134,6 +6471,14 @@ msgstr "Estudios"
 
 msgid "Style"
 msgstr "Estilo"
+
+#, fuzzy
+#| msgid "Sort name"
+msgid "Submit {name}"
+msgstr "Ordenar por nombre"
+
+msgid "Submit"
+msgstr ""
 
 #, fuzzy
 #| msgid "Subtitles"
@@ -6195,9 +6540,6 @@ msgstr "Letras sincronizadas y estáticas"
 msgid "Synced lyrics"
 msgstr "Letras sincronizadas"
 
-msgid "Synced lyrics, some word by word"
-msgstr "Letras sincronizadas, algunas palabra por palabra"
-
 msgid "System default"
 msgstr "Opción por defecto del sistema"
 
@@ -6211,6 +6553,9 @@ msgid "System"
 msgstr "Sistema"
 
 msgid "Tab"
+msgstr ""
+
+msgid "Tag lookup in the metadata review"
 msgstr ""
 
 msgid "Tags"
@@ -6335,6 +6680,14 @@ msgstr ""
 msgid "There is no playback to continue"
 msgstr ""
 
+msgid "There is no plugin {id}"
+msgstr ""
+
+#, fuzzy
+#| msgid "Refresh source"
+msgid "There is no such source"
+msgstr "Refrescar fuente"
+
 msgid "These emoji match"
 msgstr "Estos emojis concuerdan"
 
@@ -6395,6 +6748,23 @@ msgid "This playlist only accepts {source} tracks"
 msgstr "Esta lista de reproducción solo acepta pistas de {source}"
 
 #, fuzzy
+#| msgid "This device is not signed in"
+msgid "This plugin has no sign-in"
+msgstr "Este dispositivo no ha iniciado sesión"
+
+msgid "This plugin has no such action"
+msgstr ""
+
+msgid "This plugin has no such button"
+msgstr ""
+
+msgid "This plugin has no such setting"
+msgstr ""
+
+msgid "This plugin is off"
+msgstr ""
+
+#, fuzzy
 #| msgid "This invite is no longer valid"
 msgid "This queue is no longer kept"
 msgstr "Esta cola no se mantendrá mas"
@@ -6410,6 +6780,9 @@ msgstr "Esta sala usa otra versión de Rufin. Por favor actualiza Rufin."
 
 msgid "This source cannot edit this field"
 msgstr "La fuente no puede editar este campo"
+
+msgid "This source is added already"
+msgstr ""
 
 msgid "This time last year"
 msgstr "Por esta época, el año pasado"
@@ -6642,6 +7015,11 @@ msgstr "Sin título"
 msgid "Up next"
 msgstr ""
 
+#, fuzzy
+#| msgid "Open automatically"
+msgid "Update automatically"
+msgstr "Abrir automáticamente"
+
 msgid "Update check interval"
 msgstr "Intervalo de comprobación de actualización"
 
@@ -6743,6 +7121,9 @@ msgstr ""
 "Usa las letras sincronizadas si están disponibles o las recupera desde "
 "internet"
 
+msgid "Value"
+msgstr ""
+
 msgid "Values are written as they change"
 msgstr ""
 
@@ -6754,6 +7135,17 @@ msgstr "Verificar el certificado del servidor"
 
 msgid "Version History"
 msgstr "Historial de versiones"
+
+msgid "Version {version} asks for more access"
+msgstr ""
+
+#, fuzzy
+#| msgid "New release is available"
+msgid "Version {version} is available"
+msgstr "Nueva versión disponible"
+
+msgid "Version {version} needs a newer Rufin."
+msgstr ""
 
 msgid "Via relay"
 msgstr "Por medio de un relay"
@@ -6827,6 +7219,11 @@ msgstr "Barra de reproducción con forma de onda"
 msgid "Waveform"
 msgstr "Forma de onda"
 
+#, fuzzy
+#| msgid "Next page"
+msgid "Web page"
+msgstr "Siguiente página"
+
 msgid "WebDAV / Nextcloud"
 msgstr "WebDAV / Nextcloud"
 
@@ -6853,6 +7250,12 @@ msgstr "Bienvenido a Rufin"
 
 msgid "What Auto DJ and radio pick"
 msgstr "Que elige Auto DJ y Radio"
+
+msgid "What it adds"
+msgstr ""
+
+msgid "What it may reach"
+msgstr ""
 
 msgid "What plays and what comes next"
 msgstr ""
@@ -6930,6 +7333,9 @@ msgstr "Amarillo"
 msgid "Yes"
 msgstr "Sí"
 
+msgid "You can close this page and return to Rufin."
+msgstr ""
+
 msgid "You have {have} of {songs} songs"
 msgstr "Tienes {have} de {songs} canciones"
 
@@ -6961,8 +7367,23 @@ msgstr ""
 msgid "Your desktop asks which keys to use"
 msgstr ""
 
+#, fuzzy
+#| msgid "Favorites and ratings"
+msgid "Your favorites and ratings"
+msgstr "Favoritos y puntuaciones"
+
 msgid "Your library is ready"
 msgstr "Tu biblioteca está lista"
+
+#, fuzzy
+#| msgid "Your library is ready"
+msgid "Your library"
+msgstr "Tu biblioteca está lista"
+
+#, fuzzy
+#| msgid "Export your listening history in Rufin"
+msgid "Your listening history"
+msgstr "Exportar tu historial de reproducciones de Rufin"
 
 msgid "Your music belongs here"
 msgstr "Tu música pertenece aquí"
@@ -6975,6 +7396,11 @@ msgstr "Tu nombre"
 
 msgid "Your own relay"
 msgstr "Tu propio relay"
+
+#, fuzzy
+#| msgid "Smart playlists"
+msgid "Your playlists"
+msgstr "Listas inteligentes"
 
 msgid "Your queue is empty."
 msgstr "La cola está vacía."
@@ -7048,6 +7474,9 @@ msgstr "excluye"
 msgid "fanart.tv key"
 msgstr "Clave de fanart.tv"
 
+msgid "h"
+msgstr ""
+
 msgid "in the last"
 msgstr "en lo último"
 
@@ -7068,6 +7497,14 @@ msgstr ""
 
 msgid "is"
 msgstr "está"
+
+msgid "its folder holds no license file"
+msgstr ""
+
+#, fuzzy
+#| msgid "+5 min"
+msgid "min"
+msgstr "+5 min"
 
 #, fuzzy
 #| msgid "1 month"
@@ -7095,9 +7532,17 @@ msgid "range"
 msgstr "rango"
 
 #, fuzzy
+#| msgid "is"
+msgid "s"
+msgstr "está"
+
+#, fuzzy
 #| msgid "Restart now"
 msgid "starts with"
 msgstr "Reiniciar ahora"
+
+msgid "the id {id} is listed already, from {repository}"
+msgstr ""
 
 msgid "to"
 msgstr "hacia"
@@ -7303,6 +7748,9 @@ msgstr "{name} añadió {count} canciones"
 msgid "{name} added {title}"
 msgstr "{name} añadió {title}"
 
+msgid "{name} is installed from {source} already. Remove it first."
+msgstr ""
+
 #, fuzzy
 #| msgid "{name}'s room"
 msgid "{name} joined"
@@ -7328,6 +7776,9 @@ msgstr "{name} añadió {count} canciones"
 
 msgid "{name} will need to sign in again."
 msgstr "{name} necesita iniciar sesión de nuevo."
+
+msgid "{name} {version} asks for more"
+msgstr ""
 
 #, fuzzy
 #| msgid "{name}'s room"
@@ -7476,6 +7927,21 @@ msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bienvenido al instalador de Rufin"
 
+#~ msgid "Genius"
+#~ msgstr "Genius"
+
+#~ msgid "LRCLIB"
+#~ msgstr "LRCLIB"
+
+#~ msgid "NetEase"
+#~ msgstr "NetEase"
+
+#~ msgid "SimpMusic"
+#~ msgstr "SimpMusic"
+
+#~ msgid "Synced lyrics, some word by word"
+#~ msgstr "Letras sincronizadas, algunas palabra por palabra"
+
 #~ msgid "Could not load related tracks"
 #~ msgstr "No se pudieron cargar las pistas relacionadas"
 
@@ -7604,9 +8070,6 @@ msgstr "Bienvenido al instalador de Rufin"
 
 #~ msgid "Local imports and access"
 #~ msgstr "Importaciones y accesos locales"
-
-#~ msgid "New release is available"
-#~ msgstr "Nueva versión disponible"
 
 #~ msgid "Downloading artwork"
 #~ msgstr "Descargando portada"
@@ -7853,11 +8316,6 @@ msgstr "Bienvenido al instalador de Rufin"
 #~ msgid "Template"
 #~ msgstr "Plantilla"
 
-#, fuzzy
-#~| msgid "Guest / public access"
-#~ msgid "Asks for music access"
-#~ msgstr "Invitado / Acceso público"
-
 #~ msgid "Privacy and Security"
 #~ msgstr "Privacidad y seguridad"
 
@@ -7875,9 +8333,6 @@ msgstr "Bienvenido al instalador de Rufin"
 
 #~ msgid "Download quality"
 #~ msgstr "Calidad de descarga"
-
-#~ msgid "Refresh source"
-#~ msgstr "Refrescar fuente"
 
 #~ msgid "Search library"
 #~ msgstr "Buscar biblioteca"

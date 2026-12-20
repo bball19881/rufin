@@ -63,6 +63,11 @@ msgstr ""
 "kirjet ja {listens} kuulamise märget."
 
 msgid ""
+"Commit and push your changes first: the entry names the commit its folder "
+"has checked out."
+msgstr ""
+
+msgid ""
 "Connecting an existing profile will remove all data in this device, do you "
 "really want to continue?"
 msgstr ""
@@ -130,6 +135,11 @@ msgid ""
 msgstr ""
 "Kui Discord pole paigaldatud flatpakina, siis pead Rufinile andma ligipääsu "
 "suhtlussoklile. Kui paigaldus on flatpakina, siis see pole vajalik."
+
+msgid ""
+"Its entry opens to be edited: put this in it, for commit {commit}, then "
+"press Propose changes and Create pull request."
+msgstr ""
 
 msgid ""
 "Leave out the silence before and after each track's sound; albums keep their "
@@ -221,6 +231,11 @@ msgid ""
 msgstr ""
 "Ava Rufin Connect muus seadmes, ühenda klõpsides nuppu „Liitu“ või "
 "kopeerides kutsekoodi"
+
+msgid ""
+"Plugins are programs written by other people. Rufin shows what each one may "
+"reach before you install it, but it cannot vouch for what they do."
+msgstr ""
 
 msgid ""
 "Prefer tracks near the tempo of the one before; tracks without a tempo are "
@@ -317,6 +332,16 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Rufin forgets {name} here and on your paired devices. Files on it stay where "
+"they are, and a sync folder on it turns off."
+msgstr ""
+
+msgid ""
+"Rufin's plugin repository opens with an entry for it at commit {commit}: "
+"press Propose new file, then Create pull request."
+msgstr ""
+
+msgid ""
 "Run by the Iroh project. They see who connects to whom, never what is sent."
 msgstr ""
 
@@ -346,6 +371,11 @@ msgid ""
 "The cover's color in the fullscreen player, the app accent elsewhere, with "
 "lighter and darker tones"
 msgstr "Järgi rakenduse aktsentvärve heledamate ja tumedate toonidega"
+
+msgid ""
+"This Rufin came from F-Droid. Plugins are downloaded from elsewhere, so they "
+"bypass F-Droid's checks."
+msgstr ""
 
 msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
@@ -490,6 +520,9 @@ msgstr "6 tundi"
 msgid "A device on another network needs a relay and an invitation"
 msgstr ""
 
+msgid "A music service in Add Source"
+msgstr ""
+
 msgid "A new update is available, restart to apply"
 msgstr "Saadaval on uuendus, selle kasutamiseks käivita rakendus uuesti"
 
@@ -497,6 +530,14 @@ msgid "A queue you replace or clear is kept here."
 msgstr ""
 
 msgid "A server or share on the local network is not cached"
+msgstr ""
+
+#, fuzzy
+#| msgid "Add Source"
+msgid "A source in Add Source"
+msgstr "Lisa allikas"
+
+msgid "A source lists plugins."
 msgstr ""
 
 msgid "A track's synced lyrics show as the subtitle on its video"
@@ -681,8 +722,23 @@ msgstr "Kui jäänud alla antud piiri lugusid, siis lisa neid juurde"
 msgid "Add up to 50 songs at once and vote to skip. More asks the host."
 msgstr ""
 
+#, fuzzy
+#| msgid "Add a music folder"
+msgid "Add {name} folder"
+msgstr "Lisa muusikakaust"
+
 msgid "Add"
 msgstr "Lisa"
+
+#, fuzzy
+#| msgid "Added by {name}"
+msgid "Added by hand"
+msgstr "Lisaja: {name}"
+
+#, fuzzy
+#| msgid "Added to"
+msgid "Added by you"
+msgstr "Lisatud asukohta"
 
 msgid "Added by {name}"
 msgstr "Lisaja: {name}"
@@ -838,11 +894,27 @@ msgstr "Läbi aegade"
 msgid "All"
 msgstr "Kõik"
 
+msgid "Allow Plugins..."
+msgstr ""
+
+msgid "Allow Plugins?"
+msgstr ""
+
+#, fuzzy
+#| msgid "Now playing updates"
+msgid "Allow and Update"
+msgstr "„Hetkel esitamisel“ uuendused"
+
 msgid "Allow downloading"
 msgstr "Luba allalaadimine"
 
 msgid "Allow permanently deleting tracks"
 msgstr "Luba lugude lõplik kustutamine"
+
+#, fuzzy
+#| msgid "Music on this device"
+msgid "Allow plugins to use it on this device"
+msgstr "Muusika selles seadmes"
 
 msgid "Allow remote connections"
 msgstr "Liba kasutada kaugühendusi"
@@ -1284,6 +1356,9 @@ msgstr "Laulusõnade alusel"
 msgid "By Title"
 msgstr "Pealkirja alusel"
 
+msgid "By {author}, from {source}."
+msgstr ""
+
 msgid "C"
 msgstr "C"
 
@@ -1331,6 +1406,14 @@ msgstr "Meediumilevivõrk"
 
 msgid "Casting"
 msgstr "Meediumilevi"
+
+msgid "Catalog address or folder"
+msgstr ""
+
+#, fuzzy
+#| msgid "Stream address"
+msgid "Catalog address"
+msgstr "Voogedastuse aadress"
 
 #, fuzzy
 #| msgid "Track number"
@@ -1428,6 +1511,11 @@ msgstr "Vali kaust"
 
 msgid "Choose Server"
 msgstr "Vali server"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a File"
+msgstr "Vali kaust"
 
 #, fuzzy
 #| msgid "Choose Folder"
@@ -1600,6 +1688,9 @@ msgstr "Sulge muusikaesitaja täisekraanivaade"
 
 msgid "Close"
 msgstr "Sulge"
+
+msgid "Cloud"
+msgstr ""
 
 msgid "Club"
 msgstr "Klubimuusika"
@@ -2482,6 +2573,9 @@ msgstr "Sisesta serveri aadress ja API-võti"
 msgid "Enter a server address, username, and password"
 msgstr "Sisesta serveri aadress, kasutajanimi ja salasõna"
 
+msgid "Enter the address of a plugin source"
+msgstr ""
+
 msgid "Enter the code shown on the new device."
 msgstr "Sisesta uues seadmes kuvatud kood."
 
@@ -2692,6 +2786,11 @@ msgstr ""
 "Selleks peavad failides olema meeleolu/BPM-i sildid. Jellyfinis vastav tugi "
 "puudub"
 
+#, fuzzy
+#| msgid "Filter type"
+msgid "Files you pick"
+msgstr "Filtri tüüp"
+
 msgid "Files"
 msgstr "Failid"
 
@@ -2757,6 +2856,11 @@ msgstr "Kausta asukoht"
 msgid "Folder"
 msgstr "Kaust"
 
+#, fuzzy
+#| msgid "Folders"
+msgid "Folders you pick"
+msgstr "Kaustad"
+
 msgid "Folders"
 msgstr "Kaustad"
 
@@ -2777,6 +2881,11 @@ msgid "For {device}"
 msgstr "Muu seade"
 
 msgid "Forget Source"
+msgstr "Unusta allikas"
+
+#, fuzzy
+#| msgid "Forget Source"
+msgid "Forget"
 msgstr "Unusta allikas"
 
 msgid "Forgotten favorites"
@@ -2824,6 +2933,11 @@ msgid "Friday"
 msgstr "Reede"
 
 #, fuzzy
+#| msgid "No source"
+msgid "From {source}."
+msgstr "Allikat pole"
+
+#, fuzzy
 #| msgid "April {year}"
 msgid "From {year}"
 msgstr "Aprill {year}"
@@ -2862,9 +2976,6 @@ msgstr "Võimendustegur"
 
 msgid "General"
 msgstr "Üldised"
-
-msgid "Genius"
-msgstr "Genius"
 
 msgid "Genre radio"
 msgstr "Žanripõhine raadio"
@@ -3038,6 +3149,9 @@ msgstr "Kuidas bititäpne taasesitus toimib"
 msgid "Hz"
 msgstr "Hz"
 
+msgid "I understand the risks"
+msgstr ""
+
 msgid "ISRC"
 msgstr ""
 
@@ -3113,6 +3227,11 @@ msgstr ""
 msgid "Install available updates when Rufin starts"
 msgstr "Rufini käivitamisel paigalda saadaolevad uuendused"
 
+#, fuzzy
+#| msgid "Installed"
+msgid "Install"
+msgstr "Paigaldatud"
+
 msgid "Installed"
 msgstr "Paigaldatud"
 
@@ -3125,6 +3244,17 @@ msgstr "Lõimingud"
 msgid "Integrity"
 msgstr "Terviklus"
 
+msgid "Internet: any site"
+msgstr ""
+
+#, fuzzy
+#| msgid "Enter a server address and API key"
+msgid "Internet: the server address you enter"
+msgstr "Sisesta serveri aadress ja API-võti"
+
+msgid "Internet: {sites}"
+msgstr ""
+
 msgid "Invite link"
 msgstr "Kutselink"
 
@@ -3133,6 +3263,33 @@ msgstr "Kutsu"
 
 msgid "Iroh relay"
 msgstr "Irohi edastusserver"
+
+#, fuzzy
+#| msgid "Add a source to configure downloads."
+msgid "Is told of downloads"
+msgstr "Allalaadimiste seadistamiseks lisa allikas."
+
+#, fuzzy
+#| msgid "Favorites and ratings"
+msgid "Is told of favorites and ratings"
+msgstr "Lemmiklood ja hinnangud"
+
+msgid "Is told what plays"
+msgstr ""
+
+msgid "Is told what you listened to"
+msgstr ""
+
+msgid "Is told when the library changes"
+msgstr ""
+
+#, fuzzy
+#| msgid "Show paused status"
+msgid "It answered {status}"
+msgstr "Näita peatamise olekut"
+
+msgid "It keeps working as it is until you decide."
+msgstr ""
 
 msgid "Item ID"
 msgstr "Objekti tunnus"
@@ -3148,8 +3305,28 @@ msgstr "Kontekstimenüüd"
 msgid "Items"
 msgstr "Objektid"
 
+msgid "Its folder is not in a git repository"
+msgstr ""
+
+msgid "Its git repository has no commit yet"
+msgstr ""
+
 msgid "Its level is fixed: set the volume on your amplifier or headphones."
 msgstr ""
+
+msgid "Its sign-in stopped working: check its settings"
+msgstr ""
+
+msgid "Its source does not offer this plugin"
+msgstr ""
+
+msgid "Its source offers nothing newer"
+msgstr ""
+
+#, fuzzy
+#| msgid "Guest / public access"
+msgid "Its update asks for more access"
+msgstr "Avalik ligipääs, sh külalistele"
 
 msgid "January {year}"
 msgstr "Jaanuar {year}"
@@ -3212,6 +3389,9 @@ msgstr "Hoia jututoa link muutumatuna"
 msgid "Keep running in the background"
 msgstr "Jäta Rufin peale akna sulgemist tööle"
 
+msgid "Keeps installed plugins current from the sources that are on"
+msgstr ""
+
 msgid "Keeps your devices in sync"
 msgstr ""
 
@@ -3232,9 +3412,6 @@ msgstr "LED-spekter"
 
 msgid "LIVE"
 msgstr "OTSE"
-
-msgid "LRCLIB"
-msgstr "LRCLIB"
 
 msgid "Labels"
 msgstr "Sildid"
@@ -3393,8 +3570,16 @@ msgstr "Link"
 msgid "Linked file"
 msgstr "Seotud fail"
 
+#, fuzzy
+#| msgid "Link to file..."
+msgid "Links to {site}"
+msgstr "Link failile…"
+
 msgid "Links"
 msgstr "Lingid"
+
+msgid "List it in Rufin's plugin repository"
+msgstr ""
 
 msgid "ListenBrainz API"
 msgstr "ListenBrainzi API"
@@ -3553,7 +3738,10 @@ msgstr "Laulusõnad"
 msgid "Lyrics and visualizer under the cover"
 msgstr "Laienda laulusõnu ja visualiseerijat"
 
-msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
+#, fuzzy
+#| msgid ""
+#| "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
+msgid "Lyrics from LRCLIB when a track has none"
 msgstr ""
 "Laulusõnad teenustest LRCLIB, NetEase, Genius ja SimpMusic, kui loos endas "
 "laulusõnu pole"
@@ -3566,6 +3754,11 @@ msgstr "Laulusõnade nihe (msek)"
 
 msgid "Lyrics on the picture"
 msgstr "Laulusõnad pildil"
+
+#, fuzzy
+#| msgid "Lyrics loaded"
+msgid "Lyrics provider"
+msgstr "Laulusõnad on laaditud"
 
 msgid "Lyrics storage"
 msgstr "Laulusõnade andmeruum"
@@ -3640,6 +3833,11 @@ msgstr ""
 
 msgid "Members can control playback"
 msgstr "Liikmed võivad juhtida esitust"
+
+#, fuzzy
+#| msgid "Select {title}"
+msgid "Menu action: {title}"
+msgstr "Vali {title}"
 
 msgid "Menu"
 msgstr "Menüü"
@@ -3771,6 +3969,16 @@ msgstr "Enim vahele jäetud"
 
 msgid "Motion"
 msgstr "Liikumine"
+
+#, fuzzy
+#| msgid "Move down"
+msgid "Move Down"
+msgstr "Liiguta allapoole"
+
+#, fuzzy
+#| msgid "Move up"
+msgid "Move Up"
+msgstr "Liiguta ülespoole"
 
 msgid "Move down"
 msgstr "Liiguta allapoole"
@@ -3978,14 +4186,14 @@ msgstr "Tuvastamine lähedusest"
 msgid "Needed to keep running in the background"
 msgstr ""
 
+msgid "Needs a newer Rufin"
+msgstr ""
+
 msgid "Needs attention"
 msgstr "Vajab tähelepanu"
 
 msgid "Needs review"
 msgstr "Eeldab ülevaatamist"
-
-msgid "NetEase"
-msgstr "NetEase"
 
 msgid "Network used to send local and proxied media to casting devices"
 msgstr ""
@@ -4124,6 +4332,9 @@ msgstr "Kohalike failide vastendust pole"
 msgid "No local files or folders configured"
 msgstr "Ühtegi kohalikku faili ega kausta pole seadistatud"
 
+msgid "No longer offered by {source}. It keeps working and gets no updates."
+msgstr ""
+
 msgid "No lyrics available."
 msgstr "Laulusõnu pole saadaval."
 
@@ -4157,6 +4368,12 @@ msgstr "Ühtegi esitatavat kirjet ei leidu"
 msgid "No playlists yet"
 msgstr "Esitusloendeid veel pole"
 
+msgid "No plugin is downloaded or run here until you allow plugins."
+msgstr ""
+
+msgid "No plugins offered"
+msgstr ""
+
 msgid "No results for \"{query}\""
 msgstr "„{query}“ päringule pole vastuseid"
 
@@ -4168,9 +4385,6 @@ msgstr "Ühtegi serverit ei leidu. Sisesta aadress käsitsi või otsi uuesti"
 
 msgid "No smart playlists yet"
 msgstr "Ühtegi nutikat esitusloendit veel pole"
-
-msgid "No source"
-msgstr "Allikat pole"
 
 msgid "No sources configured"
 msgstr "Ühtegi andmeallikat pole seadistatud"
@@ -4192,6 +4406,9 @@ msgstr "Määramata"
 
 msgid "Normalization scope"
 msgstr "Normaliseerimise ulatus"
+
+msgid "Not Now"
+msgstr ""
 
 msgid "Not available while listening together"
 msgstr "Üheskoos kuulamisel pole saadaval"
@@ -4216,8 +4433,16 @@ msgstr "Pole sinu meediumikogus"
 msgid "Not in your library. Sitting this one out."
 msgstr "Pole sinu meediumikogus. Jätan selle vahele."
 
+msgid "Not known until its source is read"
+msgstr ""
+
 msgid "Not needed for most servers"
 msgstr "Pole enamuse serverite puhul vajalik"
+
+#, fuzzy
+#| msgid "Music on this device"
+msgid "Not on this device yet"
+msgstr "Muusika selles seadmes"
 
 msgid "Not played recently"
 msgstr "Pole hiljuti esitatud"
@@ -4244,6 +4469,11 @@ msgstr "Siin pole veel midagi"
 
 msgid "Nothing in this folder"
 msgstr "Selles kaustas pole veel midagi"
+
+#, fuzzy
+#| msgid "Nothing queued"
+msgid "Nothing outside Rufin"
+msgstr "Mitte midagi pole lisatud järjekorda"
 
 msgid "Nothing played yet"
 msgstr "Mitte midagi pole esitatud"
@@ -4350,6 +4580,9 @@ msgstr "Üks rida kuvab albumeid ja esitajaid kaardina"
 msgid "Online Lookups"
 msgstr "Tuvastus võrgust"
 
+msgid "Only a plugin from a folder source is submitted"
+msgstr ""
+
 msgid "Only fill missing information"
 msgstr "Täida vaid puuduv teave"
 
@@ -4415,6 +4648,11 @@ msgid "Open on Plex"
 msgstr "Ava Plexi teenuses"
 
 msgid "Open on server"
+msgstr "Ava serveris"
+
+#, fuzzy
+#| msgid "Open on server"
+msgid "Open on {site}"
 msgstr "Ava serveris"
 
 msgid "Open release notes"
@@ -4501,6 +4739,11 @@ msgstr "Väljundi võimendustegur"
 
 msgid "Output"
 msgstr "Väljund"
+
+#, fuzzy
+#| msgid "Play count"
+msgid "Outputs to play on"
+msgstr "Esituskordi"
 
 msgid "Overview"
 msgstr "Ülevaade"
@@ -4748,6 +4991,25 @@ msgstr "Plexi kasutajakonto"
 msgid "Plex"
 msgstr "Plex"
 
+msgid "Plugin"
+msgstr ""
+
+#, fuzzy
+#| msgid "Playing on this device"
+msgid "Plugins are not allowed on this device"
+msgstr "Esitamisel selles seadmes"
+
+#, fuzzy
+#| msgid "Playing on this device"
+msgid "Plugins are off on this device"
+msgstr "Esitamisel selles seadmes"
+
+msgid "Plugins"
+msgstr ""
+
+msgid "Podcasts"
+msgstr ""
+
 msgid "Pop"
 msgstr "Popmuusika"
 
@@ -4934,6 +5196,9 @@ msgstr "Hinnangud"
 msgid "Reading tags..."
 msgstr "Loen silte…"
 
+msgid "Ready to submit."
+msgstr ""
+
 msgid "Ready"
 msgstr "Valmis"
 
@@ -5069,6 +5334,11 @@ msgstr "Remiksid"
 msgid "Remote folders on a Windows share or NAS"
 msgstr "Kaugkaustad Windowsi võrgukaustast või NAS-seadmest"
 
+#, fuzzy
+#| msgid "Remote folders"
+msgid "Remote folders on {name}"
+msgstr "Kaugkaustad"
+
 msgid "Remote folders over WebDAV"
 msgstr "Kaugkaustad WebDAV-i protokolli vahendusel"
 
@@ -5080,6 +5350,11 @@ msgstr "Laulusõnad kaugserverist"
 
 msgid "Remove All Downloads"
 msgstr "Eemalda kõik allalaadimised"
+
+#, fuzzy
+#| msgid "Connection"
+msgid "Remove Connection"
+msgstr "Ühendus"
 
 msgid "Remove Download"
 msgstr "Eemalda allalaadimine"
@@ -5099,6 +5374,11 @@ msgstr "Eemalda reegel ja säilita allalaaditu"
 #, fuzzy
 #| msgid "Remove rule"
 msgid "Remove Shortcut"
+msgstr "Eemalda reegel"
+
+#, fuzzy
+#| msgid "Remove rule"
+msgid "Remove Source"
 msgstr "Eemalda reegel"
 
 msgid "Remove all downloads"
@@ -5169,6 +5449,11 @@ msgstr "Eemalda lood, mis pole saadaval"
 #| msgid "Remove device"
 msgid "Remove video"
 msgstr "Eemalda seade"
+
+#, fuzzy
+#| msgid "Remove image"
+msgid "Remove {name}?"
+msgstr "Eemalda pilt"
 
 msgid "Remove"
 msgstr "Eemalda"
@@ -5285,6 +5570,11 @@ msgstr "Vastus"
 msgid "Restart now"
 msgstr "Taaskäivita kohe"
 
+#, fuzzy
+#| msgid "Restart now"
+msgid "Restart"
+msgstr "Taaskäivita kohe"
+
 msgid "Restore User State"
 msgstr "Taasta kasutaja olek"
 
@@ -5308,8 +5598,15 @@ msgstr "Taasta"
 msgid "Restoring by itself always loads it paused"
 msgstr ""
 
-msgid "Results from radio-browser.info."
+#, fuzzy
+#| msgid "Results from radio-browser.info."
+msgid "Results from {directory}."
 msgstr "Tulemused saidist radio-browser.info."
+
+#, fuzzy
+#| msgid "Results per section"
+msgid "Results in Search"
+msgstr "Tulemusi alajaotuse kohta"
 
 msgid "Results per section"
 msgstr "Tulemusi alajaotuse kohta"
@@ -5411,6 +5708,14 @@ msgstr ""
 
 msgid "Rufin's library of every source"
 msgstr ""
+
+msgid "Rufin's plugin repository cannot list it yet:"
+msgstr ""
+
+#, fuzzy
+#| msgid "Rufin is running in the tray"
+msgid "Rufin's plugin repository"
+msgstr "Rufin on töös süsteemisalves"
 
 msgid "Rufin's volume sets this device's own level."
 msgstr ""
@@ -5550,6 +5855,11 @@ msgstr ""
 msgid "Scrobble plays"
 msgstr "Kraasi esitamised"
 
+#, fuzzy
+#| msgid "Scrobbling"
+msgid "Scrobbler"
+msgstr "Kraasimine"
+
 msgid "Scrobbling"
 msgstr "Kraasimine"
 
@@ -5595,6 +5905,11 @@ msgstr "Otsi laulusõnu"
 
 msgid "Search playlists"
 msgstr "Otsi esitusloenditest"
+
+#, fuzzy
+#| msgid "Search Again"
+msgid "Search plugins"
+msgstr "Otsi uuesti"
 
 msgid "Search preferences"
 msgstr "Otsingu eelistused"
@@ -5795,6 +6110,11 @@ msgid_plural "Set {count} play counts."
 msgstr[0] "Määra väärtuseks {count} esituskord."
 msgstr[1] "Määra väärtuseks {count} esituskorda."
 
+#, fuzzy
+#| msgid "Selection"
+msgid "Set"
+msgstr "Valik"
+
 msgid "Settings and sources"
 msgstr "Seadistused ja allikad"
 
@@ -5994,14 +6314,16 @@ msgstr "Login sisse…"
 msgid "Silence before playback, for receivers slow to lock"
 msgstr ""
 
+#, fuzzy
+#| msgid "Similar artists from ListenBrainz"
+msgid "Similar artists for Radio and Auto DJ"
+msgstr "Sarnased esitajad ListenBrainzi saidist"
+
 msgid "Similar artists from ListenBrainz"
 msgstr "Sarnased esitajad ListenBrainzi saidist"
 
 msgid "Similar artists"
 msgstr "Sarnased esitajad"
-
-msgid "SimpMusic"
-msgstr "SimpMusic"
 
 msgid "Single"
 msgstr "Singel"
@@ -6073,6 +6395,9 @@ msgstr "Nutikad esitusloendid"
 
 msgid "Smart playlists"
 msgstr "Nutikad esitusloendid"
+
+msgid "Social"
+msgstr ""
 
 msgid "Soft spectrum"
 msgstr "Pehme spekter"
@@ -6154,6 +6479,11 @@ msgstr "Heliriba"
 msgid "Soundtracks"
 msgstr "Heliribad"
 
+#, fuzzy
+#| msgid "Source type"
+msgid "Source code"
+msgstr "Allika tüüp"
+
 msgid "Source is no longer available"
 msgstr "Allikas pole enam saadaval"
 
@@ -6224,8 +6554,14 @@ msgstr "Käivitan…"
 msgid "Static"
 msgstr "Staatiline"
 
+msgid "Station search in Add Station"
+msgstr ""
+
 msgid "Stations are saved on {saved_on}."
 msgstr "Jaamad salvestatud asukohta {saved_on}."
+
+msgid "Stations on the Radio page"
+msgstr ""
 
 msgid "Stations"
 msgstr "Jaamad"
@@ -6247,6 +6583,9 @@ msgstr ""
 
 msgid "Stop"
 msgstr "Lõpeta"
+
+msgid "Stopped: {why}"
+msgstr ""
 
 msgid "Storage"
 msgstr "Andmeruum"
@@ -6276,6 +6615,14 @@ msgstr "Stuudiod"
 
 msgid "Style"
 msgstr "Stiil"
+
+#, fuzzy
+#| msgid "Sort name"
+msgid "Submit {name}"
+msgstr "Järjesta nime"
+
+msgid "Submit"
+msgstr ""
 
 #, fuzzy
 #| msgid "Subtitles"
@@ -6339,9 +6686,6 @@ msgstr "Sünkroonitud ja tavalised laulusõnad"
 msgid "Synced lyrics"
 msgstr "Sünkroonitud laulusõnad"
 
-msgid "Synced lyrics, some word by word"
-msgstr "Sünkroonitud laulusõnad, mõned sõnahaaval"
-
 msgid "System default"
 msgstr "Süsteemi vaikeseadistus"
 
@@ -6355,6 +6699,9 @@ msgid "System"
 msgstr "Süsteem"
 
 msgid "Tab"
+msgstr ""
+
+msgid "Tag lookup in the metadata review"
 msgstr ""
 
 msgid "Tags"
@@ -6479,6 +6826,14 @@ msgstr ""
 msgid "There is no playback to continue"
 msgstr ""
 
+msgid "There is no plugin {id}"
+msgstr ""
+
+#, fuzzy
+#| msgid "Refresh source"
+msgid "There is no such source"
+msgstr "Uuenda allikat"
+
 msgid "These emoji match"
 msgstr "Need emojid klapivad"
 
@@ -6548,6 +6903,23 @@ msgstr "Siia esitusloendisse saab lisada vaid lugusid allikast {source}"
 
 #, fuzzy
 #| msgid "Item is no longer available"
+msgid "This plugin has no sign-in"
+msgstr "Objekt pole enam saadaval"
+
+msgid "This plugin has no such action"
+msgstr ""
+
+msgid "This plugin has no such button"
+msgstr ""
+
+msgid "This plugin has no such setting"
+msgstr ""
+
+msgid "This plugin is off"
+msgstr ""
+
+#, fuzzy
+#| msgid "Item is no longer available"
 msgid "This queue is no longer kept"
 msgstr "Objekt pole enam saadaval"
 
@@ -6562,6 +6934,9 @@ msgstr ""
 
 msgid "This source cannot edit this field"
 msgstr "Sellest allikast ei saa antud välja muuta"
+
+msgid "This source is added already"
+msgstr ""
 
 msgid "This time last year"
 msgstr "Sel ajal eelmisel aastal"
@@ -6814,6 +7189,11 @@ msgstr "Ilma pealkirjata"
 msgid "Up next"
 msgstr ""
 
+#, fuzzy
+#| msgid "Open automatically"
+msgid "Update automatically"
+msgstr "Ava automaatselt"
+
 msgid "Update check interval"
 msgstr "Uuenduste olemasolu kontrolli välp"
 
@@ -6917,6 +7297,9 @@ msgid "Uses available karaoke lyrics or fetches them from the internet"
 msgstr ""
 "Kasutab saadavolevaid laulusõnu karaoke jaoks või laadib nad internetist"
 
+msgid "Value"
+msgstr ""
+
 msgid "Values are written as they change"
 msgstr ""
 
@@ -6928,6 +7311,17 @@ msgstr "Kontrolli serveri sertifikaati"
 
 msgid "Version History"
 msgstr "Versioonide ajalugu"
+
+msgid "Version {version} asks for more access"
+msgstr ""
+
+#, fuzzy
+#| msgid "No lyrics available."
+msgid "Version {version} is available"
+msgstr "Laulusõnu pole saadaval."
+
+msgid "Version {version} needs a newer Rufin."
+msgstr ""
 
 msgid "Via relay"
 msgstr "Edastusserveri vahendusel"
@@ -7011,6 +7405,11 @@ msgstr "Helilainega kerimisriba"
 msgid "Waveform"
 msgstr "Helilaine"
 
+#, fuzzy
+#| msgid "Next page"
+msgid "Web page"
+msgstr "Järgmine leht"
+
 msgid "WebDAV / Nextcloud"
 msgstr "WebDAV / Nextcloud"
 
@@ -7037,6 +7436,12 @@ msgstr "Tere tulemast, see on Rufin"
 
 msgid "What Auto DJ and radio pick"
 msgstr "Mida automaatne diskor ja raadio peaks valima"
+
+msgid "What it adds"
+msgstr ""
+
+msgid "What it may reach"
+msgstr ""
 
 msgid "What plays and what comes next"
 msgstr ""
@@ -7124,6 +7529,9 @@ msgstr "Kollane"
 msgid "Yes"
 msgstr "Jah"
 
+msgid "You can close this page and return to Rufin."
+msgstr ""
+
 msgid "You have {have} of {songs} songs"
 msgstr ""
 
@@ -7155,8 +7563,23 @@ msgstr "Sinu DAC-koodid"
 msgid "Your desktop asks which keys to use"
 msgstr ""
 
+#, fuzzy
+#| msgid "Favorites and ratings"
+msgid "Your favorites and ratings"
+msgstr "Lemmiklood ja hinnangud"
+
 msgid "Your library is ready"
 msgstr "Sinu meediumikogu on valmis"
+
+#, fuzzy
+#| msgid "Your library is ready"
+msgid "Your library"
+msgstr "Sinu meediumikogu on valmis"
+
+#, fuzzy
+#| msgid "Export your listening history in Rufin"
+msgid "Your listening history"
+msgstr "Ekspordi Rufinist oma kuulamiste ajalugu"
 
 msgid "Your music belongs here"
 msgstr "Sinu muusika kuulub siia"
@@ -7173,6 +7596,11 @@ msgstr "Järjesta nime"
 
 msgid "Your own relay"
 msgstr "Sinu oma edastusserver"
+
+#, fuzzy
+#| msgid "Smart playlists"
+msgid "Your playlists"
+msgstr "Nutikad esitusloendid"
 
 msgid "Your queue is empty."
 msgstr "Sinu esitusjärjekord on tühi."
@@ -7249,6 +7677,9 @@ msgstr "välistab"
 msgid "fanart.tv key"
 msgstr "fanart.tv võti"
 
+msgid "h"
+msgstr ""
+
 msgid "in the last"
 msgstr "viimasena"
 
@@ -7269,6 +7700,14 @@ msgstr ""
 
 msgid "is"
 msgstr "on"
+
+msgid "its folder holds no license file"
+msgstr ""
+
+#, fuzzy
+#| msgid "+5 min"
+msgid "min"
+msgstr "+5 min"
 
 #, fuzzy
 #| msgid "1 month"
@@ -7294,9 +7733,17 @@ msgid "range"
 msgstr "vahemik on"
 
 #, fuzzy
+#| msgid "is"
+msgid "s"
+msgstr "on"
+
+#, fuzzy
 #| msgid "Restart now"
 msgid "starts with"
 msgstr "Taaskäivita kohe"
+
+msgid "the id {id} is listed already, from {repository}"
+msgstr ""
 
 msgid "to"
 msgstr "kuni"
@@ -7508,6 +7955,9 @@ msgstr ""
 msgid "{name} added {title}"
 msgstr ""
 
+msgid "{name} is installed from {source} already. Remove it first."
+msgstr ""
+
 msgid "{name} joined"
 msgstr "{name} liitus"
 
@@ -7528,6 +7978,9 @@ msgid "{name} wants to play {count} songs now"
 msgstr ""
 
 msgid "{name} will need to sign in again."
+msgstr ""
+
+msgid "{name} {version} asks for more"
 msgstr ""
 
 msgid "{name}'s menu"
@@ -7668,6 +8121,21 @@ msgstr "Rakenduse automaatse uuenduse seadistus on vigane: {app_name}."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
+
+#~ msgid "Genius"
+#~ msgstr "Genius"
+
+#~ msgid "LRCLIB"
+#~ msgstr "LRCLIB"
+
+#~ msgid "NetEase"
+#~ msgstr "NetEase"
+
+#~ msgid "SimpMusic"
+#~ msgstr "SimpMusic"
+
+#~ msgid "Synced lyrics, some word by word"
+#~ msgstr "Sünkroonitud laulusõnad, mõned sõnahaaval"
 
 #~ msgid "Could not load related tracks"
 #~ msgstr "Seotud lugude laadimine ei õnnestunud"
@@ -8021,11 +8489,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 #~ msgid "Template"
 #~ msgstr "Mall"
 
-#, fuzzy
-#~| msgid "Guest / public access"
-#~ msgid "Asks for music access"
-#~ msgstr "Avalik ligipääs, sh külalistele"
-
 #~ msgid "Privacy and Security"
 #~ msgstr "Privaatsus ja turvalisus"
 
@@ -8044,9 +8507,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 
 #~ msgid "Download quality"
 #~ msgstr "Allalaadimiste kvaliteet"
-
-#~ msgid "Refresh source"
-#~ msgstr "Uuenda allikat"
 
 #~ msgid "Search library"
 #~ msgstr "Otsi meediumikogust"
@@ -8468,9 +8928,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 
 #~ msgid "PulseAudio"
 #~ msgstr "PulseAudio"
-
-#~ msgid "Rufin is running in the tray"
-#~ msgstr "Rufin on töös süsteemisalves"
 
 #~ msgid "Uses the macOS system output"
 #~ msgstr "Kasutab MacOS-i süsteemset väljundit"

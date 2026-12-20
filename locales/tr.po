@@ -647,6 +647,11 @@ msgstr "Etkinlik"
 msgid "Adaptive"
 msgstr "Etkin"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add Folder"
+msgstr "Klasör ekle"
+
 msgid "Add Manually"
 msgstr "Elle Ekle"
 
@@ -666,9 +671,6 @@ msgstr "Klasör ekle"
 
 msgid "Add WebDAV folder"
 msgstr "WebDAV klasörü ekle"
-
-msgid "Add a matching server prefix"
-msgstr "Eşleşen bir sunucu öneki ekle"
 
 msgid "Add a music folder"
 msgstr "Müzik klasörü ekle"
@@ -1651,9 +1653,6 @@ msgstr "EBU R128 önbelleğini temizle"
 
 msgid "Clear Japanese dictionary"
 msgstr "Japonca sözlüğü temizle"
-
-msgid "Clear Mapping"
-msgstr "Eşlemeyi Temizle"
 
 msgid "Clear album"
 msgstr "Albümü temizle"
@@ -2908,6 +2907,9 @@ msgstr "Düz"
 msgid "Folder name"
 msgstr "Klasör adı"
 
+msgid "Folder not found"
+msgstr ""
+
 msgid "Folder path"
 msgstr "Klasör yolu"
 
@@ -3668,14 +3670,13 @@ msgstr "Yerel Dosya Erişimi"
 msgid "Local File Mapping"
 msgstr "Yerel Dosya Eşlemesi"
 
-msgid "Local Folders"
+#, fuzzy
+#| msgid "Local Folders"
+msgid "Local Folder"
 msgstr "Yerel Klasörler"
 
-msgid "Local Prefix"
-msgstr "Yerel Önek"
-
-msgid "Local file access configured"
-msgstr "Yerel dosya erişimi yapılandırıldı"
+msgid "Local Folders"
+msgstr "Yerel Klasörler"
 
 msgid "Local file access is required before these tags can be saved."
 msgstr "Bu etiketler kaydedilmeden önce yerel dosya erişimi gerekir."
@@ -3692,9 +3693,6 @@ msgstr "Yerel dosyalar ve klasörler"
 
 msgid "Local library"
 msgstr "Yerel kitaplık"
-
-msgid "Local music folder"
-msgstr "Yerel müzik klasörü"
 
 msgid "Local network permission is required for remote connections"
 msgstr "Uzak bağlantılar için yerel ağ izni gerekir"
@@ -4330,9 +4328,6 @@ msgstr "Bu sanatçıdan henüz albüm yok"
 msgid "No artwork found"
 msgstr "Kapak görseli bulunamadı"
 
-msgid "No cached server path yet"
-msgstr "Henüz önbelleğe alınmış sunucu yolu yok"
-
 msgid "No downloads queued"
 msgstr "Kuyrukta indirme yok"
 
@@ -4428,6 +4423,14 @@ msgstr "\"{query}\" için sonuç yok"
 
 msgid "No results"
 msgstr "Sonuç yok"
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "No server path is under this folder"
+msgstr "Bu klasörde hiçbir şey yok"
+
+msgid "No server path is under {folder}"
+msgstr ""
 
 msgid "No servers found, add one manually or try again"
 msgstr "Sunucu bulunamadı; elle ekleyin veya tekrar deneyin"
@@ -4885,6 +4888,9 @@ msgstr "Kaynaktaki yol"
 
 msgid "Path"
 msgstr "Yol"
+
+msgid "Paths as the server reports them"
+msgstr ""
 
 msgid "Pause"
 msgstr "Duraklat"
@@ -5447,6 +5453,11 @@ msgstr "İndirmeyi Kaldır"
 
 msgid "Remove Downloads"
 msgstr "İndirmeleri Kaldır"
+
+#, fuzzy
+#| msgid "Remove folder"
+msgid "Remove Folder"
+msgstr "Klasörü kaldır"
 
 msgid "Remove Rule and Delete Downloads"
 msgstr "Kuralı Kaldır ve İndirmeleri Sil"
@@ -6130,11 +6141,13 @@ msgstr "Sunucu Adresi Geçersiz Kılma"
 msgid "Server Address"
 msgstr "Sunucu Adresi"
 
+#, fuzzy
+#| msgid "Open Folder"
+msgid "Server Folder"
+msgstr "Klasörü Aç"
+
 msgid "Server Library"
 msgstr "Sunucu Kitaplığı"
-
-msgid "Server Prefix"
-msgstr "Sunucu Öneki"
 
 msgid "Server Sample"
 msgstr "Sunucu Örneği"
@@ -6153,9 +6166,6 @@ msgstr "Sunucu keşfi başarısız: {error}"
 
 msgid "Server is unreachable"
 msgstr "Sunucuya ulaşılamıyor"
-
-msgid "Server prefix doesn't match"
-msgstr "Sunucu öneki eşleşmiyor"
 
 #, fuzzy
 #| msgid "Override server recommendations"
@@ -8005,6 +8015,11 @@ msgstr "{filter}: {value}"
 msgid "{first} and {last}"
 msgstr ""
 
+#, fuzzy
+#| msgid "Could not share: {error}"
+msgid "{folder} cannot be read: {error}"
+msgstr "Paylaşılamadı: {error}"
+
 msgid "{key} moved here from “{action}”"
 msgstr ""
 
@@ -8068,6 +8083,14 @@ msgstr[0] "Şarkı sayısı"
 msgstr[1] "Şarkı sayısı"
 
 msgid "{n} lines have no time yet"
+msgstr ""
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "{path} is not in any folder"
+msgstr "Bu klasörde hiçbir şey yok"
+
+msgid "{path} is not in {folder}"
 msgstr ""
 
 #, fuzzy
@@ -8204,6 +8227,30 @@ msgstr "{app_name} otomatik güncelleme seçeneği geçersiz."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Rufin Kurulumuna Hoş Geldiniz"
+
+#~ msgid "Add a matching server prefix"
+#~ msgstr "Eşleşen bir sunucu öneki ekle"
+
+#~ msgid "Clear Mapping"
+#~ msgstr "Eşlemeyi Temizle"
+
+#~ msgid "Local Prefix"
+#~ msgstr "Yerel Önek"
+
+#~ msgid "Local file access configured"
+#~ msgstr "Yerel dosya erişimi yapılandırıldı"
+
+#~ msgid "Local music folder"
+#~ msgstr "Yerel müzik klasörü"
+
+#~ msgid "No cached server path yet"
+#~ msgstr "Henüz önbelleğe alınmış sunucu yolu yok"
+
+#~ msgid "Server Prefix"
+#~ msgstr "Sunucu Öneki"
+
+#~ msgid "Server prefix doesn't match"
+#~ msgstr "Sunucu öneki eşleşmiyor"
 
 #~ msgid "Downloading Japanese dictionary..."
 #~ msgstr "Japonca sözlük indiriliyor..."

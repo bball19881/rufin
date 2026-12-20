@@ -600,6 +600,11 @@ msgid "Adaptive"
 msgstr "Attività"
 
 #, fuzzy
+#| msgid "Add folder"
+msgid "Add Folder"
+msgstr "Aggiungi cartella"
+
+#, fuzzy
 #| msgid "Add Rule"
 msgid "Add Manually"
 msgstr "Aggiungi Regola"
@@ -626,9 +631,6 @@ msgstr "Aggiungi cartella"
 #| msgid "Add folder"
 msgid "Add WebDAV folder"
 msgstr "Aggiungi cartella"
-
-msgid "Add a matching server prefix"
-msgstr "Aggiungi un prefisso server corrispondente"
 
 msgid "Add a music folder"
 msgstr "Aggiungi una cartella con la musica"
@@ -1671,9 +1673,6 @@ msgstr "Rimuovi artista"
 #| msgid "Downloading Japanese dictionary..."
 msgid "Clear Japanese dictionary"
 msgstr "Scaricando il dizionario giapponese..."
-
-msgid "Clear Mapping"
-msgstr ""
 
 #, fuzzy
 #| msgid "Clear queue"
@@ -3072,6 +3071,9 @@ msgstr ""
 msgid "Folder name"
 msgstr "Cartella di Backup"
 
+msgid "Folder not found"
+msgstr ""
+
 msgid "Folder path"
 msgstr ""
 
@@ -3831,13 +3833,12 @@ msgstr ""
 msgid "Local File Mapping"
 msgstr ""
 
+#, fuzzy
+#| msgid "Add a music folder"
+msgid "Local Folder"
+msgstr "Aggiungi una cartella con la musica"
+
 msgid "Local Folders"
-msgstr ""
-
-msgid "Local Prefix"
-msgstr ""
-
-msgid "Local file access configured"
 msgstr ""
 
 msgid "Local file access is required before these tags can be saved."
@@ -3854,9 +3855,6 @@ msgid "Local files and folders"
 msgstr "Aggiungi una cartella con la musica"
 
 msgid "Local library"
-msgstr ""
-
-msgid "Local music folder"
 msgstr ""
 
 msgid "Local network permission is required for remote connections"
@@ -4456,9 +4454,6 @@ msgstr ""
 msgid "No artwork found"
 msgstr ""
 
-msgid "No cached server path yet"
-msgstr ""
-
 #, fuzzy
 #| msgid "Download queued"
 msgid "No downloads queued"
@@ -4555,6 +4550,12 @@ msgid "No results for \"{query}\""
 msgstr ""
 
 msgid "No results"
+msgstr ""
+
+msgid "No server path is under this folder"
+msgstr ""
+
+msgid "No server path is under {folder}"
 msgstr ""
 
 msgid "No servers found, add one manually or try again"
@@ -4991,6 +4992,9 @@ msgid "Path in Source"
 msgstr ""
 
 msgid "Path"
+msgstr ""
+
+msgid "Paths as the server reports them"
 msgstr ""
 
 msgid "Pause"
@@ -5557,6 +5561,11 @@ msgstr ""
 
 msgid "Remove Downloads"
 msgstr ""
+
+#, fuzzy
+#| msgid "Add folder"
+msgid "Remove Folder"
+msgstr "Aggiungi cartella"
 
 msgid "Remove Rule and Delete Downloads"
 msgstr ""
@@ -6253,10 +6262,12 @@ msgstr ""
 msgid "Server Address"
 msgstr ""
 
-msgid "Server Library"
-msgstr ""
+#, fuzzy
+#| msgid "Add folder"
+msgid "Server Folder"
+msgstr "Aggiungi cartella"
 
-msgid "Server Prefix"
+msgid "Server Library"
 msgstr ""
 
 msgid "Server Sample"
@@ -6275,9 +6286,6 @@ msgid "Server discovery failed: {error}"
 msgstr ""
 
 msgid "Server is unreachable"
-msgstr ""
-
-msgid "Server prefix doesn't match"
 msgstr ""
 
 msgid "Server recommendations"
@@ -8165,6 +8173,11 @@ msgstr ""
 msgid "{first} and {last}"
 msgstr ""
 
+#, fuzzy
+#| msgid "Could not open folder: {error}"
+msgid "{folder} cannot be read: {error}"
+msgstr "Non è stato possibile aprire la cartella: {error}"
+
 msgid "{key} moved here from “{action}”"
 msgstr ""
 
@@ -8216,6 +8229,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "{n} lines have no time yet"
+msgstr ""
+
+msgid "{path} is not in any folder"
+msgstr ""
+
+msgid "{path} is not in {folder}"
 msgstr ""
 
 #, fuzzy
@@ -8335,6 +8354,9 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#~ msgid "Add a matching server prefix"
+#~ msgstr "Aggiungi un prefisso server corrispondente"
 
 #~ msgid "Downloading Japanese dictionary..."
 #~ msgstr "Scaricando il dizionario giapponese..."
@@ -8483,11 +8505,6 @@ msgstr ""
 #~| msgid "Change Profile"
 #~ msgid "Importing profile"
 #~ msgstr "Cambia Profilo"
-
-#, fuzzy
-#~| msgid "Add a music folder"
-#~ msgid "Local music folders"
-#~ msgstr "Aggiungi una cartella con la musica"
 
 #, fuzzy
 #~| msgid "Allow remote connections"

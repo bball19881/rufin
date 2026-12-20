@@ -652,6 +652,11 @@ msgstr "Aktivitas"
 msgid "Adaptive"
 msgstr "Aktivitas"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add Folder"
+msgstr "Tambah folder"
+
 msgid "Add Manually"
 msgstr "Tambahkan manual"
 
@@ -677,9 +682,6 @@ msgstr "Tambah folder"
 #| msgid "Add folder"
 msgid "Add WebDAV folder"
 msgstr "Tambah folder"
-
-msgid "Add a matching server prefix"
-msgstr "Tambahkan awalan yang sesuai dengan server"
 
 msgid "Add a music folder"
 msgstr "Tambahkan folder musik"
@@ -1690,9 +1692,6 @@ msgstr "Hapus cache EBU R128"
 
 msgid "Clear Japanese dictionary"
 msgstr "Hapus kamus bahasa Jepang"
-
-msgid "Clear Mapping"
-msgstr "Hapus Pemetaan"
 
 msgid "Clear album"
 msgstr "Hapus album"
@@ -3025,6 +3024,9 @@ msgstr "Datar"
 msgid "Folder name"
 msgstr "Nama folder"
 
+msgid "Folder not found"
+msgstr ""
+
 msgid "Folder path"
 msgstr "Jalur folder"
 
@@ -3853,14 +3855,13 @@ msgstr "Akses File Lokal"
 msgid "Local File Mapping"
 msgstr "Pemetaan File Lokal"
 
-msgid "Local Folders"
+#, fuzzy
+#| msgid "Local Folders"
+msgid "Local Folder"
 msgstr "Folder Local"
 
-msgid "Local Prefix"
-msgstr "Awalan Local"
-
-msgid "Local file access configured"
-msgstr "Akses file local sudah terkonfigurasi"
+msgid "Local Folders"
+msgstr "Folder Local"
 
 msgid "Local file access is required before these tags can be saved."
 msgstr "Akses file lokal diperlukan sebelum tag ini bisa disimpan."
@@ -3874,9 +3875,6 @@ msgstr "File dan folder lokal"
 
 msgid "Local library"
 msgstr "Pustaka lokal"
-
-msgid "Local music folder"
-msgstr "Folder musik lokal"
 
 msgid "Local network permission is required for remote connections"
 msgstr "Izin jaringan lokal diperlukan untuk koneksi jarak jauh"
@@ -4544,9 +4542,6 @@ msgstr "Belum ada album dari artis ini"
 msgid "No artwork found"
 msgstr "Sampul tidak ditemukan"
 
-msgid "No cached server path yet"
-msgstr "Belum ada jalur server tersimpan di cache"
-
 msgid "No downloads queued"
 msgstr "Tidak ada unduhan dalam antrean"
 
@@ -4642,6 +4637,14 @@ msgstr "Tidak ada hasil untuk \"{query}\""
 
 msgid "No results"
 msgstr "Tidak ada hasil"
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "No server path is under this folder"
+msgstr "Folder ini kosong"
+
+msgid "No server path is under {folder}"
+msgstr ""
 
 msgid "No servers found, add one manually or try again"
 msgstr "Server tidak ditemukan, tambahkan manual atau coba lagi"
@@ -5109,6 +5112,9 @@ msgstr "Jalur di sumber"
 
 msgid "Path"
 msgstr "Jalur"
+
+msgid "Paths as the server reports them"
+msgstr ""
 
 msgid "Pause"
 msgstr "Jeda"
@@ -5704,6 +5710,11 @@ msgstr "Hapus Unduhan"
 
 msgid "Remove Downloads"
 msgstr "Hapus Unduhan"
+
+#, fuzzy
+#| msgid "Remove folder"
+msgid "Remove Folder"
+msgstr "Hapus folder"
 
 msgid "Remove Rule and Delete Downloads"
 msgstr "Hapus Aturan dan Hapus Unduhan"
@@ -6419,11 +6430,13 @@ msgstr "Penggatian Alamat Server"
 msgid "Server Address"
 msgstr "Alamat Server"
 
+#, fuzzy
+#| msgid "Open Folder"
+msgid "Server Folder"
+msgstr "Buka Folder"
+
 msgid "Server Library"
 msgstr "Pustaka Server"
-
-msgid "Server Prefix"
-msgstr "Awalan Server"
 
 msgid "Server Sample"
 msgstr "Sampel Server"
@@ -6445,9 +6458,6 @@ msgstr "Pencarian server gagal: {error}"
 
 msgid "Server is unreachable"
 msgstr "Server tidak dapat dijangkau"
-
-msgid "Server prefix doesn't match"
-msgstr "Awalan server tidak cocok"
 
 #, fuzzy
 #| msgid "Override server recommendations"
@@ -8333,6 +8343,11 @@ msgstr "Asli: {value}"
 msgid "{first} and {last}"
 msgstr ""
 
+#, fuzzy
+#| msgid "Could not share: {error}"
+msgid "{folder} cannot be read: {error}"
+msgstr "Gagal membagikan: {error}"
+
 msgid "{key} moved here from “{action}”"
 msgstr ""
 
@@ -8389,6 +8404,14 @@ msgid_plural "{number} of {count}"
 msgstr[0] "Jumlah lagu"
 
 msgid "{n} lines have no time yet"
+msgstr ""
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "{path} is not in any folder"
+msgstr "Folder ini kosong"
+
+msgid "{path} is not in {folder}"
 msgstr ""
 
 #, fuzzy
@@ -8521,6 +8544,30 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#~ msgid "Add a matching server prefix"
+#~ msgstr "Tambahkan awalan yang sesuai dengan server"
+
+#~ msgid "Clear Mapping"
+#~ msgstr "Hapus Pemetaan"
+
+#~ msgid "Local Prefix"
+#~ msgstr "Awalan Local"
+
+#~ msgid "Local file access configured"
+#~ msgstr "Akses file local sudah terkonfigurasi"
+
+#~ msgid "Local music folder"
+#~ msgstr "Folder musik lokal"
+
+#~ msgid "No cached server path yet"
+#~ msgstr "Belum ada jalur server tersimpan di cache"
+
+#~ msgid "Server Prefix"
+#~ msgstr "Awalan Server"
+
+#~ msgid "Server prefix doesn't match"
+#~ msgstr "Awalan server tidak cocok"
 
 #~ msgid "Downloading Japanese dictionary..."
 #~ msgstr "Mengunduh kamus bahasa Jepang..."

@@ -657,6 +657,11 @@ msgstr "Aktivitet"
 msgid "Adaptive"
 msgstr "Aktiv"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add Folder"
+msgstr "Lägg till mapp"
+
 msgid "Add Manually"
 msgstr "Lägg till manuellt"
 
@@ -676,9 +681,6 @@ msgstr "Lägg till mapp"
 
 msgid "Add WebDAV folder"
 msgstr "Lägg till WebDAV-mapp"
-
-msgid "Add a matching server prefix"
-msgstr "Lägg till ett matchande serverprefix"
 
 msgid "Add a music folder"
 msgstr "Lägg till en musikmapp"
@@ -1626,9 +1628,6 @@ msgstr "Rensa EBU R128-cachen"
 
 msgid "Clear Japanese dictionary"
 msgstr "Rensa den japanska ordboken"
-
-msgid "Clear Mapping"
-msgstr "Rensa mappning"
 
 msgid "Clear album"
 msgstr "Rensa album"
@@ -2869,6 +2868,9 @@ msgstr "Platt"
 msgid "Folder name"
 msgstr "Mappnamn"
 
+msgid "Folder not found"
+msgstr ""
+
 msgid "Folder path"
 msgstr "Sökväg till mapp"
 
@@ -3612,14 +3614,13 @@ msgstr "Åtkomst till lokala filer"
 msgid "Local File Mapping"
 msgstr "Mappning av lokala filer"
 
-msgid "Local Folders"
+#, fuzzy
+#| msgid "Local Folders"
+msgid "Local Folder"
 msgstr "Lokala mappar"
 
-msgid "Local Prefix"
-msgstr "Lokalt prefix"
-
-msgid "Local file access configured"
-msgstr "Åtkomst till lokala filer har konfigurerats"
+msgid "Local Folders"
+msgstr "Lokala mappar"
 
 msgid "Local file access is required before these tags can be saved."
 msgstr "Åtkomst till lokala filer krävs innan dessa taggar kan sparas."
@@ -3636,9 +3637,6 @@ msgstr "Lokala filer och mappar"
 
 msgid "Local library"
 msgstr "Lokalt bibliotek"
-
-msgid "Local music folder"
-msgstr "Lokal musikmapp"
 
 msgid "Local network permission is required for remote connections"
 msgstr "Åtkomst till lokalt nätverk krävs för fjärranslutningar"
@@ -4271,9 +4269,6 @@ msgstr "Inga album från den här artisten ännu"
 msgid "No artwork found"
 msgstr "Inget bildmaterial hittades"
 
-msgid "No cached server path yet"
-msgstr "Ingen cachad sökväg till servern ännu"
-
 msgid "No downloads queued"
 msgstr "Inga nedladdningar i kön"
 
@@ -4365,6 +4360,14 @@ msgstr "Inga resultat för ”{query}”"
 
 msgid "No results"
 msgstr "Inga resultat"
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "No server path is under this folder"
+msgstr "Inget i den här mappen"
+
+msgid "No server path is under {folder}"
+msgstr ""
 
 msgid "No servers found, add one manually or try again"
 msgstr "Inga servrar hittades. Lägg till en manuellt eller försök igen"
@@ -4802,6 +4805,9 @@ msgstr "Sökväg i källa"
 
 msgid "Path"
 msgstr "Sökväg"
+
+msgid "Paths as the server reports them"
+msgstr ""
 
 msgid "Pause"
 msgstr "Pausa"
@@ -5357,6 +5363,11 @@ msgstr "Ta bort nedladdning"
 
 msgid "Remove Downloads"
 msgstr "Ta bort nedladdningar"
+
+#, fuzzy
+#| msgid "Remove folder"
+msgid "Remove Folder"
+msgstr "Ta bort mapp"
 
 msgid "Remove Rule and Delete Downloads"
 msgstr "Ta bort regel och radera nedladdningar"
@@ -6023,11 +6034,13 @@ msgstr "Åsidosätt serveradress"
 msgid "Server Address"
 msgstr "Serveradress"
 
+#, fuzzy
+#| msgid "Open Folder"
+msgid "Server Folder"
+msgstr "Öppna mappen"
+
 msgid "Server Library"
 msgstr "Serverbibliotek"
-
-msgid "Server Prefix"
-msgstr "Serverprefix"
 
 msgid "Server Sample"
 msgstr "Serverexempel"
@@ -6046,9 +6059,6 @@ msgstr "Serveridentifieringen misslyckades: {error}"
 
 msgid "Server is unreachable"
 msgstr "Servern går inte att nå"
-
-msgid "Server prefix doesn't match"
-msgstr "Serverprefixet matchar inte"
 
 #, fuzzy
 #| msgid "Override server recommendations"
@@ -7845,6 +7855,11 @@ msgstr "{filter}: {value}"
 msgid "{first} and {last}"
 msgstr "{first} och {last}"
 
+#, fuzzy
+#| msgid "Could not share: {error}"
+msgid "{folder} cannot be read: {error}"
+msgstr "Det gick inte att dela: {error}"
+
 msgid "{key} moved here from “{action}”"
 msgstr ""
 
@@ -7899,6 +7914,14 @@ msgstr[1] "Antal låtar"
 
 msgid "{n} lines have no time yet"
 msgstr "{n} rader saknar tidsangivelse"
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "{path} is not in any folder"
+msgstr "Inget i den här mappen"
+
+msgid "{path} is not in {folder}"
+msgstr ""
 
 msgid "{position} of {total}"
 msgstr "{position} av {total}"
@@ -8031,6 +8054,30 @@ msgstr "Det automatiska uppdateringsalternativet för {app_name} är ogiltigt."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Välkommen till Rufin-installationen"
+
+#~ msgid "Add a matching server prefix"
+#~ msgstr "Lägg till ett matchande serverprefix"
+
+#~ msgid "Clear Mapping"
+#~ msgstr "Rensa mappning"
+
+#~ msgid "Local Prefix"
+#~ msgstr "Lokalt prefix"
+
+#~ msgid "Local file access configured"
+#~ msgstr "Åtkomst till lokala filer har konfigurerats"
+
+#~ msgid "Local music folder"
+#~ msgstr "Lokal musikmapp"
+
+#~ msgid "No cached server path yet"
+#~ msgstr "Ingen cachad sökväg till servern ännu"
+
+#~ msgid "Server Prefix"
+#~ msgstr "Serverprefix"
+
+#~ msgid "Server prefix doesn't match"
+#~ msgstr "Serverprefixet matchar inte"
 
 #~ msgid "Downloading Japanese dictionary..."
 #~ msgstr "Hämtar japansk ordbok …"

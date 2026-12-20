@@ -650,6 +650,11 @@ msgstr "Actividad"
 msgid "Adaptive"
 msgstr "Activo"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add Folder"
+msgstr "Agregar carpeta"
+
 msgid "Add Manually"
 msgstr "Añadir Manualmente"
 
@@ -669,9 +674,6 @@ msgstr "Agregar carpeta"
 
 msgid "Add WebDAV folder"
 msgstr "Agregar carpeta WebDAV"
-
-msgid "Add a matching server prefix"
-msgstr "Añadir un prefijo de servidor que coincida"
 
 msgid "Add a music folder"
 msgstr "Agregar carpeta de música"
@@ -1614,9 +1616,6 @@ msgstr "Borrar la caché de EBU R128"
 
 msgid "Clear Japanese dictionary"
 msgstr "Borrar el diccionario Japonés"
-
-msgid "Clear Mapping"
-msgstr "Limpiar asignación"
 
 msgid "Clear album"
 msgstr "Limpiar álbum"
@@ -2862,6 +2861,9 @@ msgstr "Plano"
 msgid "Folder name"
 msgstr "Nombre de la carpeta"
 
+msgid "Folder not found"
+msgstr ""
+
 msgid "Folder path"
 msgstr "Ruta de la carpeta"
 
@@ -3602,14 +3604,13 @@ msgstr "Acceso local a archivos"
 msgid "Local File Mapping"
 msgstr "Mapeo de archivos locales"
 
-msgid "Local Folders"
+#, fuzzy
+#| msgid "Local Folders"
+msgid "Local Folder"
 msgstr "Carpetas locales"
 
-msgid "Local Prefix"
-msgstr "Prefijo local"
-
-msgid "Local file access configured"
-msgstr "Acceso de archivo local configurado"
+msgid "Local Folders"
+msgstr "Carpetas locales"
 
 msgid "Local file access is required before these tags can be saved."
 msgstr ""
@@ -3629,9 +3630,6 @@ msgstr "Archivos y carpetas locales"
 
 msgid "Local library"
 msgstr "Biblioteca local"
-
-msgid "Local music folder"
-msgstr "Carpeta local de música"
 
 msgid "Local network permission is required for remote connections"
 msgstr "Se requiere permiso de red local para conexiones en remoto"
@@ -4259,9 +4257,6 @@ msgstr "Aún no hay álbumes para este artista"
 msgid "No artwork found"
 msgstr "No se encontró la portada"
 
-msgid "No cached server path yet"
-msgstr "No hay una ruta al servidor en caché aún"
-
 msgid "No downloads queued"
 msgstr "No hay descargas pendientes"
 
@@ -4353,6 +4348,14 @@ msgstr "No hubo resultados para \"{query}\""
 
 msgid "No results"
 msgstr "Sin resultados"
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "No server path is under this folder"
+msgstr "No hay nada en esta carpeta"
+
+msgid "No server path is under {folder}"
+msgstr ""
 
 msgid "No servers found, add one manually or try again"
 msgstr "No se encontraron servidores, añade uno manualmente o prueba de nuevo"
@@ -4791,6 +4794,9 @@ msgstr "Ruta en la Fuente"
 
 msgid "Path"
 msgstr "Ruta"
+
+msgid "Paths as the server reports them"
+msgstr ""
 
 msgid "Pause"
 msgstr "Pausar"
@@ -5348,6 +5354,11 @@ msgstr "Eliminar Descarga"
 
 msgid "Remove Downloads"
 msgstr "Eliminar descargas"
+
+#, fuzzy
+#| msgid "Remove folder"
+msgid "Remove Folder"
+msgstr "Quitar carpeta"
 
 msgid "Remove Rule and Delete Downloads"
 msgstr "Quitar Regla y Eliminar Descargas"
@@ -6012,11 +6023,13 @@ msgstr "Sustitución de la dirección del servidor"
 msgid "Server Address"
 msgstr "Ubicación del servidor"
 
+#, fuzzy
+#| msgid "Open Folder"
+msgid "Server Folder"
+msgstr "Abrir Carpeta"
+
 msgid "Server Library"
 msgstr "Biblioteca del servidor"
-
-msgid "Server Prefix"
-msgstr "Prefijo del servidor"
 
 msgid "Server Sample"
 msgstr "Muestra del servidor"
@@ -6035,9 +6048,6 @@ msgstr "El descubrimiento de servidor falló: {error}"
 
 msgid "Server is unreachable"
 msgstr "No se puede localizar el servidor"
-
-msgid "Server prefix doesn't match"
-msgstr "El prefijo del servidor no concuerda"
 
 msgid "Server recommendations"
 msgstr "Recomendaciones del servidor"
@@ -7850,6 +7860,11 @@ msgstr "Original: {value}"
 msgid "{first} and {last}"
 msgstr ""
 
+#, fuzzy
+#| msgid "Could not share: {error}"
+msgid "{folder} cannot be read: {error}"
+msgstr "No se pudo compartir: {error}"
+
 msgid "{key} moved here from “{action}”"
 msgstr ""
 
@@ -7913,6 +7928,14 @@ msgstr[0] "Número de canciones"
 msgstr[1] "Número de canciones"
 
 msgid "{n} lines have no time yet"
+msgstr ""
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "{path} is not in any folder"
+msgstr "No hay nada en esta carpeta"
+
+msgid "{path} is not in {folder}"
 msgstr ""
 
 #, fuzzy
@@ -8053,6 +8076,30 @@ msgstr "La opción de actualización automática de {app_name} no es válida."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bienvenido al instalador de Rufin"
+
+#~ msgid "Add a matching server prefix"
+#~ msgstr "Añadir un prefijo de servidor que coincida"
+
+#~ msgid "Clear Mapping"
+#~ msgstr "Limpiar asignación"
+
+#~ msgid "Local Prefix"
+#~ msgstr "Prefijo local"
+
+#~ msgid "Local file access configured"
+#~ msgstr "Acceso de archivo local configurado"
+
+#~ msgid "Local music folder"
+#~ msgstr "Carpeta local de música"
+
+#~ msgid "No cached server path yet"
+#~ msgstr "No hay una ruta al servidor en caché aún"
+
+#~ msgid "Server Prefix"
+#~ msgstr "Prefijo del servidor"
+
+#~ msgid "Server prefix doesn't match"
+#~ msgstr "El prefijo del servidor no concuerda"
 
 #~ msgid "Downloading Japanese dictionary..."
 #~ msgstr "Descargado el diccionario Japonés..."

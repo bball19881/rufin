@@ -535,6 +535,9 @@ msgstr ""
 msgid "Adaptive"
 msgstr ""
 
+msgid "Add Folder"
+msgstr ""
+
 msgid "Add Manually"
 msgstr ""
 
@@ -551,9 +554,6 @@ msgid "Add This Folder"
 msgstr ""
 
 msgid "Add WebDAV folder"
-msgstr ""
-
-msgid "Add a matching server prefix"
 msgstr ""
 
 msgid "Add a music folder"
@@ -1393,9 +1393,6 @@ msgid "Clear EBU R128 cache"
 msgstr ""
 
 msgid "Clear Japanese dictionary"
-msgstr ""
-
-msgid "Clear Mapping"
 msgstr ""
 
 msgid "Clear album"
@@ -2583,6 +2580,9 @@ msgstr ""
 msgid "Folder name"
 msgstr ""
 
+msgid "Folder not found"
+msgstr ""
+
 msgid "Folder path"
 msgstr ""
 
@@ -3286,13 +3286,10 @@ msgstr ""
 msgid "Local File Mapping"
 msgstr ""
 
+msgid "Local Folder"
+msgstr ""
+
 msgid "Local Folders"
-msgstr ""
-
-msgid "Local Prefix"
-msgstr ""
-
-msgid "Local file access configured"
 msgstr ""
 
 msgid "Local file access is required before these tags can be saved."
@@ -3307,9 +3304,6 @@ msgid "Local files and folders"
 msgstr ""
 
 msgid "Local library"
-msgstr ""
-
-msgid "Local music folder"
 msgstr ""
 
 msgid "Local network permission is required for remote connections"
@@ -3865,9 +3859,6 @@ msgstr ""
 msgid "No artwork found"
 msgstr ""
 
-msgid "No cached server path yet"
-msgstr ""
-
 msgid "No downloads queued"
 msgstr ""
 
@@ -3956,6 +3947,12 @@ msgid "No results for \"{query}\""
 msgstr ""
 
 msgid "No results"
+msgstr ""
+
+msgid "No server path is under this folder"
+msgstr ""
+
+msgid "No server path is under {folder}"
 msgstr ""
 
 msgid "No servers found, add one manually or try again"
@@ -4358,6 +4355,9 @@ msgid "Path in Source"
 msgstr ""
 
 msgid "Path"
+msgstr ""
+
+msgid "Paths as the server reports them"
 msgstr ""
 
 msgid "Pause"
@@ -4883,6 +4883,9 @@ msgid "Remove Download"
 msgstr ""
 
 msgid "Remove Downloads"
+msgstr ""
+
+msgid "Remove Folder"
 msgstr ""
 
 msgid "Remove Rule and Delete Downloads"
@@ -5506,10 +5509,10 @@ msgstr ""
 msgid "Server Address"
 msgstr ""
 
-msgid "Server Library"
+msgid "Server Folder"
 msgstr ""
 
-msgid "Server Prefix"
+msgid "Server Library"
 msgstr ""
 
 msgid "Server Sample"
@@ -5528,9 +5531,6 @@ msgid "Server discovery failed: {error}"
 msgstr ""
 
 msgid "Server is unreachable"
-msgstr ""
-
-msgid "Server prefix doesn't match"
 msgstr ""
 
 msgid "Server recommendations"
@@ -7206,6 +7206,9 @@ msgstr ""
 msgid "{first} and {last}"
 msgstr ""
 
+msgid "{folder} cannot be read: {error}"
+msgstr ""
+
 msgid "{key} moved here from “{action}”"
 msgstr ""
 
@@ -7257,6 +7260,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "{n} lines have no time yet"
+msgstr ""
+
+msgid "{path} is not in any folder"
+msgstr ""
+
+msgid "{path} is not in {folder}"
 msgstr ""
 
 msgid "{position} of {total}"

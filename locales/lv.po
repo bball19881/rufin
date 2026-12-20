@@ -616,6 +616,11 @@ msgid "Adaptive"
 msgstr "Aktivitāte"
 
 #, fuzzy
+#| msgid "Add folder"
+msgid "Add Folder"
+msgstr "Pievienot mapi"
+
+#, fuzzy
 #| msgid "Add Rule"
 msgid "Add Manually"
 msgstr "Pievienot noteikumu"
@@ -642,9 +647,6 @@ msgstr "Pievienot mapi"
 #| msgid "Add folder"
 msgid "Add WebDAV folder"
 msgstr "Pievienot mapi"
-
-msgid "Add a matching server prefix"
-msgstr "Pievienojiet atbilstošu servera prefiksu"
 
 msgid "Add a music folder"
 msgstr "Pievienot mūzikas mapi"
@@ -1733,9 +1735,6 @@ msgstr "Notīrīt kešatmiņu"
 #| msgid "Downloading Japanese dictionary..."
 msgid "Clear Japanese dictionary"
 msgstr "Lejupielādē japāņu vārdnīcu..."
-
-msgid "Clear Mapping"
-msgstr "Notīrīt kartējumu"
 
 #, fuzzy
 #| msgid "Play album"
@@ -3230,6 +3229,11 @@ msgid "Folder name"
 msgstr "Faila nosaukums"
 
 #, fuzzy
+#| msgid "Resource not found"
+msgid "Folder not found"
+msgstr "Resurss nav atrasts"
+
+#, fuzzy
 #| msgid "Folder"
 msgid "Folder path"
 msgstr "Mape"
@@ -4096,14 +4100,13 @@ msgstr "Lokāla failu piekļuve"
 msgid "Local File Mapping"
 msgstr "Lokālo failu kartēšana"
 
-msgid "Local Folders"
+#, fuzzy
+#| msgid "Local Folders"
+msgid "Local Folder"
 msgstr "Lokālās mapes"
 
-msgid "Local Prefix"
-msgstr "Lokālais prefikss"
-
-msgid "Local file access configured"
-msgstr "Lokālai failu piekļuvei ir veikta konfigurēšana"
+msgid "Local Folders"
+msgstr "Lokālās mapes"
 
 msgid "Local file access is required before these tags can be saved."
 msgstr ""
@@ -4124,9 +4127,6 @@ msgstr "Lokālā mūzikas mape"
 
 msgid "Local library"
 msgstr "Lokālā mūzikas bibliotēka"
-
-msgid "Local music folder"
-msgstr "Lokālā mūzikas mape"
 
 msgid "Local network permission is required for remote connections"
 msgstr ""
@@ -4827,9 +4827,6 @@ msgstr "Šim izpildītājam vēl nav pieejami albumi"
 msgid "No artwork found"
 msgstr "Tīkla ierīces nav atrastas"
 
-msgid "No cached server path yet"
-msgstr "Vēl nav kešota servera ceļa"
-
 #, fuzzy
 #| msgid "Download queued"
 msgid "No downloads queued"
@@ -4939,6 +4936,14 @@ msgstr ""
 
 msgid "No results"
 msgstr "Nav atrasts neviens rezultāts"
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "No server path is under this folder"
+msgstr "Šajā mapē nekas nav"
+
+msgid "No server path is under {folder}"
+msgstr ""
 
 msgid "No servers found, add one manually or try again"
 msgstr "Serveri nav atrasti, pievienojiet vienu manuāli vai mēģiniet vēlreiz"
@@ -5423,6 +5428,9 @@ msgstr "Ceļš avotā"
 
 msgid "Path"
 msgstr "Ceļš"
+
+msgid "Paths as the server reports them"
+msgstr ""
 
 msgid "Pause"
 msgstr "Pauzēt"
@@ -6056,6 +6064,11 @@ msgstr "Noņemt no lejupielāžu saraksta"
 
 msgid "Remove Downloads"
 msgstr "Dzēst lejupielādes"
+
+#, fuzzy
+#| msgid "Remove folder"
+msgid "Remove Folder"
+msgstr "Dzēst mapi"
 
 msgid "Remove Rule and Delete Downloads"
 msgstr "Noņemt noteikumu un dzēst lejupielādes"
@@ -6833,11 +6846,13 @@ msgstr "Servera adreses pārrakstīšana (pēc izvēles)"
 msgid "Server Address"
 msgstr "Servera adrese"
 
+#, fuzzy
+#| msgid "Open Folder"
+msgid "Server Folder"
+msgstr "Atvērt mapi"
+
 msgid "Server Library"
 msgstr "Servera bibliotēka"
-
-msgid "Server Prefix"
-msgstr "Servera prefikss"
 
 msgid "Server Sample"
 msgstr "Servera paraugs"
@@ -6860,9 +6875,6 @@ msgstr "Servera meklēšana neizdevās: {error}"
 
 msgid "Server is unreachable"
 msgstr "Serveris nav pieejams"
-
-msgid "Server prefix doesn't match"
-msgstr "Servera prefikss neatbilst"
 
 #, fuzzy
 #| msgid "Use Instant Mix for recommendations"
@@ -8982,6 +8994,11 @@ msgstr "Oriģināls"
 msgid "{first} and {last}"
 msgstr ""
 
+#, fuzzy
+#| msgid "Could not open folder: {error}"
+msgid "{folder} cannot be read: {error}"
+msgstr "Nevar atvērt mapi: {error}"
+
 msgid "{key} moved here from “{action}”"
 msgstr ""
 
@@ -9040,6 +9057,14 @@ msgstr[1] "Dziesmu skaits"
 msgstr[2] "Dziesmu skaits"
 
 msgid "{n} lines have no time yet"
+msgstr ""
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "{path} is not in any folder"
+msgstr "Šajā mapē nekas nav"
+
+msgid "{path} is not in {folder}"
 msgstr ""
 
 #, fuzzy
@@ -9190,6 +9215,30 @@ msgstr "Lietotnes {app_name} automātiskās atjaunināšanas opcija ir nederīga
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Laipni lūdzam Rufin instalācijas programmā"
+
+#~ msgid "Add a matching server prefix"
+#~ msgstr "Pievienojiet atbilstošu servera prefiksu"
+
+#~ msgid "Clear Mapping"
+#~ msgstr "Notīrīt kartējumu"
+
+#~ msgid "Local Prefix"
+#~ msgstr "Lokālais prefikss"
+
+#~ msgid "Local file access configured"
+#~ msgstr "Lokālai failu piekļuvei ir veikta konfigurēšana"
+
+#~ msgid "Local music folder"
+#~ msgstr "Lokālā mūzikas mape"
+
+#~ msgid "No cached server path yet"
+#~ msgstr "Vēl nav kešota servera ceļa"
+
+#~ msgid "Server Prefix"
+#~ msgstr "Servera prefikss"
+
+#~ msgid "Server prefix doesn't match"
+#~ msgstr "Servera prefikss neatbilst"
 
 #~ msgid "Downloading Japanese dictionary..."
 #~ msgstr "Lejupielādē japāņu vārdnīcu..."
@@ -9819,9 +9868,6 @@ msgstr "Laipni lūdzam Rufin instalācijas programmā"
 
 #~ msgid "Sponsor"
 #~ msgstr "Sponsoris"
-
-#~ msgid "Resource not found"
-#~ msgstr "Resurss nav atrasts"
 
 #~ msgid "Increases memory usage"
 #~ msgstr "Palielina atmiņas izmantošanu"

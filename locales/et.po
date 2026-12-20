@@ -614,6 +614,11 @@ msgstr "Tegevus"
 msgid "Adaptive"
 msgstr "Aktiivne"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add Folder"
+msgstr "Lisa kaust"
+
 msgid "Add Manually"
 msgstr "Lisa käsitsi"
 
@@ -633,9 +638,6 @@ msgstr "Lisa kaust"
 
 msgid "Add WebDAV folder"
 msgstr "Lisa WebDAV-i kaust"
-
-msgid "Add a matching server prefix"
-msgstr "Sisesta sobiv serveri prefiks"
 
 msgid "Add a music folder"
 msgstr "Lisa muusikakaust"
@@ -1603,9 +1605,6 @@ msgstr "Kustuta EBU R128 vahemälu"
 
 msgid "Clear Japanese dictionary"
 msgstr "Eemalda jaapani keele sõnastik"
-
-msgid "Clear Mapping"
-msgstr "Eemalda vastendus"
 
 msgid "Clear album"
 msgstr "Eemalda album"
@@ -2874,6 +2873,11 @@ msgstr "Ühetasane"
 msgid "Folder name"
 msgstr "Kaustanimi"
 
+#, fuzzy
+#| msgid "Resource not found"
+msgid "Folder not found"
+msgstr "Ressurssi ei leidu"
+
 msgid "Folder path"
 msgstr "Kausta asukoht"
 
@@ -3649,14 +3653,13 @@ msgstr "Ligipääs kohalikele failidele"
 msgid "Local File Mapping"
 msgstr "Kohalike failide vastendus"
 
-msgid "Local Folders"
+#, fuzzy
+#| msgid "Local Folders"
+msgid "Local Folder"
 msgstr "Kohalikud kaustad"
 
-msgid "Local Prefix"
-msgstr "Kohalik prefiks"
-
-msgid "Local file access configured"
-msgstr "Ligipääs kohalikele failidele on seadistatud"
+msgid "Local Folders"
+msgstr "Kohalikud kaustad"
 
 msgid "Local file access is required before these tags can be saved."
 msgstr ""
@@ -3673,9 +3676,6 @@ msgstr "Kohalikud muusikafailid ja -kaustad"
 
 msgid "Local library"
 msgstr "Kohalik meediumikogu"
-
-msgid "Local music folder"
-msgstr "Kohalik muusikakaust"
 
 msgid "Local network permission is required for remote connections"
 msgstr "Kaugühenduste kasutamiseks on vajalik ligipääs kohtvõrgule"
@@ -4320,9 +4320,6 @@ msgstr "Sellelt esitajalt pole veel albumeid"
 msgid "No artwork found"
 msgstr "Ühtegi kaanepilti ei leidu"
 
-msgid "No cached server path yet"
-msgstr "Serveri puhverdatud asukoht pole veel saadaval"
-
 msgid "No downloads queued"
 msgstr "Ühtegi allalaadimist pole järjekorras"
 
@@ -4416,6 +4413,14 @@ msgstr "„{query}“ päringule pole vastuseid"
 
 msgid "No results"
 msgstr "Tulemusi pole"
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "No server path is under this folder"
+msgstr "Selles kaustas pole veel midagi"
+
+msgid "No server path is under {folder}"
+msgstr ""
 
 msgid "No servers found, add one manually or try again"
 msgstr "Ühtegi serverit ei leidu. Sisesta aadress käsitsi või otsi uuesti"
@@ -4868,6 +4873,9 @@ msgstr "Asukoht on allikas"
 
 msgid "Path"
 msgstr "Asukoht"
+
+msgid "Paths as the server reports them"
+msgstr ""
 
 msgid "Pause"
 msgstr "Peata esitus"
@@ -5435,6 +5443,11 @@ msgstr "Eemalda allalaadimine"
 
 msgid "Remove Downloads"
 msgstr "Eemalda allalaadimised"
+
+#, fuzzy
+#| msgid "Remove folder"
+msgid "Remove Folder"
+msgstr "Eemalda kaust"
 
 msgid "Remove Rule and Delete Downloads"
 msgstr "Eemalda reegel ja kustuta allalaaditu"
@@ -6129,11 +6142,13 @@ msgstr "Serveri aadressi asendus"
 msgid "Server Address"
 msgstr "Serveri aadress"
 
+#, fuzzy
+#| msgid "Open Folder"
+msgid "Server Folder"
+msgstr "Ava kaust"
+
 msgid "Server Library"
 msgstr "Serveri meediumikogu"
-
-msgid "Server Prefix"
-msgstr "Serveri prefiks"
 
 msgid "Server Sample"
 msgstr "Serveri näidis"
@@ -6152,9 +6167,6 @@ msgstr "Serveri leidmine ei õnnestunud: {error}"
 
 msgid "Server is unreachable"
 msgstr "Server pole leitav"
-
-msgid "Server prefix doesn't match"
-msgstr "Serveri prefiks ei klapi"
 
 #, fuzzy
 #| msgid "Override server recommendations"
@@ -8057,6 +8069,11 @@ msgstr "Algne: {value}"
 msgid "{first} and {last}"
 msgstr ""
 
+#, fuzzy
+#| msgid "Could not share: {error}"
+msgid "{folder} cannot be read: {error}"
+msgstr "Jagamine ei õnnestunud: {error}"
+
 msgid "{key} moved here from “{action}”"
 msgstr ""
 
@@ -8112,6 +8129,14 @@ msgstr[0] "{number} / {count}"
 msgstr[1] "{number} / {count}"
 
 msgid "{n} lines have no time yet"
+msgstr ""
+
+#, fuzzy
+#| msgid "Nothing in this folder"
+msgid "{path} is not in any folder"
+msgstr "Selles kaustas pole veel midagi"
+
+msgid "{path} is not in {folder}"
 msgstr ""
 
 #, fuzzy
@@ -8248,6 +8273,30 @@ msgstr "Rakenduse automaatse uuenduse seadistus on vigane: {app_name}."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
+
+#~ msgid "Add a matching server prefix"
+#~ msgstr "Sisesta sobiv serveri prefiks"
+
+#~ msgid "Clear Mapping"
+#~ msgstr "Eemalda vastendus"
+
+#~ msgid "Local Prefix"
+#~ msgstr "Kohalik prefiks"
+
+#~ msgid "Local file access configured"
+#~ msgstr "Ligipääs kohalikele failidele on seadistatud"
+
+#~ msgid "Local music folder"
+#~ msgstr "Kohalik muusikakaust"
+
+#~ msgid "No cached server path yet"
+#~ msgstr "Serveri puhverdatud asukoht pole veel saadaval"
+
+#~ msgid "Server Prefix"
+#~ msgstr "Serveri prefiks"
+
+#~ msgid "Server prefix doesn't match"
+#~ msgstr "Serveri prefiks ei klapi"
 
 #~ msgid "Downloading Japanese dictionary..."
 #~ msgstr "Jaapani keele sõnastik on allalaadimisel…"
@@ -8913,9 +8962,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 
 #~ msgid "Sponsor"
 #~ msgstr "Sponsor"
-
-#~ msgid "Resource not found"
-#~ msgstr "Ressurssi ei leidu"
 
 #~ msgid "Increases memory usage"
 #~ msgstr "Suurendab mälukasutust"

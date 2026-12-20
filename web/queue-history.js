@@ -1,7 +1,7 @@
 // The queue panel's Queues tab: the queues to bring back.
 import { api, session } from "./connection.js";
 import { setQueueTab } from "./queue.js";
-import { $, button, cover, el, icon, run, tr } from "./ui.js";
+import { $, button, cover, el, icon, notice, run, tr } from "./ui.js";
 
 // The tab's reads and covers, while it shows.
 let shown = null;
@@ -53,7 +53,8 @@ function serverRow(row, group, signal) {
     async () => {
       save.disabled = true;
       try {
-        await api("/queue/history/save", "POST", { source: row.source });
+        const { note } = await api("/queue/history/save", "POST", { source: row.source });
+        if (note) notice(note);
       } finally {
         save.disabled = false;
       }

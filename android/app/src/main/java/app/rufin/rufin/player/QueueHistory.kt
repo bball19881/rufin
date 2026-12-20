@@ -80,7 +80,7 @@ internal fun QueuesTab(player: PlayerConnection, sheet: Boolean, listScroll: Nes
             HistorySection("On servers", shown.servers) { row ->
                 ServerQueueRow(row, sheet, !busy, { restore(HistoryId.Server(row.source)) }) {
                     act { current ->
-                        current.saveQueueToServer(row.source)
+                        current.saveQueueToServer(row.source)?.let { player.model.showFeedback(it) }
                         // What the server keeps now.
                         val asked = current.queueHistoryServers(history?.servers ?: return@act)
                         history = history?.copy(servers = asked)

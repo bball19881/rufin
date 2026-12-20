@@ -415,8 +415,12 @@ async fn bring_back(products: &ProductHandles, id: HistoryId, playing: bool) -> 
     }
 }
 
-/// Saves this player's queue, where it is now, as the queue `source` keeps for its user.
-pub async fn save_to_server(products: &ProductHandles, source: String) -> Result<(), String> {
+/// Saves this player's queue, where it is now, as the queue `source` keeps for its user. When
+/// the server took only part of it, returns the note that says so.
+pub async fn save_to_server(
+    products: &ProductHandles,
+    source: String,
+) -> Result<Option<String>, String> {
     let source = source_id(&source)?;
     let name = (servers(products).into_iter())
         .find(|(id, ..)| *id == source)
@@ -434,10 +438,18 @@ pub async fn save_to_server(products: &ProductHandles, source: String) -> Result
     }
     let here = (products.playback).observed(products.playback.current_projection().as_ref());
     let client = products.source.client(&source)?;
-    client
+    let kept = client
         .save_server_queue(&tracks, here.current.unwrap_or(0), here.position_ms)
         .await
-        .map_err(|error| source_refresh_error_text(&error))
+        .map_err(|error| source_refresh_error_text(&error))?;
+    Ok((kept < tracks.len()).then(|| {
+        trn_with(
+            "{server} kept only the {count} song around the current one",
+            "{server} kept only the {count} songs around the current one",
+            kept as u64,
+            &[("server", &name), ("count", &kept.to_string())],
+        )
+    }))
 }
 
 /// The name of the server `source` names, when it is configured and keeps a queue.

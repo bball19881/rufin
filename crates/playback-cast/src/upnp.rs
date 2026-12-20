@@ -17,6 +17,9 @@ const CONNECTION_MANAGER: &str = "ConnectionManager";
 const RENDERING_CONTROL: &str = "RenderingControl";
 const END_POSITION_TOLERANCE_MILLIS: u64 = 2_000;
 const SEEK_POSITION_SAMPLES: u8 = 4;
+/// How far behind its paused place a resumed renderer may report before it counts as having
+/// started the track over.
+const RESUME_TOLERANCE_MILLIS: u64 = 3_000;
 const PLAY_READY_TIMEOUT: Duration = Duration::from_secs(5);
 const PLAY_READY_POLL_INTERVAL: Duration = Duration::from_millis(250);
 static NEXT_DIAGNOSTIC_SESSION: AtomicU64 = AtomicU64::new(1);
@@ -24,6 +27,14 @@ static NEXT_DIAGNOSTIC_SESSION: AtomicU64 = AtomicU64::new(1);
 struct PendingSeek {
     target_millis: u64,
     requested_at: Instant,
+    remaining_samples: u8,
+    /// The renderer's requests for the media when the seek was sent.
+    media_requests: Option<u64>,
+}
+
+/// Where a resumed renderer should continue from, until it shows it did.
+struct ResumeCheck {
+    target_millis: u64,
     remaining_samples: u8,
 }
 
@@ -184,6 +195,7 @@ pub(crate) struct UpnpController {
     visualizer_enabled: bool,
     pending_seek: Option<PendingSeek>,
     pending_start_position_millis: Option<u64>,
+    resume: Option<ResumeCheck>,
     started: bool,
     renderer_owned: bool,
     seekable: bool,
@@ -215,6 +227,7 @@ impl UpnpController {
             visualizer_enabled: false,
             pending_seek: None,
             pending_start_position_millis: None,
+            resume: None,
             started: false,
             renderer_owned: false,
             seekable: false,
@@ -286,6 +299,11 @@ impl UpnpController {
                     self.playing = true;
                     return Ok(events);
                 }
+                let resume_from = (self.renderer_owned
+                    && !self.playing
+                    && self.pending_start_position_millis.is_none())
+                .then_some(self.last_position_millis)
+                .filter(|position| *position > RESUME_TOLERANCE_MILLIS);
                 let result = if self.renderer_owned {
                     if !self.transport_action_allowed("Play") {
                         return Ok(Vec::new());
@@ -315,6 +333,10 @@ impl UpnpController {
                 self.started = true;
                 self.position_observed = Instant::now();
                 self.playing = true;
+                self.resume = resume_from.map(|target_millis| ResumeCheck {
+                    target_millis,
+                    remaining_samples: SEEK_POSITION_SAMPLES,
+                });
                 Ok(vec![BackendEvent::State {
                     run,
                     state: BackendState::Playing,
@@ -328,6 +350,7 @@ impl UpnpController {
                 }
                 self.pause()?;
                 self.playing = false;
+                self.resume = None;
                 Ok(vec![BackendEvent::State {
                     run,
                     state: BackendState::Paused,
@@ -346,6 +369,7 @@ impl UpnpController {
                 run,
                 position_millis,
             } if self.current_run() == Some(run) && self.seekable => {
+                self.resume = None;
                 let native = self
                     .current
                     .as_ref()
@@ -382,7 +406,7 @@ impl UpnpController {
                     return self.reload(position_millis, relay);
                 }
                 let target = position_millis;
-                match self.seek_once(target) {
+                match self.seek_once(target, relay) {
                     Ok(()) => Ok(vec![BackendEvent::Position {
                         run,
                         millis: position_millis,
@@ -667,7 +691,7 @@ impl UpnpController {
         if matches!(state, BackendState::Playing | BackendState::Paused)
             && let Some(target) = self.pending_start_position_millis.take()
         {
-            match self.seek_once(target) {
+            match self.seek_once(target, relay) {
                 Ok(()) => {
                     seekability_changed = !self.seekable;
                     self.seekable = true;
@@ -687,6 +711,33 @@ impl UpnpController {
                 }
             }
         }
+        if state == BackendState::Playing
+            && let Some(mut resume) = self.resume.take()
+        {
+            resume.remaining_samples = resume.remaining_samples.saturating_sub(1);
+            if position_millis.saturating_add(RESUME_TOLERANCE_MILLIS) < resume.target_millis {
+                // Some renderers drop the media on pause and fetch it again from its start.
+                tracing::debug!(
+                    target_millis = resume.target_millis,
+                    position_millis,
+                    "UPnP renderer started the track over on resume"
+                );
+                let native = self
+                    .current
+                    .as_ref()
+                    .is_some_and(|current| current.published.native_seek);
+                if !native {
+                    return self.reload(resume.target_millis, relay);
+                }
+                if self.seekable
+                    && let Err(error) = self.seek_once(resume.target_millis, relay)
+                {
+                    tracing::debug!(%error, "UPnP renderer could not return to its paused place");
+                }
+            } else if position_millis <= resume.target_millis && resume.remaining_samples > 0 {
+                self.resume = Some(resume);
+            }
+        }
         let held_seek_was_pending = self.startup_output.is_some() && self.pending_seek.is_some();
         let held_seek_reached = held_seek_was_pending
             && self
@@ -694,7 +745,7 @@ impl UpnpController {
                 .as_ref()
                 .is_some_and(|pending| pending.reached(position_millis));
         let publish_position =
-            !restore_was_pending && self.accept_position_after_seek(position_millis);
+            !restore_was_pending && self.accept_position_after_seek(position_millis, relay);
         if held_seek_was_pending && self.pending_seek.is_none() {
             if !held_seek_reached {
                 let _ = self.stop();
@@ -782,6 +833,7 @@ impl UpnpController {
         self.next_media = None;
         self.pending_seek = None;
         self.pending_start_position_millis = None;
+        self.resume = None;
         self.started = false;
         self.renderer_owned = false;
         self.observation_unavailable = false;
@@ -881,6 +933,7 @@ impl UpnpController {
     ) {
         self.last_position_millis = media.logical_offset_millis;
         self.position_observed = Instant::now();
+        self.resume = None;
         self.current = Some(QueuedMedia::new(run, stream, media));
         self.pending_media = Some(PendingMedia {
             processing: self.processing.clone(),
@@ -962,6 +1015,7 @@ impl UpnpController {
         self.current = Some(next);
         self.pending_seek = None;
         self.pending_start_position_millis = None;
+        self.resume = None;
         self.renderer_owned = true;
         self.started = true;
         self.seekable = !native_seek
@@ -1039,6 +1093,7 @@ impl UpnpController {
         }
         self.pending_seek = None;
         self.pending_start_position_millis = None;
+        self.resume = None;
         self.started = false;
         self.renderer_owned = false;
         self.seekable = false;
@@ -1103,12 +1158,13 @@ impl UpnpController {
         Ok(())
     }
 
-    fn seek_once(&mut self, millis: u64) -> Result<(), String> {
+    fn seek_once(&mut self, millis: u64, relay: &RelayServer) -> Result<(), String> {
         let state = self.transport_state()?;
         let paused = state == "PAUSED_PLAYBACK" || state == "PAUSED_RECORDING";
         if paused {
             self.play()?;
         }
+        let media_requests = self.media_requests(relay);
         let result = self.seek_logical_position(millis);
         if paused {
             let _ = self.pause();
@@ -1118,6 +1174,7 @@ impl UpnpController {
                 target_millis: *target_millis,
                 requested_at: Instant::now(),
                 remaining_samples: SEEK_POSITION_SAMPLES,
+                media_requests,
             });
         }
         result.map(|_| ())
@@ -1130,14 +1187,23 @@ impl UpnpController {
         Ok(logical_offset.saturating_add(renderer_position))
     }
 
-    fn accept_position_after_seek(&mut self, observed_millis: u64) -> bool {
+    fn media_requests(&self, relay: &RelayServer) -> Option<u64> {
+        relay.requests(&self.current.as_ref()?.published)
+    }
+
+    fn accept_position_after_seek(&mut self, observed_millis: u64, relay: &RelayServer) -> bool {
         let Some(mut pending) = self.pending_seek.take() else {
             return true;
         };
         match pending.observe(observed_millis) {
             SeekObservation::Reached | SeekObservation::Expired => true,
             SeekObservation::Waiting => {
-                if self.startup_output.is_some() {
+                // A renderer that fetched the media again took the seek and is still getting
+                // there; sending it again would start that over. One that did not may have
+                // dropped it.
+                if self.startup_output.is_some()
+                    && self.media_requests(relay) == pending.media_requests
+                {
                     let _ = self.seek_logical_position(pending.target_millis);
                 }
                 self.pending_seek = Some(pending);
@@ -1407,18 +1473,64 @@ impl UpnpController {
             .or_else(|| (action == "GetTransportInfo").then_some("[not returned]"));
         let actions = values
             .and_then(|values| values.get("Actions"))
-            .map(|value| diagnostic_value(value))
-            .or_else(|| (action == "GetCurrentTransportActions").then_some("[not returned]"));
+            .map(|value| {
+                value
+                    .split(',')
+                    .map(|action| diagnostic_value(action.trim()))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            })
+            .or_else(|| {
+                (action == "GetCurrentTransportActions").then(|| "[not returned]".to_string())
+            });
+        let returned = |name: &str| values.and_then(|values| values.get(name));
+        let time = |name: &str| returned(name).and_then(|value| parse_upnp_time(value));
+        let number = |value: Option<&str>| value.and_then(|value| value.trim().parse::<u64>().ok());
+        let track = returned("TrackURI").map(|uri| {
+            if uri.is_empty() {
+                "none"
+            } else if self
+                .current
+                .as_ref()
+                .is_some_and(|media| media.published.uri == *uri)
+            {
+                "current"
+            } else if self
+                .next_media
+                .as_ref()
+                .is_some_and(|media| media.published.uri == *uri)
+            {
+                "next"
+            } else {
+                "other"
+            }
+        });
         tracing::debug!(
             success = result.is_ok(),
             elapsed_ms = started.elapsed().as_millis(),
             transport_state = state,
-            advertised_actions = actions,
+            transport_status =
+                returned("CurrentTransportStatus").map(|value| diagnostic_value(value)),
+            advertised_actions = actions.as_deref(),
+            track,
+            position_millis = time("RelTime"),
+            track_duration_millis = time("TrackDuration"),
+            volume = number(returned("CurrentVolume").map(String::as_str)),
+            muted = returned("CurrentMute").map(|value| diagnostic_value(value)),
+            target_millis = payload_value(payload, "Target").and_then(parse_upnp_time),
+            desired_volume = number(payload_value(payload, "DesiredVolume")),
             error = result.as_ref().err().map(String::as_str),
             "completed UPnP action"
         );
         result
     }
+}
+
+fn payload_value<'a>(payload: &'a str, name: &str) -> Option<&'a str> {
+    let (_, value) = payload.split_once(&format!("<{name}>"))?;
+    value
+        .split_once(&format!("</{name}>"))
+        .map(|(value, _)| value)
 }
 
 fn format_upnp_time(millis: u64) -> String {
@@ -2131,6 +2243,7 @@ mod tests {
             target_millis: 99_000,
             requested_at: Instant::now(),
             remaining_samples: SEEK_POSITION_SAMPLES,
+            media_requests: None,
         };
         assert_eq!(forward.observe(25_000), SeekObservation::Waiting);
         assert_eq!(forward.observe(99_000), SeekObservation::Reached);
@@ -2140,6 +2253,7 @@ mod tests {
             target_millis: 60_000,
             requested_at: Instant::now() - Duration::from_secs(2),
             remaining_samples: SEEK_POSITION_SAMPLES,
+            media_requests: None,
         };
         assert_eq!(backward.observe(180_000), SeekObservation::Waiting);
         assert_eq!(backward.observe(61_000), SeekObservation::Reached);
@@ -2149,6 +2263,7 @@ mod tests {
             target_millis: 100_000,
             requested_at: Instant::now(),
             remaining_samples: SEEK_POSITION_SAMPLES,
+            media_requests: None,
         };
         assert_eq!(superseded.observe(60_000), SeekObservation::Waiting);
     }
@@ -2159,6 +2274,7 @@ mod tests {
             target_millis: 99_000,
             requested_at: Instant::now(),
             remaining_samples: 2,
+            media_requests: None,
         };
         assert_eq!(pending.observe(25_000), SeekObservation::Waiting);
         assert_eq!(pending.observe(25_000), SeekObservation::Expired);
@@ -2388,6 +2504,204 @@ mod tests {
         assert!(actions[23].1.contains("<DesiredMute>0</DesiredMute>"));
         drop(renderer);
         relay.shutdown();
+    }
+
+    const RENDERING_DESCRIPTION: &str = r#"<root xmlns="urn:schemas-upnp-org:device-1-0"><device><deviceType>urn:schemas-upnp-org:device:MediaRenderer:1</deviceType><friendlyName>Test Renderer</friendlyName><serviceList><service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><serviceId>urn:upnp-org:serviceId:AVTransport</serviceId><SCPDURL>/transport.xml</SCPDURL><controlURL>/transport</controlURL><eventSubURL>/events</eventSubURL></service><service><serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType><serviceId>urn:upnp-org:serviceId:RenderingControl</serviceId><SCPDURL>/rendering.xml</SCPDURL><controlURL>/rendering</controlURL><eventSubURL>/rendering-events</eventSubURL></service></serviceList></device></root>"#;
+
+    fn fetch_media(uri: &str) {
+        let uri = uri.to_string();
+        std::thread::spawn(move || {
+            reqwest::blocking::get(uri)
+                .and_then(|response| response.bytes())
+                .expect("renderer reads the media");
+        })
+        .join()
+        .expect("renderer fetch");
+    }
+
+    #[test]
+    fn a_renderer_that_fetches_the_media_again_after_a_startup_seek_is_not_sent_it_twice() {
+        let mut current_uri = String::new();
+        let mut seeks = 0;
+        let mut polls_after_seek = 0;
+        let mut playing = false;
+        let (address, received, renderer) = test_renderer(
+            RENDERING_DESCRIPTION,
+            25,
+            move |action, body| {
+                if action.contains("SetAVTransportURI") {
+                    current_uri = xml_element(body, "CurrentURI").unwrap_or_default();
+                } else if action.contains("#Play") {
+                    playing = true;
+                } else if action.contains("#Seek") {
+                    seeks += 1;
+                    fetch_media(&current_uri);
+                }
+                let values = if action.contains("GetTransportInfo") {
+                    if playing { "PLAYING" } else { "STOPPED" }.to_string()
+                } else if action.contains("GetVolume") {
+                    "<CurrentVolume>40</CurrentVolume>".to_string()
+                } else if action.contains("GetMute") {
+                    "<CurrentMute>0</CurrentMute>".to_string()
+                } else if action.contains("GetPositionInfo") {
+                    if seeks > 0 {
+                        polls_after_seek += 1;
+                    }
+                    // Still buffering the seek for the first two reports.
+                    let position = if polls_after_seek > 2 {
+                        "00:00:42"
+                    } else {
+                        "00:00:00"
+                    };
+                    format!(
+                        "<TrackDuration>00:05:00</TrackDuration><TrackURI>{current_uri}</TrackURI><RelTime>{position}</RelTime>"
+                    )
+                } else if action.contains("GetCurrentTransportActions") {
+                    "<Actions>Play,Pause,Stop,Seek</Actions>".to_string()
+                } else {
+                    String::new()
+                };
+                Ok(if action.contains("GetTransportInfo") {
+                    format!("<CurrentTransportState>{values}</CurrentTransportState>")
+                } else {
+                    values
+                })
+            },
+        );
+        let (_directory, stream) = test_stream();
+        let mut relay =
+            RelayServer::start(address, Arc::new(AtomicBool::new(false)), None).expect("relay");
+        let mut controller = UpnpController::new(test_device(address)).expect("controller");
+
+        controller
+            .start(RunId::new(1), stream, None, 42_000, &relay)
+            .expect("start playback");
+        let mut events = Vec::new();
+        for _ in 0..4 {
+            events.extend(controller.poll(&relay).expect("renderer poll"));
+        }
+
+        let actions = received.try_iter().collect::<Vec<_>>();
+        let seeks = actions
+            .iter()
+            .filter(|(action, _)| action.contains("#Seek"))
+            .collect::<Vec<_>>();
+        assert_eq!(seeks.len(), 1, "actions={actions:?}");
+        assert!(seeks[0].1.contains("<Target>00:00:42</Target>"));
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, BackendEvent::Position { millis: 0, .. }))
+        );
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, BackendEvent::Position { millis: 42_000, .. }))
+        );
+        let restored = actions
+            .iter()
+            .rev()
+            .find(|(action, _)| action.contains("SetVolume"))
+            .expect("volume restored");
+        assert!(restored.1.contains("<DesiredVolume>40</DesiredVolume>"));
+        drop(renderer);
+        relay.shutdown();
+    }
+
+    #[test]
+    fn a_renderer_that_starts_over_on_resume_is_returned_to_its_paused_place() {
+        for starts_over in [true, false] {
+            let mut current_uri = String::new();
+            let mut state = "STOPPED";
+            let mut position = 0_u64;
+            let (address, received, renderer) = test_renderer(
+                RENDERING_DESCRIPTION,
+                if starts_over { 25 } else { 23 },
+                move |action, body| {
+                    if action.contains("SetAVTransportURI") {
+                        current_uri = xml_element(body, "CurrentURI").unwrap_or_default();
+                    } else if action.contains("#Play") {
+                        match state {
+                            // Thirty seconds into the track by the first report.
+                            "STOPPED" => position = 29,
+                            "PAUSED_PLAYBACK" if starts_over => position = 0,
+                            _ => {}
+                        }
+                        state = "PLAYING";
+                    } else if action.contains("#Pause") {
+                        state = "PAUSED_PLAYBACK";
+                    } else if action.contains("#Seek") {
+                        position = xml_element(body, "Target")
+                            .and_then(|target| parse_upnp_time(&target))
+                            .expect("seek target")
+                            / 1_000;
+                    }
+                    Ok(if action.contains("GetTransportInfo") {
+                        format!("<CurrentTransportState>{state}</CurrentTransportState>")
+                    } else if action.contains("GetPositionInfo") {
+                        let reported = format_upnp_time(position * 1_000);
+                        if state == "PLAYING" {
+                            position += 1;
+                        }
+                        format!(
+                            "<TrackDuration>00:05:00</TrackDuration><TrackURI>{current_uri}</TrackURI><RelTime>{reported}</RelTime>"
+                        )
+                    } else if action.contains("GetCurrentTransportActions") {
+                        if state == "PLAYING" {
+                            "<Actions>Pause,Stop,Seek</Actions>".to_string()
+                        } else {
+                            "<Actions>Play,Stop,Seek</Actions>".to_string()
+                        }
+                    } else {
+                        String::new()
+                    })
+                },
+            );
+            let (_directory, stream) = test_stream();
+            let mut relay =
+                RelayServer::start(address, Arc::new(AtomicBool::new(false)), None).expect("relay");
+            let mut controller = UpnpController::new(test_device(address)).expect("controller");
+            let run = RunId::new(1);
+
+            controller
+                .start(run, stream, None, 0, &relay)
+                .expect("start playback");
+            for _ in 0..2 {
+                controller.poll(&relay).expect("playing poll");
+            }
+            controller
+                .handle(BackendCommand::Pause { run }, &relay)
+                .expect("pause");
+            controller.poll(&relay).expect("paused poll");
+            let _ = received.try_iter().count();
+            controller
+                .handle(BackendCommand::Play { run }, &relay)
+                .expect("resume");
+            let mut events = Vec::new();
+            for _ in 0..2 {
+                events.extend(controller.poll(&relay).expect("resumed poll"));
+            }
+
+            let actions = received.try_iter().collect::<Vec<_>>();
+            let seeks = actions
+                .iter()
+                .filter(|(action, _)| action.contains("#Seek"))
+                .collect::<Vec<_>>();
+            if starts_over {
+                assert_eq!(seeks.len(), 1, "actions={actions:?}");
+                assert!(seeks[0].1.contains("<Target>00:00:31</Target>"));
+                assert!(
+                    !events
+                        .iter()
+                        .any(|event| matches!(event, BackendEvent::Position { millis, .. } if *millis < 31_000)),
+                    "events={events:?}"
+                );
+            } else {
+                assert!(seeks.is_empty(), "actions={actions:?}");
+            }
+            drop(renderer);
+            relay.shutdown();
+        }
     }
 
     #[test]

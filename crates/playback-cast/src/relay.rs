@@ -3,9 +3,12 @@ use std::collections::{BTreeMap, HashMap};
 use std::io::{Read, SeekFrom, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, UdpSocket};
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::task::{Context, Poll};
 use std::thread::{self, JoinHandle};
+use std::time::Instant;
 
 use audio_processing::{TranscodeOptions, effects::ProcessingConfig};
 use axum::Router;
@@ -13,7 +16,7 @@ use axum::body::{Body, HttpBody};
 use axum::extract::State;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri, Version};
 use axum::response::{IntoResponse, Response};
-use futures_util::TryStreamExt;
+use futures_util::{Stream, TryStreamExt};
 use library::AudioEncoding;
 use playback::{BackendEvent, CastNetwork, PreparedStream};
 use socket2::{Domain, Protocol, SockAddr, Socket, Type};
@@ -23,6 +26,9 @@ use tokio_util::io::{ReaderStream, StreamReader};
 use url::Url;
 
 const PREFERRED_RELAY_PORT: u16 = 9_876;
+
+static NEXT_RESOURCE: AtomicU64 = AtomicU64::new(1);
+static NEXT_REQUEST: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum RelayRepresentation {
@@ -56,6 +62,8 @@ struct GeneratedResource {
 
 #[derive(Clone)]
 struct RelayResource {
+    id: u64,
+    requests: Arc<AtomicU64>,
     stream: PreparedStream,
     artwork_path: Option<PathBuf>,
     content_type: String,
@@ -208,10 +216,13 @@ impl RelayServer {
             && direct_media_uri(&stream, transcode, self.target_is_local);
         let needs_relay_resource = !direct || artwork_path.is_some();
         let token = needs_relay_resource.then(random_token).transpose()?;
+        let id = NEXT_RESOURCE.fetch_add(1, Ordering::Relaxed);
         if let Some(token) = &token {
             self.resources.lock().insert(
                 token.clone(),
                 RelayResource {
+                    id,
+                    requests: Arc::new(AtomicU64::new(0)),
                     stream: stream.clone(),
                     artwork_path: artwork_path.clone(),
                     content_type: content_type.clone(),
@@ -231,6 +242,7 @@ impl RelayServer {
             )
         };
         tracing::debug!(
+            resource = id,
             upstream_transport = transport_scheme(stream.uri()),
             renderer_transport = transport_scheme(&uri),
             relayed = !direct,
@@ -258,6 +270,15 @@ impl RelayServer {
             native_seek: !transcode,
             relay_token: token,
         })
+    }
+
+    /// How many times the renderer has asked for the media; None when it reads the media
+    /// somewhere else.
+    pub(crate) fn requests(&self, resource: &PublishedResource) -> Option<u64> {
+        let resources = self.resources.lock();
+        resources
+            .get(resource.relay_token.as_ref()?)
+            .map(|resource| resource.requests.load(Ordering::Acquire))
     }
 
     pub(crate) fn source_seekable(&self, resource: &PublishedResource) -> Option<bool> {
@@ -584,21 +605,104 @@ async fn respond(
     let token = segments.next().unwrap_or_default();
     let artwork = segments.next() == Some("artwork");
     let resource = resources.lock().get(token).cloned();
+    let request = NEXT_REQUEST.fetch_add(1, Ordering::Relaxed);
+    let header = |name: &str| headers.get(name).and_then(|value| value.to_str().ok());
+    let resource_id = resource.as_ref().map(|resource| resource.id);
     tracing::debug!(
+        request,
+        resource = resource_id,
         ?method,
+        ?version,
         artwork,
-        range = headers.contains_key("range"),
+        range = header("range"),
+        time_seek = header("timeseekrange.dlna.org"),
+        connection = header("connection"),
+        user_agent = header("user-agent"),
         active = resource.is_some(),
         "received cast relay request"
     );
-    match resource {
+    if let Some(resource) = resource.as_ref().filter(|_| !artwork) {
+        resource.requests.fetch_add(1, Ordering::AcqRel);
+    }
+    let response = match resource {
         Some(resource) => resource_response(&method, version, &headers, resource, artwork).await,
         None => Ok(StatusCode::NOT_FOUND.into_response()),
     }
     .unwrap_or_else(|error| {
         tracing::debug!(%error, "cast relay request failed");
         StatusCode::BAD_GATEWAY.into_response()
-    })
+    });
+    let length = response
+        .headers()
+        .get("content-length")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok());
+    tracing::debug!(
+        request,
+        resource = resource_id,
+        status = response.status().as_u16(),
+        content_length = length,
+        content_range = response
+            .headers()
+            .get("content-range")
+            .and_then(|value| value.to_str().ok()),
+        "answered cast relay request"
+    );
+    if method == Method::HEAD {
+        return response;
+    }
+    let (parts, body) = response.into_parts();
+    Response::from_parts(
+        parts,
+        Body::from_stream(RelayTransfer {
+            body: body.into_data_stream(),
+            request,
+            length,
+            sent: 0,
+            started: Instant::now(),
+            ended: None,
+        }),
+    )
+}
+
+/// The body a renderer reads, reporting when the transfer ends and why.
+struct RelayTransfer {
+    body: axum::body::BodyDataStream,
+    request: u64,
+    length: Option<u64>,
+    sent: u64,
+    started: Instant,
+    ended: Option<String>,
+}
+
+impl Stream for RelayTransfer {
+    type Item = Result<axum::body::Bytes, axum::Error>;
+
+    fn poll_next(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        let item = Pin::new(&mut self.body).poll_next(context);
+        match &item {
+            Poll::Ready(Some(Ok(bytes))) => self.sent += bytes.len() as u64,
+            Poll::Ready(Some(Err(error))) => self.ended = Some(format!("error: {error}")),
+            Poll::Ready(None) => {
+                self.ended.get_or_insert_with(|| "complete".to_string());
+            }
+            Poll::Pending => {}
+        }
+        item
+    }
+}
+
+impl Drop for RelayTransfer {
+    fn drop(&mut self) {
+        tracing::debug!(
+            request = self.request,
+            sent = self.sent,
+            content_length = self.length,
+            elapsed_ms = self.started.elapsed().as_millis(),
+            ended = self.ended.as_deref().unwrap_or("closed by receiver"),
+            "ended cast relay transfer"
+        );
+    }
 }
 
 async fn resource_response(

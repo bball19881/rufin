@@ -226,7 +226,7 @@ async fn bind_available_port(mut address: SocketAddr) -> std::io::Result<tokio::
     loop {
         match tokio::net::TcpListener::bind(address).await {
             Ok(listener) => return Ok(listener),
-            Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => {
+            Err(error) if port_taken(&error) => {
                 let Some(port) = address.port().checked_add(1) else {
                     return Err(error);
                 };
@@ -235,6 +235,13 @@ async fn bind_available_port(mut address: SocketAddr) -> std::io::Result<tokio::
             Err(error) => return Err(error),
         }
     }
+}
+
+/// Windows refuses a port it has reserved for itself (Hyper-V and WinNAT hold ranges of them)
+/// with an access error instead of reporting it in use.
+fn port_taken(error: &std::io::Error) -> bool {
+    error.kind() == std::io::ErrorKind::AddrInUse
+        || (cfg!(windows) && error.kind() == std::io::ErrorKind::PermissionDenied)
 }
 
 #[cfg_attr(feature = "bindings", uniffi::export)]

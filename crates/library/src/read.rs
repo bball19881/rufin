@@ -34,6 +34,9 @@ pub struct FolderRead {
     pub parent: Option<FolderKey>,
     pub filter: String,
     pub descending: bool,
+    /// Only the folders that hold a downloaded track, as a page that shows only what plays on
+    /// this device lists them.
+    pub here: bool,
 }
 
 /// An order from the cache. Cheap to clone; a view asks the cache again on each call rather

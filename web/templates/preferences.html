@@ -435,6 +435,11 @@
         </div>
       </section>
       <section id="pref-library" role="tabpanel" hidden>
+        <h4>{{ localization::tr("Offline") }}</h4>
+        <div class="pref-group">
+          {% call m::switch("/offline", localization::tr("Offline"), localization::tr("Show only downloads and send nothing")) %}{% endcall %}
+          {% call m::switch("/offline_when_unreachable", localization::tr("When the server doesn’t answer"), localization::tr("Show only downloads until it answers")) %}{% endcall %}
+        </div>
         <div class="pref-group-header"><h4>{{ localization::tr("Sources") }}</h4><button type="button" id="pref-add-source">{% call m::icon("rufin-list-add-symbolic") %}{% endcall %}{{ localization::tr("Add Source") }}</button></div>
         <div class="pref-group" id="pref-sources"></div>
         <h4>{{ localization::tr("Search") }}</h4>

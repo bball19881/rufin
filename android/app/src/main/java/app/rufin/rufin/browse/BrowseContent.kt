@@ -269,13 +269,17 @@ private fun BoxScope.BrowseLoadOverlay(refresh: LoadState, count: Int, retry: ()
     }
 }
 
+/** What an empty page says while pages show only what plays here, or nothing while they show everything. */
+internal val LocalOfflineEmpty = compositionLocalOf { "" }
+
 @Composable
 internal fun BrowseEmptyState(filtered: Boolean = false, icon: String? = null, resetFilters: () -> Unit = {}) {
     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (icon == null) FallbackCover(Modifier.size(64.dp).clip(CoverShape))
         else RufinIcon(icon, null, Modifier.size(64.dp), MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(translate(if (filtered) "No results" else "Nothing here yet"),
+        val offline = LocalOfflineEmpty.current
+        Text(if (!filtered && offline.isNotEmpty()) offline else translate(if (filtered) "No results" else "Nothing here yet"),
             style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (filtered) TextButton(resetFilters) {
             RufinIcon("rufin-filter-symbolic", null, Modifier.size(18.dp))

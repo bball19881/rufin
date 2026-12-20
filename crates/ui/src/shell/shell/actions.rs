@@ -91,6 +91,11 @@ pub(crate) fn install_window_actions(shell: &Rc<Shell>) {
         }
     });
 
+    add_window_action(shell, "toggle-offline", {
+        let shell = Rc::clone(shell);
+        move || toggle_offline(&shell)
+    });
+
     let fullscreen = gio::SimpleAction::new("toggle-fullscreen", None);
     let fullscreen_shell = Rc::clone(shell);
     fullscreen.connect_activate(move |_, _| {
@@ -406,6 +411,7 @@ fn menu_bar_model() -> gio::Menu {
             (tr("Show/hide right sidebar"), "win.toggle-queue"),
             (tr("Show/hide lyrics"), "win.toggle-lyrics"),
             (tr("Private mode"), "win.toggle-private-mode"),
+            (tr("Offline"), "win.toggle-offline"),
             (tr("Toggle Fullscreen"), "win.toggle-fullscreen"),
         ],
     );
@@ -734,6 +740,7 @@ mod tests {
             "win.toggle-queue",
             "win.toggle-lyrics",
             "win.toggle-private-mode",
+            "win.toggle-offline",
             "win.toggle-fullscreen",
             "win.play-pause",
             "win.previous-track",
@@ -797,5 +804,21 @@ mod tests {
                 .item_attribute_value(index, attribute, Some(glib::VariantTy::STRING))
                 .and_then(|value| value.str().map(str::to_string))
         })
+    }
+}
+
+/// Switches the offline row: on turns offline on; off ends it, or shows the library whole
+/// while the server doesn't answer. Says what it became, as private mode does.
+pub(crate) fn toggle_offline(shell: &Rc<Shell>) {
+    let on = !shell.source.configured.borrow().offline.on;
+    match shell.products.source.set_offline_shown(on) {
+        Ok(()) => shell.control_feedback.show_control_feedback_toast(if on {
+            tr("Offline is on")
+        } else {
+            tr("Offline is off")
+        }),
+        Err(error) => shell
+            .control_feedback
+            .show_control_feedback_toast(error.to_string()),
     }
 }

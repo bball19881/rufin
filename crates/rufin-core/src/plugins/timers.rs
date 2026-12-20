@@ -49,8 +49,9 @@ struct SourceRead {
 impl Scheduled for SourceRead {
     fn schedule(&self) -> Option<(When, Option<i64>)> {
         let stored = self.owner.upgrade()?.settings.load();
-        let reads =
-            stored.plugins.allowed && stored.plugins.update_automatically && !stored.ui.private();
+        let reads = stored.plugins.allowed
+            && stored.plugins.update_automatically
+            && !stored.ui.no_third_parties();
         reads.then(|| {
             (
                 When::Every(CHECK_EVERY),

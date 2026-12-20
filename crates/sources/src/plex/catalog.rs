@@ -996,6 +996,7 @@ pub(super) mod tests {
                 parent: None,
                 filter: String::new(),
                 descending: false,
+                here: false,
             }),
         )
         .await
@@ -1075,6 +1076,7 @@ pub(super) mod tests {
                 }
                 .unwrap(),
                 None,
+                false,
                 0,
                 0,
                 &library::HomeBlockKind::all(),
@@ -1162,6 +1164,7 @@ pub(super) mod tests {
                     }
                     .unwrap(),
                     None,
+                    false,
                     0,
                     0,
                     &library::HomeBlockKind::all(),

@@ -443,7 +443,7 @@ impl AndroidPlayer {
                 state.writable = self.products.lyrics.current_writable(media_id);
                 state.clearable = media.as_ref().is_some_and(|media| {
                     settings.can_suppress_auto_lyrics(
-                        stored.private(),
+                        stored.no_third_parties(),
                         &media.row.track.media_uri,
                         origin.clone(),
                     )

@@ -495,6 +495,17 @@ impl JellyfinEmbySource {
             .await
     }
 
+    /// Whether this same server answers now, at the address requests use once a local one was
+    /// tried again.
+    pub(crate) async fn answers(&self) -> bool {
+        self.select_address().await;
+        let address = self
+            .address
+            .current(async |local| self.answers_at(local).await)
+            .await;
+        self.answers_at(&address).await
+    }
+
     pub(crate) fn on_local_address(&self) -> bool {
         self.address.on_local()
     }

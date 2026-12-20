@@ -7,7 +7,7 @@ import { queueMedia } from "./drag.js";
 import { openMetadata } from "./metadata.js";
 import { openCommandCenter } from "./command.js";
 import { openPreferences, set } from "./preferences.js";
-import { selectNextSource, selectSourceAt } from "./sources.js";
+import { selectNextSource, selectSourceAt, toggleOffline } from "./sources.js";
 import { editingTracks } from "./playlist-edit.js";
 import { $, closeFullscreen, icon, notice, openFullscreen, run, tr } from "./ui.js";
 
@@ -85,6 +85,7 @@ const ACTIONS = {
   "toggle-fullscreen-player": () => ($("fullscreen-player").hidden ? openFullscreen() : closeFullscreen()),
   "toggle-fullscreen": click("toggle-fullscreen"),
   "toggle-private-mode": click("private-mode"),
+  "toggle-offline": () => run(toggleOffline),
   preferences: () => openPreferences(),
   troubleshooting: click("open-logs"),
 };

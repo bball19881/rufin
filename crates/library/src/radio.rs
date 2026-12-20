@@ -108,7 +108,7 @@ pub enum SameArtist {
     Many,
 }
 
-/// The user's say in what a radio draws.
+/// The user's say in what a radio draws, and whether it draws only from this device.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct RadioTaste {
     pub same_artist: SameArtist,
@@ -116,6 +116,8 @@ pub struct RadioTaste {
     pub skip_low_rated: bool,
     /// Prefers tracks near the tempo this names. None gives tempo no say.
     pub steady_tempo: Option<SteadyTempo>,
+    /// Picks only tracks that play on this device.
+    pub here: bool,
 }
 
 /// Whose tempo a radio's picks keep near.
@@ -431,6 +433,7 @@ impl Catalog {
                     && (!matches!(seed, RadioSeed::Album(_))
                         || seed_album.is_none_or(|album| track.album != album))
                     && !low_rated(track)
+                    && (!taste.here || context.plays_here(track))
             });
             drawn.filter(move |(_, track)| fill || !own.contains(&track.key))
         };

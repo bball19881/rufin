@@ -961,7 +961,7 @@ fn widget_previews(root: &Path, generated: &Path) -> Result<()> {
 /// the names and descriptions a launcher's widget picker shows, a Quick Settings tile's name,
 /// and what a widget or a tile says while Rufin does not run. Each is a message of the
 /// catalogs, by its resource's name.
-pub(crate) const RESOURCE_STRINGS: [(&str, &str); 27] = [
+pub(crate) const RESOURCE_STRINGS: [(&str, &str); 28] = [
     ("widget_now_playing", "Now Playing"),
     (
         "widget_now_playing_description",
@@ -982,6 +982,7 @@ pub(crate) const RESOURCE_STRINGS: [(&str, &str); 27] = [
     ("widget_listening_description", "Your tops of the month"),
     ("tile_sleep_timer", "Sleep timer"),
     ("tile_auto_dj", "Auto DJ"),
+    ("tile_offline", "Offline"),
     // What a widget and a tile say before Rufin runs, when its catalogs are not read yet.
     ("widget_play", "Play"),
     ("tile_on", "On"),

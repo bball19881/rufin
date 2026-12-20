@@ -1227,8 +1227,8 @@ pub async fn search(owner: &SourceOwner, query: String) -> Result<Vec<StationFou
     if query.is_empty() {
         return Ok(Vec::new());
     }
-    if owner.shared.settings.load().ui.private() {
-        return Err("Private mode is on, so Rufin does not search station directories".into());
+    if let Some(reason) = owner.shared.settings.load().ui.blocked_online() {
+        return Err(reason);
     }
     let directories: Vec<Arc<dyn StationDirectory>> =
         std::iter::once(Arc::new(RadioBrowser) as Arc<dyn StationDirectory>)

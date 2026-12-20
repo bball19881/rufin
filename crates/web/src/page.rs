@@ -252,6 +252,7 @@ pub(super) async fn scope(
         music_folder_key,
         music_folder_object_id: folder.map(str::to_owned),
         music_folders: Arc::from([]),
+        here_only: products.source.here_only(source),
     }))
 }
 

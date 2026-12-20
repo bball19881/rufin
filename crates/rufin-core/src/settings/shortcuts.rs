@@ -194,6 +194,7 @@ shortcut_actions! {
     ToggleFullscreenPlayer = "toggle-fullscreen-player", "Now playing", View, Everywhere, global: false, other: "Primary+Shift+f", mac: "Primary+Shift+f";
     ToggleFullscreen = "toggle-fullscreen", "Fullscreen window", View, Desktop, global: false, other: "F11", mac: "Ctrl+Primary+f";
     TogglePrivateMode = "toggle-private-mode", "Private mode", View, Everywhere, global: false, other: "", mac: "";
+    ToggleOffline = "toggle-offline", "Offline", View, Everywhere, global: false, other: "", mac: "";
     Preferences = "preferences", "Preferences", App, Everywhere, global: false, other: "Primary+comma", mac: "Primary+comma";
     ShowShortcuts = "show-shortcuts", "Keyboard shortcuts", App, Desktop, global: false, other: "Primary+question", mac: "Primary+slash";
     ShowPrimaryMenu = "show-primary-menu", "Main menu", App, Desktop, global: false, other: "F10", mac: "";

@@ -152,6 +152,28 @@ impl PlexSource {
     }
 
     /// The connection requests use now, once one was chosen in this run.
+    /// Whether this same server answers now, by the machine identifier its identity gives,
+    /// at the best connection found again.
+    pub(crate) async fn answers(&self) -> bool {
+        self.select_address().await;
+        let Ok(request) = self.request(Method::GET, "/identity", &[]).await else {
+            return false;
+        };
+        let request = request
+            .header("Accept", "application/json")
+            .timeout(crate::address::LOCAL_PROBE_TIMEOUT);
+        let limit = remote_http::BodyLimit {
+            max_bytes: 16 * 1024,
+            context: "Plex identity",
+        };
+        remote_http::json::<Value>(request, HTTP, limit)
+            .await
+            .is_ok_and(|identity| {
+                identity["MediaContainer"]["machineIdentifier"].as_str()
+                    == Some(self.config.server_id.as_str())
+            })
+    }
+
     pub(crate) fn on_local_address(&self) -> bool {
         self.connection.current().local
     }

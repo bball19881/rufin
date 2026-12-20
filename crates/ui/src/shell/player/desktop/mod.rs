@@ -406,20 +406,22 @@ impl Shell {
         if self.desktop.tray.borrow().is_some() {
             return true;
         }
-        let (private_mode, symbolic) = {
+        let (private_mode, offline, symbolic) = {
             let settings = self.settings.current.borrow();
             (
                 settings.application.private_mode,
+                settings.application.offline,
                 settings.symbolic_tray_icon,
             )
         };
-        let (tray, receiver) = match desktop_integration::Tray::start(private_mode, symbolic) {
-            Ok(started) => started,
-            Err(error) => {
-                warn!(%error);
-                return false;
-            }
-        };
+        let (tray, receiver) =
+            match desktop_integration::Tray::start(private_mode, offline, symbolic) {
+                Ok(started) => started,
+                Err(error) => {
+                    warn!(%error);
+                    return false;
+                }
+            };
         *self.desktop.tray.borrow_mut() = Some(tray);
         self.install_tray_command_pump(receiver);
         true
@@ -439,6 +441,7 @@ impl Shell {
         if let Some(tray) = self.desktop.tray.borrow().as_ref() {
             tray.update(
                 settings.application.private_mode,
+                settings.application.offline,
                 settings.symbolic_tray_icon,
             );
         }
@@ -468,6 +471,12 @@ impl Shell {
                     desktop_integration::TrayIntent::TogglePrivateMode => {
                         let enabled = !shell.settings.current.borrow().application.private_mode;
                         shell.set_private_mode(enabled);
+                    }
+                    desktop_integration::TrayIntent::ToggleOffline => {
+                        let offline = !shell.settings.current.borrow().application.offline;
+                        if let Err(error) = shell.products.source.set_offline_shown(offline) {
+                            warn!(%error, "could not switch offline from the tray");
+                        }
                     }
                     desktop_integration::TrayIntent::Quit => {
                         shell.request_quit("tray action");

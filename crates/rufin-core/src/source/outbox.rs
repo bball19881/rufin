@@ -135,6 +135,7 @@ impl SourceOwner {
                 return;
             }
         };
+        let offline = self.shared.settings.load().ui.application.offline;
         let mut unavailable = HashSet::new();
         for delivery in due {
             let Some(target) = self.delivery_target(&delivery).await else {
@@ -148,6 +149,7 @@ impl SourceOwner {
                 continue;
             }
             let sent = match &target {
+                Target::Server(..) if offline => Sent::Later,
                 Target::Server(_, entity, object_id) => {
                     self.send(&source_id, *entity, object_id, &delivery).await
                 }
@@ -175,7 +177,7 @@ impl SourceOwner {
     }
 
     /// One pass over the plays that wait for their servers and are due. A server that cannot
-    /// take one now keeps its later plays waiting too, and so does private listening.
+    /// take one now keeps its later plays waiting too, and so do private listening and offline.
     async fn deliver_plays(&self) {
         let catalog = &self.shared.catalog;
         let now = unix_seconds();
@@ -186,11 +188,11 @@ impl SourceOwner {
                 return;
             }
         };
-        let private = self.shared.settings.load().ui.private();
+        let held = self.shared.settings.load().ui.no_third_parties();
         let mut unavailable = HashSet::new();
         for play in due {
             let source_id = SourceId::new(&play.source_id);
-            let sent = if private || unavailable.contains(&source_id) {
+            let sent = if held || unavailable.contains(&source_id) {
                 Sent::Later
             } else if self.configuration(&source_id).is_none() {
                 Sent::Undeliverable

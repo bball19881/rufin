@@ -76,17 +76,23 @@ impl Topbar {
         }
     }
 
-    /// Marks the source button while the selected source's server does not answer.
-    pub fn set_source_unreachable(&self, unreachable: bool) {
+    /// Marks the source button while the selected source's server does not answer, and shows
+    /// the offline icon, its tooltip saying why, while pages keep to what plays here.
+    pub fn set_source_state(&self, unreachable: bool, offline: Option<&String>) {
         if unreachable {
             self.source.add_css_class("source-unreachable");
         } else {
             self.source.remove_css_class("source-unreachable");
         }
-        let tooltip = if unreachable {
-            localization::tr("Server is unreachable")
+        self.source.set_icon_name(if offline.is_some() {
+            "rufin-network-wireless-offline-symbolic"
         } else {
-            localization::tr("Select Source")
+            "rufin-library-symbolic"
+        });
+        let tooltip = match offline {
+            Some(label) => label.clone(),
+            None if unreachable => localization::tr("Server is unreachable"),
+            None => localization::tr("Select Source"),
         };
         self.source.set_tooltip_text(Some(&tooltip));
     }

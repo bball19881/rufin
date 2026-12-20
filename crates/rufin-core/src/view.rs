@@ -295,10 +295,19 @@ impl Scope {
             .filter(|_| self == Self::Folder)
     }
 
-    /// Whether a page in this scope reads the same in library `a` as in `b`.
+    /// Whether a page in this scope reads the same in library `a` as in `b`. Every page,
+    /// album and playlist pages and History too, shows only what plays here while the
+    /// selected library does.
     pub fn same(self, a: Option<&SelectedLibrary>, b: Option<&SelectedLibrary>) -> bool {
-        self == Self::Whole || SelectedLibrary::same(a, b, self == Self::Folder)
+        here(a) == here(b)
+            && (self == Self::Whole || SelectedLibrary::same(a, b, self == Self::Folder))
     }
+}
+
+/// Whether pages read in `selected` show only what plays on this device. A page of every
+/// source, or of none, follows the selected library.
+pub(crate) fn here(selected: Option<&SelectedLibrary>) -> bool {
+    selected.is_some_and(|selected| selected.here_only)
 }
 
 /// What a route's tracks are taken for.
@@ -646,6 +655,7 @@ impl SourceOwner {
             () = cancel.cancelled() => return Err(LibraryError::ReadCancelled),
         }
         let (sort, descending, activity) = read_order(route, options, settings);
+        let here = here(selected);
         let selected = Scope::of(route).apply(selected);
         let selected = selected.as_ref();
         let source = selected.map(|selected| selected.source_key);
@@ -657,13 +667,13 @@ impl SourceOwner {
                 .map_or(0, |duration| duration.as_secs() as i64)
         });
         let folder = selected.and_then(|selected| selected.music_folder_key);
-        let member = |collection| member_read(route, folder, options, settings, collection);
+        let member = |collection| member_read(route, folder, here, options, settings, collection);
         let list = |kind| {
             let mut read = ListRead::new(kind, source, sort);
             read.folder = folder;
             read.filter.clone_from(&options.filter);
             read.descending = descending;
-            read.filters = options.filters.read(route, options.category).into();
+            read.filters = options.filters.read(route, options.category, here).into();
             read.activity = activity;
             read
         };
@@ -748,6 +758,7 @@ impl SourceOwner {
                                     member_read(
                                         &page,
                                         folder,
+                                        here,
                                         &section_options,
                                         settings,
                                         tracks.collection.clone(),
@@ -792,7 +803,7 @@ impl SourceOwner {
                                 .remove(0);
                         let seed = self.quick_mix_seed(&definition);
                         let press = catalog
-                            .quick_mix_press(folder, &definition, seed, now, cancel)
+                            .quick_mix_press(folder, here, &definition, seed, now, cancel)
                             .await?;
                         let header = catalog.quick_mix_header(
                             *index,
@@ -891,6 +902,7 @@ impl SourceOwner {
                     .home_page(
                         require_source()?,
                         selected.and_then(|selected| selected.music_folder_key),
+                        here,
                         showcase,
                         explore,
                         &settings.application.home_blocks,
@@ -1051,6 +1063,7 @@ async fn read(
                     parent: *parent,
                     filter: tracks.filter.clone(),
                     descending: tracks.descending,
+                    here: tracks.filters.here,
                 }),
             };
             let folder_len = match &folders {
@@ -1280,8 +1293,10 @@ impl View {
         if !changed.items.is_empty() && self.states_reorder() {
             return refresh.max(Refresh::Reread);
         }
+        // A download changes what a page shows while it shows only what plays here.
         if !changed.downloads.is_empty()
-            && self.members().is_some_and(|read| read.filters.downloaded)
+            && (here(self.selected.as_ref())
+                || self.members().is_some_and(|read| read.filters.downloaded))
         {
             return refresh.max(Refresh::Reread);
         }
@@ -1468,6 +1483,7 @@ impl View {
         member_read(
             route,
             self.music_folder(),
+            here(self.selected.as_ref()),
             &OpenOptions::default(),
             &self.settings,
             collection,
@@ -2104,6 +2120,7 @@ impl View {
                 let members = member_read(
                     &self.route,
                     self.music_folder(),
+                    here(self.selected.as_ref()),
                     &options,
                     &settings,
                     members.collection.clone(),
@@ -2533,6 +2550,7 @@ fn artist_tracks(route: &Route, releases: &ListRead, settings: &Settings) -> Opt
     let mut read = member_read(
         &page,
         releases.folder,
+        releases.filters.here,
         &OpenOptions::default(),
         settings,
         Collection::Artist {
@@ -2574,6 +2592,7 @@ fn rows_selection(
         Box::new(member_read(
             page,
             read.folder.filter(|_| scope.keeps_folder(page)),
+            read.filters.here,
             &OpenOptions::default(),
             settings,
             Collection::Album(library::AlbumKey::from_raw(0)),
@@ -2618,6 +2637,7 @@ pub fn context_id(
         (Route::History, Some(source)) => format!("|history={}", source.as_str()),
         _ => String::new(),
     };
+    let here = here(selected);
     let selected = Scope::of(route).apply(selected);
     format!(
         "{}|query={}|source={}|folder={:?}|sort={sort:?}|descending={descending}|filters={:?}{history}",
@@ -2629,7 +2649,7 @@ pub fn context_id(
         selected
             .as_ref()
             .and_then(|selected| selected.music_folder_key),
-        options.filters.read(route, options.category),
+        options.filters.read(route, options.category, here),
     )
 }
 
@@ -2893,10 +2913,12 @@ fn read_order(
 }
 
 /// How a page on `route` reads the members of `collection` with `options`, with `folder`
-/// selected: the one track read of every page, play and selection.
+/// selected and, with `here`, only what plays on this device: the one track read of every
+/// page, play and selection.
 fn member_read(
     route: &Route,
     folder: Option<library::FolderKey>,
+    here: bool,
     options: &OpenOptions,
     settings: &Settings,
     collection: Collection,
@@ -2907,7 +2929,7 @@ fn member_read(
     read.descending = descending;
     read.folder = folder.filter(|_| Scope::of(route) == Scope::Folder);
     read.filter.clone_from(&options.filter);
-    read.filters = options.filters.read(route, options.category).into();
+    read.filters = options.filters.read(route, options.category, here).into();
     read.activity = activity;
     read
 }
@@ -2923,6 +2945,7 @@ fn folder_tracks(
     member_read(
         route,
         projection.folder(),
+        selected.here_only,
         options,
         settings,
         projection.collection(selected.source_key),

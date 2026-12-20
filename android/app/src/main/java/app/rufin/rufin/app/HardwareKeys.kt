@@ -57,7 +57,7 @@ internal val androidShortcutActions = setOf(
     ShortcutAction.NEXT_SOURCE, ShortcutAction.LISTENING_OVERVIEW, ShortcutAction.SHOW_RELEASE_NOTES,
     ShortcutAction.NEW_PLAYLIST, ShortcutAction.NEW_SMART_PLAYLIST, ShortcutAction.NEW_PLAYLIST_FOLDER, ShortcutAction.IMPORT_PLAYLIST,
     ShortcutAction.TOGGLE_LEFT_SIDEBAR, ShortcutAction.TOGGLE_QUEUE, ShortcutAction.TOGGLE_FULLSCREEN_PLAYER,
-    ShortcutAction.TOGGLE_PRIVATE_MODE, ShortcutAction.PREFERENCES, ShortcutAction.TROUBLESHOOTING,
+    ShortcutAction.TOGGLE_PRIVATE_MODE, ShortcutAction.TOGGLE_OFFLINE, ShortcutAction.PREFERENCES, ShortcutAction.TROUBLESHOOTING,
 )
 
 internal fun shortcutShown(action: ShortcutAction, place: ShortcutPlace, wide: Boolean) =

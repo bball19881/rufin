@@ -99,6 +99,7 @@ impl SmbClient {
         guest: bool,
         encryption_required: bool,
     ) -> SourceResult<Self> {
+        crate::offline::check()?;
         let host = host.to_string();
         let share = share.to_string();
         let username = username.to_string();
@@ -159,6 +160,7 @@ impl SmbClient {
     }
 
     pub async fn open_read(&self, path: &str) -> SourceResult<(File, Entry)> {
+        crate::offline::check()?;
         let client = Arc::clone(self.client());
         let runtime = self.runtime.clone();
         let failed = Arc::clone(&self.failed);
@@ -198,6 +200,7 @@ impl SmbClient {
     }
 
     pub async fn stat(&self, path: &str) -> SourceResult<Entry> {
+        crate::offline::check()?;
         let client = Arc::clone(self.client());
         let failed = Arc::clone(&self.failed);
         let target = self.path(path)?;
@@ -220,6 +223,7 @@ impl SmbClient {
         path: &str,
         mut accept: impl FnMut(Entry) -> F,
     ) -> SourceResult<()> {
+        crate::offline::check()?;
         let client = Arc::clone(self.client());
         let failed = Arc::clone(&self.failed);
         let target = self.path(path)?;
@@ -281,6 +285,7 @@ impl SmbClient {
         &self,
         mut changed: impl FnMut(FileNotifyInformation) -> bool,
     ) -> SourceResult<bool> {
+        crate::offline::check()?;
         let client = Arc::clone(self.client());
         let failed = Arc::clone(&self.failed);
         let root = self.root.clone();
@@ -340,6 +345,7 @@ impl SmbClient {
     }
 
     pub async fn read(file: &File, offset: u64, length: usize) -> SourceResult<Vec<u8>> {
+        crate::offline::check()?;
         let handle = Arc::clone(file.handle());
         let failed = Arc::clone(&file.failed);
         blocking(move || {
@@ -354,6 +360,7 @@ impl SmbClient {
     }
 
     pub async fn create(&self, path: &str) -> SourceResult<File> {
+        crate::offline::check()?;
         let client = Arc::clone(self.client());
         let runtime = self.runtime.clone();
         let failed = Arc::clone(&self.failed);
@@ -384,6 +391,7 @@ impl SmbClient {
     }
 
     pub async fn create_directory(&self, path: &str) -> SourceResult<()> {
+        crate::offline::check()?;
         let client = Arc::clone(self.client());
         let failed = Arc::clone(&self.failed);
         let target = self.path(path)?;
@@ -403,6 +411,7 @@ impl SmbClient {
     }
 
     pub async fn write(file: &File, offset: u64, bytes: &[u8]) -> SourceResult<usize> {
+        crate::offline::check()?;
         let handle = Arc::clone(file.handle());
         let failed = Arc::clone(&file.failed);
         let bytes = bytes[..bytes.len().min(65536)].to_vec();
@@ -415,6 +424,7 @@ impl SmbClient {
     }
 
     pub async fn rename(&self, from: &str, to: &str, overwrite: bool) -> SourceResult<()> {
+        crate::offline::check()?;
         let client = Arc::clone(self.client());
         let failed = Arc::clone(&self.failed);
         let from_path = self.path(from)?;
@@ -441,6 +451,7 @@ impl SmbClient {
     }
 
     pub async fn remove(&self, path: &str) -> SourceResult<()> {
+        crate::offline::check()?;
         let client = Arc::clone(self.client());
         let failed = Arc::clone(&self.failed);
         let target = self.path(path)?;

@@ -116,6 +116,8 @@ enum Command {
     SetPaused(bool),
     /// Whether the device's network is metered, as mobile data is.
     SetMetered(bool),
+    /// Offline: nothing downloads, the stream cache neither, until it is off.
+    SetOffline(bool),
     Suspend {
         ready: Sender<()>,
         resume: Receiver<()>,
@@ -1001,6 +1003,7 @@ struct Actor {
     leaving: HashMap<(SourceId, DownloadRule, String), Instant>,
     paused: bool,
     metered: bool,
+    offline: bool,
     next_job: u64,
     ahead: Ahead,
 }
@@ -1096,6 +1099,7 @@ impl Downloads {
                 jobs: HashMap::new(),
                 paused: false,
                 metered: false,
+                offline: false,
                 leaving: HashMap::new(),
                 next_job: 0,
                 ahead: Ahead::reporting(kept),
@@ -1181,6 +1185,11 @@ impl Downloads {
     /// data.
     pub fn set_metered(&self, metered: bool) {
         self.send(Command::SetMetered(metered));
+    }
+
+    /// Offline, every download waits, the stream cache's too.
+    pub fn set_offline(&self, offline: bool) {
+        self.send(Command::SetOffline(offline));
     }
 }
 
@@ -1478,6 +1487,14 @@ impl Actor {
                 self.publish_all().await;
             }
             Command::SetMetered(metered) => self.metered = metered,
+            Command::SetOffline(offline) => {
+                if std::mem::replace(&mut self.offline, offline) != offline {
+                    if offline {
+                        self.abort_matching(active, true, |_| true).await;
+                    }
+                    self.publish_all().await;
+                }
+            }
             Command::Move {
                 source_id,
                 job_id,
@@ -2200,6 +2217,9 @@ impl Actor {
         active: &[ActiveDownload],
         holds_rules: bool,
     ) -> Option<ActiveDownload> {
+        if self.offline {
+            return None;
+        }
         let mut waiting = HashSet::new();
         loop {
             // The stream cache fetches first, also while downloads are paused or take every
@@ -4033,6 +4053,7 @@ mod tests {
             jobs: HashMap::new(),
             paused: false,
             metered: false,
+            offline: false,
             leaving: HashMap::new(),
             next_job: 0,
             ahead: Ahead::default(),

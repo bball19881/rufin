@@ -181,6 +181,42 @@ pub struct ConfiguredSources {
     pub local_excluded_folders: Vec<PathBuf>,
     pub local_access: Vec<SourceLocalAccessSummary>,
     pub document_roots: Vec<sources::DocumentRoot>,
+    /// What the offline row shows for the selected source.
+    pub offline: OfflineState,
+}
+
+/// What the offline row shows: whether pages keep to what plays on this device, why, and the
+/// words for it.
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct OfflineState {
+    /// The switch: pages show only what plays here.
+    pub on: bool,
+    pub cause: OfflineCause,
+    /// What the row says under its title, or nothing.
+    pub subtitle: String,
+    /// The row's title where it has no second line, as a menu item.
+    pub label: String,
+    /// What an empty page says while pages show only what plays here, or nothing while they
+    /// show everything.
+    pub empty: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum OfflineCause {
+    /// Online.
+    #[default]
+    None,
+    /// The person turned offline on: nothing leaves the device.
+    Manual,
+    /// The person turned offline off and the server is being asked.
+    Checking,
+    /// The server didn't answer and pages narrow by themselves.
+    Unreachable,
+    /// The server doesn't answer and the person shows the library whole.
+    ShowingAll,
 }
 
 /// Whether the track a URI names, or the given or selected source, rates in half stars.

@@ -56,6 +56,7 @@ pub async fn play_quick_mix(
             let tracks = catalog
                 .quick_mix_press(
                     selected.music_folder_key,
+                    selected.here_only,
                     definition,
                     owner.quick_mix_seed(definition),
                     now(),

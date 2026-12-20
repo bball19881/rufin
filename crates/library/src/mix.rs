@@ -44,6 +44,8 @@ pub struct MixCriteria {
     pub albums: bool,
     /// Favorites only: favorite tracks, or favorite albums when it picks albums.
     pub favorites: bool,
+    /// Only tracks that play on this device, and albums by those tracks alone.
+    pub here: bool,
 }
 
 /// What a random pick chose, in the order it plays.
@@ -104,7 +106,8 @@ impl Catalog {
             });
         };
         if !criteria.albums {
-            let (tracks, _) = context.quick_mix_tracks(definition, &inputs, folder, variation);
+            let (tracks, _) =
+                context.quick_mix_tracks(definition, &inputs, folder, criteria.here, variation);
             let chosen = sampled(
                 tracks
                     .into_iter()
@@ -121,7 +124,7 @@ impl Catalog {
         }
         let rules = definition;
         let ranked = rules.limit.is_some() && rules.sort_field != crate::SmartPlaylistSort::Random;
-        let (picked, _) = context.quick_mix_tracks(rules, &inputs, None, variation);
+        let (picked, _) = context.quick_mix_tracks(rules, &inputs, None, criteria.here, variation);
         let picked = picked
             .into_iter()
             .map(|(_, slot)| slot)
@@ -140,7 +143,10 @@ impl Catalog {
         // all are, and whether one is queued.
         let mut albums = std::collections::HashMap::<u32, [bool; 4]>::new();
         for (slot, track) in snapshot.tracks.iter() {
-            if !track.indexed() || source.is_some_and(|source| track.source != source) {
+            if !track.indexed()
+                || source.is_some_and(|source| track.source != source)
+                || criteria.here && !context.plays_here(track)
+            {
                 continue;
             }
             if let Some(album) = context.album_of(track) {

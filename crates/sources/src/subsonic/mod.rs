@@ -245,6 +245,17 @@ impl SubsonicSource {
             .await
     }
 
+    /// Whether this server answers now, at the address requests use once a local one was
+    /// tried again.
+    pub(crate) async fn answers(&self) -> bool {
+        self.select_address().await;
+        let address = self
+            .address
+            .current(async |local| client::answers_subsonic(&self.client, local).await)
+            .await;
+        client::answers_subsonic(&self.client, &address).await
+    }
+
     pub(crate) fn on_local_address(&self) -> bool {
         self.address.on_local()
     }

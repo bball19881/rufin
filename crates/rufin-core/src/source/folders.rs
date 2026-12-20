@@ -61,35 +61,38 @@ pub async fn resolve_folder(
     folder_object_id: Option<&str>,
     cancellation: &ReadCancellation,
 ) -> LibraryResult<FolderProjection> {
-    let live = async {
-        let source = owner
-            .cached_client(&selected.source_id)
-            .ok_or(sources::SourceError::NotFound)?;
-        source
-            .browse_folder(
-                catalog,
-                folder_object_id,
-                selected.music_folder_object_id.as_deref(),
-            )
-            .await
-    };
-    let live = tokio::select! {
-        result = live => result,
-        () = cancellation.cancelled() => return Err(LibraryError::ReadCancelled),
-    };
-    // The live page lists what the source holds now; member reads show the resident tracks.
-    match live {
-        Ok(mut page) => {
-            owner.tell_folders_apart(&mut page.folders);
-            page.folders
-                .sort_by_cached_key(|folder| folder.name.to_lowercase());
-            return Ok(FolderProjection::Live {
-                folders: page.folders.into(),
-                objects: page.tracks.into(),
-            });
-        }
-        Err(error) => {
-            tracing::debug!(%error, "live Folder unavailable; using exact cached Folder");
+    // While pages show only what plays here, the Store's folders list, which count downloads.
+    if !selected.here_only {
+        let live = async {
+            let source = owner
+                .cached_client(&selected.source_id)
+                .ok_or(sources::SourceError::NotFound)?;
+            source
+                .browse_folder(
+                    catalog,
+                    folder_object_id,
+                    selected.music_folder_object_id.as_deref(),
+                )
+                .await
+        };
+        let live = tokio::select! {
+            result = live => result,
+            () = cancellation.cancelled() => return Err(LibraryError::ReadCancelled),
+        };
+        // The live page lists what the source holds now; member reads show the resident tracks.
+        match live {
+            Ok(mut page) => {
+                owner.tell_folders_apart(&mut page.folders);
+                page.folders
+                    .sort_by_cached_key(|folder| folder.name.to_lowercase());
+                return Ok(FolderProjection::Live {
+                    folders: page.folders.into(),
+                    objects: page.tracks.into(),
+                });
+            }
+            Err(error) => {
+                tracing::debug!(%error, "live Folder unavailable; using exact cached Folder");
+            }
         }
     }
     let resolved = folder_key(catalog, selected.source_key, folder_object_id, cancellation).await?;

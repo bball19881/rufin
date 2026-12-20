@@ -615,6 +615,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
             ShortcutAction.TOGGLE_PRIVATE_MODE -> preferences.applicationSettings?.let { state ->
                 preferences.changePreference { setPrivateMode(!state.privateMode) }
             }
+            ShortcutAction.TOGGLE_OFFLINE -> model.runAction { model.sourceOwner?.setOfflineShown(model.sources?.offline?.on != true) }
             ShortcutAction.PREFERENCES -> { fullPlayer = false; openMore(MoreDestination.Root) }
             ShortcutAction.TROUBLESHOOTING -> { fullPlayer = false; openMore(MoreDestination.Logs) }
             else -> {}
@@ -665,7 +666,8 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         onDispose { model.keys = null }
     }
     val middleClick = remember(browse) { { item: BrowseItem -> browse.middleClick(item) } }
-    CompositionLocalProvider(LocalOpenSettings provides openSettings, app.rufin.rufin.browse.LocalMiddleClick provides middleClick) {
+    CompositionLocalProvider(LocalOpenSettings provides openSettings, app.rufin.rufin.browse.LocalMiddleClick provides middleClick,
+        app.rufin.rufin.browse.LocalOfflineEmpty provides model.sources?.offline?.empty.orEmpty()) {
     BrowseGestureSettings(preferences.swipeLeft, preferences.swipeRight, browse, { playlist = it }, { item, share -> sharing = item to share }) {
     // A D-pad or a keyboard moves into the sidebar as it opens and out of it as it closes; touch focuses nothing.
     val drawerFocus = remember { FocusRequester() }

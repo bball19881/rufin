@@ -238,7 +238,7 @@ impl LyricsService {
             Arc::downgrade(&service),
             |service, previous, current| {
                 if previous.ui.lyrics != current.ui.lyrics
-                    || previous.ui.private() != current.ui.private()
+                    || previous.ui.no_third_parties() != current.ui.no_third_parties()
                 {
                     service.settings_changed(previous, current);
                 }
@@ -432,16 +432,16 @@ impl LyricsService {
         let release_reader =
             !settings.preferences.show_furigana && !settings.preferences.show_romanization;
         // Private mode held back the dictionary's download: shown lyrics ask for it again.
-        let dictionary_allowed = !current.ui.private()
+        let dictionary_allowed = !current.ui.no_third_parties()
             && self.dictionary_changed(|status| {
                 (*status == JapaneseDictionaryStatus::Private)
                     .then_some(JapaneseDictionaryStatus::Idle)
             });
         self.apply_settings(
             before,
-            previous.ui.private(),
+            previous.ui.no_third_parties(),
             settings,
-            current.ui.private(),
+            current.ui.no_third_parties(),
         );
         if readings_changed || dictionary_allowed {
             self.refresh_current();
@@ -539,7 +539,7 @@ impl LyricsService {
             let plan = settings
                 .ui
                 .lyrics
-                .automatic_lyrics_plan(settings.ui.private(), &track_id);
+                .automatic_lyrics_plan(settings.ui.no_third_parties(), &track_id);
             self.begin_current(&mut state, &media_id, plan, true, false)
         };
         if let Some(prepared) = prepared {
@@ -1234,7 +1234,7 @@ impl LyricsService {
                 .ui
                 .lyrics
                 .preferences
-                .external_lyrics_network_allowed(settings.ui.private());
+                .external_lyrics_network_allowed(settings.ui.no_third_parties());
             let providers = if allowed {
                 settings
                     .ui
@@ -1422,7 +1422,7 @@ impl LyricsService {
                 .ui
                 .lyrics
                 .preferences
-                .external_lyrics_network_allowed(settings.ui.private())
+                .external_lyrics_network_allowed(settings.ui.no_third_parties())
                 || !settings
                     .ui
                     .lyrics
@@ -1438,10 +1438,10 @@ impl LyricsService {
                 .filter(|current| &current.context.media.id == media_id)?
                 .context
                 .clone();
-            let plan = settings
-                .ui
-                .lyrics
-                .configured_lyrics_plan(settings.ui.private(), &context.media.id.media_uri);
+            let plan = settings.ui.lyrics.configured_lyrics_plan(
+                settings.ui.no_third_parties(),
+                &context.media.id.media_uri,
+            );
             cancel_current_work(&mut state);
             let current = state.current.as_mut()?;
             current.request = self.next_request.fetch_add(1, Ordering::AcqRel);
@@ -1504,7 +1504,7 @@ impl LyricsService {
         let plan = settings
             .ui
             .lyrics
-            .configured_lyrics_plan(settings.ui.private(), &context.media.id.media_uri);
+            .configured_lyrics_plan(settings.ui.no_third_parties(), &context.media.id.media_uri);
         cancel_current_work(&mut state);
         let current = state.current.as_mut()?;
         current.request = self.next_request.fetch_add(1, Ordering::AcqRel);
@@ -1852,7 +1852,7 @@ impl LyricsHandle {
             )
             .then(|| {
                 // Private mode keeps the download offline; an installed dictionary still loads.
-                if service.settings().ui.private()
+                if service.settings().ui.no_third_parties()
                     && !::lyrics::japanese_dictionary_path(&service.dictionary_directory).is_dir()
                 {
                     JapaneseDictionaryStatus::Private

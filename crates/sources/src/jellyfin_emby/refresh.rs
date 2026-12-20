@@ -925,6 +925,7 @@ mod tests {
                         }
                         .unwrap(),
                         None,
+                        false,
                         0,
                         0,
                         &[library::HomeBlockKind::NewlyAdded],
@@ -1259,6 +1260,7 @@ mod tests {
                     }
                     .unwrap(),
                     None,
+                    false,
                     0,
                     0,
                     &library::HomeBlockKind::all(),

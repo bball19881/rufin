@@ -1286,6 +1286,7 @@ mod tests {
                     }
                     .unwrap(),
                     None,
+                    false,
                     0,
                     0,
                     &library::HomeBlockKind::all(),
@@ -1422,6 +1423,7 @@ mod tests {
                                 }
                                 .unwrap(),
                                 Some(folder),
+                                false,
                                 0,
                                 0,
                                 &library::HomeBlockKind::all(),

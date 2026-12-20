@@ -1176,6 +1176,7 @@ async fn artist_and_home_activity_follow_membership_even_without_listen_source_i
         .home_page(
             fixture.source,
             Some(fixture.folder),
+            false,
             0,
             0,
             &library::HomeBlockKind::all(),
@@ -1234,6 +1235,7 @@ async fn artist_and_home_activity_follow_membership_even_without_listen_source_i
             .home_page(
                 fixture.source,
                 Some(fixture.folder),
+                false,
                 0,
                 0,
                 &[
@@ -1296,6 +1298,7 @@ async fn home_reads_only_enabled_blocks_and_server_sections_leave_only_the_showc
         .home_page(
             fixture.source,
             None,
+            false,
             0,
             0,
             &HomeBlockKind::all(),
@@ -1324,6 +1327,7 @@ async fn home_reads_only_enabled_blocks_and_server_sections_leave_only_the_showc
         .home_page(
             fixture.source,
             None,
+            false,
             0,
             0,
             &[HomeBlockKind::QuickMix],
@@ -1336,7 +1340,7 @@ async fn home_reads_only_enabled_blocks_and_server_sections_leave_only_the_showc
     assert_eq!(quick_mix, [1]);
     let pressed = fixture
         .catalog
-        .quick_mix_press(None, &everything, 7, 0, &cancel)
+        .quick_mix_press(None, false, &everything, 7, 0, &cancel)
         .await
         .unwrap();
     let library::Header::QuickMix(header) =
@@ -1352,7 +1356,7 @@ async fn home_reads_only_enabled_blocks_and_server_sections_leave_only_the_showc
     for block in HomeBlockKind::all() {
         let selected = fixture
             .catalog
-            .home_page(fixture.source, None, 0, 0, &[block], &[], &cancel)
+            .home_page(fixture.source, None, false, 0, 0, &[block], &[], &cancel)
             .await
             .unwrap();
         let mut expected = HomePage::default();
@@ -1380,7 +1384,7 @@ async fn home_reads_only_enabled_blocks_and_server_sections_leave_only_the_showc
     assert_eq!(
         fixture
             .catalog
-            .home_page(fixture.source, None, 0, 0, &[], &[], &cancel)
+            .home_page(fixture.source, None, false, 0, 0, &[], &[], &cancel)
             .await
             .unwrap(),
         HomePage::default()
@@ -1399,6 +1403,7 @@ async fn home_reads_only_enabled_blocks_and_server_sections_leave_only_the_showc
         .home_page(
             fixture.source,
             None,
+            false,
             0,
             0,
             &HomeBlockKind::all(),
@@ -1943,6 +1948,7 @@ async fn collection_pages_preserve_native_orders_and_duplicate_entries() {
                     parent,
                     filter: String::new(),
                     descending: false,
+                    here: false,
                 })
             )
             .await,
@@ -2757,6 +2763,128 @@ async fn downloaded_row_facts_require_download_owned_local_access() {
         .await
         .expect("Mood row");
     assert_eq!(mood.summary.downloaded_count, 1);
+}
+
+#[tokio::test]
+async fn reads_of_what_plays_here_keep_downloads_and_local_tracks() {
+    let fixture = fixture().await;
+    let catalog = &fixture.catalog;
+    let local = catalog
+        .reconcile_source(&library::SourceId::new("local"), "local", "Local")
+        .await
+        .unwrap()
+        .source;
+    let mut observation = catalog.observe("local").await.unwrap();
+    observation.start_observation().await.unwrap();
+    let mut batch = library::CatalogBatch::default();
+    batch.tracks.push(library::TrackObservation {
+        object_id: "local-track".into(),
+        metadata: library::TrackMetadata {
+            title: "Local".into(),
+            sort_text: "local".into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    observation.apply_catalog(&batch, true).await.unwrap();
+    observation
+        .complete_source_observation(&["track"], None, None)
+        .await
+        .unwrap();
+    drop(observation);
+    let local_track = super::support::items(
+        catalog,
+        library::MemberRead::new(library::Collection::Source(local)),
+    )
+    .await;
+    // Beta, on Album A, is downloaded; Album B has none.
+    let beta = catalog
+        .tracks(&fixture.tracks[1..2], &ReadCancellation::new())
+        .await
+        .unwrap()
+        .remove(0);
+    catalog
+        .save_download(&library::DownloadFile {
+            media_uri: beta.media_uri.clone(),
+            encoding: "original".into(),
+            path: "file:///validated/beta.flac".into(),
+            completed_size: Some(10),
+            managed: true,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let here = std::sync::Arc::new(library::Filters {
+        here: true,
+        ..Default::default()
+    });
+    let mut keys = fixture.tracks.clone();
+    keys.extend(local_track.iter().filter_map(|item| match item {
+        library::Item::Track { key, .. } => Some(*key),
+        _ => None,
+    }));
+    let (playlist, _) = catalog
+        .create_playlist(
+            "Mixed",
+            &library::MemberSelection::Keys {
+                source: None,
+                keys: keys.into(),
+            },
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    let playlist_titles = || async {
+        super::support::tracks(
+            catalog,
+            library::MemberRead {
+                filters: here.clone(),
+                ..library::MemberRead::new(library::Collection::Playlist(playlist))
+            },
+        )
+        .await
+        .into_iter()
+        .map(|row| row.title)
+        .collect::<Vec<_>>()
+    };
+    let albums = || async {
+        super::support::items(
+            catalog,
+            library::ListRead {
+                filters: here.clone(),
+                ..library::ListRead::new(
+                    library::ListKind::Albums,
+                    Some(fixture.source),
+                    LibraryField::Title,
+                )
+            },
+        )
+        .await
+    };
+    assert_eq!(playlist_titles().await, ["Beta", "Local"]);
+    assert_eq!(albums().await, [library::Item::Album(fixture.albums[0])]);
+
+    // A source with a folder mapping plays here whole.
+    catalog.set_local_access(std::collections::HashMap::from([(
+        "source".to_owned(),
+        library::LocalAccess {
+            root: "/music".into(),
+            server_prefix: None,
+            local_prefix: None,
+        },
+    )]));
+    assert_eq!(
+        playlist_titles().await,
+        ["Alpha", "Beta", "Gamma", "Delta", "Local"]
+    );
+    assert_eq!(
+        albums().await,
+        fixture
+            .albums
+            .iter()
+            .map(|key| library::Item::Album(*key))
+            .collect::<Vec<_>>()
+    );
 }
 
 #[tokio::test]
@@ -3915,6 +4043,7 @@ async fn home_search_and_radio_results_stay_bounded() {
         .home_page(
             fixture.source,
             None,
+            false,
             0,
             0,
             &library::HomeBlockKind::all(),
@@ -3929,7 +4058,7 @@ async fn home_search_and_radio_results_stay_bounded() {
     let initial_showcase = initial_home.showcase.as_ref().expect("initial Showcase");
     let (landed, stepped) = fixture
         .catalog
-        .step_home_showcase(fixture.source, None, 0, true, &cancel)
+        .step_home_showcase(fixture.source, None, false, 0, true, &cancel)
         .await
         .expect("Showcase step");
     let stepped = stepped.expect("stepped Showcase");
@@ -3938,7 +4067,7 @@ async fn home_search_and_radio_results_stay_bounded() {
     assert_eq!(stepped.previous, initial_showcase.current);
     let (_, back) = fixture
         .catalog
-        .step_home_showcase(fixture.source, None, landed, false, &cancel)
+        .step_home_showcase(fixture.source, None, false, landed, false, &cancel)
         .await
         .expect("Showcase step back");
     assert_eq!(back.as_ref(), Some(initial_showcase));
@@ -3947,6 +4076,7 @@ async fn home_search_and_radio_results_stay_bounded() {
         .home_page(
             fixture.source,
             None,
+            false,
             0,
             2,
             &library::HomeBlockKind::all(),
@@ -4006,6 +4136,7 @@ async fn home_search_and_radio_results_stay_bounded() {
         .home_page(
             fixture.source,
             None,
+            false,
             0,
             0,
             &library::HomeBlockKind::all(),
@@ -4030,6 +4161,7 @@ async fn home_search_and_radio_results_stay_bounded() {
             .home_page(
                 fixture.source,
                 None,
+                false,
                 0,
                 0,
                 &library::HomeBlockKind::all(),
@@ -4051,6 +4183,7 @@ async fn home_search_and_radio_results_stay_bounded() {
             .home_page(
                 fixture.source,
                 None,
+                false,
                 0,
                 0,
                 &library::HomeBlockKind::all(),
@@ -4088,6 +4221,7 @@ async fn home_search_and_radio_results_stay_bounded() {
         },
         albums: false,
         favorites: false,
+        here: false,
     };
     let library::MixPick::Tracks(mix) = fixture
         .catalog

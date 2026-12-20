@@ -47,6 +47,10 @@ pub enum Fidelity {
 pub struct Filters {
     pub favorites: bool,
     pub downloaded: bool,
+    /// Only what plays on this device: downloaded tracks, Local sources' and those of no
+    /// source; albums, artists, genres, moods, folders and playlists with one of them. Apart
+    /// from `downloaded`, a page's own Downloaded filter.
+    pub here: bool,
     /// Tracks with a picture to play.
     pub videos: bool,
     /// Tracks on no album, which an artist's releases do not list.

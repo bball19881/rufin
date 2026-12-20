@@ -10,15 +10,19 @@ pub struct SelectedLibrary {
     pub music_folder_key: Option<FolderKey>,
     pub music_folder_object_id: Option<String>,
     pub music_folders: Arc<[FolderChoice]>,
+    /// Pages show only what plays on this device: offline, or the source's server doesn't
+    /// answer while that is set to narrow them. Never for a Local source.
+    pub here_only: bool,
 }
 
 impl SelectedLibrary {
-    /// Whether reads in `a` read what they read in `b`: the same source and, when `folder`,
-    /// the same music folder. The folders offered don't count.
+    /// Whether reads in `a` read what they read in `b`: the same source, narrowed alike, and
+    /// when `folder`, the same music folder. The folders offered don't count.
     pub fn same(a: Option<&Self>, b: Option<&Self>, folder: bool) -> bool {
         match (a, b) {
             (Some(a), Some(b)) => {
                 a.source_key == b.source_key
+                    && a.here_only == b.here_only
                     && (!folder
                         || (a.music_folder_key == b.music_folder_key
                             && a.music_folder_object_id == b.music_folder_object_id))

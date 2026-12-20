@@ -10,6 +10,7 @@ impl PlexSource {
         ready: &mut (impl FnMut() -> bool + Send),
         changed: &mut (impl FnMut(RemoteItemChange) -> bool + Send),
     ) -> SourceResult<bool> {
+        crate::offline::check()?;
         let mut random = [0; 16];
         getrandom::fill(&mut random).map_err(|error| SourceError::Other(error.to_string()))?;
         let response = self
@@ -76,9 +77,11 @@ impl PlexSource {
         mut changed: impl FnMut(RemoteItemChange) -> bool + Send,
     ) {
         loop {
-            match self.listen_once(&mut ready, &mut changed).await {
+            crate::offline::online().await;
+            match crate::offline::until_offline(self.listen_once(&mut ready, &mut changed)).await {
                 Ok(false) => return,
                 Ok(true) => {}
+                Err(_) if crate::offline::is_offline() => continue,
                 Err(error) => tracing::warn!(%error, "Plex notification feed disconnected"),
             }
             tokio::time::sleep(Duration::from_secs(10)).await;

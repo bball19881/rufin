@@ -6,6 +6,23 @@
     <property name="title" translatable="yes">Library</property>
     <property name="icon-name">rufin-library-music-symbolic</property>
     <child>
+      <object class="AdwPreferencesGroup" id="offline_group">
+        <property name="title" translatable="yes">Offline</property>
+        <child>
+          <object class="AdwSwitchRow" id="offline_row">
+            <property name="title" translatable="yes">Offline</property>
+            <property name="subtitle" translatable="yes">Show only downloads and send nothing</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwSwitchRow" id="offline_when_unreachable_row">
+            <property name="title" translatable="yes">When the server doesn’t answer</property>
+            <property name="subtitle" translatable="yes">Show only downloads until it answers</property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
       <object class="AdwPreferencesGroup" id="servers_group">
         <property name="title" translatable="yes">Sources</property>
       </object>

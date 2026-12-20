@@ -7,6 +7,7 @@ pub mod feed;
 pub mod folders;
 mod integrations;
 mod mosaics;
+mod offline;
 mod outbox;
 mod pins;
 pub mod search;
@@ -127,6 +128,7 @@ pub(crate) struct Shared {
     configuration_changed: tokio::sync::watch::Sender<()>,
     /// Marked each time the device joins a network.
     network_joined: tokio::sync::watch::Sender<()>,
+    offline: parking_lot::Mutex<offline::Memo>,
     /// The last lyrics an edit saved: the track's URI and the text.
     lyrics_edited: tokio::sync::watch::Sender<Option<EditedLyrics>>,
     discovery: tokio::sync::watch::Sender<Option<DiscoveryUpdate>>,
@@ -483,6 +485,7 @@ impl SourceOwner {
                 feed,
                 configuration_changed: tokio::sync::watch::channel(()).0,
                 network_joined: tokio::sync::watch::channel(()).0,
+                offline: parking_lot::Mutex::default(),
                 lyrics_edited: tokio::sync::watch::channel(None).0,
                 home_showcase_position: std::sync::atomic::AtomicI64::new(home_variation),
                 home_explore_variation: std::sync::atomic::AtomicI64::new(home_variation),
@@ -567,12 +570,16 @@ impl SourceOwner {
             split_featured: stored.ui.application.split_featured_artists,
         };
         sources::set_file_grouping(grouping(&self.shared.settings.load()));
+        let offline = self.shared.settings.load().ui.application.offline;
+        sources::offline::set_offline(offline);
+        self.shared.downloads.set_offline(offline);
         crate::settings::follow(
             &self.shared.runtime,
             &self.shared.settings,
             Arc::downgrade(&self.shared),
             move |shared, previous, current| {
                 let owner = SourceOwner { shared };
+                owner.offline_settings_changed(&previous.ui.application, &current.ui.application);
                 if mappings(previous) != mappings(current) {
                     owner.publish_local_access();
                     owner.shared.configured();
@@ -963,6 +970,7 @@ impl SourceOwner {
                 .map_err(string_error)?;
         let music_folders = catalog.music_folders(source_key);
         Ok(SelectedLibrary {
+            here_only: self.here_only(&source_id),
             source_id,
             source_key,
             music_folder_key,
@@ -997,6 +1005,7 @@ impl SourceOwner {
         })?;
         self.shared.configured();
         self.notice(feed::Notice::Scope);
+        self.ask_selected();
         self.publish_operation(SourceOperation::Idle).await;
         self.shared.present_refresh(&selected.source_id);
         if let Some(source) = source {
@@ -1862,8 +1871,10 @@ impl SourceOwner {
 #[cfg_attr(feature = "bindings", uniffi::export)]
 impl SourceOwner {
     pub fn list_sources(&self) -> ConfiguredSources {
-        self.shared
-            .configured_sources(self.shared.selected().as_ref())
+        let selected = self.shared.selected();
+        let mut sources = self.shared.configured_sources(selected.as_ref());
+        sources.offline = self.offline_state(selected.as_ref().map(|selected| &selected.source_id));
+        sources
     }
 
     /// Ends the first run's setup: what it kept from going online starts now.
@@ -2181,14 +2192,20 @@ impl SourceOwner {
             .shared
             .clients
             .lock()
-            .values()
-            .map(|cached| Arc::clone(&cached.source))
+            .iter()
+            .map(|(source_id, cached)| (source_id.clone(), Arc::clone(&cached.source)))
             .collect::<Vec<_>>();
-        for source in clients {
-            self.shared
-                .runtime
-                .spawn(async move { source.network_changed(available).await });
-        }
+        let owner = self.clone();
+        self.shared.runtime.spawn(async move {
+            let asked = futures_util::future::join_all(clients.into_iter().map(
+                async |(source_id, source)| {
+                    source.network_changed(available).await;
+                    (source_id, !source.is_unreachable())
+                },
+            ))
+            .await;
+            owner.offline_network_changed(available, asked);
+        });
     }
 
     /// Turns a download rule on or off. A rule turned off gives up its downloads, which are
@@ -3203,6 +3220,7 @@ impl SourceOwner {
                     .step_home_showcase(
                         selected.source_key,
                         selected.music_folder_key,
+                        selected.here_only,
                         from,
                         forward,
                         &library::ReadCancellation::new(),
@@ -3792,6 +3810,7 @@ fn configured_sources(
                 _ => Vec::new(),
             })
             .collect(),
+        offline: crate::runtime::source::OfflineState::default(),
     }
 }
 
@@ -4209,6 +4228,7 @@ mod source_tests {
             music_folder_key: None,
             music_folder_object_id: None,
             music_folders: Arc::from([]),
+            here_only: false,
         };
         let client = owner.client(&source_id).unwrap();
         assert!(owner.start_observer(selected_library.clone(), client.clone(), false));

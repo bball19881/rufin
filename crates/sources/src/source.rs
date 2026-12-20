@@ -1059,6 +1059,8 @@ impl Source {
 
     /// As [`Self::reach`], for a request that can end well without the server answering.
     async fn attempt<T>(&self, request: impl Future<Output = SourceResult<T>>) -> SourceResult<T> {
+        // Offline says nothing about the server: it is neither tried nor marked.
+        crate::offline::check()?;
         let mut passed = true;
         self.unreachable.send_if_modified(|unreachable| {
             if let Some(since) = unreachable {
@@ -1085,6 +1087,10 @@ impl Source {
     /// again, once for the requests that failed together, and the server is unreachable when
     /// no choice since that request began moved it.
     async fn failed(&self, chosen: u64) {
+        // Offline, nothing was asked: the server's state stays as it was.
+        if crate::offline::is_offline() {
+            return;
+        }
         let _choosing = self.choosing.lock().await;
         if self.chosen.load(Ordering::SeqCst) != chosen {
             return;
@@ -1131,11 +1137,30 @@ impl Source {
     /// or left its last one, where no server answers.
     pub async fn network_changed(&self, available: bool) {
         if available {
-            self.set_unreachable(None);
-            self.select_address().await;
+            self.probe().await;
         } else if !matches!(self.implementation, Implementation::Local(_)) {
             self.set_unreachable(Some(std::time::Instant::now()));
         }
+    }
+
+    /// Asks whether the server answers now, as itself: a Subsonic ping, the id in Jellyfin's or
+    /// Emby's public system info, Plex's machine identifier, a share's or peer's freshness. The
+    /// answer marks it reachable or not. Offline, nothing is asked and its state stays.
+    pub async fn probe(&self) -> bool {
+        if crate::offline::is_offline() {
+            return !self.is_unreachable();
+        }
+        let answers = match &self.implementation {
+            Implementation::Local(_) | Implementation::Service(_) => true,
+            Implementation::OpenSubsonic(source) => source.answers().await,
+            Implementation::JellyfinEmby(source) => source.answers().await,
+            Implementation::Plex(source) => source.answers().await,
+            Implementation::Files(_) | Implementation::Peer(_) => {
+                !matches!(self.freshness().await, Err(SourceError::Network(_)))
+            }
+        };
+        self.set_unreachable((!answers).then(std::time::Instant::now));
+        answers
     }
 
     /// Connects a new source. A plugin's drive or music service is reached through `plugins`.
@@ -1443,6 +1468,7 @@ impl Source {
             .acquire(catalog, progress, cancelled, refresh, freshness)
             .await;
         match &result {
+            _ if crate::offline::is_offline() => {}
             Ok(_) if !unanswered => self.set_unreachable(None),
             Ok(_) | Err(SourceError::Network(_)) => self.failed(chosen).await,
             Err(_) => {}

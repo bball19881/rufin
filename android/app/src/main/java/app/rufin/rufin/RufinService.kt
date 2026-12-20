@@ -731,6 +731,8 @@ class RufinService : MediaLibraryService() {
             }
             check(current?.controls?.playbackOutput is PlaybackOutput.Remote || audioFocus.acquire()) { "Android did not grant audio focus" }
             nativePlayer.clearCommandError()
+            // Android stops showing the prompt after the user declines it twice.
+            if (!alreadyOngoing && Build.VERSION.SDK_INT >= 33) scope.launch { requestPermission(android.Manifest.permission.POST_NOTIFICATIONS) }
         } catch (error: Exception) {
             if (!alreadyOngoing) {
                 ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)

@@ -589,7 +589,7 @@ pub async fn page(owner: &SourceOwner, playback: &PlaybackOwner) -> Result<Radio
                 ..station_of(owner, None, &stream, Some(&stream))
             });
         let live = media.live.as_ref();
-        let announced = live.is_some_and(|live| live.station != media.row.track.metadata.title);
+        let announced = live.is_some_and(|live| live.announced);
         let metadata = &media.row.track.metadata;
         OnAir {
             channel: station
@@ -1333,7 +1333,7 @@ impl Heard {
             };
         }
         let metadata = &media.row.track.metadata;
-        if live.station == metadata.title
+        if !live.announced
             || heard
                 .songs
                 .first()

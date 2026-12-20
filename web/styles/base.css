@@ -380,6 +380,35 @@ dialog textarea {
   margin-top: 23px;
 }
 
+/* A now playing text file: its name and template, the fields to insert, and what it holds now. */
+#now-playing-text-dialog {
+  width: min(460px, calc(100% - 32px));
+}
+#now-playing-text-form > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#now-playing-text-form > header h2 {
+  margin: 0;
+}
+#now-playing-text-form > h3 {
+  margin: 16px 0 8px;
+}
+#now-playing-text-fields {
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+}
+#now-playing-text-preview {
+  font-family: monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#now-playing-text-preview.empty {
+  opacity: 0.6;
+  font-family: inherit;
+}
+
 /* New Playlist fits its name field: the title with its close button, then Public and Smart
    playlist at the start of the button's row. */
 #name-dialog {

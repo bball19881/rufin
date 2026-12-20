@@ -211,6 +211,7 @@ pub(super) fn page(
         (&lookups_list, "lyrics", tr("Lyrics")),
         (&presence_list, "discord", "Discord".into()),
         (&presence_list, "links", tr("Page links")),
+        (&presence_list, "now_playing_files", tr("Now playing files")),
         (&folders_list, "webdav", tr("WebDAV / Nextcloud")),
         (&folders_list, "smb", tr("SMB / Samba")),
         (&network_list, "iroh_relay", tr("Iroh relay")),
@@ -267,6 +268,7 @@ pub(super) fn page(
     bind_metadata(shell, &builder);
     bind_lyrics(&state, &builder);
     bind_presence(shell, &builder);
+    super::now_playing_files::bind(shell, &builder);
     bind_folders(&state);
 
     for list in &state.lists {
@@ -615,6 +617,13 @@ impl Integrations {
         } else {
             tr("Off")
         });
+        let files = &settings.now_playing_files;
+        self.item("now_playing_files")
+            .show(&match (files.enabled, files.folder.is_empty()) {
+                (false, _) => tr("Off"),
+                (true, true) => tr("Choose a folder"),
+                (true, false) => files.folder.clone(),
+            });
         self.sync_folders();
     }
 

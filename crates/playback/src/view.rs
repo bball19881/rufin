@@ -55,6 +55,9 @@ pub struct CurrentMedia {
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct LiveStream {
     pub station: String,
+    /// The stream announces a song: the row is that song, with the station as its album.
+    /// Otherwise the row is the station.
+    pub announced: bool,
     /// The other names the station's feed gives the announced song's title, and the names
     /// its artists go by, each by itself: what its lyrics are also looked up by.
     pub also_titled: Vec<String>,

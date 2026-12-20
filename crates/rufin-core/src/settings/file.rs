@@ -292,6 +292,7 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ("discord.links", "/discord_links"),
     ("discord.show_as_listening", "/discord_show_as_listening"),
     ("discord.show_paused", "/discord_show_paused"),
+    ("now_playing_files", "/now_playing_files"),
     ("integrations.iroh_relay", "/iroh_relay"),
     ("web_controller.enabled", "/web_controller/enabled"),
     ("web_controller.address", "/web_controller/address"),

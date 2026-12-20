@@ -1,5 +1,4 @@
 use std::cell::RefCell;
-use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -12,11 +11,6 @@ use tracing::warn;
 use crate::widgets::settings::SettingsState;
 
 pub const THUMB_COVER_SIZE: u32 = 96;
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct PlaybackArtworkPath {
-    pub path: PathBuf,
-}
-
 mod animation;
 mod cover_group;
 mod slot;
@@ -355,25 +349,6 @@ impl ArtworkState {
         image: Arc<rufin_core::artwork::DecodedImage>,
     ) -> Option<gtk::gdk::Texture> {
         self.textures.borrow_mut().texture(image)
-    }
-
-    pub fn current_playback_cached_artwork_path(
-        &self,
-        media: &playback::CurrentMedia,
-        preferred_size: u32,
-    ) -> Option<PlaybackArtworkPath> {
-        let candidates = media
-            .row
-            .track
-            .artwork_binding
-            .as_deref()
-            .map(ArtworkBinding::opaque)
-            .unwrap_or_default();
-        let settings = self.settings.current.borrow().clone();
-        let external = settings.artwork_policy();
-        let request = ArtworkRequest::new(candidates, preferred_size).with_external(external);
-        let path = self.service.cache_only_file(&request)?;
-        Some(PlaybackArtworkPath { path })
     }
 }
 

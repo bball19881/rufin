@@ -591,24 +591,17 @@ impl AndroidPlayer {
         identity: Vec<u8>,
         size: u32,
     ) -> Result<Option<Vec<u8>>, AndroidError> {
-        let request = self.artwork_request(&identity, size);
         let artwork = self.products.artwork.clone();
+        let external = self.products.settings.load().artwork_policy();
         self.products
             .runtime
             .spawn(async move {
-                let image = match artwork.load(request).finish().await {
-                    rufin_core::artwork::ArtworkOutcome::Ready(image) => image,
-                    rufin_core::artwork::ArtworkOutcome::Missing => {
-                        return Ok(None);
-                    }
-                    rufin_core::artwork::ArtworkOutcome::Failed(message) => {
-                        return Err(error(message));
-                    }
-                };
-                image.pixels().encode().map(Some).map_err(error)
+                let format = rufin_core::artwork::CoverFormat::Fitting;
+                rufin_core::artwork::cover_image(&artwork, external, &identity, size, format).await
             })
             .await
             .map_err(error)?
+            .map_err(error)
     }
 
     /// The cover's frames when it is an animated image, read from the original.

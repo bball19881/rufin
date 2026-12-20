@@ -20,6 +20,7 @@ mod general;
 mod integrations;
 mod keyboard;
 mod library;
+mod now_playing_files;
 pub mod persistence;
 mod plugins;
 mod privacy;

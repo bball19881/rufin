@@ -193,11 +193,7 @@ impl Shell {
         refresh_current: bool,
     ) {
         let artwork = player.and_then(|player| {
-            player.transport.current.as_ref().and_then(|media| {
-                self.artwork
-                    .current_playback_cached_artwork_path(media, THUMB_COVER_SIZE)
-                    .map(|artwork| artwork.path)
-            })
+            self.cached_cover(player.transport.current.as_ref()?, THUMB_COVER_SIZE)
         });
         self.desktop.notifications.observe(
             player,
@@ -267,12 +263,19 @@ impl Shell {
     }
 
     fn current_art_url(&self, media: &CurrentMedia) -> Option<String> {
-        let artwork = self
-            .artwork
-            .current_playback_cached_artwork_path(media, MEDIA_CONTROLS_ARTWORK_SIZE)?;
-        glib::filename_to_uri(artwork.path, None)
+        let artwork = self.cached_cover(media, MEDIA_CONTROLS_ARTWORK_SIZE)?;
+        glib::filename_to_uri(artwork, None)
             .ok()
             .map(|uri| uri.to_string())
+    }
+
+    fn cached_cover(&self, media: &CurrentMedia, size: u32) -> Option<std::path::PathBuf> {
+        rufin_core::artwork::cached_cover(
+            &self.products.artwork,
+            self.settings.current.borrow().artwork_policy(),
+            media.row.track.artwork_binding.as_deref()?,
+            size,
+        )
     }
 
     pub(crate) fn set_tray_enabled(self: &Rc<Self>, enabled: bool) {

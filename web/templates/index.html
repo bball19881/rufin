@@ -1213,6 +1213,23 @@
       <ul id="video-pair-list" class="video-pair-list"></ul>
       <p id="video-pair-empty" class="pref-note" hidden></p>
     </dialog>
+    <dialog id="now-playing-text-dialog" aria-labelledby="now-playing-text-title">
+      <form id="now-playing-text-form">
+        <header><h2 id="now-playing-text-title">{{ localization::tr("Text file") }}</h2><button type="button" class="icon-button" data-close="now-playing-text-dialog" aria-label="{{ localization::tr("Close") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button></header>
+        <label for="now-playing-text-name">{{ localization::tr("File name") }}</label>
+        <input id="now-playing-text-name" required autocomplete="off" />
+        <label for="now-playing-text-template">{{ localization::tr("Contents") }}</label>
+        <input id="now-playing-text-template" autocomplete="off" />
+        <h3>{{ localization::tr("Insert") }}</h3>
+        <div id="now-playing-text-fields" class="chips"></div>
+        <h3>{{ localization::tr("Now") }}</h3>
+        <p id="now-playing-text-preview"></p>
+        <div class="dialog-actions">
+          <button type="button" data-close="now-playing-text-dialog">{{ localization::tr("Cancel") }}</button>
+          <button class="primary">{{ localization::tr("Save") }}</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="name-dialog" aria-labelledby="name-title">
       <form id="name-form">
         <header><h2 id="name-title">{{ localization::tr("New Playlist") }}</h2><button type="button" class="icon-button" data-close="name-dialog" aria-label="{{ localization::tr("Close") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button></header>

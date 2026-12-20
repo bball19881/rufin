@@ -401,7 +401,8 @@ impl ArtworkKey {
         let track = &view.current.as_ref()?;
         if let Some(live) = &track.live {
             let metadata = &track.row.track.metadata;
-            let announced = live.station != metadata.title
+            // A cover is looked up by the song's artist and title.
+            let announced = live.announced
                 && !metadata.artist.trim().is_empty()
                 && !metadata.title.trim().is_empty();
             return announced.then(|| Self {

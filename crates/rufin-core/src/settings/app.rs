@@ -622,6 +622,8 @@ pub struct Settings {
     #[serde(flatten)]
     pub rich_presence: RichPresenceSettings,
     #[serde(default)]
+    pub now_playing_files: crate::presence::files::Settings,
+    #[serde(default)]
     pub lastfm_api_key: String,
     #[serde(default = "default_true")]
     pub auto_dj_enabled: bool,
@@ -681,6 +683,7 @@ impl Default for Settings {
             type_to_search_enabled: true,
             input: super::shortcuts::InputSettings::default(),
             rich_presence: RichPresenceSettings::default(),
+            now_playing_files: crate::presence::files::Settings::default(),
             lastfm_api_key: String::new(),
             auto_dj_enabled: true,
             shuffle_enabled: false,

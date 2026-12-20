@@ -345,13 +345,26 @@ impl RunContext {
         })
     }
 
-    /// The song a radio station announces, as scrobbling names it; None without an artist.
+    /// The song a radio station announces, as its row shows it and as listeners, listens and
+    /// its cover name it: the stream's title, with the artists the station's feed names where
+    /// it names them. None for a track and for a stream that announces nothing.
     fn announced(&self) -> Option<library::TrackMetadata> {
+        if !self.live {
+            return None;
+        }
         let (artist, title) =
             playback::announced_song(self.stream.title.as_deref()?, self.stream.artist.as_deref())?;
-        (self.live && !artist.is_empty()).then(|| library::TrackMetadata {
+        let (artist, duration_millis) = match &self.song_clock {
+            Some(song) if !song.artists.is_empty() => {
+                (song.artists.join(", "), song.duration_millis)
+            }
+            Some(song) => (artist, song.duration_millis),
+            None => (artist, 0),
+        };
+        Some(library::TrackMetadata {
             title,
             artist,
+            duration_millis: duration_millis as i64,
             ..Default::default()
         })
     }
@@ -366,6 +379,28 @@ impl RunContext {
         }
         self.last_monotonic_millis = Some(monotonic_millis);
     }
+}
+
+/// The current row of a radio station, showing the song the stream announces: its title and
+/// artist, with the station as the album. A stream that announces none shows the station.
+fn live_row(
+    mut row: Arc<QueueRow>,
+    run: &RunContext,
+    song: library::TrackMetadata,
+) -> Arc<QueueRow> {
+    let shown = Arc::make_mut(&mut row);
+    shown.track.artwork_binding = library::station_song_artwork(
+        &song.artist,
+        &song.title,
+        run.stream.link.as_deref(),
+        run.song_cover,
+        shown.track.artwork_binding.as_deref(),
+    );
+    let station = std::mem::replace(&mut shown.track.metadata.title, song.title);
+    shown.track.metadata.artist = song.artist;
+    shown.track.metadata.album = station;
+    shown.track.metadata.duration_millis = song.duration_millis;
+    row
 }
 
 // Drains backend events as they arrive; the actor turn publishes the result.
@@ -3136,7 +3171,10 @@ impl Player {
             return;
         };
         let heard = current.audible_millis.saturating_sub(heard_before);
-        let Some(song) = current.announced().filter(|_| heard >= 30_000) else {
+        let Some(song) = current
+            .announced()
+            .filter(|song| heard >= 30_000 && !song.artist.is_empty())
+        else {
             return;
         };
         let listen = library::ListenWrite {
@@ -4131,60 +4169,14 @@ impl Player {
         else {
             return;
         };
-        let announced = current.stream.title.as_deref().and_then(|announced| {
-            playback::announced_song(announced, current.stream.artist.as_deref())
-        });
-        if announced.is_some_and(|(by, song)| by == artist && song == title) {
+        if current
+            .announced()
+            .is_some_and(|song| song.artist == artist && song.title == title)
+        {
             current.song_cover = true;
             self.current_media_changed = true;
             self.dirty = true;
         }
-    }
-
-    /// The current row of a radio station, showing the song the stream announces: its title and
-    /// artist, with the station as the album. A stream that announces none shows the station.
-    fn live_row(&self, row: Arc<QueueRow>) -> Arc<QueueRow> {
-        let Some((title, artist, link, found, duration_millis)) = self
-            .current_run
-            .as_ref()
-            .filter(|run| run.live)
-            .and_then(|run| {
-                let stream = &run.stream;
-                let (artist, title) =
-                    playback::announced_song(stream.title.as_deref()?, stream.artist.as_deref())?;
-                // The feed names the song's artists as its lyrics and cover are found by.
-                let (artist, duration_millis) = match &run.song_clock {
-                    Some(song) if !song.artists.is_empty() => {
-                        (song.artists.join(", "), song.duration_millis)
-                    }
-                    Some(song) => (artist, song.duration_millis),
-                    None => (artist, 0),
-                };
-                Some((
-                    title,
-                    artist,
-                    stream.link.clone(),
-                    run.song_cover,
-                    duration_millis,
-                ))
-            })
-        else {
-            return row;
-        };
-        let mut row = row;
-        let shown = Arc::make_mut(&mut row);
-        shown.track.artwork_binding = library::station_song_artwork(
-            &artist,
-            &title,
-            link.as_deref(),
-            found,
-            shown.track.artwork_binding.as_deref(),
-        );
-        let station = std::mem::replace(&mut shown.track.metadata.title, title);
-        shown.track.metadata.artist = artist;
-        shown.track.metadata.album = station;
-        shown.track.metadata.duration_millis = duration_millis as i64;
-        row
     }
 
     pub(super) fn view(&self) -> PlaybackView {
@@ -4216,6 +4208,10 @@ impl Player {
             summary.can_next = summary.current_index.is_some_and(|index| index + 1 < total)
                 || sequence.repeat_mode() != QueueRepeatMode::Off;
         }
+        let announced = self
+            .current_run
+            .as_ref()
+            .and_then(|run| Some((run, run.announced()?)));
         PlaybackView {
             queue_loading: self.queue_loading(),
             queue: summary,
@@ -4249,7 +4245,10 @@ impl Player {
                         run: self.current_run(),
                         media_uri: entry.track.media_uri.clone(),
                     },
-                    row: self.live_row(projected_row(entry)),
+                    row: match announced.clone() {
+                        Some((run, song)) => live_row(projected_row(entry), run, song),
+                        None => projected_row(entry),
+                    },
                     // The row says it is a station, also before it plays, as after a restart.
                     live: library::station_stream(&entry.track.media_uri)
                         .is_some()
@@ -4261,6 +4260,7 @@ impl Player {
                                 .and_then(|run| run.song_clock.as_ref());
                             playback::LiveStream {
                                 station: entry.track.metadata.title.clone(),
+                                announced: announced.is_some(),
                                 also_titled: song
                                     .map(|song| song.also_titled.clone())
                                     .unwrap_or_default(),
@@ -4686,7 +4686,7 @@ impl Player {
                         && transport.state == TransportStatus::Playing
                 });
                 // A radio station's row names the station: the song it announces is what plays.
-                let announced = playing.and_then(RunContext::announced);
+                let announced = playing.and_then(|run| run.announced());
                 let track = match playing {
                     Some(run) if run.live => announced.as_ref(),
                     Some(run) => Some(&run.row.track.metadata),

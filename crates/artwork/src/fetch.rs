@@ -16,6 +16,8 @@ pub(crate) enum FetchOutcome {
 pub(crate) struct FetchContext {
     source_resolver: Arc<SourceResolver>,
     catalog: Arc<library::Catalog>,
+    /// The picture providers there are besides Rufin's own, once they are handed over.
+    added: Arc<std::sync::OnceLock<Box<metadata_lookup::Added<'static>>>>,
 }
 
 impl FetchContext {
@@ -26,7 +28,17 @@ impl FetchContext {
         Self {
             source_resolver,
             catalog,
+            added: Arc::default(),
         }
+    }
+
+    /// Hands over the picture providers there are besides Rufin's own.
+    pub(crate) fn add_lookups(&self, added: Box<metadata_lookup::Added<'static>>) {
+        let _ = self.added.set(added);
+    }
+
+    fn added(&self, id: &str) -> Option<Arc<dyn metadata_lookup::PictureLookup>> {
+        self.added.get().and_then(|added| added(id))
     }
 
     pub(crate) fn catalog(&self) -> &library::Catalog {
@@ -73,6 +85,7 @@ impl FetchContext {
                     ImageSize::Thumbnail(size) => Some(size),
                 },
                 &policy.lookups,
+                &|id| self.added(id),
             )
             .map(|bytes| {
                 bytes
@@ -121,10 +134,18 @@ impl FetchContext {
                 let image =
                     if let (true, Some(index)) = (path.starts_with("content://"), picture_index) {
                         runtime.block_on(sources::read_document_image(path, *index))
-                    } else if !["http://", "https://", "smb://", "rufin-document://"]
-                        .iter()
-                        .any(|prefix| path.starts_with(prefix))
-                    {
+                    } else if ![
+                        "http",
+                        "https",
+                        "smb",
+                        "rufin-document",
+                        sources::DRIVE_SCHEME,
+                    ]
+                    .iter()
+                    .any(|scheme| {
+                        path.strip_prefix(scheme)
+                            .is_some_and(|rest| rest.starts_with("://"))
+                    }) {
                         sources::read_local_image(&reference)
                     } else {
                         runtime.block_on(
@@ -154,6 +175,7 @@ impl FetchContext {
                     ImageSize::Thumbnail(size) => Some(size),
                 },
                 &policy.lookups,
+                &|id| self.added(id),
             )
             .map(|bytes| {
                 bytes
@@ -167,6 +189,7 @@ impl FetchContext {
                     ImageSize::Thumbnail(size) => Some(size),
                 },
                 &policy.lookups,
+                &|id| self.added(id),
             )
             .map(|bytes| {
                 bytes

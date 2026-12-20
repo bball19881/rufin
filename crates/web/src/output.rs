@@ -150,6 +150,7 @@ fn protocol_name(protocol: RemoteOutputProtocol) -> &'static str {
         RemoteOutputProtocol::GoogleCast => "google_cast",
         RemoteOutputProtocol::PlexCompanion => "plex",
         RemoteOutputProtocol::RufinConnect => "rufin_connect",
+        RemoteOutputProtocol::Plugin => "plugin",
     }
 }
 
@@ -268,6 +269,7 @@ async fn choose(
                 RemoteOutputProtocol::GoogleCast,
                 RemoteOutputProtocol::PlexCompanion,
                 RemoteOutputProtocol::RufinConnect,
+                RemoteOutputProtocol::Plugin,
             ]
             .into_iter()
             .find(|candidate| protocol_name(*candidate) == protocol)

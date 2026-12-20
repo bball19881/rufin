@@ -16,14 +16,24 @@ development = ["app-identity/development"]
 nightly = ["app-identity/nightly"]
 
 [dependencies]
+bytes.workspace = true
 names.workspace = true
 uniffi = { workspace = true, optional = true }
 rufin-connect.workspace = true
 age.workspace = true
 time = { workspace = true, features = ["local-offset"] }
 flate2.workspace = true
+regex.workspace = true
+tokio-websockets.workspace = true
+roxmltree.workspace = true
+scraper.workspace = true
+aes.workspace = true
+cbc.workspace = true
 tar.workspace = true
 # Bundle age error translations in development packages too.
+build-info.workspace = true
+plugins.workspace = true
+sha2.workspace = true
 rust-embed.workspace = true
 image.workspace = true
 base64.workspace = true

@@ -86,7 +86,9 @@ impl PageToken {
         match self.route {
             Route::Search => !matches!(
                 self.section,
-                None | Some(SearchSection::Tracks | SearchSection::Stations)
+                None | Some(
+                    SearchSection::Tracks | SearchSection::Stations | SearchSection::Plugins
+                )
             ),
             _ => cards(&self.route),
         }
@@ -345,6 +347,8 @@ pub(super) struct Opened {
     pub lyrics: Vec<Option<LyricsSnippet>>,
     /// A Search page's stations, when it shows them.
     pub stations: Vec<rufin_core::stations::Station>,
+    /// What plugins found for a Search page, when it shows that.
+    pub found: Vec<rufin_core::plugins::PluginFound>,
     /// What committed while it read, as an update frame shows it on this page; the client
     /// shows it once it shows the rows.
     pub missed: Option<Value>,
@@ -395,6 +399,7 @@ pub(super) async fn open(
         sections: opened.sections.unwrap_or_default(),
         lyrics: Vec::new(),
         stations: Vec::new(),
+        found: Vec::new(),
         missed: missed.filter(|value| value.as_object().is_some_and(|value| !value.is_empty())),
     };
     if search {
@@ -420,6 +425,7 @@ impl Opened {
             sections: Default::default(),
             lyrics: Vec::new(),
             stations: Vec::new(),
+            found: Vec::new(),
             missed: None,
         };
         page.search(offset, limit).await?;
@@ -444,6 +450,7 @@ impl Opened {
                 self.stations =
                     (self.view.search_stations(range, &cancel).await).map_err(read_error)?;
             }
+            Some(SearchSection::Plugins) => self.found = self.view.search_found(range),
             Some(section) => {
                 let rows =
                     (self.view.search_rows(section, range, &cancel).await).map_err(read_error)?;
@@ -565,7 +572,7 @@ fn rows_name(token: &PageToken) -> &'static str {
             Some(SearchSection::Moods) => "moods",
             Some(SearchSection::Playlists) => "playlists",
             Some(SearchSection::SmartPlaylists) => "smart_playlists",
-            Some(SearchSection::Stations) => "rows",
+            Some(SearchSection::Stations | SearchSection::Plugins) => "rows",
             Some(SearchSection::Tracks) | None => "tracks",
         },
         Route::Albums => "albums",
@@ -707,9 +714,9 @@ pub(super) fn links(products: &ProductHandles, scope: &PageToken, row: &Row, val
         .filter_map(|target| match target {
             GoTo::Artist(name, route) => Some(json!({"name":name,"page":page(route)})),
             GoTo::Album(route) => Some(json!({"page":page(route)})),
-            GoTo::Source(link) => link
-                .url
-                .map(|url| json!({"title":localization::tr(link.title),"url":url})),
+            GoTo::Source(link) => {
+                (link.url).map(|url| json!({"title":localization::tr(&link.title),"url":url}))
+            }
         });
     value["go_to"] = json!(go_to.collect::<Vec<_>>());
 }
@@ -877,6 +884,11 @@ pub(super) fn json(products: &ProductHandles, opened: &Opened, limit: usize, tot
         if opened.token.section == Some(SearchSection::Stations) {
             value["stations"] = (opened.stations.iter())
                 .map(|station| stations::station_json(products, station))
+                .collect();
+        }
+        if opened.token.section == Some(SearchSection::Plugins) {
+            value["found"] = (opened.found.iter())
+                .map(|found| crate::search::found_json(products, found))
                 .collect();
         }
     }

@@ -716,8 +716,11 @@ fn start_rows(
     let items = (start.choices.iter())
         .map(|choice| PickerItem {
             title: choice.label.clone(),
-            icon: rufin_core::runtime::source::source_kind_icon_name(&choice.kind)
-                .unwrap_or("rufin-network-server-symbolic"),
+            icon: gtk::gio::ThemedIcon::new(
+                rufin_core::runtime::source::source_kind_icon_name(&choice.kind)
+                    .unwrap_or("rufin-network-server-symbolic"),
+            )
+            .upcast(),
             heading: choice.heading.clone(),
         })
         .collect::<Vec<_>>();

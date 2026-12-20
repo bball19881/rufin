@@ -20,6 +20,7 @@ mod output;
 mod page;
 mod pins;
 mod playlists;
+mod plugins;
 mod preferences;
 mod scrobbling;
 mod search;
@@ -269,6 +270,7 @@ fn routes() -> Router<ProductHandles> {
         .merge(metadata::routes())
         .merge(smart_playlists::routes())
         .merge(stations::routes())
+        .merge(plugins::routes())
 }
 
 async fn help() -> Result<Response<Body>, Error> {
@@ -1468,6 +1470,8 @@ async fn events(
         products.downloads.status().toast_revision,
         products.lyrics.dictionary_status(),
         search_settings(&products.settings.load()),
+        products.plugins.notices(),
+        products.plugins.changes(),
     );
     let stream = futures_util::stream::unfold(
         receivers,
@@ -1492,6 +1496,8 @@ async fn events(
             mut download_toast,
             mut dictionary,
             mut search,
+            plugin_notices,
+            mut plugins,
         )| async move {
             let values = if first {
                 let publication = playback.recv().await.ok()?;
@@ -1578,6 +1584,10 @@ async fn events(
                     changed = catalog.next() => vec![changed_json(&products, stream.pages.page(stream.id).as_ref(), &changed?)],
                     // The signed-in devices Preferences lists.
                     changed = signed_in.changed() => { changed.ok()?; vec![json!({"controller_sessions_changed":true})] },
+                    // What a plugin says outside an action, and its page showing something new:
+                    // a job's progress, a list its script answered.
+                    notice = plugin_notices.next() => vec![json!({"plugin_notice":notice?})],
+                    changed = plugins.changed() => { changed.ok()?; vec![json!({"plugins_changed":true})] },
                     // What a download started, queued or failed says, once per toast.
                     status = downloads.next() => {
                         let status = status.ok()?;
@@ -1597,6 +1607,7 @@ async fn events(
                     playback, source, sources, lyrics, appearance, sidebar, catalog, products,
                     false, previous, pins, stream, signed_in, lyrics_display, waveform,
                     save_failures, downloads, download_toast, dictionary, search,
+                    plugin_notices, plugins,
                 ),
             ))
         },
@@ -1657,6 +1668,10 @@ fn changed_json(
         "catalog_acquired": changed.all || !changed.sources.is_empty(),
         "pins_changed": rufin_core::view::pins_refresh(&products.source, changed),
     });
+    // What a search lists besides a page asks again for what plugins found.
+    if changed.found {
+        value["found"] = json!(true);
+    }
     let refresh = shown.map(|page| page.refresh(products, changed));
     show_changed(&mut value, refresh, changed);
     value

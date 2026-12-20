@@ -317,15 +317,18 @@ impl Catalog {
             let mut connection = self.acquire_cancellable(cancellation).await?;
             let track = seed_track(&mut connection, source, &seed).await?;
             // The source's artists a similar one can be: those with its id, and those without
-            // any, which go by their name.
+            // any, which go by their name. A similar artist named without an id can be any
+            // of them, by its name.
+            let unnamed = similar.iter().any(|artist| artist.mbid.is_empty());
             let named = if similar.is_empty() {
                 Vec::new()
             } else {
-                sqlx::query_as::<_, (i64, Option<String>, String)>("SELECT artist_key,musicbrainz_artist_id,name FROM artists WHERE source_key=?1 AND (coalesce(musicbrainz_artist_id,'')='' OR musicbrainz_artist_id IN (SELECT value FROM json_each(?2)))")
+                sqlx::query_as::<_, (i64, Option<String>, String)>("SELECT artist_key,musicbrainz_artist_id,name FROM artists WHERE source_key=?1 AND (?3 OR coalesce(musicbrainz_artist_id,'')='' OR musicbrainz_artist_id IN (SELECT value FROM json_each(?2)))")
                     .bind(source)
                     .bind(serde_json::to_string(
                         &similar.iter().map(|artist| &artist.mbid).collect::<Vec<_>>(),
                     )?)
+                    .bind(unnamed)
                     .fetch_all(&mut *connection)
                     .await?
             };
@@ -363,16 +366,23 @@ impl Catalog {
         if !named.is_empty() {
             let by_id = similar
                 .iter()
+                .filter(|artist| !artist.mbid.is_empty())
                 .map(|artist| (artist.mbid.as_str(), artist.closeness))
                 .collect::<HashMap<_, _>>();
-            let mut by_name = HashMap::<String, f32>::new();
+            let (mut by_name, mut without_id) = (HashMap::<String, f32>::new(), HashMap::new());
             for artist in similar {
-                let close = by_name.entry(names::name_key(&artist.name)).or_default();
+                let key = names::name_key(&artist.name);
+                if artist.mbid.is_empty() {
+                    let close: &mut f32 = without_id.entry(key.clone()).or_default();
+                    *close = close.max(artist.closeness);
+                }
+                let close = by_name.entry(key).or_default();
                 *close = close.max(artist.closeness);
             }
             for (key, mbid, name) in named {
                 let close = match mbid.as_deref().filter(|mbid| !mbid.is_empty()) {
-                    Some(mbid) => by_id.get(mbid).copied(),
+                    Some(mbid) => (by_id.get(mbid).copied())
+                        .or_else(|| without_id.get(&names::name_key(&name)).copied()),
                     None => by_name.get(&names::name_key(&name)).copied(),
                 };
                 if let (Some(close), Some(slot)) = (close, snapshot.artists.slot(key)) {

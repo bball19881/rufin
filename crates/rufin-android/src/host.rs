@@ -195,6 +195,18 @@ pub fn video_count_text(count: u64) -> String {
     localization::video_count_text(count)
 }
 
+/// What a source kind is called, as the source lists name it; None for a kind Rufin does not know.
+#[uniffi::export]
+pub fn source_kind_title(kind: String) -> Option<String> {
+    rufin_core::runtime::source::source_kind_title(&kind).map(localization::tr)
+}
+
+/// The icon of a source kind, as detail links name icons; None for a kind Rufin does not know.
+#[uniffi::export]
+pub fn source_kind_icon_name(kind: String) -> Option<String> {
+    rufin_core::runtime::source::source_kind_icon_name(&kind).map(str::to_owned)
+}
+
 /// How many remote folders of a kind there are, as Integrations lists them.
 #[uniffi::export]
 pub fn folder_count_text(count: u64) -> String {
@@ -513,6 +525,9 @@ impl AndroidRuntime {
     }
     pub fn radio(&self) -> Arc<crate::radio::AndroidRadio> {
         Arc::new(crate::radio::AndroidRadio::new(&self.products))
+    }
+    pub fn plugins(&self) -> Arc<crate::plugins::AndroidPlugins> {
+        Arc::new(crate::plugins::AndroidPlugins::new(&self.products))
     }
 }
 

@@ -146,7 +146,6 @@ pub fn clear_list_box(list: &gtk::ListBox) {
 #[cfg(test)]
 mod tests {
     use rufin_core::lyrics::{LyricsSearchContent, LyricsSearchResult};
-    use rufin_core::settings::ExternalLyricsProvider;
 
     use super::lyrics_search_response_matches_query;
     use crate::widgets::lyrics_editor::{
@@ -181,25 +180,21 @@ mod tests {
 
     #[test]
     fn search_result_labels_distinguish_content_and_deferred_providers() {
-        let synced = result(
-            ExternalLyricsProvider::Lrclib,
-            Some("[00:01.00]line"),
-            Some("line"),
-        );
+        let synced = result("LRCLIB", Some("[00:01.00]line"), Some("line"));
         assert!(lyrics_search_result_has_content(&synced));
         assert_eq!(
             lyrics_result_subtitle(&synced),
             "LRCLIB - Example Album - 1:35 - Synced lyrics"
         );
 
-        let deferred = result(ExternalLyricsProvider::Netease, None, None);
+        let deferred = result("NetEase", None, None);
         assert!(lyrics_search_result_has_content(&deferred));
         assert_eq!(
             lyrics_result_subtitle(&deferred),
             "NetEase - Example Album - 1:35 - Remote lyrics"
         );
 
-        let empty = result(ExternalLyricsProvider::Lrclib, None, None);
+        let empty = result("LRCLIB", None, None);
         assert!(!lyrics_search_result_has_content(&empty));
         assert_eq!(
             lyrics_result_subtitle(&empty),
@@ -220,7 +215,7 @@ mod tests {
 
     #[test]
     fn search_result_markup_escapes_visible_metadata() {
-        let mut result = result(ExternalLyricsProvider::Lrclib, Some("[00:01.00]line"), None);
+        let mut result = result("LRCLIB", Some("[00:01.00]line"), None);
         result.artist_name = "Lady Gaga".to_string();
         result.track_name = "Poker Face (Piano & Voice Version) [Live]".to_string();
         result.album_name = "Hits & Rarities".to_string();
@@ -236,12 +231,13 @@ mod tests {
     }
 
     fn result(
-        provider: ExternalLyricsProvider,
+        provider_name: &str,
         synced_lyrics: Option<&str>,
         plain_lyrics: Option<&str>,
     ) -> LyricsSearchResult {
         LyricsSearchResult {
-            provider,
+            provider: provider_name.to_lowercase(),
+            provider_name: provider_name.to_string(),
             id: "12".to_string(),
             track_name: "Example Track".to_string(),
             artist_name: "Example Artist".to_string(),
@@ -252,7 +248,7 @@ mod tests {
                     synced_lyrics: synced_lyrics.map(str::to_string),
                     plain_lyrics: plain_lyrics.map(str::to_string),
                 }
-            } else if provider == ExternalLyricsProvider::Lrclib {
+            } else if provider_name == "LRCLIB" {
                 LyricsSearchContent::Unavailable
             } else {
                 LyricsSearchContent::Deferred

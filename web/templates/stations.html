@@ -3,8 +3,7 @@
   <form id="station-add-form">
     <input id="station-address" type="search" placeholder="{{ localization::tr("Name or stream address") }}" aria-label="{{ localization::tr("Name or stream address") }}" autocomplete="off" />
     <p id="station-add-status" class="pref-note" role="status" hidden></p>
-    <div id="station-results" class="pref-group" hidden></div>
-    <p id="station-results-note" class="pref-note" hidden>{{ localization::tr("Results from radio-browser.info.") }}</p>
+    <div id="station-results" hidden></div>
     <div id="station-probe" class="pref-group" hidden>
       <div class="pref-row"><div class="cover">{% call m::icon("rufin-radio-station-symbolic") %}{% endcall %}</div><span class="pref-label"><span id="station-probe-name"></span><small id="station-probe-detail"></small></span></div>
       <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Name") }}</span></span><input id="station-add-name" autocomplete="off" /></label>

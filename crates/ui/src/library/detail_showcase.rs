@@ -1562,7 +1562,12 @@ fn detail_cover_button() -> gtk::Button {
 }
 
 /// A playlist's source at the end of its facts: a link to it on its server, or its icon.
-pub fn source_link(shell: &CatalogUi, icon: &str, name: &str, uri: Option<String>) -> gtk::Widget {
+pub fn source_link(
+    shell: &CatalogUi,
+    icon: &gtk::gio::Icon,
+    name: &str,
+    uri: Option<String>,
+) -> gtk::Widget {
     let row = detail_external_link_row();
     let button = detail_link_button(icon, name);
     button.update_property(&[gtk::accessible::Property::Label(name)]);
@@ -1602,6 +1607,7 @@ pub fn album_external_links(shell: &Rc<CatalogUi>, album: &AlbumView) -> Option<
     detail_external_links(
         shell,
         rufin_core::detail_links::album_external_links(
+            &shell.products.plugins,
             &settings.application.external_site_links,
             source.as_ref(),
             album,
@@ -1622,6 +1628,7 @@ pub fn artist_external_links(
     detail_external_links(
         shell,
         rufin_core::detail_links::artist_external_links(
+            &shell.products.plugins,
             &settings.application.external_site_links,
             source.as_ref(),
             artist,
@@ -1642,8 +1649,8 @@ fn detail_external_links(
         if let Some(url) = link.url {
             row.append(&detail_external_link_button(
                 shell,
-                link.icon_name,
-                link.title,
+                &link.icon_name,
+                &link.title,
                 url,
             ));
         } else if let Some(button) = detail_source_button(shell, media_uri, album_artist) {
@@ -1665,7 +1672,7 @@ fn detail_external_link_button(
     label: &str,
     url: String,
 ) -> gtk::Button {
-    let button = detail_link_button(icon_name, label);
+    let button = detail_link_button(&gtk::gio::ThemedIcon::new(icon_name).upcast(), label);
     connect_web_link(&button, shell.chrome.window.downgrade(), url);
     button
 }
@@ -1693,15 +1700,17 @@ pub(crate) fn open_web_link(window: &gtk::ApplicationWindow, url: &str) {
     });
 }
 
-fn detail_link_button(icon_name: &str, label: &str) -> gtk::Button {
+/// A link's button: its icon, or the picture of a plugin's site, told by its label.
+fn detail_link_button(icon: &gtk::gio::Icon, label: &str) -> gtk::Button {
     let button = gtk::Button::new();
     button.add_css_class("icon-button");
     button.add_css_class("flat");
     button.add_css_class("circular");
     button.add_css_class("detail-external-link-button");
     button.set_tooltip_text(Some(&tr(label)));
-    let image = gtk::Image::from_icon_name(icon_name);
+    let image = gtk::Image::new();
     image.set_pixel_size(18);
+    crate::widgets::controls::show_icon(&image, icon);
     button.set_child(Some(&image));
     button
 }
@@ -1714,7 +1723,10 @@ fn detail_source_button(
     let (source_id, _, _) = library::source_entity_parts(media_uri)?;
     let source = shell.products.source.configuration(&source_id)?;
     let link = rufin_core::detail_links::source_link(&source, media_uri)?;
-    let button = detail_link_button(link.icon_name, link.title);
+    let button = detail_link_button(
+        &gtk::gio::ThemedIcon::new(&link.icon_name).upcast(),
+        &link.title,
+    );
     if let Some(uri) = link.url {
         connect_web_link(&button, shell.chrome.window.downgrade(), uri);
         return Some(button);

@@ -20,7 +20,7 @@
           </object></child>
           <child><object class="AdwSwitchRow" id="external_lyrics">
             <property name="title" translatable="yes">External lyrics lookup</property>
-            <property name="subtitle" translatable="yes">Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none</property>
+            <property name="subtitle" translatable="yes">Lyrics from LRCLIB when a track has none</property>
           </object></child>
           <child><object class="AdwSwitchRow" id="karaoke">
             <property name="title" translatable="yes">Karaoke mode</property>

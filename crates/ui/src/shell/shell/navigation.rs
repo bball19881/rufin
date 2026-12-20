@@ -1444,9 +1444,10 @@ fn sidebar_pin_row(shell: &Rc<Shell>, pin: SidebarPinItem) -> gtk::Overlay {
         })
     };
     if let (Some(metadata), Some((icon, name))) = (&metadata, source_label) {
-        let source = gtk::Image::from_icon_name(icon);
+        let source = gtk::Image::new();
+        crate::widgets::controls::show_icon(&source, &icon);
         source.set_pixel_size(crate::widgets::source_labels::source_icon_pixel_size(
-            icon, 12,
+            &icon, 12,
         ));
         source.set_tooltip_text(Some(&name));
         source.update_property(&[gtk::accessible::Property::Label(&name)]);

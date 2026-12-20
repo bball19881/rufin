@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <!-- A plugin in the list: its name with where it is from and its version, a line about it and
+       its switch; the row opens its page. Its text is the plugin's own, drawn as plain text. -->
+  <object class="AdwPreferencesRow" id="row">
+    <property name="activatable">true</property>
+    <property name="use-markup">false</property>
+    <property name="child">
+      <object class="GtkBox">
+        <property name="spacing">12</property>
+        <property name="margin-top">8</property>
+        <property name="margin-bottom">8</property>
+        <property name="margin-start">12</property>
+        <property name="margin-end">12</property>
+        <child>
+          <object class="GtkBox">
+            <property name="orientation">vertical</property>
+            <property name="valign">center</property>
+            <property name="hexpand">true</property>
+            <property name="spacing">3</property>
+            <child>
+              <object class="GtkBox">
+                <property name="spacing">8</property>
+                <child>
+                  <object class="GtkLabel" id="name">
+                    <property name="xalign">0</property>
+                    <property name="ellipsize">end</property>
+                    <style><class name="title" /></style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel" id="source">
+                    <property name="ellipsize">end</property>
+                    <property name="max-width-chars">20</property>
+                    <property name="valign">center</property>
+                    <style><class name="plugin-tag" /></style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel" id="version">
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="dim-label" />
+                      <class name="caption" />
+                      <class name="numeric" />
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="summary">
+                <property name="xalign">0</property>
+                <property name="wrap">true</property>
+                <property name="lines">2</property>
+                <property name="ellipsize">end</property>
+                <style><class name="subtitle" /></style>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="GtkSwitch" id="on">
+            <property name="valign">center</property>
+          </object>
+        </child>
+      </object>
+    </property>
+  </object>
+</interface>

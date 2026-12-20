@@ -293,7 +293,7 @@ impl Topbar {
         let weak = Rc::downgrade(shell);
         self.source.set_create_popup_func(move |button| {
             if let Some(shell) = weak.upgrade() {
-                let (_, _, model) =
+                let model =
                     crate::preferences::preferences::source::selector::source_submenu(&shell);
                 let popover = gtk::PopoverMenu::from_model(Some(&model));
                 popover.connect_show(crate::widgets::interactions::align_topbar_popup);

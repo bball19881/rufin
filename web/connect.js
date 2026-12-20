@@ -1,5 +1,5 @@
 import { openIntegrationPage, saveRelay } from "./integrations.js";
-import { chooseFileIntegration } from "./sources.js";
+import { chooseFileIntegration, connectionKind } from "./sources.js";
 import { api } from "./connection.js";
 import { setQueueTab } from "./queue.js";
 import { clearSticky, cover, el, icon, notice, setIcon, setSticky, showNotice, tr } from "./ui.js";
@@ -331,6 +331,14 @@ async function join(invitation) {
   if (!element("dialog").open) present(state);
 }
 
+// The drives plugins add are kinds of storage too, after WebDAV and SMB.
+async function storageDrives() {
+  const select = element("storage");
+  for (const option of select.querySelectorAll('[value^="plugin:"]')) option.remove();
+  for (const drive of await api("/sources/drives")) select.append(new Option(drive.title, `plugin:${drive.plugin}`));
+  select.value = storageKind;
+}
+
 async function showStorageConnection(connections = null) {
   connections ||= await api("/integrations/files");
   const selected = connections.find((item) => item.id === storageConnection);
@@ -352,7 +360,9 @@ async function showFolder(folder) {
   storageConnection = folder?.connection ?? null;
   element("folder").value = folder?.path ?? "";
   const connections = storageConnection ? await api("/integrations/files") : [];
-  storageKind = connections.find((item) => item.id === storageConnection)?.kind ?? "";
+  const connection = connections.find((item) => item.id === storageConnection);
+  storageKind = connection ? connectionKind(connection) : "";
+  await storageDrives();
   element("storage").value = storageKind;
   await showStorageConnection(connections);
 }

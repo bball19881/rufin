@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <!-- What is wrong with the field of a form, under that field's rows. -->
+  <object class="GtkListBoxRow" id="row">
+    <property name="activatable">false</property>
+    <property name="focusable">false</property>
+    <property name="child">
+      <object class="GtkLabel" id="text">
+        <property name="xalign">0</property>
+        <property name="wrap">true</property>
+        <property name="wrap-mode">word-char</property>
+        <property name="margin-top">8</property>
+        <property name="margin-bottom">8</property>
+        <property name="margin-start">12</property>
+        <property name="margin-end">12</property>
+        <style>
+          <class name="error" />
+          <class name="caption" />
+        </style>
+      </object>
+    </property>
+  </object>
+</interface>

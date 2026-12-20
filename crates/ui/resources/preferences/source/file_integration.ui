@@ -30,6 +30,25 @@
   <object class="GtkLabel" id="status">
     <property name="visible">false</property><property name="wrap">true</property>
   </object>
+  <!-- The end of a saved connection's settings when it is not a music source. -->
+  <object class="AdwPreferencesGroup" id="remove_group">
+    <property name="margin-top">18</property>
+    <child>
+      <object class="AdwButtonRow" id="remove">
+        <property name="title" translatable="yes">Remove</property>
+        <style><class name="destructive-action"/></style>
+      </object>
+    </child>
+  </object>
+  <object class="AdwAlertDialog" id="remove_confirm">
+    <property name="heading" translatable="yes">Remove Connection</property>
+    <property name="close-response">cancel</property>
+    <property name="default-response">cancel</property>
+    <responses>
+      <response id="cancel" translatable="yes">Cancel</response>
+      <response id="remove" appearance="destructive" translatable="yes">Remove</response>
+    </responses>
+  </object>
   <object class="AdwAlertDialog" id="reuse">
     <property name="heading" translatable="yes">Use an existing connection?</property>
     <property name="body" translatable="yes">Do you want to use the existing configuration?</property>

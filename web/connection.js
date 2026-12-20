@@ -1,3 +1,5 @@
+import { showFound } from "./command.js";
+import { pluginsChanged } from "./plugins.js";
 import { showQueue } from "./queue.js";
 import { tr } from "./ui.js";
 import {
@@ -245,6 +247,9 @@ async function connect() {
         showNotice({ ...download.operation, open: download.operation.opens_downloads ? () => openPreferences("downloads") : null });
       if (value.appearance) applyColors(value.appearance);
       if (value.pins_changed) run(refreshPins);
+      if (value.found) showFound();
+      if (value.plugin_notice) notice(value.plugin_notice);
+      if (value.plugins_changed) pluginsChanged();
       if (value.controller_sessions_changed) run(refreshSessions);
       if (value.catalog_acquired || value.sources_changed)
         run(async () => updateSources(await api("/sources")));

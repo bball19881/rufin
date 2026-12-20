@@ -4,23 +4,24 @@
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
+    sync::Arc,
 };
 
 use adw::prelude::*;
 use localization::{tr, tr_with};
+use rufin_core::plugins::{PluginOwner, ProviderRow};
 use rufin_core::presence::DisplayType;
 use rufin_core::runtime::{
     ScrobblingAccount, ScrobblingConnection, ScrobblingConnectionEvent, ScrobblingPreferences,
     ScrobblingProtocol, ScrobblingServerPreferences, ScrobblingServerRequest,
 };
-use rufin_core::settings::{
-    ApplicationPreferences, ArtistImageProvider, CoverProvider, ExternalLyricsProvider, IrohRelay,
-    Settings, SettingsSection,
-};
+use rufin_core::settings::{ApplicationPreferences, IrohRelay, Settings, SettingsSection};
 
 use super::reorder_row::{ProviderList, ReorderRowPresentation, reorder_row};
+use super::source::login::IntegrationKind;
 use super::{PreferencesNavigationControls, ScrobblingCredentialDrafts, show_discord_flatpak_help};
 use crate::shell::shell::Shell;
+use crate::widgets::settings::follow_while_mapped;
 
 const LASTFM_API_CREATE_URL: &str = "https://www.last.fm/api/account/create";
 const LISTENBRAINZ_TOKEN_URL: &str = "https://listenbrainz.org/settings/";
@@ -62,6 +63,7 @@ impl Account {
 struct ListItem {
     id: String,
     row: gtk::ListBoxRow,
+    name: gtk::Label,
     status: gtk::Label,
     chevron: gtk::Image,
 }
@@ -80,6 +82,7 @@ impl ListItem {
         Self {
             id: id.to_owned(),
             row,
+            name: row_name,
             status: row_status,
             chevron: row_chevron,
         }
@@ -87,6 +90,28 @@ impl ListItem {
 
     fn show(&self, status: &str) {
         self.status.set_label(status);
+    }
+}
+
+/// The drive a plugin adds, or the plugin of saved drive connections that no plugin adds now:
+/// its page of connections, entered from the list after WebDAV and SMB.
+struct DriveFolders {
+    plugin: String,
+    page: adw::PreferencesPage,
+    group: adw::PreferencesGroup,
+    add: adw::ActionRow,
+}
+
+/// A drive's entry and page, by its plugin.
+fn drive_folders_id(plugin: &str) -> String {
+    format!("drive:{plugin}")
+}
+
+/// The entry whose page lists `connection`: WebDAV, SMB or its drive's.
+fn folder_kind_id(connection: &rufin_core::source::FileIntegration) -> Option<String> {
+    match connection.kind.as_str() {
+        "plugin" => connection.plugin.as_deref().map(drive_folders_id),
+        kind => Some(kind.to_owned()),
     }
 }
 
@@ -116,13 +141,17 @@ struct Integrations {
     lists: [gtk::ListBox; 5],
     items: RefCell<Vec<ListItem>>,
     servers: RefCell<Vec<ServerItem>>,
+    /// The scrobblers plugins add, each an entry that opens its plugin's own page.
+    plugin_scrobblers: RefCell<Vec<ListItem>>,
     add_server_row: gtk::ListBoxRow,
     /// The built-in accounts, with the group of their Disconnect row.
     accounts: [(&'static str, Account, adw::PreferencesGroup); 3],
-    /// Remote folder rows by connection, with the index of their kind's group.
-    folders: RefCell<Vec<(sources::SourceId, usize, adw::ActionRow)>>,
+    /// Remote folder rows by connection, with the entry of their kind.
+    folders: RefCell<Vec<(sources::SourceId, String, adw::ActionRow)>>,
     folder_groups: [(adw::PreferencesGroup, adw::ActionRow); 2],
-    lyrics: Rc<ProviderGroup<ExternalLyricsProvider>>,
+    drives: RefCell<Vec<DriveFolders>>,
+    /// The lyrics providers, by id.
+    lyrics: Rc<ProviderGroup>,
     narrow: Cell<Option<bool>>,
 }
 
@@ -196,7 +225,6 @@ pub(super) fn page(
     items[3].show(&tr("ListenBrainz or Audioscrobbler API"));
 
     let lyrics = lyrics_provider_group(shell, &lyrics_providers);
-    lyrics.populate();
     let state = Rc::new(Integrations {
         shell: Rc::clone(shell),
         controls: controls.clone(),
@@ -216,6 +244,7 @@ pub(super) fn page(
         ],
         items: RefCell::new(items),
         servers: RefCell::new(Vec::new()),
+        plugin_scrobblers: RefCell::new(Vec::new()),
         add_server_row,
         accounts: [
             ("lastfm", lastfm.clone(), lastfm_disconnect_group),
@@ -228,6 +257,7 @@ pub(super) fn page(
         ],
         folders: RefCell::new(Vec::new()),
         folder_groups: [(webdav_group, add_webdav), (smb_group, add_smb)],
+        drives: RefCell::new(Vec::new()),
         lyrics,
         narrow: Cell::new(None),
     });
@@ -271,10 +301,22 @@ pub(super) fn page(
     state.details.set_visible_child_name("lastfm");
     state.show_selection();
     state.open_requested();
+    // The drives follow plugins as they come and go.
+    let (plugins, weak) = (shell.products.plugins.clone(), Rc::downgrade(&state));
+    follow_while_mapped(
+        &navigation,
+        move || plugins.changes(),
+        move |_| {
+            if let Some(state) = weak.upgrade() {
+                state.sync_folders();
+            }
+        },
+    );
     let weak = Rc::downgrade(&state);
     navigation.connect_map(move |_| {
         if let Some(state) = weak.upgrade() {
             state.open_requested();
+            state.sync_plugin_scrobblers();
         }
     });
 
@@ -346,7 +388,51 @@ impl Integrations {
             .map(|item| item.id.clone())
     }
 
+    /// One entry per scrobbler a plugin adds, in the list before Add server.
+    fn sync_plugin_scrobblers(&self) {
+        let rows = self.shell.products.plugins.scrobbler_rows();
+        let mut items = self.plugin_scrobblers.borrow_mut();
+        items.retain(|item| {
+            let stays = rows.iter().any(|row| row.id == item.id);
+            if !stays {
+                self.lists[0].remove(&item.row);
+            }
+            stays
+        });
+        for row in rows {
+            if !items.iter().any(|item| item.id == row.id) {
+                let item = ListItem::new(&row.id, &row.name);
+                // It leads to another page, wide or narrow.
+                item.chevron.set_visible(true);
+                self.lists[0].insert(&item.row, self.add_server_row.index());
+                items.push(item);
+            }
+            let item = items
+                .iter()
+                .find(|item| item.id == row.id)
+                .expect("plugin entry");
+            item.show(&row.status);
+        }
+    }
+
     fn open(&self, row: &gtk::ListBoxRow) {
+        // A plugin's scrobbler has its settings and its switch on the plugin's own page.
+        let plugin = self
+            .plugin_scrobblers
+            .borrow()
+            .iter()
+            .find(|item| &item.row == row)
+            .map(|item| item.id.clone());
+        if let Some(plugin) = plugin {
+            self.shell.preferences.plugin.replace(Some(plugin));
+            super::present_preferences_dialog_with_page(
+                &self.shell,
+                super::PreferencesPageKind::Plugins,
+                false,
+                false,
+            );
+            return;
+        }
         if let Some(id) = self.item_id(row) {
             self.open_id(&id);
         }
@@ -496,10 +582,12 @@ impl Integrations {
             tr("Off")
         });
         let lyrics = &settings.lyrics.preferences;
+        let rows = self.shell.products.plugins.lyrics_provider_rows();
         let providers = lyrics
             .external_lyrics_providers
             .iter()
-            .map(|provider| tr(provider.title()))
+            .filter_map(|provider| rows.iter().find(|row| &row.id == provider))
+            .map(|row| row.title.clone())
             .collect::<Vec<_>>();
         self.item("lyrics")
             .show(&if lyrics.external_lyrics_enabled {
@@ -532,6 +620,7 @@ impl Integrations {
 
     /// One page per added server, in the list before Add server.
     fn sync_servers(self: &Rc<Self>, preferences: &ScrobblingPreferences) {
+        self.sync_plugin_scrobblers();
         let gone = {
             let mut servers = self.servers.borrow_mut();
             let (kept, gone): (Vec<_>, Vec<_>) = servers.drain(..).partition(|server| {
@@ -827,22 +916,33 @@ impl Integrations {
     }
 
     /// The remote folder connections of each kind, before its Add row.
-    fn sync_folders(&self) {
+    fn sync_folders(self: &Rc<Self>) {
         let connections = self.shell.products.source.file_integrations();
+        let kinds = connections.iter().map(folder_kind_id).collect::<Vec<_>>();
         self.folders.borrow_mut().retain(|(id, kind, row)| {
-            let keep = connections.iter().any(|connection| &connection.id == id);
-            if !keep {
-                self.folder_groups[*kind].0.remove(row);
+            let keep = (connections.iter().zip(&kinds))
+                .any(|(connection, of)| &connection.id == id && of.as_ref() == Some(kind));
+            if !keep && let Some(group) = self.folder_group(kind) {
+                group.remove(row);
             }
             keep
         });
-        for (index, kind) in ["webdav", "smb"].into_iter().enumerate() {
-            let (group, add) = &self.folder_groups[index];
-            let ours = connections
-                .iter()
-                .filter(|connection| (connection.kind == "smb") == (kind == "smb"))
+        self.sync_drives(&connections);
+        let drives = (self.drives.borrow().iter())
+            .map(|drive| drive_folders_id(&drive.plugin))
+            .collect::<Vec<_>>();
+        for kind in ["webdav".to_owned(), "smb".to_owned()]
+            .into_iter()
+            .chain(drives)
+        {
+            let Some((group, add)) = self.folder_group(&kind).zip(self.folder_add(&kind)) else {
+                continue;
+            };
+            let ours = (connections.iter().zip(&kinds))
+                .filter(|(_, of)| of.as_ref() == Some(&kind))
+                .map(|(connection, _)| connection)
                 .collect::<Vec<_>>();
-            self.item(kind)
+            self.item(&kind)
                 .show(&localization::folder_count_text(ours.len() as u64));
             for connection in ours {
                 if let Some((_, _, row)) = self
@@ -861,34 +961,187 @@ impl Integrations {
                 let row: adw::ActionRow =
                     crate::ui_resource::object(&builder, resource, "connection");
                 row.set_title(&connection.name);
-                let shell = Rc::downgrade(&self.shell);
+                let weak = Rc::downgrade(self);
                 let id = connection.id.clone();
                 row.connect_activated(move |row| {
-                    let Some(shell) = shell.upgrade() else {
+                    let Some(state) = weak.upgrade() else {
                         return;
                     };
+                    let shell = &state.shell;
                     match shell.products.source.editable(id.clone()) {
-                        Ok(Some(saved)) => super::source::login::present_integration(
-                            &shell,
-                            row,
-                            kind,
-                            Some(saved),
-                            Rc::new(|_| {}),
-                        ),
+                        Ok(Some(saved)) => {
+                            let refresh = Rc::downgrade(&state);
+                            super::source::login::present_saved_integration(
+                                shell,
+                                row,
+                                saved,
+                                Rc::new(move || {
+                                    if let Some(state) = refresh.upgrade() {
+                                        state.sync_folders();
+                                    }
+                                }),
+                            )
+                        }
                         Ok(None) => {}
                         Err(error) => shell
                             .control_feedback
                             .show_feedback_toast(error.to_string()),
                     }
                 });
-                group.remove(add);
+                group.remove(&add);
                 group.add(&row);
-                group.add(add);
+                group.add(&add);
                 self.folders
                     .borrow_mut()
-                    .push((connection.id.clone(), index, row));
+                    .push((connection.id.clone(), kind.clone(), row));
             }
         }
+    }
+
+    fn folder_group(&self, kind: &str) -> Option<adw::PreferencesGroup> {
+        match kind {
+            "webdav" => Some(self.folder_groups[0].0.clone()),
+            "smb" => Some(self.folder_groups[1].0.clone()),
+            _ => (self.drives.borrow().iter())
+                .find(|drive| drive_folders_id(&drive.plugin) == kind)
+                .map(|drive| drive.group.clone()),
+        }
+    }
+
+    fn folder_add(&self, kind: &str) -> Option<adw::ActionRow> {
+        match kind {
+            "webdav" => Some(self.folder_groups[0].1.clone()),
+            "smb" => Some(self.folder_groups[1].1.clone()),
+            _ => (self.drives.borrow().iter())
+                .find(|drive| drive_folders_id(&drive.plugin) == kind)
+                .map(|drive| drive.add.clone()),
+        }
+    }
+
+    /// One entry per drive after WebDAV and SMB: the drives plugins add, then the plugins of
+    /// saved drive connections that no plugin adds now, by their id.
+    fn sync_drives(self: &Rc<Self>, connections: &[rufin_core::source::FileIntegration]) {
+        let installed = self.shell.products.plugins.drive_rows();
+        let mut shown = (installed.iter())
+            .map(|drive| (drive.id.clone(), Some(drive)))
+            .collect::<Vec<_>>();
+        for plugin in (connections.iter())
+            .filter(|connection| connection.kind == "plugin")
+            .filter_map(|connection| connection.plugin.clone())
+        {
+            if !shown.iter().any(|(id, _)| id == &plugin) {
+                shown.push((plugin, None));
+            }
+        }
+        let gone = {
+            let mut drives = self.drives.borrow_mut();
+            let (kept, gone): (Vec<_>, Vec<_>) = drives
+                .drain(..)
+                .partition(|drive| shown.iter().any(|(id, _)| id == &drive.plugin));
+            *drives = kept;
+            gone
+        };
+        for drive in gone {
+            let id = drive_folders_id(&drive.plugin);
+            if self.details.visible_child_name().as_deref() == Some(id.as_str()) {
+                self.details.set_visible_child_name("webdav");
+            }
+            self.details.remove(&drive.page);
+            self.items.borrow_mut().retain(|item| {
+                let stays = item.id != id;
+                if !stays {
+                    self.lists[3].remove(&item.row);
+                }
+                stays
+            });
+        }
+        for (position, (plugin, row)) in shown.into_iter().enumerate() {
+            let id = drive_folders_id(&plugin);
+            if !self
+                .drives
+                .borrow()
+                .iter()
+                .any(|drive| drive.plugin == plugin)
+            {
+                let drive = self.add_drive_page(&plugin);
+                self.drives.borrow_mut().push(drive);
+            }
+            let title = row.map_or(plugin.as_str(), |row| row.title.as_str());
+            let (entry, name) = {
+                let item = self.item(&id);
+                (item.row.clone(), item.name.clone())
+            };
+            name.set_label(title);
+            let (page, group, add) = (self.drives.borrow().iter())
+                .find(|drive| drive.plugin == plugin)
+                .map(|drive| (drive.page.clone(), drive.group.clone(), drive.add.clone()))
+                .expect("drive page");
+            page.set_title(title);
+            self.details.page(&page).set_title(title);
+            group.set_description(Some(&tr_with(
+                "Remote folders on {name}",
+                &[("name", title)],
+            )));
+            add.set_title(&tr_with("Add {name} folder", &[("name", title)]));
+            // Only an installed plugin makes new connections to its drive.
+            add.set_visible(row.is_some());
+            // After WebDAV and SMB, in this order.
+            let at = position as i32 + 2;
+            if entry.index() != at {
+                self.lists[3].remove(&entry);
+                self.lists[3].insert(&entry, at);
+            }
+        }
+        self.show_selection();
+    }
+
+    fn add_drive_page(self: &Rc<Self>, plugin: &str) -> DriveFolders {
+        let resource = "preferences/drive_folders.ui";
+        let builder = crate::ui_resource::builder(resource);
+        crate::objects!(builder, resource, {
+            page: adw::PreferencesPage,
+            group: adw::PreferencesGroup,
+            add: adw::ActionRow,
+        });
+        let id = drive_folders_id(plugin);
+        let item = ListItem::new(&id, plugin);
+        item.chevron.set_visible(self.narrow.get() == Some(true));
+        self.lists[3].append(&item.row);
+        self.items.borrow_mut().push(item);
+        self.details.add_titled(&page, Some(&id), plugin);
+        let (weak, id) = (Rc::downgrade(self), plugin.to_owned());
+        add.connect_activated(move |row| {
+            let Some(state) = weak.upgrade() else {
+                return;
+            };
+            let Some(drive) = (state.shell.products.plugins.drive_rows().into_iter())
+                .find(|drive| drive.id == id)
+            else {
+                return;
+            };
+            state.add_folder(row, &IntegrationKind::Drive(drive));
+        });
+        DriveFolders {
+            plugin: plugin.to_owned(),
+            page,
+            group,
+            add,
+        }
+    }
+
+    /// A new connection of `kind`, listed once it is saved.
+    fn add_folder(self: &Rc<Self>, row: &adw::ActionRow, kind: &IntegrationKind) {
+        let refresh = Rc::downgrade(self);
+        super::source::login::present_new_integration(
+            &self.shell,
+            row,
+            kind,
+            Rc::new(move |_| {
+                if let Some(state) = refresh.upgrade() {
+                    state.sync_folders();
+                }
+            }),
+        );
     }
 }
 
@@ -1295,18 +1548,58 @@ async fn connect_scrobbling(
     Err(tr("Couldn't connect"))
 }
 
-/// A list of providers that are asked in order: the shown ones first, then the hidden ones.
-struct ProviderGroup<T> {
+/// A provider order: the rows core lists for it, Rufin's own then the ones plugins that are on
+/// add, the shown ones first and then the hidden ones. A saved provider with no row behind it
+/// has no row. The rows follow plugins while the list shows.
+struct ProviderGroup {
     group: adw::PreferencesGroup,
     rows: RefCell<Vec<adw::ActionRow>>,
-    read: Box<dyn Fn() -> (ProviderList<T>, bool)>,
-    write: Box<dyn Fn(Vec<T>)>,
-    key: Box<dyn Fn(T) -> &'static str>,
-    /// Title and subtitle.
-    row: Box<dyn Fn(T) -> (String, String)>,
+    plugins: Arc<PluginOwner>,
+    listed: fn(&PluginOwner) -> Vec<ProviderRow>,
+    /// The saved order and whether its lookups are on.
+    saved: Box<dyn Fn() -> (Vec<String>, bool)>,
+    write: Box<dyn Fn(Vec<String>)>,
 }
 
-impl<T: Copy + PartialEq + 'static> ProviderGroup<T> {
+impl ProviderGroup {
+    fn new(
+        shell: &Rc<Shell>,
+        group: &adw::PreferencesGroup,
+        listed: fn(&PluginOwner) -> Vec<ProviderRow>,
+        saved: impl Fn(&Settings) -> (Vec<String>, bool) + 'static,
+        write: impl Fn(&Rc<Shell>, Vec<String>) + 'static,
+    ) -> Rc<Self> {
+        let (read_shell, write_shell) = (Rc::downgrade(shell), Rc::downgrade(shell));
+        let providers = Rc::new(Self {
+            group: group.clone(),
+            rows: RefCell::new(Vec::new()),
+            plugins: shell.products.plugins.clone(),
+            listed,
+            saved: Box::new(move || {
+                read_shell
+                    .upgrade()
+                    .map(|shell| saved(&shell.settings.current.borrow()))
+                    .unwrap_or_default()
+            }),
+            write: Box::new(move |providers| {
+                if let Some(shell) = write_shell.upgrade() {
+                    write(&shell, providers);
+                }
+            }),
+        });
+        let (plugins, shown) = (providers.plugins.clone(), Rc::downgrade(&providers));
+        follow_while_mapped(
+            group,
+            move || plugins.changes(),
+            move |_| {
+                if let Some(providers) = shown.upgrade() {
+                    providers.populate();
+                }
+            },
+        );
+        providers
+    }
+
     /// The group's Reset: the providers' defaults, then the rows again and `after`.
     fn bind_reset(
         self: &Rc<Self>,
@@ -1328,50 +1621,61 @@ impl<T: Copy + PartialEq + 'static> ProviderGroup<T> {
             });
     }
 
+    /// The providers there are and the saved order of them, with whether lookups are on.
+    fn read(&self) -> (Vec<ProviderRow>, ProviderList<String>, bool) {
+        let listed = (self.listed)(&self.plugins);
+        let all = listed.iter().map(|row| row.id.clone()).collect::<Vec<_>>();
+        let (mut shown, on) = (self.saved)();
+        shown.retain(|provider| all.contains(provider));
+        (listed, ProviderList { shown, all }, on)
+    }
+
     fn populate(self: &Rc<Self>) {
         for row in self.rows.borrow_mut().drain(..) {
             self.group.remove(&row);
         }
-        let (list, sensitive) = (self.read)();
+        let (listed, list, sensitive) = self.read();
         let shown = list.shown.len();
         for (index, (item, visible)) in list.rows().into_iter().enumerate() {
-            let (title, subtitle) = (self.row)(item);
+            let (title, subtitle) = listed
+                .iter()
+                .find(|row| row.id == item)
+                .map(|row| (row.title.clone(), row.subtitle.clone()))
+                .unwrap_or_default();
             let edit = {
                 let weak = Rc::downgrade(self);
-                move |edit: &dyn Fn(ProviderList<T>) -> Vec<T>| {
+                move |edit: &dyn Fn(ProviderList<String>) -> Vec<String>| {
                     let Some(group) = weak.upgrade() else {
                         return;
                     };
-                    let (list, _) = (group.read)();
+                    let (_, list, _) = group.read();
                     let next = edit(list);
                     (group.write)(next);
                     group.populate();
                 }
             };
             let on_visible = {
-                let edit = edit.clone();
-                move |visible| edit(&|list: ProviderList<T>| list.set_shown(item, visible))
+                let (edit, item) = (edit.clone(), item.clone());
+                move |visible| {
+                    edit(&|list: ProviderList<String>| list.set_shown(item.clone(), visible))
+                }
             };
             let on_move = {
-                let edit = edit.clone();
-                move |delta| edit(&|list: ProviderList<T>| list.moved(item, delta))
+                let (edit, item) = (edit.clone(), item.clone());
+                move |delta| edit(&|list: ProviderList<String>| list.moved(item.clone(), delta))
             };
             let on_drop = {
-                let weak = Rc::downgrade(self);
+                let (weak, item) = (Rc::downgrade(self), item.clone());
                 move |source: String, after| {
                     let Some(group) = weak.upgrade() else {
                         return false;
                     };
-                    let (list, _) = (group.read)();
-                    let Some(source) = list
-                        .all
-                        .iter()
-                        .copied()
-                        .find(|item| (group.key)(*item) == source)
-                    else {
+                    if !group.read().1.all.contains(&source) {
                         return false;
-                    };
-                    edit(&|list: ProviderList<T>| list.dropped(source, item, after));
+                    }
+                    edit(&|list: ProviderList<String>| {
+                        list.dropped(source.clone(), item.clone(), after)
+                    });
                     true
                 }
             };
@@ -1380,12 +1684,12 @@ impl<T: Copy + PartialEq + 'static> ProviderGroup<T> {
                     title,
                     subtitle,
                     icon: None,
-                    visible,
+                    visible: Some(visible),
                     visible_sensitive: true,
                     up_sensitive: visible && index > 0,
                     down_sensitive: visible && index + 1 < shown,
                     movable: visible,
-                    drag_id: (self.key)(item).to_string(),
+                    drag_id: item,
                 },
                 on_visible,
                 on_move,
@@ -1411,25 +1715,16 @@ fn bind_metadata(shell: &Rc<Shell>, builder: &gtk::Builder) {
     });
     let covers = artwork_providers(
         shell,
-        cover_providers,
-        &CoverProvider::all(),
+        &cover_providers,
+        PluginOwner::cover_provider_rows,
         |settings| &mut settings.cover_providers,
-        |provider| match provider {
-            CoverProvider::MusicBrainz => ("musicbrainz", "MusicBrainz"),
-        },
     );
     let artists = artwork_providers(
         shell,
-        artist_image_providers,
-        &ArtistImageProvider::all(),
+        &artist_image_providers,
+        PluginOwner::artist_image_provider_rows,
         |settings| &mut settings.artist_image_providers,
-        |provider| match provider {
-            ArtistImageProvider::FanartTv => ("fanart", "fanart.tv"),
-            ArtistImageProvider::WikimediaCommons => ("commons", "Wikimedia Commons"),
-        },
     );
-    covers.populate();
-    artists.populate();
     // Like a change, a reset asks again for the artwork still missing.
     let retry = |shell: &Rc<Shell>| shell.retry_external_artwork("artwork provider setting");
     covers.bind_reset(
@@ -1478,104 +1773,62 @@ fn bind_metadata(shell: &Rc<Shell>, builder: &gtk::Builder) {
     super::open_link(&fanart_link, shell, FANART_KEY_URL);
 }
 
-/// An artwork provider list of the application settings: its key, name and what it finds. A
-/// change asks again for the artwork still missing.
-fn artwork_providers<T: Copy + PartialEq + 'static>(
+/// An artwork provider order of the application settings. A change asks again for the artwork
+/// still missing.
+fn artwork_providers(
     shell: &Rc<Shell>,
-    group: adw::PreferencesGroup,
-    all: &[T],
-    field: fn(&mut ApplicationPreferences) -> &mut Vec<T>,
-    describe: fn(T) -> (&'static str, &'static str),
-) -> Rc<ProviderGroup<T>> {
-    let all = all.to_vec();
-    let read_shell = Rc::downgrade(shell);
-    let write_shell = Rc::downgrade(shell);
-    Rc::new(ProviderGroup {
+    group: &adw::PreferencesGroup,
+    listed: fn(&PluginOwner) -> Vec<ProviderRow>,
+    field: fn(&mut ApplicationPreferences) -> &mut Vec<String>,
+) -> Rc<ProviderGroup> {
+    ProviderGroup::new(
+        shell,
         group,
-        rows: RefCell::new(Vec::new()),
-        read: Box::new(move || {
-            let mut settings = read_shell
-                .upgrade()
-                .map(|shell| shell.settings.current.borrow().application.clone())
-                .unwrap_or_default();
-            let shown = field(&mut settings).clone();
-            let all = all.clone();
-            (
-                ProviderList { shown, all },
-                settings.external_metadata_enabled,
-            )
-        }),
-        write: Box::new(move |providers| {
-            if let Some(shell) = write_shell.upgrade()
-                && shell
-                    .settings
-                    .set_app_setting("artwork provider setting", providers, |settings| {
-                        field(&mut settings.application)
-                    })
-                    .is_some()
+        listed,
+        move |settings| {
+            let mut application = settings.application.clone();
+            let enabled = application.external_metadata_enabled;
+            (std::mem::take(field(&mut application)), enabled)
+        },
+        move |shell, providers| {
+            if shell
+                .settings
+                .set_app_setting("artwork provider setting", providers, |settings| {
+                    field(&mut settings.application)
+                })
+                .is_some()
             {
                 shell.retry_external_artwork("artwork provider setting");
             }
-        }),
-        key: Box::new(move |provider| describe(provider).0),
-        row: Box::new(move |provider| (describe(provider).1.to_owned(), String::new())),
-    })
+        },
+    )
 }
 
-fn lyrics_provider_group(
-    shell: &Rc<Shell>,
-    group: &adw::PreferencesGroup,
-) -> Rc<ProviderGroup<ExternalLyricsProvider>> {
-    let weak_shell = Rc::downgrade(shell);
-    Rc::new(ProviderGroup {
-        group: group.clone(),
-        rows: RefCell::new(Vec::new()),
-        read: {
-            let shell = weak_shell.clone();
-            Box::new(move || {
-                let settings = shell
-                    .upgrade()
-                    .map(|shell| shell.settings.current.borrow().lyrics.preferences.clone())
-                    .unwrap_or_default();
-                (
-                    ProviderList {
-                        shown: settings.external_lyrics_providers,
-                        all: ExternalLyricsProvider::all().to_vec(),
-                    },
-                    settings.external_lyrics_enabled,
-                )
-            })
+/// The lyrics provider order: LRCLIB and the ones plugins add.
+fn lyrics_provider_group(shell: &Rc<Shell>, group: &adw::PreferencesGroup) -> Rc<ProviderGroup> {
+    ProviderGroup::new(
+        shell,
+        group,
+        PluginOwner::lyrics_provider_rows,
+        |settings| {
+            let lyrics = &settings.lyrics.preferences;
+            (
+                lyrics.external_lyrics_providers.clone(),
+                lyrics.external_lyrics_enabled,
+            )
         },
-        write: {
-            let shell = weak_shell.clone();
-            Box::new(move |providers| {
-                if let Some(shell) = shell.upgrade() {
-                    shell.player_ui.update_lyrics_settings(
-                        "lyrics provider setting",
-                        false,
-                        |settings| {
-                            if settings.external_lyrics_providers == providers {
-                                return false;
-                            }
-                            settings.external_lyrics_providers = providers;
-                            true
-                        },
-                    );
-                }
-            })
+        |shell, providers| {
+            shell
+                .player_ui
+                .update_lyrics_settings("lyrics provider setting", false, |settings| {
+                    if settings.external_lyrics_providers == providers {
+                        return false;
+                    }
+                    settings.external_lyrics_providers = providers;
+                    true
+                });
         },
-        key: Box::new(ExternalLyricsProvider::key),
-        row: Box::new(move |provider| {
-            let subtitle = match provider {
-                ExternalLyricsProvider::Lrclib | ExternalLyricsProvider::SimpMusic => {
-                    tr("Synced and plain lyrics")
-                }
-                ExternalLyricsProvider::Netease => tr("Synced lyrics, some word by word"),
-                ExternalLyricsProvider::Genius => tr("Plain lyrics"),
-            };
-            (tr(provider.title()), subtitle)
-        }),
-    })
+    )
 }
 
 fn bind_lyrics(state: &Rc<Integrations>, builder: &gtk::Builder) {
@@ -1740,21 +1993,9 @@ fn bind_folders(state: &Rc<Integrations>) {
         let (_, add) = &state.folder_groups[index];
         let weak = Rc::downgrade(state);
         add.connect_activated(move |row| {
-            let Some(state) = weak.upgrade() else {
-                return;
-            };
-            let refresh = Rc::downgrade(&state);
-            super::source::login::present_integration(
-                &state.shell,
-                row,
-                kind,
-                None,
-                Rc::new(move |_| {
-                    if let Some(state) = refresh.upgrade() {
-                        state.sync_folders();
-                    }
-                }),
-            );
+            if let Some(state) = weak.upgrade() {
+                state.add_folder(row, &IntegrationKind::Files(kind));
+            }
         });
     }
 }

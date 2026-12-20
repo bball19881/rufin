@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <!-- A source of plugins: its name, what it is or why it did not read, and its switch. -->
+  <object class="AdwActionRow" id="row">
+    <property name="use-markup">false</property>
+    <property name="subtitle-lines">2</property>
+    <child type="suffix">
+      <object class="GtkButton" id="remove">
+        <property name="icon-name">rufin-user-trash-symbolic</property>
+        <property name="tooltip-text" translatable="yes">Remove Source</property>
+        <property name="valign">center</property>
+        <style><class name="flat" /></style>
+      </object>
+    </child>
+    <child type="suffix">
+      <object class="GtkSwitch" id="on">
+        <property name="valign">center</property>
+      </object>
+    </child>
+  </object>
+</interface>

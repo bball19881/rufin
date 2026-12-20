@@ -175,9 +175,12 @@ impl ContextMenuSurface {
         self.append_configurable_submenu(ContextMenuItem::PlayRadio, label, &submenu, RADIO_ICON);
     }
 
-    /// An item, for a submenu, that runs `run`. `label` is already translated.
-    pub fn item(&self, label: &str, icon_name: &str, run: impl Fn() + 'static) -> gio::MenuItem {
-        menu_action_item(label, &self.action(true, run), icon_name)
+    /// An item, for a submenu, that runs `run`. `label` is already translated; `icon` may be a
+    /// picture a plugin ships.
+    pub fn item(&self, label: &str, icon: &gio::Icon, run: impl Fn() + 'static) -> gio::MenuItem {
+        let item = gio::MenuItem::new(Some(label), Some(&self.action(true, run)));
+        item.set_icon(icon);
+        item
     }
 
     /// An action beside Add to Playlist and Favorites, whatever the menu settings show of
@@ -361,7 +364,7 @@ impl ContextMenuSurface {
     /// what runs it. A submenu gives its rows; the one its own body runs takes its name, and one
     /// whose name does not say what it belongs to is told with it. A submenu drawn by a widget
     /// gives what a click on its row does.
-    pub fn into_rows(self) -> Vec<(String, Option<String>, Rc<dyn Fn()>)> {
+    pub fn into_rows(self) -> Vec<(String, Option<gio::Icon>, Rc<dyn Fn()>)> {
         self.popover.unparent();
         let text = |model: &gio::MenuModel, index: i32, attribute: &str| {
             model
@@ -372,8 +375,6 @@ impl ContextMenuSurface {
             model
                 .item_attribute_value(index, "icon", None)
                 .and_then(|icon| gio::Icon::deserialize(&icon))
-                .and_then(|icon| icon.downcast::<gio::ThemedIcon>().ok())
-                .and_then(|icon| icon.names().first().map(ToString::to_string))
         };
         let prefix = format!("{}.", self.group_name);
         let run = |action: &str| -> Rc<dyn Fn()> {
@@ -929,6 +930,10 @@ fn show_native_menu_button_icon(button: &gtk::Widget) {
         if let Ok(image) = widget.clone().downcast::<gtk::Image>() {
             image.set_visible(true);
             image.set_margin_end(8);
+            // A plugin's picture is rounded as it is everywhere else.
+            if let Some(icon) = image.gicon() {
+                crate::widgets::controls::show_icon(&image, &icon);
+            }
         } else if let Ok(label) = widget.downcast::<gtk::Label>() {
             label.set_hexpand(true);
         }

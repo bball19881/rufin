@@ -210,7 +210,7 @@ pub fn lyrics_result_title_markup(result: &LyricsSearchResult) -> glib::GString 
 }
 
 pub fn lyrics_result_subtitle(result: &LyricsSearchResult) -> String {
-    let mut subtitle = result.provider.title().to_string();
+    let mut subtitle = result.provider_name.clone();
     if !result.album_name.trim().is_empty() {
         if !subtitle.is_empty() {
             subtitle.push_str(" - ");

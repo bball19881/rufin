@@ -4414,6 +4414,17 @@ button.menu-preview-entry:not(.menu-preview-shown) label {
   background-size: 50% 50%;
 }
 
+/* What a plugin found without a picture shows the plugin icon on the fallback tile. */
+.cover-tile.cover-fallback.plugin-cover {
+  background-image: -gtk-icontheme("rufin-insert-object-symbolic");
+  background-size: 50% 50%;
+}
+
+/* Search's Plugins section: a row for each result a plugin found. */
+listview.search-found-list > row {
+  padding: 6px 10px;
+}
+
 /* The red dot before Live. */
 .live-dot {
   min-width: 7px;
@@ -4889,3 +4900,39 @@ timing-wave {
   min-width: 40px;
   min-height: 40px;
 }
+
+/* Plugins: where a plugin is from, as a small pill beside it. */
+.plugin-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 0.82em;
+}
+/* A picture in place of an icon, rounded as a picture. */
+.icon-picture { border-radius: 4px; }
+.plugins-notice { padding: 14px 16px; }
+/* A plugin that is off, or not allowed on this device, shows as set but not in use. */
+row.plugin-off .title,
+row.plugin-off .subtitle,
+row.plugin-off .plugin-tag { opacity: 0.5; }
+row.plugin-attention .subtitle { color: var(--warning-color); opacity: 1; }
+/* A plugin's tags: chips that lead nowhere on its page, and buttons above the list, the chosen
+   one filled with the accent color. */
+.plugin-tag-chip {
+  min-height: 26px;
+  min-width: 0;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 9.375pt;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--window-fg-color) 88%, transparent);
+  background: color-mix(in srgb, var(--window-fg-color) 9%, transparent);
+  box-shadow: none;
+}
+label.plugin-tag-chip { min-height: 0; padding: 4px 11px; }
+.plugin-submit-entry { padding: 10px 12px; }
+button.plugin-tag-chip:hover { background: color-mix(in srgb, var(--window-fg-color) 15%, transparent); }
+button.plugin-tag-chip:checked { color: var(--accent-fg-color); background: var(--accent-bg-color); }
+/* A plugin's text of several lines sits on its row as the other fields do. */
+row .plugin-lines,
+row .plugin-lines text { background: transparent; }

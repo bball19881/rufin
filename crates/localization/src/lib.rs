@@ -476,6 +476,13 @@ fn collect_po_language_ids(localedir: &Path, ids: &mut BTreeSet<String>) {
     }
 }
 
+/// The name a language gives itself, by its code, such as `Español` for `es`.
+pub fn language_name(code: &str) -> Option<&'static str> {
+    LANGUAGE_NAMES
+        .iter()
+        .find_map(|(language, name)| (*language == code).then_some(*name))
+}
+
 /// The catalog's own name for its language: its full id's, else its language code's.
 fn language_display_name(id: &str) -> String {
     let named = |wanted: &str| {

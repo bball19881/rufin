@@ -15,6 +15,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -39,6 +41,7 @@ import app.rufin.rufin.shared.rufin_core.SourceOperation
 import app.rufin.rufin.player.PlayerIconButton
 import app.rufin.rufin.ui.Artwork
 import app.rufin.rufin.ui.RufinIcon
+import app.rufin.rufin.ui.RufinSheet
 import app.rufin.rufin.ui.LocalPlayerBottomPadding
 import app.rufin.rufin.ui.rememberArtwork
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -158,6 +161,7 @@ private fun SearchResults(
                     }
                     items(rows.take(QUICK_RESULTS), key = { "${results.section}:${it.row.sourceId.orEmpty()}:${it.row.key}:${it.index}" }) { item ->
                         if (item.row.station != null) StationRow(item, player, browse::open)
+                        else if (item.row.found != null) FoundRow(item, player, browse::open)
                         else {
                             val columns = item.row.fields.map { app.rufin.rufin.core.AndroidSortField(it.id, "") }
                             FieldRow(item, player, columns.any { it.id == app.rufin.rufin.shared.library.LibraryField.IMAGE ||
@@ -262,4 +266,41 @@ internal fun StationRow(item: BrowseItem, player: PlayerConnection, onActivate: 
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable { onActivate(item) },
     ) { BrowseTitle(item, player = player, title = station.name) }
+}
+
+/** What a plugin found for the search, in the plugin's own words: its picture, its title, its subtitle and the
+ *  plugin's name, and its length. A tap runs the first action it offers; a long press and More list every one. One
+ *  without actions does nothing: Rufin itself plays, queues and remembers none of them. */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@Composable
+internal fun FoundRow(item: BrowseItem, player: PlayerConnection, onActivate: (BrowseItem) -> Unit) {
+    val found = item.row.found ?: return
+    val acts = found.actions.isNotEmpty()
+    var menu by remember(found.from, found.row) { mutableStateOf(false) }
+    ListItem(
+        supportingContent = {
+            Text(listOf(found.subtitle, found.from).filter(String::isNotEmpty).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        },
+        leadingContent = {
+            app.rufin.rufin.radio.StationLogo(found.artworkBinding, player, 50.dp, animated = true, placeholder = "rufin-insert-object-symbolic")
+        },
+        trailingContent = if (found.durationMillis == null && !acts) null else { {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (found.durationMillis != null) Text(item.row.durationText)
+                if (acts) PlayerIconButton("rufin-view-more-symbolic", "More", { menu = true })
+            }
+        } },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = if (acts) Modifier.combinedClickable(onClick = { onActivate(item) }, onLongClick = { menu = true }) else Modifier,
+    ) { Text(found.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    if (menu) RufinSheet({ menu = false }) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            found.actions.forEach { action ->
+                BrowseMenuAction("rufin-insert-object-symbolic", action.title) {
+                    menu = false
+                    player.model.browse.runFound(found, action)
+                }
+            }
+        }
+    }
 }

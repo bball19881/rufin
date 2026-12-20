@@ -47,6 +47,7 @@ RUN dnf -y --setopt='*.countme=0' install \
             flatpak \
             flatpak-builder \
             gcc \
+            gcc-c++ \
             gettext \
             git-core \
             glib-networking \

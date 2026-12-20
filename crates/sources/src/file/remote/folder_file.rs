@@ -40,6 +40,11 @@ impl FileSource {
         for depth in 1..=parts.len() {
             let path = parts[..depth].join("/");
             match input.input() {
+                FileInput::Drive(drive) => match drive.describe(&path).await {
+                    Ok(_) => {}
+                    Err(SourceError::NotFound) => drive.make_folder(&path).await?,
+                    Err(error) => return Err(error),
+                },
                 FileInput::Smb(client) => match client.stat(&path).await {
                     Ok(_) => {}
                     Err(SourceError::NotFound) => client.create_directory(&path).await?,
@@ -80,6 +85,18 @@ impl FileSource {
                 return Err(SourceError::InvalidRequest(
                     "Peer access provides audio bytes",
                 ));
+            }
+            FileInput::Drive(drive) => {
+                let base = relative.trim_matches('/');
+                for entry in drive.list(base).await? {
+                    if !entry.folder && entry.name.ends_with(suffix) {
+                        let path = match base {
+                            "" => entry.name,
+                            base => format!("{base}/{}", entry.name),
+                        };
+                        visit((path, entry.revision)).await?;
+                    }
+                }
             }
             FileInput::Documents(access) => {
                 let access = std::sync::Arc::clone(access);
@@ -192,6 +209,25 @@ impl FileSource {
             })
             .await
             .map_err(error)?;
+        }
+        if let FileInput::Drive(drive) = input.input() {
+            let entry = match drive.describe(relative).await {
+                Ok(entry) => entry,
+                Err(SourceError::NotFound) => return Ok(None),
+                Err(error) => return Err(error),
+            };
+            let mut output = tokio::fs::File::create(destination).await.map_err(error)?;
+            let mut bytes = drive
+                .read(relative, 0, entry.size.unwrap_or(u64::MAX))
+                .await?;
+            while let Some(chunk) = futures_util::TryStreamExt::try_next(&mut bytes)
+                .await
+                .map_err(error)?
+            {
+                output.write_all(&chunk).await.map_err(error)?;
+            }
+            output.sync_all().await.map_err(error)?;
+            return Ok(Some(entry.revision));
         }
         if let FileInput::Smb(client) = input.input() {
             let (file, entry) = match client.open_read(relative).await {

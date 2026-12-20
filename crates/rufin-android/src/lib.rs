@@ -28,6 +28,8 @@ mod player;
 #[cfg(target_os = "android")]
 mod playlists;
 #[cfg(target_os = "android")]
+mod plugins;
+#[cfg(target_os = "android")]
 mod preferences;
 #[cfg(target_os = "android")]
 mod radio;

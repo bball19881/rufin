@@ -15,8 +15,13 @@ mod http;
 mod images;
 mod listenbrainz;
 mod musicbrainz;
+mod pictures;
 
 pub use listenbrainz::similar_artists;
+pub use pictures::{
+    Added, Asked, COMMONS, FANART, MUSICBRAINZ, PictureLookup, own_artist_image_providers,
+    own_cover_providers,
+};
 
 pub use images::{
     ArtworkQuery, ArtworkResult, download_artwork, lookup_artist_image, search_artwork,
@@ -29,47 +34,14 @@ pub use musicbrainz::{
     MetadataCandidate, MetadataLookup, MetadataMatchKind, artist_id_by_name, lookup_metadata,
     lookup_release_types, metadata_identity, search_metadata,
 };
-use serde::{Deserialize, Serialize};
-
-/// Where album covers are looked up when files and servers have none, after the album's
-/// MusicBrainz IDs.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
-pub enum CoverProvider {
-    /// Cover Art Archive, found through a MusicBrainz search.
-    #[serde(rename = "musicbrainz")]
-    MusicBrainz,
-}
-
-impl CoverProvider {
-    pub const fn all() -> [Self; 1] {
-        [Self::MusicBrainz]
-    }
-}
-
-/// Where artist images are looked up when servers have none.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
-pub enum ArtistImageProvider {
-    #[serde(rename = "fanart")]
-    FanartTv,
-    #[serde(rename = "commons")]
-    WikimediaCommons,
-}
-
-impl ArtistImageProvider {
-    pub const fn all() -> [Self; 2] {
-        [Self::FanartTv, Self::WikimediaCommons]
-    }
-}
 
 /// The providers a lookup asks, in order, and the keys they take.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct LookupPolicy {
-    pub covers: Vec<CoverProvider>,
-    pub artist_images: Vec<ArtistImageProvider>,
+    /// The cover providers asked, by id, in order: Rufin's own ([`MUSICBRAINZ`]) and plugins'.
+    pub covers: Vec<String>,
+    /// The artist image providers asked, by id, in order ([`FANART`], [`COMMONS`], plugins').
+    pub artist_images: Vec<String>,
     /// The user's own fanart.tv key, sent beside Rufin's project key when set.
     pub fanart_api_key: String,
 }

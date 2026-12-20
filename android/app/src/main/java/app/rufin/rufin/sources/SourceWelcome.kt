@@ -107,6 +107,11 @@ internal fun SourceChoices(model: RufinConnection, setup: SourceSetupConnection,
                         modifier = Modifier.weight(1f).clickable { setup.selectProvider(provider.first) })
                 }
             } }
+            // The drives plugins add follow Rufin's own kinds.
+            setup.drives.forEach { drive ->
+                SettingsRow(drive.title, summary = drive.subtitle.ifEmpty { null }, leading = { SourceIcon("plugin", Modifier.size(24.dp)) },
+                    modifier = Modifier.clickable { setup.selectDrive(drive) })
+            }
         } }
         if (welcome != null && picker) item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             TextButton(welcome.importBackup) { Text(translate("Import Backup")) }
@@ -161,7 +166,7 @@ internal fun SourceWizard(model: RufinConnection, welcome: SourceWelcome, close:
                         SettingsGroup(translate("Online Lookups"),
                             translate("Rufin asks these services about the music you play. All of this can be changed later in Settings.")) {
                             ExternalMetadataSwitch(preferences, player, translate("Artist pictures, covers and tags from MusicBrainz, Last.fm and Wikidata"))
-                            ExternalLyricsSwitch(player, translate("Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"))
+                            ExternalLyricsSwitch(player, translate("Lyrics from LRCLIB when a track has none"))
                             KaraokeModeSwitch(player, translate("Uses available karaoke lyrics or fetches them from the internet"))
                             UpdateCheckInterval(preferences, preferences.releaseCheckSubtitle?.let(::translate))
                             PrivateModeSwitch(preferences, translate("Turns off lookups, scrobbling, play reporting and update checks"))

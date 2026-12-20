@@ -179,7 +179,7 @@ internal fun ConnectPage(model: RufinConnection, preferences: PreferencesConnect
     removeDevice?.let { device -> AlertDialog(onDismissRequest = { removeDevice = null }, title = { Text(translate("Remove device")) }, text = { Text(device.name) },
         confirmButton = { TextButton({ connect.action(ConnectAction.Remove(device.id)); removeDevice = null }) { Text(translate("Remove")) } },
         dismissButton = { TextButton({ removeDevice = null }) { Text(translate("Cancel")) } }) }
-    if (syncFolder) ConnectFolderDialog(connect, state.settings.folder) { syncFolder = false }
+    if (syncFolder) ConnectFolderDialog(model, connect, state.settings.folder) { syncFolder = false }
     controlDevice?.let { device -> ConnectDeviceControls(device, connect) { controlDevice = null } }
     ConnectConfirmationDialog(connect)
 }

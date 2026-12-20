@@ -38,6 +38,7 @@ pub struct ProductHandles {
     pub source: SourceHandle,
     pub downloads: crate::downloads::Downloads,
     pub playback: std::sync::Arc<crate::playback::PlaybackOwner>,
+    pub plugins: Arc<crate::plugins::PluginOwner>,
     pub artwork: artwork::Artwork,
     pub lyrics: crate::lyrics::LyricsHandle,
     /// The current track's waveform, while one is wanted.

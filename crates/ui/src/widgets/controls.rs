@@ -48,6 +48,26 @@ pub fn sort_order_icon(descending: bool) -> &'static str {
     }
 }
 
+/// Shows `icon` on `image`. A picture, any icon not named in the theme, keeps its colours at
+/// the size the icon takes, its corners rounded as the image's.
+pub fn show_icon(image: &gtk::Image, icon: &gtk::gio::Icon) {
+    let picture = !icon.is::<gtk::gio::ThemedIcon>();
+    match icon.downcast_ref::<gtk::gdk::Texture>() {
+        Some(texture) => image.set_paintable(Some(texture)),
+        None => image.set_from_gicon(icon),
+    }
+    image.set_overflow(if picture {
+        gtk::Overflow::Hidden
+    } else {
+        gtk::Overflow::Visible
+    });
+    if picture {
+        image.add_css_class("icon-picture");
+    } else {
+        image.remove_css_class("icon-picture");
+    }
+}
+
 /// Shows a button as switched on or off, and tells assistive technology which.
 pub fn set_active(widget: &impl IsA<gtk::Widget>, active: bool) {
     if active {

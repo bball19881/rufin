@@ -116,6 +116,7 @@ pub(crate) struct Shared {
     pub(crate) catalog: Arc<Catalog>,
     downloads: Downloads,
     pub(crate) settings: SettingsFile,
+    pub(crate) plugins: Arc<crate::plugins::PluginOwner>,
     pub(crate) secrets: Arc<SwitchableSecretStore>,
     clients: Mutex<HashMap<SourceId, CachedSource>>,
     plex_logins: Mutex<HashMap<String, Arc<tokio::sync::Mutex<sources::PlexLogin>>>>,
@@ -141,6 +142,8 @@ pub(crate) struct Shared {
     album_release: Mutex<Option<tokio::task::AbortHandle>>,
     /// The edits of each playlist, which run one at a time.
     playlist_edits: Mutex<HashMap<library::PlaylistKey, Arc<tokio::sync::Mutex<()>>>>,
+    /// What the music services found for the last queries Search asked them.
+    pub(crate) service_found: Mutex<search::ServiceFound>,
     connect: Mutex<Weak<crate::connect::ConnectOwner>>,
     /// What the selected library's server asks of playback, which the playback owner takes.
     server_controls: (
@@ -187,8 +190,9 @@ impl Shared {
             .flat_map(|folders| folders.borrow().clone())
             .collect();
         drop(clients);
+        let stored = self.settings.load();
         configured_sources(
-            &self.settings.load(),
+            &stored,
             selected,
             &self.catalog_counts.lock(),
             &unreachable,
@@ -455,8 +459,16 @@ impl SourceOwner {
         };
         // Beside the downloads, in Rufin's data folder.
         let saved_dir = downloads_root.with_file_name("saved");
+        let plugins = crate::plugins::PluginOwner::new(
+            settings.clone(),
+            Arc::clone(&secrets),
+            &downloads_root.with_file_name("plugins"),
+            crate::plugins::REPOSITORY_CATALOG,
+        );
         Ok(Arc::new_cyclic(|owner| {
             let _ = resolver.set(owner.clone());
+            plugins.opened(owner.clone());
+            plugins.picture_lookups(&artwork);
             let downloads = Downloads::new(
                 artwork.clone(),
                 downloads_root,
@@ -479,6 +491,7 @@ impl SourceOwner {
                 artwork,
                 catalog,
                 downloads,
+                plugins,
                 settings,
                 secrets,
                 clients: Mutex::new(HashMap::new()),
@@ -495,6 +508,7 @@ impl SourceOwner {
                 connection: Mutex::new(None),
                 album_release: Mutex::new(None),
                 playlist_edits: Mutex::new(HashMap::new()),
+                service_found: Mutex::default(),
                 connect: Mutex::new(Weak::new()),
                 server_controls: async_channel::bounded(SERVER_CONTROL_LIMIT),
                 deleted: async_channel::unbounded(),
@@ -1039,6 +1053,7 @@ impl SourceOwner {
         }
         let observer = source.start_selected_feed(
             &self.shared.runtime,
+            Arc::clone(&self.shared.catalog),
             initial_scan_pending,
             self.shared.server_controls.0.clone(),
         );
@@ -1906,6 +1921,11 @@ impl SourceOwner {
         Ok(page)
     }
 
+    /// The plugins, which add to what sources show: links, providers and searches.
+    pub fn plugins(&self) -> &Arc<crate::plugins::PluginOwner> {
+        &self.shared.plugins
+    }
+
     pub fn selected_library(&self) -> Option<SelectedLibrary> {
         self.shared.selected()
     }
@@ -2056,7 +2076,8 @@ impl SourceOwner {
                 }
                 let reused_credential = owner.reuse_plex_login(&mut input).await?;
                 let device_id = owner.shared.settings.load().jellyfin_device_id.clone();
-                let connected = Source::connect(fresh_source_id()?, input, &device_id)
+                let drives = Some(owner.drives());
+                let connected = Source::connect(fresh_source_id()?, input, &device_id, drives)
                     .await
                     .map_err(string_error)?;
                 let (configuration, mut source, credential) = connected.into_parts();
@@ -3005,6 +3026,9 @@ impl SourceOwner {
             owner
                 .remove_source_resources(&source_id, configured.and_then(|item| item.credential))
                 .await;
+            if let Some(connect) = owner.connect() {
+                connect.connection_gone(&source_id);
+            }
             owner.shared.configured();
             let _ = sender.try_send(removed);
         });
@@ -3035,6 +3059,11 @@ impl SourceOwner {
     /// The tracks Delete permanently deleted, each time it deletes.
     pub(crate) fn deleted_tracks(&self) -> async_channel::Receiver<Vec<library::TrackKey>> {
         self.shared.deleted.1.clone()
+    }
+
+    /// The plugins' drives and music services, which a plugin-made source reads.
+    pub(crate) fn drives(&self) -> Arc<dyn sources::PluginSources> {
+        Arc::new(PluginSources(Arc::downgrade(&self.shared.plugins)))
     }
 
     pub(crate) fn connect(&self) -> Option<Arc<crate::connect::ConnectOwner>> {
@@ -3391,6 +3420,7 @@ impl SourceOwner {
             credential.clone(),
             Some(stored.jellyfin_device_id.clone()),
             Some(Arc::new(crate::connect::peer::Link(connect))),
+            Some(self.drives()),
         )
         .map_err(string_error)?;
         self.bind_plex_login(&configured, &mut source)?;
@@ -3824,7 +3854,7 @@ fn editable_source(
             editable.credentials.trust_invalid_cert = settings.trust_invalid_certificate;
             editable.file_settings = Some(settings);
         }
-        sources::EditableSource::Local { .. } | sources::EditableSource::Peer { .. } => {}
+        sources::EditableSource::Local { .. } | sources::EditableSource::NameOnly { .. } => {}
     }
     Ok(editable)
 }
@@ -3937,11 +3967,13 @@ mod source_tests {
             Some(secret.clone()),
             None,
             None,
+            None,
         )
         .unwrap();
         let mut second = Source::open(
             configured[1].configuration.clone(),
             Some(secret),
+            None,
             None,
             None,
         )
@@ -4056,7 +4088,7 @@ mod source_tests {
             .unwrap();
         owner.cache_connected(
             &configured,
-            Arc::new(Source::open(configuration, None, None, None).unwrap()),
+            Arc::new(Source::open(configuration, None, None, None, None).unwrap()),
         );
         let other_id = SourceId::new("other");
         catalog
@@ -4076,7 +4108,7 @@ mod source_tests {
             .unwrap();
         owner.cache_connected(
             &other,
-            Arc::new(Source::open(other.configuration.clone(), None, None, None).unwrap()),
+            Arc::new(Source::open(other.configuration.clone(), None, None, None, None).unwrap()),
         );
         let first = owner.shared.begin_refresh(&source_id, false, true).unwrap();
         let second = owner.shared.begin_refresh(&other_id, false, true).unwrap();
@@ -4928,9 +4960,14 @@ impl SourceOwner {
         .map_err(|error| SourceError::Other(error.to_string()))?
         .map_err(SourceError::Other)
     }
-    /// Renames another device's Local source on this device.
-    pub async fn save_peer(&self, source_id: SourceId, name: String) -> sources::SourceResult<()> {
-        self.update_source(SourceSettingsChange::Peer { source_id, name })
+    /// Renames a source of which only its name is edited: another device's Local source, on
+    /// this device, or a plugin's drive.
+    pub async fn rename_source(
+        &self,
+        source_id: SourceId,
+        name: String,
+    ) -> sources::SourceResult<()> {
+        self.update_file_integration(SourceSettingsChange::Name { source_id, name })
             .recv()
             .await
             .map_err(|error| SourceError::Other(error.to_string()))?
@@ -5011,4 +5048,23 @@ pub(crate) struct EditedLyrics {
     pub text: String,
     /// The video subtitle file the lyrics were saved as.
     pub subtitle_file: Option<String>,
+}
+
+/// The plugins' sources, while Rufin runs.
+pub(crate) struct PluginSources(pub(crate) std::sync::Weak<crate::plugins::PluginOwner>);
+
+impl PluginSources {
+    fn plugins(&self) -> sources::SourceResult<Arc<crate::plugins::PluginOwner>> {
+        (self.0.upgrade()).ok_or(sources::SourceError::InvalidRequest("Rufin is closing"))
+    }
+}
+
+impl sources::PluginSources for PluginSources {
+    fn drive(&self, plugin: &str) -> sources::SourceResult<Arc<dyn sources::Drive>> {
+        self.plugins()?.drive(plugin)
+    }
+
+    fn service(&self, plugin: &str) -> sources::SourceResult<Arc<dyn sources::Service>> {
+        self.plugins()?.service(plugin)
+    }
 }

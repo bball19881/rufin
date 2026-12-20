@@ -17,6 +17,8 @@ pub(crate) struct Searched {
     /// Tracks when it searched lyrics.
     pub sections: Vec<SearchSection>,
     pub scope: SearchScope,
+    /// What plugins found so far, which the Plugins section's keys count.
+    pub plugins: Vec<crate::plugins::PluginFound>,
 }
 
 /// What `query` finds in the sections and the scope Search is set to: titles, from the
@@ -75,7 +77,97 @@ pub(crate) async fn search(
     }
     let matched = matched(owner, selected, mode, query, &searched, cancel).await?;
     merge(&mut searched, matched);
+    services(owner, mode, query, &mut searched);
+    found(owner, mode, query, &mut searched);
     Ok(searched)
+}
+
+/// How many of the last queries the music services' answers are kept for.
+const SERVICE_SEARCHES: usize = 8;
+
+/// What the music services found for the last queries, newest last: for each query the
+/// first page each service answered, by kind (tracks, albums, artists).
+pub(crate) type ServiceFound = std::collections::VecDeque<(String, Vec<[Vec<i64>; 3]>)>;
+
+/// Puts what the music services found for `query` after the library's matches, when Search
+/// looks at every source: their library is only what the person keeps there, so the rest of
+/// them is what their own search finds. Each is asked once and never waited for; Search reads
+/// again as one answers.
+fn services(owner: &super::SourceOwner, mode: SearchMode, query: &str, searched: &mut Searched) {
+    let query = query.trim();
+    let offsets =
+        SearchSection::SERVER.map(|section| searched.sections.contains(&section).then_some(0));
+    if mode != SearchMode::Title
+        || searched.scope != SearchScope::Full
+        || query.is_empty()
+        || offsets.iter().all(Option::is_none)
+    {
+        return;
+    }
+    {
+        let found = owner.shared.service_found.lock();
+        if let Some((_, pages)) = found.iter().find(|(asked, _)| asked == query) {
+            for keys in pages {
+                for (index, section) in SearchSection::SERVER.into_iter().enumerate() {
+                    let shown = &mut searched.found.keys[section.index()];
+                    for key in &keys[index] {
+                        if !shown.contains(key) {
+                            shown.push(*key);
+                        }
+                    }
+                }
+            }
+            return;
+        }
+    }
+    {
+        let mut found = owner.shared.service_found.lock();
+        found.push_back((query.to_owned(), Vec::new()));
+        if found.len() > SERVICE_SEARCHES {
+            found.pop_front();
+        }
+    }
+    let settings = owner.shared.settings.load();
+    let services = (settings.sources.configured.iter())
+        .filter(|configured| configured.configuration.kind == library::SourceKind::Service.name())
+        .filter_map(|configured| owner.cached_client(&configured.configuration.source_id))
+        .collect::<Vec<_>>();
+    for service in services {
+        let (owner, query) = (owner.clone(), query.to_owned());
+        owner.shared.runtime.clone().spawn(async move {
+            let catalog = &owner.shared.catalog;
+            match service.live_search(catalog, &query, offsets, None).await {
+                Some(Ok(page)) if page.keys.iter().any(|keys| !keys.is_empty()) => {
+                    {
+                        let mut found = owner.shared.service_found.lock();
+                        let Some((_, pages)) = found.iter_mut().find(|(asked, _)| *asked == query)
+                        else {
+                            return;
+                        };
+                        pages.push(page.keys);
+                    }
+                    owner.notice(super::feed::Notice::Found);
+                }
+                Some(Err(error)) => tracing::debug!(%error, "a music service did not search"),
+                _ => {}
+            }
+        });
+    }
+}
+
+/// Puts what plugins found for `query` so far into `searched`, when it shows their section.
+/// They are asked beside the library and never waited for: Search reads again as one answers.
+fn found(owner: &super::SourceOwner, mode: SearchMode, query: &str, searched: &mut Searched) {
+    let query = query.trim();
+    let shown = mode == SearchMode::Title
+        && !query.is_empty()
+        && searched.sections.contains(&SearchSection::Plugins);
+    searched.plugins = match shown {
+        true => owner.shared.plugins.found(query),
+        false => Vec::new(),
+    };
+    searched.found.keys[SearchSection::Plugins.index()] =
+        (0..searched.plugins.len() as i64).collect();
 }
 
 /// The results of `previous` again: the ones its server found as they stay in the Catalog,
@@ -94,6 +186,8 @@ pub(crate) async fn again(
     }
     let matched = matched(owner, selected, mode, query, &searched, cancel).await?;
     merge(&mut searched, matched);
+    services(owner, mode, query, &mut searched);
+    found(owner, mode, query, &mut searched);
     Ok(searched)
 }
 

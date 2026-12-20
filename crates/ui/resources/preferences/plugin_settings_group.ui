@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <!-- A group of a plugin's settings. Its rows sit in a list of their own, so one that changes
+       is put where it was while the others stay. -->
+  <object class="AdwPreferencesGroup" id="group">
+    <child>
+      <object class="GtkListBox" id="list">
+        <property name="selection-mode">none</property>
+        <style><class name="boxed-list" /></style>
+      </object>
+    </child>
+  </object>
+</interface>

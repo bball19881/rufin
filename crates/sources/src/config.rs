@@ -85,6 +85,11 @@ pub enum SourceSetup {
     Local {
         roots: Vec<PathBuf>,
     },
+    /// A drive a plugin carries, by the plugin's id.
+    Plugin {
+        plugin: String,
+        name: String,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
@@ -145,8 +150,9 @@ pub enum SourceSettingsChange {
         authentication: crate::SubsonicAuthentication,
         credentials: CredentialInput,
     },
-    /// Another device's Local source takes only a name, kept on this device.
-    Peer { source_id: SourceId, name: String },
+    /// A source whose only own setting is its name: another device's Local source, kept on
+    /// this device, or a plugin's drive.
+    Name { source_id: SourceId, name: String },
 }
 
 impl SourceSettingsChange {
@@ -160,7 +166,7 @@ impl SourceSettingsChange {
             | Self::Files { source_id, .. }
             | Self::JellyfinEmby { source_id, .. }
             | Self::OpenSubsonic { source_id, .. }
-            | Self::Peer { source_id, .. } => source_id,
+            | Self::Name { source_id, .. } => source_id,
         }
     }
 }
@@ -190,8 +196,9 @@ pub enum EditableSource {
         excluded_folders: Vec<PathBuf>,
         document_roots: Vec<crate::DocumentRoot>,
     },
-    /// Another device's Local source: only its name is edited here.
-    Peer { source_id: SourceId },
+    /// A source of which only its name is edited here: another device's Local source, or a
+    /// plugin's drive or music service, whose account is its plugin's.
+    NameOnly { source_id: SourceId },
 }
 
 impl SourceConfiguration {
@@ -217,6 +224,7 @@ impl SourceConfiguration {
                     .ok()?
                     .url
             }
+            // A drive's address names its plugin, not a server.
             _ => return None,
         };
         let mut url = url::Url::parse(&address).ok()?;
@@ -335,6 +343,23 @@ impl SourceConfiguration {
         library::SourceKind::parse(&self.kind)
     }
 
+    /// The plugin whose drive or music service this source is; none for any other kind.
+    pub fn plugin(&self) -> Option<String> {
+        if self.kind == library::SourceKind::Service.name() {
+            return crate::service::plugin_of(&self.provider_payload).ok();
+        }
+        self.drive_plugin()
+    }
+
+    /// The plugin whose drive this source is; none for any other kind.
+    pub fn drive_plugin(&self) -> Option<String> {
+        if self.kind != "plugin" {
+            return None;
+        }
+        let settings = crate::FileSourceSettings::from_configuration(self).ok()?;
+        crate::file::remote::drive::drive_plugin(&url::Url::parse(&settings.url).ok()?)
+    }
+
     /// See [`library::SourceKind`]; an unknown kind has none of its abilities.
     pub fn is(&self, ability: impl FnOnce(library::SourceKind) -> bool) -> bool {
         self.source_kind().is_some_and(ability)
@@ -430,7 +455,7 @@ impl SourceConfiguration {
                     document_roots: config.document_roots,
                 })
             }
-            "peer" => Ok(EditableSource::Peer {
+            "peer" | "plugin" | "service" => Ok(EditableSource::NameOnly {
                 source_id: self.source_id.clone(),
             }),
             kind => Err(SourceError::InvalidConfig(format!(

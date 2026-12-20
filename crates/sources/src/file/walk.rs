@@ -40,6 +40,13 @@ impl Walked {
         *self.0.lock() = walked;
     }
 
+    /// Whether a whole walk this run of Rufin is longer ago than `interval`; none is not.
+    pub(crate) fn older_than(&self, interval: Duration) -> bool {
+        self.0
+            .lock()
+            .is_some_and(|walked| walked.elapsed() >= interval)
+    }
+
     /// Whether the source has gone an hour without a whole walk.
     pub(crate) fn due(&self) -> bool {
         self.0

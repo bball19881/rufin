@@ -196,6 +196,8 @@ impl RelayServer {
                     start_offset_millis: logical_offset_millis,
                     duration_millis: resource_duration_millis,
                     visualizer_fft_size: Some(self.visualizer_fft_size),
+                    constant_bitrate: false,
+                    max_sample_rate: None,
                 },
                 cancelled: Arc::new(AtomicBool::new(false)),
                 generated: OnceCell::new(),

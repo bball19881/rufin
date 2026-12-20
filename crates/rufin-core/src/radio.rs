@@ -139,8 +139,8 @@ fn spread(server: Vec<TrackKey>, own: Vec<TrackKey>) -> Vec<TrackKey> {
         .collect()
 }
 
-/// The artists ListenBrainz's listeners play alongside the seed's two heaviest artists,
-/// closest first. An artist whose tags carry no MusicBrainz id is found there by its name. None where
+/// The artists ListenBrainz's listeners play alongside the seed's two heaviest artists, and
+/// the ones plugins know to be like them, closest first. An artist whose tags carry no MusicBrainz id is found there by its name. None where
 /// external lookups or this one are off, the seed names no artist, or the lookups fail: the
 /// library's own relations then pick alone.
 async fn similar_artists(
@@ -173,6 +173,8 @@ async fn similar_artists(
         tokio::runtime::Handle::current(),
         metadata_lookup::CacheMode::Use,
     );
+    // Plugins are asked by the names and ids the library has, beside ListenBrainz.
+    let added = source_owner.shared.plugins.similar_artists(&artists).await;
     tokio::task::spawn_blocking(move || {
         let named = |name: &str| {
             metadata_lookup::artist_id_by_name(&cache, name)
@@ -201,6 +203,26 @@ async fn similar_artists(
                 continue;
             }
             match similar.iter_mut().find(|known| known.mbid == artist.mbid) {
+                Some(known) => known.closeness = known.closeness.max(artist.closeness),
+                None => similar.push(artist),
+            }
+        }
+        // One a plugin names joins the one ListenBrainz knows by the same id; one named
+        // without an id stands by its name.
+        for artist in added {
+            if !artist.mbid.is_empty() && seeds.contains(&artist.mbid) {
+                continue;
+            }
+            let known = similar
+                .iter_mut()
+                .find(|known| match artist.mbid.is_empty() {
+                    true => {
+                        known.mbid.is_empty()
+                            && names::name_key(&known.name) == names::name_key(&artist.name)
+                    }
+                    false => known.mbid == artist.mbid,
+                });
+            match known {
                 Some(known) => known.closeness = known.closeness.max(artist.closeness),
                 None => similar.push(artist),
             }

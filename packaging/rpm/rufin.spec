@@ -16,6 +16,8 @@ BuildRequires:  appstream
 BuildRequires:  cargo-rpm-macros
 BuildRequires:  cmake
 BuildRequires:  desktop-file-utils
+# Luau, which plugins run in, is C++.
+BuildRequires:  gcc-c++
 BuildRequires:  gettext
 BuildRequires:  ninja-build
 BuildRequires:  perl-interpreter

@@ -9,6 +9,7 @@ import app.rufin.rufin.browse.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,35 +24,39 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.rufin.rufin.core.AndroidArtistLink
+import app.rufin.rufin.core.AndroidDetailLink
 import app.rufin.rufin.core.AndroidPlayerMetadata
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.player.PlayerConnection
 import kotlinx.coroutines.CancellationException
 
-/** The places a row leads to, read once: its artists, its albums and its source's link. Null while they are read. */
+/** The places a row leads to, read as they are asked for: its artists, its albums, and its links out of the
+ *  library, which follow the page-link settings and the plugins that are on. What the player holds of the playing
+ *  track, `metadata`, shows until they are read. Null while there is nothing to show. */
 @Composable
 internal fun rememberMediaLinks(metadata: AndroidPlayerMetadata?, player: PlayerConnection, mediaUri: String?,
     originRoute: Route?): Result<AndroidPlayerMetadata?>? {
     val bridge = player.bridge
     val loaded by produceState<Result<AndroidPlayerMetadata?>?>(metadata?.let { Result.success(it) }, metadata, mediaUri, originRoute, bridge) {
-        try { value = Result.success(metadata ?: mediaUri?.let { bridge?.metadataLinks(it, originRoute) }) }
+        try { value = Result.success(mediaUri?.let { bridge?.metadataLinks(it, originRoute) } ?: metadata) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { value = Result.failure(error) }
     }
     return loaded
 }
 
-/** Opens a row's source link: its server page, or the folder its files are in. */
+/** Opens one of a row's links out of the library: its page on its server or on a site, or the folder its files
+ *  are in, which has no address until it is chosen. */
 private fun openSourceLink(player: PlayerConnection, context: android.content.Context, metadata: AndroidPlayerMetadata,
-    originRoute: Route?, then: () -> Unit) {
-    val link = metadata.sourceLink ?: return
+    link: AndroidDetailLink, originRoute: Route?, then: () -> Unit) {
     player.model.runAction {
         openMediaUri(context, link.url ?: player.bridge?.folderUri(metadata.mediaUri, originRoute) ?: return@runAction)
         then()
     }
 }
 
-/** The player's Go to: a sheet of the playing track's artists, albums and source link. */
+/** The player's Go to: a sheet of the playing track's artists and albums, its source link and the sites it has a
+ *  page on. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MediaNavigationSheet(metadata: AndroidPlayerMetadata?, player: PlayerConnection,
@@ -70,7 +75,7 @@ internal fun MediaNavigationSheet(metadata: AndroidPlayerMetadata?, player: Play
             result.exceptionOrNull()?.let { failure -> item {
                 ErrorRow(failure, translate("Close"), onDismiss)
             } }
-            if (result.isSuccess && links.isEmpty() && resolved?.sourceLink == null) item {
+            if (result.isSuccess && links.isEmpty() && resolved?.sourceLinks.isNullOrEmpty()) item {
                 Text(translate("No results"), Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
             }
             itemsIndexed(links, key = { index, (_, link) -> "$index:${link.route}" }) { _, (kind, link) ->
@@ -81,16 +86,16 @@ internal fun MediaNavigationSheet(metadata: AndroidPlayerMetadata?, player: Play
                     modifier = Modifier.clickable { onDismiss(); onNavigate(link.route, link.title) },
                 ) { Text(link.title, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
-            resolved?.let { metadata -> metadata.sourceLink?.let { link -> item {
+            resolved?.let { metadata -> items(metadata.sourceLinks) { link ->
                 ListItem(leadingContent = { DetailLinkIcon(link.iconId, Modifier.size(40.dp)) },
-                    modifier = Modifier.clickable { openSourceLink(player, context, metadata, originRoute, onDismiss) },
+                    modifier = Modifier.clickable { openSourceLink(player, context, metadata, link, originRoute, onDismiss) },
                 ) { Text(translate(link.title)) }
-            } } }
+            } }
         }
     }
 }
 
-/** A menu's Go to: its row's artists, albums and source link as pills that wrap onto further lines. */
+/** A menu's Go to: its row's artists, albums, source link and sites as pills that wrap onto further lines. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MediaNavigationPills(metadata: AndroidPlayerMetadata, player: PlayerConnection, originRoute: Route?,
@@ -101,8 +106,8 @@ internal fun MediaNavigationPills(metadata: AndroidPlayerMetadata, player: Playe
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         metadata.artistLinks.forEach { link -> MediaLinkPill(link, CircleShape, player) { onNavigate(link, it) } }
         metadata.albumLinks.forEach { link -> MediaLinkPill(link, CoverShape, player) { onNavigate(link, it) } }
-        metadata.sourceLink?.let { link ->
-            MediaPill(translate(link.title), { openSourceLink(player, context, metadata, originRoute, onDismiss) }) {
+        metadata.sourceLinks.forEach { link ->
+            MediaPill(translate(link.title), { openSourceLink(player, context, metadata, link, originRoute, onDismiss) }) {
                 DetailLinkIcon(link.iconId, Modifier.size(24.dp))
             }
         }

@@ -68,7 +68,7 @@ internal fun SourcesPage(model: RufinConnection, preferences: PreferencesConnect
             val selected = state?.selectedSourceId == source.id
             SettingsRow(source.name, summary = subtitles?.get(source.id),
                 selected = selected,
-                leading = { SourceIcon(source.kind, Modifier.size(24.dp)) }, trailing = {
+                leading = { SourceIcon(source, Modifier.size(24.dp)) }, trailing = {
                     RufinIcon("rufin-go-next-symbolic", translate("Edit Source"), Modifier.size(20.dp))
                 }, modifier = Modifier.semantics { this.selected = selected }.clickable { onEdit(source.id) })
         } }
@@ -159,4 +159,25 @@ internal fun SourceActions(model: RufinConnection, sourceId: String, name: Strin
             model.runAction { model.connectedService().forgetSource(sourceId, folders) }
             close()
         }) { Text(translate("Forget Source")) } }, dismissButton = { TextButton({ forgetting = false }) { Text(translate("Cancel")) } })
+}
+
+/** Removes a connection that is not a music source, here and on the paired devices, once asked; the edit view
+ *  closes once it is gone. */
+@Composable
+internal fun RemoveConnection(model: RufinConnection, sourceId: String, name: String, close: () -> Unit) {
+    var removing by remember { mutableStateOf(false) }
+    SettingsGroup {
+        SettingsRow(translate("Remove"), titleColor = MaterialTheme.colorScheme.error, modifier = Modifier.clickable { removing = true })
+    }
+    if (removing) AlertDialog(onDismissRequest = { removing = false }, title = { Text(translate("Remove Connection")) },
+        text = { Text(translate("Rufin forgets {name} here and on your paired devices. Files on it stay where they are, and a sync folder on it turns off.").replace("{name}", name)) },
+        confirmButton = { TextButton({
+            removing = false
+            model.runAction {
+                withContext(Dispatchers.IO) {
+                    model.connectedService().runtime.value!!.getOrThrow().source().use { it.removeFileIntegration(sourceId) }
+                }
+                close()
+            }
+        }) { Text(translate("Remove")) } }, dismissButton = { TextButton({ removing = false }) { Text(translate("Cancel")) } })
 }

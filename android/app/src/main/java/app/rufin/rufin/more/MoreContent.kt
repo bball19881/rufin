@@ -28,6 +28,8 @@ import app.rufin.rufin.settings.AppSettingsPage
 import app.rufin.rufin.settings.IntegrationDetailPage
 import app.rufin.rufin.settings.IntegrationPage
 import app.rufin.rufin.settings.IntegrationsPage
+import app.rufin.rufin.settings.PluginPage
+import app.rufin.rufin.settings.PluginsPage
 import app.rufin.rufin.settings.relayPage
 import app.rufin.rufin.settings.SettingsPage
 import app.rufin.rufin.settings.SettingsGroup
@@ -70,6 +72,7 @@ internal enum class MoreDestination(val title: String) {
     /** The launcher's home screen: widgets and the app icon's shortcuts. */
     Widgets(app.rufin.rufin.core.msgid("Widgets & Shortcuts")),
     Integrations("Integrations"), Integration("Integrations"),
+    Plugins("Plugins"), Plugin("Plugins"),
     Playback("Playback"), Equalizer("Equalizer"), Library("Library"), Downloads("Downloads"),
     Connect("Connect"), Controller("Controller"), Storage("Storage"), Backups("Backups"), Privacy("Privacy & Security"),
     Keyboard("Controls"), Advanced("Advanced"),
@@ -81,6 +84,7 @@ internal enum class MoreDestination(val title: String) {
         Root, Overview -> null
         Versions -> About
         Integration -> Integrations
+        Plugin -> Plugins
         OverviewSettings -> Advanced
         DownloadSettings -> Downloads
         else -> Root
@@ -99,6 +103,7 @@ internal enum class MoreDestination(val title: String) {
         Theme -> "rufin-preferences-desktop-appearance-symbolic"
         Widgets -> "rufin-widget-banner-symbolic"
         Integrations -> "rufin-application-x-addon-symbolic"
+        Plugins -> "rufin-insert-object-symbolic"
         Playback -> "rufin-music-queue-symbolic"
         Equalizer -> "rufin-sliders-vertical-symbolic"
         Library -> "rufin-library-symbolic"
@@ -118,7 +123,9 @@ internal enum class MoreDestination(val title: String) {
 internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnection, player: PlayerConnection, browse: BrowseConnection,
     destination: MoreDestination, navigate: (MoreDestination) -> Unit,
     /** The integration page Integration shows, and how one opens. */
-    integration: IntegrationPage?, openIntegration: (IntegrationPage) -> Unit, back: () -> Unit,
+    integration: IntegrationPage?, openIntegration: (IntegrationPage) -> Unit,
+    /** The id of the plugin whose page Plugin shows, and how one opens. */
+    plugin: String?, openPlugin: (String) -> Unit, back: () -> Unit,
     onAddSource: () -> Unit, onEditSource: (String) -> Unit, onOpen: () -> Unit, onOutput: () -> Unit,
     navigationDepth: Int,
     /** The window shows side panels: Controls lists their keys. */
@@ -188,6 +195,7 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
             }
             SettingsGroup {
                 SettingsCategory(MoreDestination.Integrations, navigate, open)
+                SettingsCategory(MoreDestination.Plugins, navigate, open)
             }
             SettingsGroup {
                 SettingsCategory(MoreDestination.Playback, navigate, open, playback.orEmpty().filterNotNull())
@@ -235,10 +243,12 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
         MoreDestination.Privacy,
         MoreDestination.Advanced -> AppSettingsPage(visible, model, preferences, player, browse, navigate)
         MoreDestination.Playback -> PlaybackPreferences(player, preferences, model.sources?.sources.orEmpty(), onOutput)
-        MoreDestination.Integrations -> IntegrationsPage(model, preferences, player, openIntegration)
+        MoreDestination.Integrations -> IntegrationsPage(model, preferences, player, openIntegration, openPlugin)
         MoreDestination.Integration -> integration?.let { page -> key(page.id) {
             IntegrationDetailPage(model, preferences, player, page, openIntegration, back)
         } } ?: LaunchedEffect(Unit) { back() }
+        MoreDestination.Plugins -> PluginsPage(model, preferences, openPlugin)
+        MoreDestination.Plugin -> plugin?.let { id -> key(id) { PluginPage(preferences, id, back) } } ?: LaunchedEffect(Unit) { back() }
         MoreDestination.Downloads -> DownloadsPage(model, player) { navigate(MoreDestination.DownloadSettings) }
         MoreDestination.DownloadSettings -> DownloadSettingsPage(model, preferences)
         MoreDestination.Backups -> BackupsPage(model, preferences)

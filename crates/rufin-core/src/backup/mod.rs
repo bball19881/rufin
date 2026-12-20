@@ -82,6 +82,10 @@ struct SavedLogins {
     /// The servers the user added, their secrets in `scrobbling`.
     #[serde(default)]
     scrobbling_servers: Vec<crate::scrobbling::ServerSettings>,
+    /// Plugins' secrets, by plugin and field: what was typed in their secret fields, and
+    /// what their sign-ins kept.
+    #[serde(default)]
+    plugins: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -103,6 +107,34 @@ pub struct BackupOwner {
     schedule_error: Arc<Mutex<Option<String>>>,
     lane: Arc<tokio::sync::Mutex<()>>,
 }
+/// The scheduled backup is an entry of Rufin's clock: due each day or week at its hour, and
+/// again at the next look while one that was due did not succeed.
+impl crate::schedule::Scheduled for BackupOwner {
+    fn schedule(&self) -> Option<(crate::schedule::When, Option<i64>)> {
+        let backup = self.settings.file().load().ui.application.backup.clone();
+        let when = backup.schedule.when().filter(|_| backup.enabled)?;
+        Some((when, backup.schedule.last_successful_at))
+    }
+
+    fn run(self: Arc<Self>, _due: i64) -> futures_util::future::BoxFuture<'static, ()> {
+        Box::pin(async move {
+            let status = Arc::clone(&self.schedule_error);
+            let runtime = self.runtime.clone();
+            let result =
+                tokio::task::spawn_blocking(move || runtime.block_on(self.scheduled())).await;
+            let error = match result {
+                Ok(Ok(())) => None,
+                Ok(Err(error)) => Some(error),
+                Err(error) => Some(error.to_string()),
+            };
+            if let Some(error) = &error {
+                tracing::warn!(%error, "scheduled backup failed");
+            }
+            *status.lock() = error;
+        })
+    }
+}
+
 impl BackupOwner {
     pub(crate) fn new(
         catalog: Arc<library::Catalog>,
@@ -122,32 +154,6 @@ impl BackupOwner {
             schedule_error: Arc::new(Mutex::new(None)),
             lane: Arc::new(tokio::sync::Mutex::new(())),
         })
-    }
-    pub(crate) fn start(self: &Arc<Self>) {
-        let weak = Arc::downgrade(self);
-        self.runtime.spawn(async move {
-            loop {
-                tokio::time::sleep(std::time::Duration::from_secs(60)).await;
-                let Some(owner) = weak.upgrade() else { return };
-                let backup = owner.settings.file().load().ui.application.backup.clone();
-                if !backup.enabled || backup.schedule.due_at(now()).is_none() {
-                    continue;
-                }
-                let status = Arc::clone(&owner.schedule_error);
-                let runtime = owner.runtime.clone();
-                let result =
-                    tokio::task::spawn_blocking(move || runtime.block_on(owner.scheduled())).await;
-                let error = match result {
-                    Ok(Ok(())) => None,
-                    Ok(Err(error)) => Some(error),
-                    Err(error) => Some(error.to_string()),
-                };
-                if let Some(error) = &error {
-                    tracing::warn!(%error, "scheduled backup failed");
-                }
-                *status.lock() = error;
-            }
-        });
     }
     async fn export_now(
         &self,
@@ -764,6 +770,7 @@ fn restore_preferences_and_logins(
                         source.credential = restored.credential.clone();
                     }
                 }
+                current.plugins.secrets = restored.plugins.secrets.clone();
                 Ok(())
             },
             true,
@@ -823,6 +830,10 @@ fn preserve_destination_settings(
         };
     }
     copy_scrobbling_logins(previous, incoming);
+    // Whether plugins run is this device's own; their secrets are sealed in its store and come
+    // only with the logins.
+    incoming.plugins.allowed = previous.plugins.allowed;
+    incoming.plugins.secrets = previous.plugins.secrets.clone();
     Ok(())
 }
 #[derive(Serialize, Deserialize)]
@@ -995,6 +1006,7 @@ fn saved_logins(stored: &StoredSettings, secrets: &dyn SecretStore) -> Result<Sa
         librefm_username: stored.scrobbling.librefm.username.clone(),
         listenbrainz_username: stored.scrobbling.listenbrainz.username.clone(),
         scrobbling_servers: stored.scrobbling.servers.clone(),
+        plugins: stored.plugins.typed_secrets(secrets)?,
         ..SavedLogins::default()
     };
     for source in stored.sources.connections() {
@@ -1060,6 +1072,20 @@ fn restore_logins(
     }
     if let Err(error) = store_scrobbling(incoming, secrets, &scrobbling) {
         warnings.push(format!("Could not restore scrobbling logins: {error}"));
+    }
+    incoming.plugins.secrets.clear();
+    for (plugin, fields) in logins.plugins {
+        for (key, secret) in fields {
+            match crate::settings::seal_credential(secrets, &secret) {
+                Ok(credential) => {
+                    (incoming.plugins.secrets.entry(plugin.clone()).or_default())
+                        .insert(key, credential);
+                }
+                Err(error) => warnings.push(format!(
+                    "Could not restore a secret of the plugin {plugin}: {error}"
+                )),
+            }
+        }
     }
 }
 
@@ -1351,5 +1377,26 @@ mod tests {
         );
         assert_eq!(warnings.len(), 1);
         assert!(warnings[0].contains("absent-account"));
+    }
+
+    #[test]
+    fn a_plugins_secrets_travel_with_the_saved_logins() {
+        let (here, there) = (MemorySecretStore::new(), MemorySecretStore::new());
+        let mut stored = StoredSettings::default();
+        let token = seal_credential(&here, "t0ken").unwrap();
+        (stored.plugins.secrets.entry("account".into()).or_default())
+            .insert("~token".into(), token);
+        let logins = saved_logins(&stored, &here).unwrap();
+        assert_eq!(logins.plugins["account"]["~token"], "t0ken");
+        // Another device seals what it restores in its own store.
+        let mut incoming = StoredSettings::default();
+        let mut warnings = Vec::new();
+        restore_logins(&there, &mut incoming, logins, &mut warnings);
+        assert!(warnings.is_empty());
+        let restored = &incoming.plugins.secrets["account"]["~token"];
+        assert_eq!(
+            load_provider_secret(&there, restored).unwrap().as_deref(),
+            Some("t0ken")
+        );
     }
 }

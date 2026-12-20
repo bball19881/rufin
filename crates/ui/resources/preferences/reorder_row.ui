@@ -4,6 +4,7 @@
   <requires lib="libadwaita" version="1.9"/>
 
   <template class="RufinPreferencesReorderRow" parent="AdwActionRow">
+    <property name="use-markup">false</property>
     <child type="prefix">
       <object class="GtkImage" id="drag">
         <property name="icon-name">rufin-list-drag-handle-symbolic</property>

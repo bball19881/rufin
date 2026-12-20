@@ -61,7 +61,7 @@ jobs:
           Area|Interface|area: ui
           Area|Accessibility|area: accessibility
           Area|System integration|area: integration
-          Area|Web UI and API|area: web
+          Area|API|area: api
           '
 
           # The options chosen in a form field, one per line

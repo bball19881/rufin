@@ -53,10 +53,12 @@ glib::wrapper! {
 /// A row of a reorderable list: drag handle, optional icon, title, move buttons and the
 /// switch that shows it.
 pub struct ReorderRowPresentation {
+    /// Title and subtitle are plain text, not markup.
     pub title: String,
     pub subtitle: String,
     pub icon: Option<&'static str>,
-    pub visible: bool,
+    /// What its switch shows; a row that only moves has none.
+    pub visible: Option<bool>,
     pub visible_sensitive: bool,
     pub up_sensitive: bool,
     pub down_sensitive: bool,
@@ -79,11 +81,16 @@ pub fn reorder_row(
         imp.icon.set_icon_name(Some(icon));
         imp.icon.set_visible(true);
     }
-    imp.visible.set_active(presentation.visible);
-    imp.visible.set_sensitive(presentation.visible_sensitive);
+    match presentation.visible {
+        Some(visible) => {
+            imp.visible.set_active(visible);
+            imp.visible.set_sensitive(presentation.visible_sensitive);
+            row.set_activatable_widget(Some(&imp.visible.get()));
+        }
+        None => imp.visible.set_visible(false),
+    }
     imp.up.set_sensitive(presentation.up_sensitive);
     imp.down.set_sensitive(presentation.down_sensitive);
-    row.set_activatable_widget(Some(&imp.visible.get()));
 
     imp.visible
         .connect_active_notify(move |visible| on_visible(visible.is_active()));
@@ -109,16 +116,16 @@ pub struct ProviderList<T> {
     pub all: Vec<T>,
 }
 
-impl<T: Copy + PartialEq> ProviderList<T> {
+impl<T: Clone + PartialEq> ProviderList<T> {
     pub fn rows(&self) -> Vec<(T, bool)> {
         self.shown
             .iter()
-            .map(|item| (*item, true))
+            .map(|item| (item.clone(), true))
             .chain(
                 self.all
                     .iter()
                     .filter(|item| !self.shown.contains(item))
-                    .map(|item| (*item, false)),
+                    .map(|item| (item.clone(), false)),
             )
             .collect()
     }

@@ -131,9 +131,12 @@ where
     let (waveform_events, waveform_receiver) = unbounded();
     let (lyrics_events, lyrics_receiver) = unbounded();
     let (release_update_events, release_update_receiver) = unbounded();
+    // One clock for what runs on a schedule: backups, release checks and what plugins time.
+    let scheduler = Arc::new(crate::schedule::Scheduler::default());
     let release_updates = ReleaseUpdateOwner::new(
         settings.clone(),
         runtime.clone(),
+        Arc::clone(&scheduler),
         release_update_events,
         paths.release_history_file(),
         diagnostics.build().version,
@@ -154,6 +157,8 @@ where
             downloads: download_events,
         },
     )?;
+    source.shared.plugins.start(&runtime);
+    source.shared.plugins.schedule(&scheduler);
     let artwork = source.artwork().clone();
     // Recent search results show the pictures their rows have once the Catalog is loaded.
     if !stored.ui.recent_search_results.is_empty() {
@@ -226,6 +231,27 @@ where
         Arc::clone(&scrobbler),
     );
     scrobbling.start();
+    // The scrobblers plugins add are accounts of the scrobbler, taken again whenever the
+    // plugins change.
+    source.plugins().follow(&scrobbler);
+    source.plugins().plays(&playback);
+    source.plugins().listen(&source);
+    let (plugins, taking) = (Arc::clone(source.plugins()), Arc::downgrade(&scrobbler));
+    runtime.spawn(async move {
+        let mut changes = plugins.changes();
+        loop {
+            let Some(scrobbler) = taking.upgrade() else {
+                break;
+            };
+            if let Err(error) = scrobbler.set_added(plugins.scrobblers()).await {
+                tracing::warn!(%error, "the scrobblers plugins add were not taken");
+            }
+            drop(scrobbler);
+            if changes.changed().await.is_err() {
+                break;
+            }
+        }
+    });
     // Scrobbles deferred while offline go out once the device joins a network.
     let (mut joined, heard) = (source.network_joined(), Arc::downgrade(&scrobbler));
     runtime.spawn(async move {
@@ -237,11 +263,7 @@ where
         }
     });
 
-    let mut features = source.features();
-    features.push(Arc::new(crate::scrobbling::Listens(Arc::downgrade(
-        &scrobbler,
-    ))));
-    crate::features::run(&runtime, &settings, &library, features);
+    crate::features::run(&runtime, &settings, &library, source.features());
 
     let settings_handle = SettingsOwner::new(settings.clone(), Arc::clone(&secrets));
     let backup = crate::backup::BackupOwner::new(
@@ -252,7 +274,8 @@ where
         runtime.clone(),
         paths.data_dir().join("backups"),
     );
-    backup.start();
+    scheduler.add(Arc::clone(&backup) as _);
+    scheduler.start(&runtime);
 
     // Source rows follow the settings once the Catalog is loaded; the first screen does not
     // wait for it.
@@ -309,6 +332,7 @@ where
         downloads: source.downloads().clone(),
         source: source_handle,
         playback,
+        plugins: Arc::clone(&source.shared.plugins),
         artwork,
         lyrics: lyrics.handle(),
         waveform: waveform_watch,

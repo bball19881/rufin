@@ -16,8 +16,15 @@ const el = (tag, className = "", text = "") => {
   return node;
 };
 
-// An icon from /icons by its file name, as GTK names it.
+// An icon from /icons by its file name, as GTK names it; or a picture a plugin ships, by
+// its address, which keeps its own colors.
 const icon = (name) => {
+  if (name?.startsWith("/")) {
+    const picture = el("img", "icon picture");
+    picture.src = name;
+    picture.alt = "";
+    return picture;
+  }
   const node = el("span", "icon");
   setIcon(node, name);
   node.ariaHidden = "true";

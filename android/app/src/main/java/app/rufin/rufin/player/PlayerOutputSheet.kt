@@ -177,7 +177,7 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
                 val selected = selectedOutput?.let { playbackOutputShowsAs(it, PlaybackOutput.Remote(output)) } == true
                 Column(if (reduceMotion) Modifier else Modifier.animateItem()) {
                     OutputRouteRow(output.name, "rufin-waves-and-screen-symbolic", selected, pending != key, pending == key,
-                        detail = protocolTitle(output.protocol)) {
+                        detail = playbackOutputKind(PlaybackOutput.Remote(output))) {
                         select(key) { player.selectOutput(PlaybackOutput.Remote(output)) }
                     }
                     // The selected renderer's route: Play through Rufin, as a switch under it.
@@ -315,12 +315,4 @@ private fun OutputRow(name: String, icon: String, color: Color, enabled: Boolean
         }
         trailing()
     }
-}
-
-/** How a network output is reached, as the desktop player names it. */
-private fun protocolTitle(protocol: RemoteOutputProtocol) = when (protocol) {
-    RemoteOutputProtocol.UPNP -> translate("UPnP")
-    RemoteOutputProtocol.GOOGLE_CAST -> translate("Google Cast")
-    RemoteOutputProtocol.PLEX_COMPANION -> "Plex Companion"
-    RemoteOutputProtocol.RUFIN_CONNECT -> translate("Rufin Connect")
 }

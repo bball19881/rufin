@@ -86,7 +86,7 @@ pub(super) fn station_json(products: &ProductHandles, station: &Station) -> Valu
     })
 }
 
-/// The Radio page's JSON: `{on_air, stations, suggested, saved_on}`.
+/// The Radio page's JSON: `{on_air, stations, suggested, sections, saved_on}`.
 pub(super) fn json(products: &ProductHandles, token: &page::PageToken, opened: &Opened) -> Value {
     let page = &opened.page;
     let stations = |stations: &[Station]| {
@@ -107,6 +107,7 @@ pub(super) fn json(products: &ProductHandles, token: &page::PageToken, opened: &
     let mut value = json!({
         "page":token,"on_air":on_air,"stations":stations(&page.stations),
         "suggested":stations(&page.suggested),"saved_on":page.saved_on,
+        "sections":page.sections.iter().map(|section| json!({"title":section.title,"stations":stations(&section.stations)})).collect::<Vec<_>>(),
     });
     if let Some(missed) = &opened.missed {
         value["missed"] = missed.clone();
@@ -294,6 +295,7 @@ async fn search(
         .map_err(bad_request)?;
     let stations = found.iter().map(|station| {
         json!({
+            "directory":station.directory,
             "name":station.name,"stream_url":station.stream_url,"homepage":station.homepage,
             "detail":station.detail,"logo":station.logo,"added":station.added,
             "picture":station.artwork_binding.as_deref().map(media::picture),

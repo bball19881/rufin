@@ -81,6 +81,9 @@ pub(crate) async fn upgrade(path: &Path) -> LibraryResult<Option<bool>> {
         if version < 78 {
             to_78(&mut *transaction).await?;
         }
+        if version < 79 {
+            to_79(&mut *transaction).await?;
+        }
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "PRAGMA user_version={STORE_VERSION}"
         )))
@@ -583,6 +586,14 @@ async fn to_78(connection: &mut SqliteConnection) -> LibraryResult<()> {
     )
     .execute(connection)
     .await?;
+    Ok(())
+}
+
+/// A source that says what changed keeps where it was followed to.
+async fn to_79(connection: &mut SqliteConnection) -> LibraryResult<()> {
+    sqlx::query("ALTER TABLE sources ADD COLUMN changes_cursor TEXT")
+        .execute(&mut *connection)
+        .await?;
     Ok(())
 }
 

@@ -540,6 +540,22 @@ impl ConnectOwner {
             .ok_or_else(|| localization::tr("Connect is not enabled"))
     }
 
+    /// A sync folder on a connection that is gone, removed here or on another device, turns off.
+    pub(crate) fn connection_gone(self: &Arc<Self>, id: &sources::SourceId) {
+        let on_it = matches!(&self.status.borrow().settings.folder,
+            Some(SyncFolder::Connection { connection, .. }) if connection == id);
+        if !on_it {
+            return;
+        }
+        let owner = Arc::clone(self);
+        self.runtime.spawn(async move {
+            let _action = owner.actions.lock().await;
+            if let Err(error) = owner.act(Action::Folder { folder: None }).await {
+                tracing::warn!(%error, "Connect could not turn the sync folder off");
+            }
+        });
+    }
+
     fn device_config(&self) -> DeviceConfig {
         self.config.lock().clone()
     }

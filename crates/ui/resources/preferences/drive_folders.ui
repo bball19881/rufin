@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <!-- A drive's page in Integrations: its connections, then Add. -->
+  <object class="AdwPreferencesPage" id="page">
+    <child>
+      <object class="AdwPreferencesGroup" id="group">
+        <child>
+          <object class="AdwActionRow" id="add">
+            <property name="activatable">true</property>
+            <child type="prefix">
+              <object class="GtkImage">
+                <property name="icon-name">rufin-list-add-symbolic</property>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+  </object>
+</interface>

@@ -95,13 +95,14 @@ body:
     id: area
     attributes:
       label: Area
+      description: Interface includes the web UI. API is the HTTP API and the plugin API. A plugin's own bug goes to that plugin's repository; its maintainer opens one here when the cause is Rufin's side of the plugin API, describing what the call does without naming a service.
       options:
         - Playback
         - Library and metadata
         - Interface
         - Accessibility
         - System integration
-        - Web UI and API
+        - API
         - Other
     validations:
       required: true

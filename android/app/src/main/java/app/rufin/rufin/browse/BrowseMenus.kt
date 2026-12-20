@@ -312,9 +312,9 @@ internal fun BrowseMenuSheet(
             BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
             val offered = menu
             top?.invoke()
-            // Go to's places open from the header: its artists, albums and source link, as pills under it.
+            // Go to's places open from the header: its artists, albums, source link and sites, as pills under it.
             val links = if (offered?.goTo == true) rememberMediaLinks(player.metadataLinks?.takeIf { it.mediaUri == item.row.mediaUri },
-                player, item.row.mediaUri, item.row.route)?.getOrNull()?.takeIf { it.artistLinks.isNotEmpty() || it.albumLinks.isNotEmpty() || it.sourceLink != null }
+                player, item.row.mediaUri, item.row.route)?.getOrNull()?.takeIf { it.artistLinks.isNotEmpty() || it.albumLinks.isNotEmpty() || it.sourceLinks.isNotEmpty() }
                 else null
             val headerCover = remember { arrayOfNulls<LayoutCoordinates>(1) }
             val reduceMotion = LocalReduceMotion.current
@@ -411,6 +411,14 @@ internal fun BrowseMenuSheet(
                 if (offered.download) BrowseMenuAction("rufin-download-symbolic", "Download") { download(false) }
                 if (offered.removeDownload) BrowseMenuAction("rufin-user-trash-symbolic", "Remove Downloads") { download(true) }
                 offered.share?.let { share -> BrowseMenuAction("rufin-share-symbolic", "Share") { sharing = share } }
+                // What plugins add to the row's menu, in their own words. What one answers shows as a toast.
+                offered.actions.forEach { action ->
+                    BrowseMenuAction("rufin-insert-object-symbolic", action.title) {
+                        val row = item.row
+                        model.runAction { browse.library?.runPluginAction(row, action)?.let { model.showAnswer(it) } }
+                        onDismiss()
+                    }
+                }
                 if (offered.editMetadata) BrowseMenuAction("rufin-document-edit-symbolic", "Edit metadata", action = onMetadata)
                 offered.video?.let { entry ->
                     val track = item.row.track?.mediaUri ?: return@let
@@ -877,7 +885,7 @@ internal fun PlaylistCreateSheet(
                         modifier = Modifier.semantics {
                             contentDescription = if (currentSource) source.name else "Rufin"
                         }) {
-                        if (currentSource) SourceIcon(source.kind)
+                        if (currentSource) SourceIcon(source)
                         else Image(painterResource(R.drawable.app_icon), null, Modifier.size(24.dp))
                     }
                 }))

@@ -15,6 +15,7 @@ use library::ReadCancellation;
 use localization::{msgid, tr};
 use rufin_core::artwork::ArtworkBinding;
 use rufin_core::playback::QueuePlacement;
+use rufin_core::plugins::PluginFound;
 
 use crate::favorites::{favorite_button_is_active, set_favorite_button_active};
 use crate::library::CatalogUi;
@@ -39,6 +40,7 @@ use rufin_core::settings::app::{RecentSearchKind, RecentSearchResult};
 use super::route_shell::{LibraryPageShell, LibraryToolbarProjection};
 use crate::widgets::library_fields::{
     COLLECTION_GRID_MAX_CARD_WIDTH, TrackPresentation, add_field_skeleton_class, column_width,
+    opaque_artwork,
 };
 use crate::widgets::recycled_cells::{RecycledMergedCell, RecycledTextCell, list_cell};
 use crate::widgets::view_model::{RowItem, RowList, Rows, connect_row_bind};
@@ -468,8 +470,8 @@ struct SearchRouteProjection {
     active: RefCell<Option<SearchPresentation>>,
 }
 
-/// The shown section's results: as a list or grid with its list's toolbar, or the Radio page's
-/// station cards.
+/// The shown section's results: as a list or grid with its list's toolbar, the Radio page's
+/// station cards, or the rows of what plugins found.
 struct SearchPresentation {
     section: SearchSection,
     content: gtk::Widget,
@@ -483,6 +485,8 @@ enum SectionPresentation {
         navigation: MountedRouteItemNavigation,
     },
     Stations(StationGrid),
+    /// What plugins found, with what takes the keyboard into its rows.
+    Plugins(MountedRouteItemNavigation),
 }
 
 /// The station cards of Search's Stations section, as the Radio page lays them out.
@@ -568,6 +572,146 @@ impl StationGrid {
             .collect();
         self.cards.replace(cards);
     }
+}
+
+crate::composite_box!(
+    pub SearchFoundRow,
+    search_found_row_imp,
+    "RufinSearchFoundRow",
+    "/app/rufin/rufin/ui/routes/search_found_row.ui",
+    {
+        cover: crate::widgets::recycled_cells::RecycledArtworkCell,
+        title: gtk::Label,
+        subtitle: gtk::Label,
+        duration: gtk::Label,
+    }
+);
+
+/// The side of a found row's picture.
+const FOUND_COVER_SIZE: i32 = 48;
+
+/// What plugins found, as Search's Plugins section lists it: a row each, in the order core
+/// gives them. A click or Enter on a row runs its first action, and its menu lists them all.
+fn found_list(
+    shell: &Rc<CatalogUi>,
+    found: &Rows<PluginFound>,
+) -> (MountedRouteItemNavigation, gtk::Widget) {
+    crate::widgets::recycled_cells::RecycledArtworkCell::ensure_type();
+    let model = found.list_model();
+    let factory = gtk::SignalListItemFactory::new();
+    let setup_shell = Rc::downgrade(shell);
+    factory.connect_setup(move |_, item| {
+        let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+            return;
+        };
+        let row = SearchFoundRow::new();
+        // One without a picture shows the plugin icon on the fallback tile.
+        row.imp().cover.artwork().area.add_css_class("plugin-cover");
+        let (context_shell, context_item) = (setup_shell.clone(), item.downgrade());
+        install_context_menu_openers(
+            &row,
+            Rc::new(move |target, position| {
+                if let (Some(shell), Some(item)) = (context_shell.upgrade(), context_item.upgrade())
+                    && let Some(found) = item_at_from_item::<PluginFound>(&item)
+                {
+                    crate::menus::media_menus::present_found_menu(
+                        target,
+                        shell.shell(),
+                        &found,
+                        position,
+                    );
+                }
+            }),
+        );
+        item.set_selectable(false);
+        item.set_child(Some(&row));
+    });
+    let bind_shell = Rc::downgrade(shell);
+    connect_row_bind(&factory, move |item| {
+        let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+            return;
+        };
+        let (Some(shell), Some(row)) = (bind_shell.upgrade(), list_cell::<SearchFoundRow>(item))
+        else {
+            return;
+        };
+        let found = item_at_from_item::<PluginFound>(item);
+        let cover = row.imp().cover.artwork();
+        match &found {
+            Some(found) => shell.artwork.bind_artwork_tile(
+                &cover,
+                opaque_artwork(found.artwork_binding.as_deref()),
+                FOUND_COVER_SIZE,
+            ),
+            None => shell.artwork.clear_artwork_tile(&cover),
+        }
+        let title = found.as_ref().map_or("", |found| found.title.as_str());
+        let subtitle = (found.as_ref())
+            .map(session::found_subtitle)
+            .unwrap_or_default();
+        let duration = (found.as_ref())
+            .map(session::found_duration)
+            .unwrap_or_default();
+        row.imp().title.set_text(title);
+        row.imp().subtitle.set_text(&subtitle);
+        row.imp().duration.set_text(&duration);
+        row.imp().duration.set_visible(!duration.is_empty());
+        item.set_activatable((found.as_ref()).is_some_and(|found| !found.actions.is_empty()));
+        item.set_accessible_label(title);
+        item.set_accessible_description(&subtitle);
+    });
+    let clear_shell = Rc::downgrade(shell);
+    factory.connect_unbind(move |_, item| {
+        if let Some(item) = item.downcast_ref::<gtk::ListItem>()
+            && let (Some(shell), Some(row)) =
+                (clear_shell.upgrade(), list_cell::<SearchFoundRow>(item))
+        {
+            shell.artwork.clear_artwork_tile(&row.imp().cover.artwork());
+        }
+    });
+    let list = gtk::ListView::new(
+        Some(gtk::NoSelection::new(Some(model.clone()))),
+        Some(factory),
+    );
+    list.add_css_class("track-table");
+    list.add_css_class("search-found-list");
+    list.set_single_click_activate(true);
+    crate::widgets::localization::bind_widget_accessible_label(
+        &list,
+        search_section_title(SearchSection::Plugins),
+    );
+    let activate_shell = Rc::downgrade(shell);
+    list.connect_activate(move |list, position| {
+        if let (Some(shell), Some(model)) = (activate_shell.upgrade(), list.model())
+            && let Some(found) =
+                crate::widgets::view_model::item_at::<PluginFound>(&model, position)
+        {
+            session::run_first(shell.shell(), &found);
+        }
+    });
+    let scroller = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .vexpand(true)
+        .child(&list)
+        .build();
+    let navigation = Rc::new(move |direction| {
+        if !matches!(direction, gtk::DirectionType::Up | gtk::DirectionType::Down) {
+            return glib::Propagation::Stop;
+        }
+        if list.state_flags().contains(gtk::StateFlags::FOCUS_WITHIN) {
+            return glib::Propagation::Proceed;
+        }
+        if let Some(position) = crate::widgets::mounted_route::item_navigation_entry_position(
+            gtk::INVALID_LIST_POSITION,
+            model.n_items(),
+            direction,
+        ) {
+            list.scroll_to(position, gtk::ListScrollFlags::FOCUS, None);
+            list.grab_focus();
+        }
+        glib::Propagation::Stop
+    }) as MountedRouteItemNavigation;
+    (navigation, scroller.upcast())
 }
 
 crate::composite_box!(
@@ -740,6 +884,14 @@ impl SearchRouteProjection {
         };
         let rows = self.session.rows[section.index()].clone();
         let presentation = match (&rows, search_list_key(section)) {
+            (session::SectionRows::Plugins(found), _) => {
+                let (navigation, content) = found_list(&shell, found);
+                SearchPresentation {
+                    section,
+                    content,
+                    shown: SectionPresentation::Plugins(navigation),
+                }
+            }
             (session::SectionRows::Stations(_), _) | (_, None) => {
                 let (grid, content) = StationGrid::new(&shell);
                 grid.show(&shell, &rows, self.session.revision.get());
@@ -982,7 +1134,8 @@ impl CatalogUi {
                         .borrow()
                         .as_ref()
                         .and_then(|active| match &active.shown {
-                            SectionPresentation::Collection { navigation, .. } => {
+                            SectionPresentation::Collection { navigation, .. }
+                            | SectionPresentation::Plugins(navigation) => {
                                 Some(navigation(direction))
                             }
                             SectionPresentation::Stations(_) => None,

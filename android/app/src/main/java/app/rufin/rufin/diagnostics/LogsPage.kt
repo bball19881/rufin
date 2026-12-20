@@ -29,6 +29,7 @@ import app.rufin.rufin.core.translate
 import app.rufin.rufin.settings.SettingsGroup
 import app.rufin.rufin.settings.SettingsRow
 import app.rufin.rufin.settings.SettingsSwitch
+import app.rufin.rufin.settings.warningColor
 import app.rufin.rufin.shared.rufin_core.DiagnosticEntry
 import app.rufin.rufin.shared.rufin_core.DiagnosticLevel
 import app.rufin.rufin.shared.rufin_core.DiagnosticSession
@@ -158,10 +159,10 @@ private fun LogSession(started: String, session: DiagnosticSession) {
 private fun LogEntry(entry: DiagnosticEntry, clock: SimpleDateFormat) {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.surface.luminance() < .5f
-    // The warning and error text colours of the desktop's Adwaita.
     val (name, color) = when (entry.level) {
+        // The error text colour of the desktop's Adwaita.
         DiagnosticLevel.ERROR -> "ERROR" to if (dark) Color(0xFFFF938C) else Color(0xFFC30000)
-        DiagnosticLevel.WARNING -> "WARN" to if (dark) Color(0xFFFFC252) else Color(0xFF905400)
+        DiagnosticLevel.WARNING -> "WARN" to warningColor()
         DiagnosticLevel.DEBUG -> "DEBUG" to scheme.onSurfaceVariant
         DiagnosticLevel.TRACE -> "TRACE" to scheme.onSurfaceVariant
         DiagnosticLevel.INFO, null -> null to scheme.onSurfaceVariant

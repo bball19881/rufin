@@ -272,7 +272,7 @@
                                   <object class="AdwComboRow" id="storage">
                                     <property name="title" translatable="yes">Storage</property>
                                     <property name="model">
-                                      <object class="GtkStringList">
+                                      <object class="GtkStringList" id="storage_options">
                                         <items>
                                           <item translatable="yes">This device</item>
                                           <item translatable="yes">WebDAV / Nextcloud</item>

@@ -480,7 +480,7 @@ async fn edit_lyrics(
                     "artist": result.artist_name,
                     "album": result.album_name,
                     "duration": result.duration_seconds,
-                    "provider": format!("{:?}", result.provider),
+                    "provider": result.provider_name,
                 })).collect::<Vec<_>>()})
             }
             LyricsEdit::Choose { index } => {

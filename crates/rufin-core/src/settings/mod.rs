@@ -8,14 +8,14 @@ pub(crate) mod file;
 mod player;
 mod preferences;
 pub use app::{
-    AnalysisForm, AppearancePreferences, ApplicationPreferences, ArtistImageProvider,
-    CoverProvider, PlayerDisplayPreferences, StartQueue, StartRestore,
+    AnalysisForm, AppearancePreferences, ApplicationPreferences, PlayerDisplayPreferences,
+    StartQueue, StartRestore,
 };
 pub(crate) use player::BIT_PERFECT_PROCESSING_OFF;
 pub use player::{
-    AnalysisTexts, BitPerfectChoice, ExternalLyricsProvider, PlaybackRows, PlayerPreferenceOptions,
-    PlayerPreferences, SettingsError, TransitionTexts, analysis_texts, bit_perfect_choice,
-    playback_rows, transition_texts,
+    AnalysisTexts, BitPerfectChoice, PlaybackRows, PlayerPreferenceOptions, PlayerPreferences,
+    SettingsError, TransitionTexts, analysis_texts, bit_perfect_choice, playback_rows,
+    transition_texts,
 };
 pub use preferences::{CommittedPreferences, PreferenceSubscription};
 pub use rufin_connect::IrohRelay;
@@ -201,6 +201,8 @@ pub struct StoredSettings {
     pub(crate) scrobbling_credentials: std::collections::BTreeMap<String, Credential>,
     #[serde(default)]
     pub(crate) sources: SourceSettings,
+    #[serde(default)]
+    pub(crate) plugins: crate::plugins::PluginSettings,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) iroh_relay: Option<rufin_connect::IrohRelay>,
     /// What the listener is called in rooms.
@@ -244,6 +246,7 @@ impl Default for StoredSettings {
             scrobbling_secrets_present: false,
             scrobbling_credentials: Default::default(),
             sources: SourceSettings::default(),
+            plugins: Default::default(),
             iroh_relay: None,
             room_name: String::new(),
             room_identity: String::new(),

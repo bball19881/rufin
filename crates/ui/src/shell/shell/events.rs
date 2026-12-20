@@ -174,6 +174,23 @@ pub(crate) fn install_product_event_receivers(shell: &Rc<Shell>, receivers: Prod
             apply_release_update(&event_shell, update);
         }
     });
+
+    // What a plugin says outside an action shows as a toast, until Rufin closes.
+    let notices = shell.products.plugins.notices();
+    let (said, shown) = async_channel::unbounded();
+    shell.products.runtime.spawn(async move {
+        while let Some(notice) = notices.next().await {
+            if said.send(notice).await.is_err() {
+                break;
+            }
+        }
+    });
+    let feedback = Rc::clone(&shell.control_feedback);
+    glib::spawn_future_local(async move {
+        while let Ok(notice) = shown.recv().await {
+            feedback.show_feedback_toast(notice);
+        }
+    });
 }
 
 /// The configured sources or the selection changed. Pages, pins, the search and the playlist

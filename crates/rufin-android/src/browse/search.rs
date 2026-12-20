@@ -7,7 +7,8 @@ use rufin_core::view::search_list_key;
 /// How many results of each kind a search reads as it opens; the rest read as the page scrolls.
 const FIRST_RESULTS: usize = 64;
 
-/// The row fields `section`'s rows show: those of its list, none for stations.
+/// The row fields `section`'s rows show: those of its list, none for stations and for what
+/// plugins found.
 fn section_fields(
     settings: &rufin_core::settings::Settings,
     section: SearchSection,
@@ -16,7 +17,8 @@ fn section_fields(
 }
 
 /// Search results `range` of `section` of the Search page `view`; each row shows the row
-/// `fields` of its section's list, as GTK's search does, and a station is the Radio page's.
+/// `fields` of its section's list, as GTK's search does, a station is the Radio page's, and what
+/// a plugin found is the plugin's own.
 async fn search_rows(
     view: &rufin_core::view::View,
     fields: &[LibraryField],
@@ -32,6 +34,11 @@ async fn search_rows(
             .collect());
     }
     let first = range.start;
+    if section == SearchSection::Plugins {
+        return Ok((view.search_found(range).into_iter().enumerate())
+            .map(|(index, found)| AndroidBrowseRow::found(found, first + index))
+            .collect());
+    }
     let rows = (view.search_rows(section, range, cancel).await).map_err(error)?;
     Ok(rows
         .into_iter()
@@ -111,7 +118,7 @@ impl AndroidLibrary {
 
 /// What a search found of one section: its title, its first rows, how many it found so far, and
 /// whether its server may hold more, which rows past them ask for. A station's row carries the
-/// station.
+/// station, and a row of what plugins found carries what the plugin found.
 #[derive(uniffi::Record)]
 pub struct AndroidSearchKind {
     pub section: SearchSection,

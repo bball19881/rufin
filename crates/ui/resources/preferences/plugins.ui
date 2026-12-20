@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <!-- Added to the sources after their rows, each time they are listed. -->
+  <object class="AdwSwitchRow" id="auto_update">
+    <property name="title" translatable="yes">Update automatically</property>
+    <property name="subtitle" translatable="yes">Keeps installed plugins current from the sources that are on</property>
+  </object>
+  <object class="AdwNavigationView" id="navigation">
+    <child>
+      <object class="AdwNavigationPage">
+        <property name="title" translatable="yes">Plugins</property>
+        <property name="child">
+          <object class="AdwPreferencesPage">
+            <child>
+              <object class="AdwPreferencesGroup" id="waiting">
+                <property name="visible">false</property>
+                <child>
+                  <object class="GtkBox">
+                    <property name="orientation">vertical</property>
+                    <property name="spacing">8</property>
+                    <style>
+                      <class name="card" />
+                      <class name="plugins-notice" />
+                    </style>
+                    <child>
+                      <object class="GtkLabel">
+                        <property name="label" translatable="yes">Plugins are off on this device</property>
+                        <property name="xalign">0</property>
+                        <property name="wrap">true</property>
+                        <style><class name="heading" /></style>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkLabel">
+                        <property name="label" translatable="yes">No plugin is downloaded or run here until you allow plugins.</property>
+                        <property name="xalign">0</property>
+                        <property name="wrap">true</property>
+                        <style><class name="dim-label" /></style>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton" id="allow">
+                        <property name="label" translatable="yes">Allow Plugins...</property>
+                        <property name="halign">start</property>
+                        <style><class name="suggested-action" /></style>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwPreferencesGroup" id="sources">
+                <property name="title" translatable="yes">Sources</property>
+                <property name="header-suffix">
+                  <object class="GtkBox">
+                    <property name="spacing">6</property>
+                    <property name="valign">center</property>
+                    <child>
+                      <object class="AdwSpinner" id="checking">
+                        <property name="visible">false</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton" id="check">
+                        <property name="icon-name">rufin-view-refresh-symbolic</property>
+                        <property name="tooltip-text" translatable="yes">Check for updates</property>
+                        <style><class name="flat" /></style>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton" id="add_source">
+                        <property name="label" translatable="yes">Add Source</property>
+                      </object>
+                    </child>
+                  </object>
+                </property>
+                <child>
+                  <object class="GtkLabel" id="failure">
+                    <property name="visible">false</property>
+                    <property name="xalign">0</property>
+                    <property name="wrap">true</property>
+                    <property name="margin-bottom">6</property>
+                    <style><class name="error" /></style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwPreferencesGroup">
+                <property name="title" translatable="yes">Plugins</property>
+                <child>
+                  <object class="GtkBox">
+                    <property name="orientation">vertical</property>
+                    <property name="spacing">12</property>
+                    <child>
+                      <object class="GtkSearchEntry" id="search">
+                        <property name="placeholder-text" translatable="yes">Search plugins</property>
+                      </object>
+                    </child>
+                    <child>
+                      <!-- A chip for each tag the listed plugins have: the chosen one keeps the
+                           list to its plugins. -->
+                      <object class="AdwWrapBox" id="tags">
+                        <property name="child-spacing">6</property>
+                        <property name="line-spacing">6</property>
+                        <property name="visible">false</property>
+                        <accessibility><property name="label" translatable="yes">Tags</property></accessibility>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkListBox" id="plugins">
+                        <property name="selection-mode">none</property>
+                        <style><class name="boxed-list" /></style>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </child>
+  </object>
+</interface>

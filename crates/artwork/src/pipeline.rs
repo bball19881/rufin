@@ -126,6 +126,11 @@ impl Pipeline {
         Ok(())
     }
 
+    /// Hands over the picture providers there are besides Rufin's own.
+    pub(crate) fn add_lookups(&self, added: Box<metadata_lookup::Added<'static>>) {
+        self.shared.fetch.add_lookups(added);
+    }
+
     pub(crate) fn new(
         cache_root: &Path,
         runtime: Handle,

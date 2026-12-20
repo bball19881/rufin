@@ -20,6 +20,8 @@ pub(super) fn routes() -> Router<ProductHandles> {
             axum::routing::delete(remove_folder),
         )
         .route("/api/sources/found", get(found))
+        .route("/api/sources/drives", get(drives))
+        .route("/api/sources/plugins", get(plugin_sources))
         .route("/api/sources/local/browse", get(browse))
         .route("/api/sources/select", post(select))
         .route("/api/sources/library", post(select_library))
@@ -53,7 +55,8 @@ pub(super) fn routes() -> Router<ProductHandles> {
             "/api/integrations/files",
             get(file_integrations)
                 .post(add_file_integration)
-                .patch(update_file_integration),
+                .patch(update_file_integration)
+                .delete(remove_file_integration),
         )
         .route(
             "/api/integrations/files/status",
@@ -211,15 +214,28 @@ async fn file_integrations_status(
     State(products): State<ProductHandles>,
 ) -> axum::Json<serde_json::Value> {
     let connections = products.source.file_integrations();
-    let count = |smb: bool| {
+    let count = |kind: &str, plugin: Option<&str>| {
         localization::folder_count_text(
             connections
                 .iter()
-                .filter(|connection| (connection.kind == "smb") == smb)
+                .filter(|connection| {
+                    connection.kind == kind && connection.plugin.as_deref() == plugin
+                })
                 .count() as u64,
         )
     };
-    axum::Json(json!({"webdav": count(false), "smb": count(true)}))
+    let installed = products.plugins.drive_rows().into_iter().map(|row| row.id);
+    let drives: serde_json::Map<_, _> = (connections.iter())
+        .filter_map(|connection| connection.plugin.clone())
+        .chain(installed)
+        .map(|plugin| {
+            let count = count("plugin", Some(&plugin));
+            (plugin, json!(count))
+        })
+        .collect();
+    axum::Json(
+        json!({"webdav": count("webdav", None), "smb": count("smb", None), "drives": drives}),
+    )
 }
 
 async fn add_file_integration(
@@ -246,6 +262,23 @@ async fn update_file_integration(
     )
     .await?;
     Ok(accepted())
+}
+
+async fn remove_file_integration(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        id: sources::SourceId,
+    }
+    let input: Input = body(request).await?;
+    products
+        .source
+        .remove_file_integration(input.id)
+        .await
+        .map_err(bad_request)?;
+    Ok(json_response(StatusCode::OK, json!({"removed":true})))
 }
 
 async fn edit_file_integration(
@@ -642,6 +675,9 @@ async fn nextcloud_login(
 #[derive(Deserialize)]
 struct BrowseQuery {
     path: Option<String>,
+    /// Lists the folder's files as well, for picking one.
+    #[serde(default)]
+    files: bool,
 }
 
 /// The folders in a folder of this machine, for a page to pick a local source's folders from, as
@@ -662,13 +698,27 @@ async fn browse(Query(query): Query<BrowseQuery>) -> Result<Response<Body>, Erro
             })
             .unwrap_or_else(|| std::path::PathBuf::from("/")),
     };
-    let listed = folder.clone();
+    let (listed, with_files) = (folder.clone(), query.files);
     let listing = crate::language::blocking(move || {
         let entries = std::fs::read_dir(&listed).ok()?;
-        let mut folders = entries
+        let shown = entries
             .filter_map(Result::ok)
             .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
             .map(|entry| entry.path())
+            .collect::<Vec<_>>();
+        let mut files = shown
+            .iter()
+            .filter(|path| with_files && path.is_file())
+            .filter_map(|path| {
+                Some((
+                    path.file_name()?.to_string_lossy().into_owned(),
+                    path.clone(),
+                ))
+            })
+            .collect::<Vec<_>>();
+        files.sort_by_key(|(name, _)| name.to_lowercase());
+        let mut folders = shown
+            .into_iter()
             .filter(|path| path.is_dir())
             .map(|path| {
                 let readable = std::fs::read_dir(&path).is_ok();
@@ -680,19 +730,21 @@ async fn browse(Query(query): Query<BrowseQuery>) -> Result<Response<Body>, Erro
             })
             .collect::<Vec<_>>();
         folders.sort_by_key(|(name, _, _)| name.to_lowercase());
-        Some(folders)
+        Some((folders, files))
     })
     .await
     .map_err(internal)?;
+    let (folders, files) = listing.clone().unwrap_or_default();
     Ok(json_response(
         StatusCode::OK,
         json!({
             "path": folder,
             "parent": folder.parent(),
             "readable": listing.is_some(),
-            "folders": listing.unwrap_or_default().into_iter().map(|(name, path, readable)| {
+            "folders": folders.into_iter().map(|(name, path, readable)| {
                 json!({"name": name, "path": path, "readable": readable})
             }).collect::<Vec<_>>(),
+            "files": files.into_iter().map(|(name, path)| json!({"name": name, "path": path})).collect::<Vec<_>>(),
         }),
     ))
 }
@@ -708,6 +760,23 @@ async fn found(State(products): State<ProductHandles>) -> Response<Body> {
         StatusCode::OK,
         json!({"music_folder": folder, "servers": servers}),
     )
+}
+
+/// The drives plugins add, which hold file connections.
+async fn drives(State(products): State<ProductHandles>) -> Response<Body> {
+    plugin_rows(products.plugins.drive_rows())
+}
+
+/// The drives and music services plugins add, which Add Source offers beside its own kinds.
+async fn plugin_sources(State(products): State<ProductHandles>) -> Response<Body> {
+    plugin_rows(products.plugins.source_rows())
+}
+
+fn plugin_rows(rows: Vec<rufin_core::plugins::ProviderRow>) -> Response<Body> {
+    let rows = (rows.into_iter())
+        .map(|row| json!({"plugin": row.id, "title": row.title, "subtitle": row.subtitle}))
+        .collect::<Vec<_>>();
+    json_response(StatusCode::OK, json!(rows))
 }
 
 async fn smb_shares(

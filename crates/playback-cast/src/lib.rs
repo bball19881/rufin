@@ -1,13 +1,14 @@
 //! Casting outputs: a `playback::PlaybackBackend` that plays on UPnP renderers, Google Cast
-//! devices and Plex players instead of this device, with their discovery and the relay that
-//! serves them the stream. The queue and playback decisions stay in `rufin-core`, as for the
+//! devices, Plex players and renderers plugins drive instead of this device, with their
+//! discovery and the relay that serves them the stream. The queue and playback decisions stay in `rufin-core`, as for the
 //! GStreamer backend.
 
-mod chromecast;
 mod discovery;
 mod live;
 pub mod plex;
 mod relay;
+mod renderer;
+mod rendering;
 mod upnp;
 mod upnp_transport;
 mod visualizer;
@@ -20,7 +21,6 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use chromecast::GoogleCastController;
 use discovery::{DiscoveredTarget, discover_google_cast, discover_upnp};
 pub use live::LiveRenderer;
 use playback::{
@@ -28,6 +28,10 @@ use playback::{
     ProcessingRequest, RemoteOutput, RemoteOutputProtocol,
 };
 use relay::{RelayServer, available_networks, network_address, network_binding_for};
+pub use renderer::{
+    AddedOutput, AddedOutputs, Renderer, RendererMedia, RendererState, RendererStatus,
+};
+use rendering::RendererController;
 use upnp::UpnpController;
 use upnp_transport::UpnpDevice;
 
@@ -46,7 +50,7 @@ fn discovered_already(discovered: &[DiscoveredTarget], added: &DiscoveredTarget)
             ) if found == address)
     })
 }
-const GOOGLE_CAST_STATUS_INTERVAL: Duration = Duration::from_millis(500);
+const RENDERER_STATUS_INTERVAL: Duration = Duration::from_millis(500);
 const UPNP_STATUS_INTERVAL: Duration = Duration::from_secs(1);
 
 pub struct CastManager {
@@ -55,6 +59,8 @@ pub struct CastManager {
     added: Mutex<Vec<playback::AddedRenderer>>,
     proxy_media: Arc<AtomicBool>,
     network_interface: Mutex<Option<String>>,
+    /// The renderers outside drivers, such as plugins, offer.
+    added_outputs: Mutex<Option<Arc<AddedOutputs>>>,
 }
 
 pub fn network_addresses() -> Result<Vec<std::net::IpAddr>, String> {
@@ -69,7 +75,14 @@ impl CastManager {
             added: Mutex::new(Vec::new()),
             proxy_media: Arc::new(AtomicBool::new(proxy_media)),
             network_interface: Mutex::new(network_interface),
+            added_outputs: Mutex::new(None),
         }
+    }
+
+    /// Hands over the renderers outside drivers offer, which discovery lists beside the ones
+    /// it finds on the network.
+    pub fn set_added_outputs(&self, outputs: Arc<AddedOutputs>) {
+        *self.added_outputs.lock() = Some(outputs);
     }
 
     pub fn set_proxy_media(&self, enabled: bool) {
@@ -171,6 +184,12 @@ impl CastManager {
             )
         });
         let google_cast = thread::spawn(|| discover_google_cast(DISCOVERY_TIMEOUT));
+        // The renderers plugins drive are asked at the same time.
+        let driven = self
+            .added_outputs
+            .lock()
+            .clone()
+            .map(|outputs| thread::spawn(move || outputs()));
         // The renderers added by address are asked at the same time.
         let entries = self
             .added
@@ -242,6 +261,9 @@ impl CastManager {
             Ok(targets) => discovered.extend(targets),
             Err(error) => errors.push(error),
         }
+        if let Some(driven) = driven.and_then(|driven| driven.join().ok()) {
+            discovered.extend(driven.into_iter().map(DiscoveredTarget::Driven));
+        }
         if discovered.is_empty() && errors.len() == 2 {
             return Err(errors.join("; "));
         }
@@ -259,11 +281,15 @@ impl CastManager {
             .iter()
             .map(|target| target.output().clone())
             .collect::<Vec<_>>();
-        let upnp = outputs
-            .iter()
-            .filter(|output| output.protocol == RemoteOutputProtocol::Upnp)
-            .count();
-        let google_cast = outputs.len().saturating_sub(upnp);
+        let count = |protocol| {
+            (outputs.iter())
+                .filter(|output| output.protocol == protocol)
+                .count()
+        };
+        let (upnp, google_cast) = (
+            count(RemoteOutputProtocol::Upnp),
+            count(RemoteOutputProtocol::GoogleCast),
+        );
         tracing::debug!(
             upnp,
             google_cast,
@@ -370,8 +396,11 @@ impl CastPlaybackBackend {
                 Controller::Upnp(Box::new(controller))
             }
             DiscoveredTarget::GoogleCast { address, .. } => {
-                Controller::GoogleCast(Box::new(GoogleCastController::new(address)?))
+                Controller::Renderer(Box::new(RendererController::cast(address)?))
             }
+            DiscoveredTarget::Driven(added) => Controller::Renderer(Box::new(
+                RendererController::driven(&added.output.name, added.renderer),
+            )),
         };
         let (commands, receiver) = sync_channel(64);
         let events = Arc::new(Mutex::new(Mailbox::default()));
@@ -449,28 +478,29 @@ enum WorkerCommand {
 
 enum Controller {
     Upnp(Box<UpnpController>),
-    GoogleCast(Box<GoogleCastController>),
+    /// A Google Cast receiver or a renderer a plugin drives.
+    Renderer(Box<RendererController>),
 }
 
 impl Controller {
     fn current_run(&self) -> Option<playback::RunId> {
         match self {
             Self::Upnp(controller) => controller.current_run(),
-            Self::GoogleCast(controller) => controller.current_run(),
+            Self::Renderer(controller) => controller.current_run(),
         }
     }
 
     fn poll_interval(&self) -> Duration {
         match self {
             Self::Upnp(_) => UPNP_STATUS_INTERVAL,
-            Self::GoogleCast(_) => GOOGLE_CAST_STATUS_INTERVAL,
+            Self::Renderer(_) => RENDERER_STATUS_INTERVAL,
         }
     }
 
     fn initial_events(&self) -> Vec<BackendEvent> {
         match self {
             Self::Upnp(controller) => controller.initial_events(),
-            Self::GoogleCast(controller) => controller.initial_events(),
+            Self::Renderer(controller) => controller.initial_events(),
         }
     }
 
@@ -481,14 +511,14 @@ impl Controller {
     ) -> Result<Vec<BackendEvent>, String> {
         match self {
             Self::Upnp(controller) => controller.handle(command, relay),
-            Self::GoogleCast(controller) => controller.handle(command, relay),
+            Self::Renderer(controller) => controller.handle(command, relay),
         }
     }
 
     fn poll(&mut self, relay: &RelayServer) -> Result<Vec<BackendEvent>, String> {
         match self {
             Self::Upnp(controller) => controller.poll(relay),
-            Self::GoogleCast(controller) => controller.poll(relay),
+            Self::Renderer(controller) => controller.poll(relay),
         }
     }
 
@@ -499,21 +529,21 @@ impl Controller {
     ) -> Result<Vec<BackendEvent>, String> {
         match self {
             Self::Upnp(controller) => controller.set_processing(request, relay),
-            Self::GoogleCast(controller) => controller.set_processing(request, relay),
+            Self::Renderer(controller) => controller.set_processing(request, relay),
         }
     }
 
     fn shutdown(&mut self) {
         match self {
             Self::Upnp(controller) => controller.shutdown(),
-            Self::GoogleCast(controller) => controller.shutdown(),
+            Self::Renderer(controller) => controller.shutdown(),
         }
     }
 
     fn visualizer(&self, relay: &RelayServer) -> Option<BackendEvent> {
         match self {
             Self::Upnp(controller) => controller.visualizer(relay),
-            Self::GoogleCast(controller) => controller.visualizer(relay),
+            Self::Renderer(controller) => controller.visualizer(relay),
         }
     }
 }

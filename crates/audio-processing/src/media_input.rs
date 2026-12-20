@@ -35,7 +35,13 @@ pub struct ResolvedStream {
     /// The input is a copy the stream cache keeps.
     cached: bool,
     resource: Option<std::sync::Arc<dyn Send + Sync>>,
+    /// Why the input stopped answering, when it is Rufin's own server of a source's bytes and
+    /// one of its requests failed: the reason a player's read error lacks.
+    failure: Option<InputFailure>,
 }
+
+/// Asks the server of a stream's bytes why a request for it failed.
+pub type InputFailure = std::sync::Arc<dyn Fn() -> Option<String> + Send + Sync>;
 
 impl PartialEq for ResolvedStream {
     fn eq(&self, other: &Self) -> bool {
@@ -71,6 +77,7 @@ impl ResolvedStream {
             download_buffer: None,
             cached: false,
             resource: None,
+            failure: None,
             content_type: None,
             bitrate_kbps: None,
         }
@@ -90,6 +97,7 @@ impl ResolvedStream {
             download_buffer: None,
             cached: false,
             resource: None,
+            failure: None,
             content_type: None,
             bitrate_kbps: None,
         }
@@ -124,6 +132,16 @@ impl ResolvedStream {
     pub fn with_resource(mut self, resource: std::sync::Arc<dyn Send + Sync>) -> Self {
         self.resource = Some(resource);
         self
+    }
+
+    pub fn with_failure(mut self, failure: InputFailure) -> Self {
+        self.failure = Some(failure);
+        self
+    }
+
+    /// Why its input stopped answering, when the server of its bytes knows.
+    pub fn failure(&self) -> Option<String> {
+        self.failure.as_ref().and_then(|failure| failure())
     }
 
     pub fn with_window(mut self, start_millis: u64, end_millis: u64) -> Self {

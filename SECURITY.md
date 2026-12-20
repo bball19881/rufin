@@ -61,11 +61,9 @@ External site link settings in preferences only control whether Last.fm, MusicBr
 
 LRCLIB (default)
 
-Netease (default)
-
-Genius (opt-in)
-
 SimpMusic (opt-in)
+
+Other lyrics providers are plugins you install.
 
 Local .lrc files are read from disk and do not use the network. Server lyrics come from your configured music server.
 
@@ -75,7 +73,7 @@ Rufin's own external lyric lookup uses the providers above. Private mode disable
 
 A radio station plays from its own stream address, so the station sees your connection while it plays. Stations of a Navidrome or OpenSubsonic server are read from and saved on that server. Private mode keeps both working.
 
-The Add Station search sends the name you type to [radio-browser.info](https://radio-browser.info). Private mode turns the search off; a station can still be added by its stream address.
+The Add Station search sends the name you type to [radio-browser.info](https://radio-browser.info), and to the station directories of the plugins you installed. Private mode turns the search off; a station can still be added by its stream address.
 
 The stations Rufin suggests are the files in [`radio-stations/`](radio-stations): each names its stream, homepage and picture addresses. A suggested station's picture is loaded when the Radio page shows it; nothing else of a station is contacted until you play it.
 
@@ -96,6 +94,12 @@ Discord Rich Presence is disabled by default. It may also use MusicBrainz or Cov
 GitHub
 
 Release notifications use GitHub release data. This can be disabled by private mode or a separate setting.
+
+### Plugins
+
+Plugins are installed from the [plugins repository](https://github.com/rufin-app/rufin-plugins) of Rufin's organization or from a separate configurable resository. No plugin is downloaded or run on a device without your permission, and they also show what permissions they need.
+
+A plugin's script runs in a sandbox: it has no files and no network of its own, and it cannot run programs. Its requests go through Rufin, only to the sites its manifest names (or, when it says so, to any site, or to the server address you enter in its settings), and private mode stops them. Secrets you type into a plugin's settings are stored as Rufin's other secrets are. A plugin update that asks for more access needs your permission first.
 
 ## Telemetry
 

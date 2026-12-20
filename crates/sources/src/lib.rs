@@ -31,7 +31,13 @@ pub use jellyfin_emby::ServerKind;
 pub use listen_moe::{ListenMoeSong, listen_moe_feed, listen_moe_songs};
 mod remote_http;
 mod remote_json;
+mod service;
 pub mod smart_rules;
+pub use service::{
+    PluginSources, Service, ServiceAlbum, ServiceArtist, ServiceCredit, ServiceFound, ServiceId,
+    ServiceItems, ServiceMore, ServicePage, ServicePlaylist, ServiceStream, ServiceTrack,
+    service_item,
+};
 mod subsonic;
 
 /// What a test's Catalog committed since the last call, merged as the one publication clients
@@ -321,6 +327,7 @@ pub use file::documents::{
 pub use file::documents::{
     read_document_image, read_document_prefix, read_document_track_reference,
 };
+pub use file::export::{ExportTags, tag_export};
 pub use file::local::media::{
     local_access_locator, local_media_identity_path, read_local_track_reference,
 };
@@ -330,6 +337,9 @@ pub use file::metadata::read_embedded_lyrics;
 pub use file::playlist::{
     PlaylistFolders, import_document_playlist_file, import_local_playlist_file,
     playlist_file_is_non_audio, playlist_file_revision,
+};
+pub use file::remote::drive::{
+    DRIVE_SCHEME, Drive, DriveBytes, DriveChanges, DriveEntry, drive_address,
 };
 pub use file::remote::reader::holds_video_track;
 pub use file::remote::scan::PARSER_VERSION as REMOTE_PARSER_VERSION;

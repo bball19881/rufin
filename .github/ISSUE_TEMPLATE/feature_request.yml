@@ -16,13 +16,14 @@ body:
     id: area
     attributes:
       label: Area
+      description: Interface includes the web UI. API is the HTTP API and the plugin API; for the plugin API, describe what a call does and what it should do, without naming a service.
       options:
         - Playback
         - Library and metadata
         - Interface
         - Accessibility
         - System integration
-        - Web UI and API
+        - API
         - Other
     validations:
       required: true

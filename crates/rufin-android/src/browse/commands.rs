@@ -55,6 +55,39 @@ impl AndroidLibrary {
         rufin_core::menu::swipes(&self.source, &self.settings.load(), &row.row)
     }
 
+    /// Runs an action a plugin added to `row`'s menu. What it answers is done on this device.
+    pub async fn run_plugin_action(
+        &self,
+        row: AndroidBrowseRow,
+        action: rufin_core::menu::PluginAction,
+    ) -> Result<rufin_core::plugins::PluginAnswer, AndroidError> {
+        let source = self.source.clone();
+        self.runtime
+            .spawn(async move { rufin_core::menu::run_action(&source, &row.row, &action).await })
+            .await
+            .map_err(error)?
+            .map_err(error)
+    }
+
+    /// Runs an action of a search result a plugin found, on `row` as the plugin answered it.
+    /// What it answers is done on this device.
+    pub async fn run_found(
+        &self,
+        row: String,
+        action: rufin_core::menu::PluginAction,
+    ) -> Result<rufin_core::plugins::PluginAnswer, AndroidError> {
+        let plugins = self.source.plugins().clone();
+        self.runtime
+            .spawn(async move {
+                plugins
+                    .run_found(&action.plugin, &action.function, &row)
+                    .await
+            })
+            .await
+            .map_err(error)?
+            .map_err(error)
+    }
+
     /// The link to `target`, as a row's menu or the playing track offers it; a link the server
     /// makes holds `options`.
     pub async fn share(

@@ -33,12 +33,18 @@ import kotlinx.coroutines.delay
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SourceSetupScreen(model: RufinConnection, onClose: () -> Unit, sourceId: String? = null,
-    /** A remote folder of this kind, "webdav" or "smb", to add or edit: a connection, not a music source. */
-    connection: String? = null, welcome: SourceWelcome? = null) {
+    /** A remote folder of this kind, "webdav", "smb" or "plugin" (the drive `drive`), to add or edit: a connection, not a
+     *  music source. */
+    connection: String? = null, welcome: SourceWelcome? = null, drive: ProviderRow? = null,
+    /** A new file connection or drive was saved, with its id. */
+    onAdded: (String) -> Unit = {}) {
     val setup = remember(model, sourceId) { model.sourceSetupSession(sourceId) }
     val form = setup.form
     LaunchedEffect(setup) {
-        if (connection != null && sourceId == null) { setup.selectProvider(connection); setup.form.integration = true }
+        if (connection != null && sourceId == null) {
+            if (drive != null) setup.selectDrive(drive) else setup.selectProvider(connection)
+            setup.form.integration = true
+        }
     }
     // The first source ends on the first run's pages instead of closing.
     var loading by rememberSaveable { mutableStateOf(false) }
@@ -71,7 +77,7 @@ internal fun SourceSetupScreen(model: RufinConnection, onClose: () -> Unit, sour
         "plex" -> sourceId != null || setup.authorized && setup.choices.isNotEmpty()
         "emby" -> form.manualEmby && form.url.isNotBlank() && form.username.isNotBlank()
             || setup.authorized && setup.choices.isNotEmpty() || sourceId != null
-        "peer" -> form.name.isNotBlank()
+        "peer", "plugin" -> form.drive != null || form.name.isNotBlank()
         // A server needs its address and a username, or an API key in the username's place.
         "jellyfin", "navidrome", "subsonic" -> setup.authorized || form.url.isNotBlank() &&
             if (form.kind == "subsonic" && form.subsonicAuth == "api_key") form.secret.text.isNotBlank() else form.username.isNotBlank()
@@ -82,7 +88,7 @@ internal fun SourceSetupScreen(model: RufinConnection, onClose: () -> Unit, sour
     Scaffold(topBar = {
             // The greeting has no bar: its own first line carries Skip.
             if (welcome == null || form.kind != null) TopAppBar(title = {
-                Text(setup.providers.firstOrNull { it.first == form.kind }?.second ?: translate(
+                Text(form.drive?.title ?: setup.providers.firstOrNull { it.first == form.kind }?.second ?: translate(
                     if (sourceId != null) "Edit Source" else "Add Source"))
             }, navigationIcon = {
                 IconButton(back) {
@@ -98,7 +104,7 @@ internal fun SourceSetupScreen(model: RufinConnection, onClose: () -> Unit, sour
                     // Tells a password manager the login was sent, so it offers to save it under Rufin.
                     autofillManager?.commit()
                     saved = false
-                    setup.submit { if (sourceId == null) added() else saved = true }
+                    setup.submit { id -> if (sourceId == null) { id?.let(onAdded); added() } else saved = true }
                 }, Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
                     .padding(horizontal = 16.dp, vertical = 8.dp), enabled = !setup.working && canSubmit) {
                     Text(translate(if (sourceId == null) "Connect" else if (saved) "Saved..." else "Save"))
@@ -163,6 +169,8 @@ internal fun SourceSetupScreen(model: RufinConnection, onClose: () -> Unit, sour
                         modifier = Modifier.clickable(enabled = !setup.working) { mapping = true }) }
                 }
                 if (sourceId != null && !form.integration && connection == null) item { SourceActions(model, sourceId, form.name, close) }
+                // A connection that is not a music source is removed from its own edit view.
+                if (sourceId != null && form.integration) item { RemoveConnection(model, sourceId, form.name, close) }
             }
         }
     }

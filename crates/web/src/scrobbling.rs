@@ -13,7 +13,7 @@ pub(super) fn routes() -> Router<ProductHandles> {
         .route("/api/scrobbling/connect", post(connect))
 }
 
-fn preferences_json(preferences: &ScrobblingPreferences) -> Value {
+fn preferences_json(products: &ProductHandles, preferences: &ScrobblingPreferences) -> Value {
     let lastfm = &preferences.lastfm;
     let librefm = &preferences.librefm;
     let listenbrainz = &preferences.listenbrainz;
@@ -37,6 +37,9 @@ fn preferences_json(preferences: &ScrobblingPreferences) -> Value {
             "enabled": server.enabled, "now_playing": server.now_playing_enabled,
             "connected": server.connected, "username": server.username,
         })).collect::<Vec<_>>(),
+        "plugins": products.plugins.scrobbler_rows().into_iter().map(|row| json!({
+            "id": row.id, "name": row.name, "status": row.status, "sending": row.sending,
+        })).collect::<Vec<_>>(),
     })
 }
 
@@ -48,7 +51,7 @@ async fn read(State(products): State<ProductHandles>) -> Result<Response<Body>, 
         .map_err(internal)?;
     Ok(json_response(
         StatusCode::OK,
-        preferences_json(&preferences),
+        preferences_json(&products, &preferences),
     ))
 }
 
@@ -197,7 +200,7 @@ async fn write(
     };
     Ok(json_response(
         StatusCode::OK,
-        preferences_json(&preferences),
+        preferences_json(&products, &preferences),
     ))
 }
 

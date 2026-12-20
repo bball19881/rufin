@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <!-- Work a plugin does that takes a while: what it is, how far it is and the way to stop it. -->
+  <object class="AdwActionRow" id="row">
+    <property name="use-markup">false</property>
+    <property name="subtitle-lines">2</property>
+    <child type="suffix">
+      <object class="GtkProgressBar" id="progress">
+        <property name="width-request">120</property>
+        <property name="valign">center</property>
+      </object>
+    </child>
+    <child type="suffix">
+      <object class="GtkButton" id="stop">
+        <property name="label" translatable="yes">Stop</property>
+        <property name="valign">center</property>
+      </object>
+    </child>
+  </object>
+</interface>

@@ -68,6 +68,16 @@ use crate::source::SourceOwner;
 use crate::video_previews::{VideoPreviewOwner, VideoPreviews};
 use crate::waveform::{WaveformMedia, WaveformOwner};
 
+/// Something that follows playback: it hears what plays now, and each listen once it is
+/// recorded.
+pub(crate) trait PlayListener: Send + Sync {
+    /// What plays changed: the track, or nothing.
+    fn now_playing(&self, track: Option<&library::TrackMetadata>);
+
+    /// A listen was recorded.
+    fn listened(&self, _listen: &ListenWrite) {}
+}
+
 #[cfg_attr(feature = "bindings", derive(uniffi::Object))]
 pub struct PlaybackOwner {
     /// This owner, for the work it hands out that comes back to it.
@@ -85,6 +95,9 @@ pub struct PlaybackOwner {
     pub(crate) lyrics: Arc<LyricsService>,
     audio_outputs: fn() -> Vec<playback::AudioOutput>,
     scrobbler: Arc<Scrobbler>,
+    /// Who hears what plays and what was listened to: the scrobbler and the plugins, each
+    /// told the same way.
+    pub(crate) listeners: Vec<Arc<dyn PlayListener>>,
     pub(crate) source: Arc<SourceOwner>,
     /// Takes commands from construction on; they wait until the restored queue is in place.
     active: Mutex<Option<Playback>>,
@@ -378,6 +391,10 @@ impl PlaybackOwner {
             video_previews,
             lyrics,
             audio_outputs,
+            listeners: vec![
+                Arc::clone(&scrobbler) as Arc<dyn PlayListener>,
+                Arc::clone(source.plugins()) as Arc<dyn PlayListener>,
+            ],
             scrobbler,
             source,
             active: Mutex::new(None),
@@ -798,6 +815,9 @@ impl PlaybackOwner {
     }
 
     async fn store_activity(&self, current_track: Option<library::TrackKey>, listen: ListenWrite) {
+        for listener in &self.listeners {
+            listener.listened(&listen);
+        }
         let deliveries = self.scrobbler.listen_delivery_targets(&listen);
         let key = match self
             .catalog
@@ -810,6 +830,10 @@ impl PlaybackOwner {
                 return;
             }
         };
+        // The listen waits in the Store for each account it is owed to: they are sent now.
+        if !deliveries.is_empty() {
+            self.scrobbler.wake();
+        }
         // A play of a server's track: the report task knows whether the server counted it,
         // once it sent the run's earlier reports.
         if !listen.skipped
@@ -1838,6 +1862,10 @@ impl PlaybackOwner {
 impl PlaybackOwner {
     pub fn available_audio_outputs(&self) -> Vec<playback::AudioOutput> {
         (self.audio_outputs)()
+    }
+    /// The renderers plugins drive, which discovery lists beside the network's.
+    pub(crate) fn set_added_outputs(&self, outputs: Arc<playback_cast::AddedOutputs>) {
+        self.cast.set_added_outputs(outputs);
     }
     pub fn available_cast_networks(&self) -> Vec<playback::CastNetwork> {
         self.cast.available_networks().unwrap_or_default()

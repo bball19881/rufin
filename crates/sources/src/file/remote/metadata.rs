@@ -157,6 +157,8 @@ impl FileSource {
                     "Peer access provides audio bytes".into(),
                 ));
             }
+            // A drive replaces the file in one write, once its revision is checked above.
+            FileInput::Drive(drive) => drive.write(relative, file).await.map_err(metadata_error),
             FileInput::Documents(access) => {
                 let access = Arc::clone(access);
                 let relative = relative.to_owned();
@@ -318,7 +320,7 @@ impl FileSource {
         // A share opens each name over the network, so its folder is listed once and only the
         // sidecars there are read; documents resolve a name on the device.
         let siblings = match input.input() {
-            FileInput::Smb(_) | FileInput::WebDav(_) => {
+            FileInput::Smb(_) | FileInput::WebDav(_) | FileInput::Drive(_) => {
                 let directory = relative.rsplit_once('/').map_or("", |(parent, _)| parent);
                 let entries = crate::file::walk::FileSource::list(
                     self,

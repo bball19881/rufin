@@ -352,6 +352,15 @@ impl Artwork {
         })
     }
 
+    /// Hands over the picture providers there are besides Rufin's own, which a lookup asks
+    /// when the person's provider order names them.
+    pub fn add_lookups(
+        &self,
+        added: impl Fn(&str) -> Option<Arc<dyn metadata_lookup::PictureLookup>> + Send + Sync + 'static,
+    ) {
+        self.pipeline.add_lookups(Box::new(added));
+    }
+
     pub fn key(&self, request: &ArtworkRequest) -> ArtworkKey {
         self.pipeline.key(request)
     }

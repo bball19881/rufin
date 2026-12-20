@@ -17,7 +17,7 @@ crate::composite_box!(
     search_preview_row_imp,
     "RufinSearchPreviewRow",
     "/app/rufin/rufin/ui/shell/search_row.ui",
-    { cover_host: gtk::Box, title_row: gtk::Box, title: gtk::Label, subtitle: gtk::Label, lyrics: crate::widgets::lyrics_snippet::LyricsSnippetView, separator: gtk::Label, kind: gtk::Stack, remove: gtk::Button, play: gtk::Button, menu: gtk::Button }
+    { cover_host: gtk::Box, title_row: gtk::Box, title: gtk::Label, subtitle: gtk::Label, lyrics: crate::widgets::lyrics_snippet::LyricsSnippetView, separator: gtk::Label, kind: gtk::Stack, duration: gtk::Label, remove: gtk::Button, play: gtk::Button, menu: gtk::Button }
 );
 
 struct PreviewRow {
@@ -110,7 +110,7 @@ const SETTINGS_SHOWN: usize = 8;
 /// How long the panel takes to fade as it closes.
 const LEAVE_MS: u64 = 120;
 
-type EntryActions = (String, Vec<(String, Option<String>, Rc<dyn Fn()>)>);
+type EntryActions = (String, Vec<(String, Option<gtk::gio::Icon>, Rc<dyn Fn()>)>);
 
 type Playlists = (
     Vec<(library::PlaylistKey, String)>,
@@ -856,11 +856,12 @@ impl CommandCenter {
 
     /// Lists what the menu of a result offers, in place of the results.
     fn list_actions(self: &Rc<Self>, section: SearchSection, index: usize) {
-        let (Some(shell), Some(row)) = (self.shell.upgrade(), self.session.row(section, index))
-        else {
+        let Some(shell) = self.shell.upgrade() else {
             return;
         };
-        let rows = crate::menus::media_menus::row_actions(self.parent.upcast_ref(), &shell, &row);
+        let rows = self
+            .session
+            .menu_rows(section, index, self.parent.upcast_ref(), &shell);
         if rows.is_empty() {
             return;
         }
@@ -908,8 +909,10 @@ impl CommandCenter {
     fn sync_hints(&self) {
         let action = self.list.selected_row().and_then(|row| self.action(&row));
         let collection = |kind: RecentSearchKind| kind != RecentSearchKind::Track;
-        // Enter plays a result; Shift+Enter opens the page of one that has a page.
+        // Enter plays a result; Shift+Enter opens the page of one that has a page. What a
+        // plugin found runs its first action.
         let (enter, shift) = match &action {
+            Some(Action::Result(SearchSection::Plugins, _)) => ("run", false),
             Some(Action::Result(section, _)) => (
                 "play",
                 !matches!(section, SearchSection::Tracks | SearchSection::Stations),
@@ -922,7 +925,7 @@ impl CommandCenter {
         self.shift_hint.set_visible(shift);
         self.tab_hint.set_visible(matches!(
             action,
-            Some(Action::Result(section, _)) if self.session.has_menu(section)
+            Some(Action::Result(section, index)) if self.session.has_menu(section, index)
         ));
         let all = self.scope.get() == Scope::All;
         // Backspace leaves a narrowed list once its filter is empty.
@@ -965,7 +968,7 @@ impl CommandCenter {
     fn add_filtered(
         self: &Rc<Self>,
         heading: &str,
-        rows: impl IntoIterator<Item = (Option<String>, String, Option<String>, Rc<dyn Fn()>)>,
+        rows: impl IntoIterator<Item = (Option<gtk::gio::Icon>, String, Option<String>, Rc<dyn Fn()>)>,
     ) {
         let needle = self.entry.text().trim().to_lowercase();
         let mut index = Some(0);
@@ -973,7 +976,7 @@ impl CommandCenter {
         for (icon, label, accelerator, run) in rows {
             if needle.is_empty() || label.to_lowercase().contains(&needle) {
                 self.add(
-                    command_row(icon.as_deref(), &label, accelerator.as_deref(), false),
+                    command_row(icon, &label, accelerator.as_deref(), false),
                     &mut index,
                     Some(Action::Run(run)),
                 );
@@ -1041,11 +1044,11 @@ impl CommandCenter {
                     let favorite_shell = Rc::downgrade(&shell);
                     self.add(
                         command_row(
-                            Some(if favorite {
+                            Some(themed_icon(if favorite {
                                 crate::favorites::FAVORITE_REMOVE_ICON
                             } else {
                                 crate::favorites::FAVORITE_ADD_ICON
-                            }),
+                            })),
                             &localization::tr(if favorite {
                                 "Remove from Favorites"
                             } else {
@@ -1063,7 +1066,9 @@ impl CommandCenter {
                     );
                     self.add(
                         command_row(
-                            Some(crate::widgets::interactions::ADD_TO_PLAYLIST_ICON),
+                            Some(themed_icon(
+                                crate::widgets::interactions::ADD_TO_PLAYLIST_ICON,
+                            )),
                             &localization::tr("Add to Playlist"),
                             None,
                             true,
@@ -1073,7 +1078,7 @@ impl CommandCenter {
                     );
                     self.add(
                         command_row(
-                            Some(crate::widgets::interactions::GO_TO_ICON),
+                            Some(themed_icon(crate::widgets::interactions::GO_TO_ICON)),
                             &localization::tr("Go to"),
                             None,
                             true,
@@ -1085,7 +1090,7 @@ impl CommandCenter {
                     let seed = library::RadioSeed::Track(track.media_uri.clone());
                     self.add(
                         command_row(
-                            Some(crate::widgets::interactions::RADIO_ICON),
+                            Some(themed_icon(crate::widgets::interactions::RADIO_ICON)),
                             &localization::tr("Track radio"),
                             None,
                             false,
@@ -1102,7 +1107,12 @@ impl CommandCenter {
             Scope::All => {
                 let label = localization::tr_with("Search for \"{query}\"", &[("query", &query)]);
                 self.add(
-                    command_row(Some("rufin-search-symbolic"), &label, None, false),
+                    command_row(
+                        Some(themed_icon("rufin-search-symbolic")),
+                        &label,
+                        None,
+                        false,
+                    ),
                     &mut Some(0),
                     Some(Action::Search),
                 );
@@ -1134,7 +1144,7 @@ impl CommandCenter {
                     &localization::tr("Go to"),
                     entries
                         .into_iter()
-                        .map(|(label, icon, open)| (Some(icon.to_owned()), label, None, open)),
+                        .map(|(label, icon, open)| (Some(icon), label, None, open)),
                 );
             }
             Scope::Playlists => {
@@ -1150,7 +1160,9 @@ impl CommandCenter {
                             }
                         });
                         (
-                            Some(crate::widgets::interactions::ADD_TO_PLAYLIST_ICON.to_owned()),
+                            Some(themed_icon(
+                                crate::widgets::interactions::ADD_TO_PLAYLIST_ICON,
+                            )),
                             name,
                             None,
                             run,
@@ -1242,12 +1254,14 @@ impl CommandCenter {
                 row.row.set_activatable(false);
                 row.body.imp().play.set_visible(false);
                 row.body.imp().menu.set_visible(false);
+                row.body.imp().duration.set_visible(false);
                 row.body.imp().lyrics.bind(None);
                 row.body.add_css_class("search-preview-loading");
                 row.body.imp().title.set_text("");
                 row.body.imp().subtitle.set_text("");
                 row.body.imp().subtitle.set_visible(true);
                 row.row.remove_css_class("artist-search-result");
+                row.cover.area.remove_css_class("plugin-cover");
                 shell.artwork.clear_artwork_tile(&row.cover);
                 self.list.insert(&row.row, at);
                 at += 1;
@@ -1260,14 +1274,28 @@ impl CommandCenter {
                 let Some(row) = pool.next() else {
                     break;
                 };
+                // What a plugin found has no Play, and one that offers no action is not
+                // chosen; one without a picture shows the plugin icon on the fallback tile.
+                let found = section == SearchSection::Plugins;
+                let chooses = self.session.chooses(section, position);
                 row.set_playing(false, false);
-                row.row.set_selectable(true);
-                row.row.set_activatable(true);
-                row.body.imp().play.set_visible(true);
+                row.row.set_selectable(chooses);
+                row.row.set_activatable(chooses);
+                row.body.imp().play.set_visible(!found);
                 row.body
                     .imp()
                     .menu
-                    .set_visible(self.session.has_menu(section));
+                    .set_visible(self.session.has_menu(section, position));
+                row.body.imp().duration.set_text(&preview.duration);
+                row.body
+                    .imp()
+                    .duration
+                    .set_visible(!preview.duration.is_empty());
+                if found {
+                    row.cover.area.add_css_class("plugin-cover");
+                } else {
+                    row.cover.area.remove_css_class("plugin-cover");
+                }
                 row.body.remove_css_class("search-preview-loading");
                 if matches!(
                     section,
@@ -1291,9 +1319,11 @@ impl CommandCenter {
                 );
                 self.list.insert(&row.row, at);
                 at += 1;
-                self.actions
-                    .borrow_mut()
-                    .push((row.row.clone(), Action::Result(section, position)));
+                if chooses {
+                    self.actions
+                        .borrow_mut()
+                        .push((row.row.clone(), Action::Result(section, position)));
+                }
                 count += 1;
             }
         }
@@ -1324,7 +1354,7 @@ impl CommandCenter {
                 let (weak, route) = (Rc::downgrade(&shell), place.root_route.clone());
                 self.add(
                     command_row(
-                        Some(place.icon_name),
+                        Some(themed_icon(place.icon_name)),
                         &localization::tr(place.title),
                         accelerator("win.navigate-sidebar", Some(&target)).as_deref(),
                         false,
@@ -1352,7 +1382,7 @@ impl CommandCenter {
             for command in commands {
                 let (icon, label, keys, run) = command_parts(&shell, command);
                 self.add(
-                    command_row(icon.as_deref(), &label, keys.as_deref(), false),
+                    command_row(icon, &label, keys.as_deref(), false),
                     &mut last,
                     Some(Action::Run(run)),
                 );
@@ -1379,7 +1409,7 @@ impl CommandCenter {
             }
             named += found.len();
             for setting in found {
-                let row = command_row(Some(setting.icon), &setting.title, None, false);
+                let row = command_row(Some(themed_icon(setting.icon)), &setting.title, None, false);
                 if let Some(content) = row.child().and_downcast::<gtk::Box>() {
                     let place = gtk::Label::new(Some(&setting.context));
                     place.set_ellipsize(gtk::pango::EllipsizeMode::End);
@@ -1514,7 +1544,7 @@ impl SectionHeading {
 fn command_parts(
     shell: &Rc<Shell>,
     command: super::actions::Command,
-) -> (Option<String>, String, Option<String>, Rc<dyn Fn()>) {
+) -> (Option<gtk::gio::Icon>, String, Option<String>, Rc<dyn Fn()>) {
     let keys = shell
         .chrome
         .application
@@ -1529,7 +1559,12 @@ fn command_parts(
     let run: Rc<dyn Fn()> = Rc::new(move || {
         let _ = gtk::prelude::WidgetExt::activate_action(&window, &action, target.as_ref());
     });
-    (command.icon, command.label, keys, run)
+    (
+        command.icon.as_deref().map(themed_icon),
+        command.label,
+        keys,
+        run,
+    )
 }
 
 /// The title of a set of rows.
@@ -1546,18 +1581,25 @@ fn heading_row(title: &str) -> gtk::ListBoxRow {
         .build()
 }
 
+/// The theme's icon named `name`.
+fn themed_icon(name: &str) -> gtk::gio::Icon {
+    gtk::gio::ThemedIcon::new(name).upcast()
+}
+
 /// A command, a place or an action: its icon, its name, its shortcut, and a mark where it
 /// lists more rows.
 fn command_row(
-    icon: Option<&str>,
+    icon: Option<gtk::gio::Icon>,
     title: &str,
     accelerator: Option<&str>,
     more: bool,
 ) -> gtk::ListBoxRow {
     let content = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     let image = gtk::Image::new();
-    image.set_icon_name(icon);
     image.set_pixel_size(16);
+    if let Some(icon) = &icon {
+        crate::widgets::controls::show_icon(&image, icon);
+    }
     image.set_accessible_role(gtk::AccessibleRole::Presentation);
     content.append(&image);
     let label = gtk::Label::new(Some(title));

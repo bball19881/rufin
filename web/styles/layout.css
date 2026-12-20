@@ -973,3 +973,5 @@ dialog[open]::backdrop {
   animation: none;
 }
 #room-end-dialog .destructive { color: var(--destructive-color); }
+/* Removing a connection sits apart from the form's own actions. */
+#source-remove { color: var(--destructive-color); margin-inline-end: auto; }

@@ -24,21 +24,43 @@ pub struct SearchPreview {
     pub subtitle: String,
     pub artwork: ArtworkBinding,
     pub lyrics: Option<library::LyricsSnippet>,
+    /// How long it is, for what a plugin found that says so.
+    pub duration: String,
 }
 
 /// How many results the header's dropdown shows; the Search page lists every one.
 pub const SEARCH_PREVIEW_LIMIT: usize = 30;
 
 /// A search result: a track, album or artist as Search shows it, another row of the library,
-/// or a station.
+/// a station, or what a plugin found.
 pub(super) enum Found {
     Item(Arc<SearchItem>),
     Row(Arc<library::Row>),
     Station(Arc<Station>),
+    Plugin(Arc<PluginFound>),
+}
+
+/// What is under the title of a result a plugin found: its subtitle, then the plugin's name.
+pub(super) fn found_subtitle(found: &PluginFound) -> String {
+    if found.subtitle.is_empty() {
+        found.from.clone()
+    } else {
+        format!("{} · {}", found.subtitle, found.from)
+    }
+}
+
+/// How long a result a plugin found is, as a track's duration shows; nothing for one that
+/// does not say.
+pub(super) fn found_duration(found: &PluginFound) -> String {
+    found
+        .duration_millis
+        .map(|millis| rufin_core::settings::presentation::format_duration((millis / 1_000) as u32))
+        .unwrap_or_default()
 }
 
 /// How a section's results show: tracks, albums and artists as Search's own rows, the other
-/// kinds as their lists show them, stations as the Radio page's cards.
+/// kinds as their lists show them, stations as the Radio page's cards, what plugins found as
+/// rows of its own.
 pub(super) fn section_kind(section: SearchSection) -> SectionKind {
     match section {
         SearchSection::Tracks
@@ -50,6 +72,7 @@ pub(super) fn section_kind(section: SearchSection) -> SectionKind {
         | SearchSection::Playlists
         | SearchSection::SmartPlaylists => SectionKind::Rows,
         SearchSection::Stations => SectionKind::Stations,
+        SearchSection::Plugins => SectionKind::Plugins,
     }
 }
 
@@ -58,6 +81,7 @@ pub(super) enum SectionKind {
     Items,
     Rows,
     Stations,
+    Plugins,
 }
 
 /// The results of one section.
@@ -66,6 +90,7 @@ pub(super) enum SectionRows {
     Items(Rows<SearchItem>),
     Rows(Rows<library::Row>),
     Stations(Rows<Station>),
+    Plugins(Rows<PluginFound>),
 }
 
 /// The first rows a section read.
@@ -73,6 +98,7 @@ enum Seed {
     Items(Vec<SearchItem>),
     Rows(Vec<library::Row>),
     Stations(Vec<Station>),
+    Plugins(Vec<PluginFound>),
 }
 
 impl SectionRows {
@@ -81,6 +107,7 @@ impl SectionRows {
             Self::Items(rows) => rows.len(),
             Self::Rows(rows) => rows.len(),
             Self::Stations(rows) => rows.len(),
+            Self::Plugins(rows) => rows.len(),
         }
     }
 
@@ -93,6 +120,7 @@ impl SectionRows {
             Self::Items(rows) => rows.ready(index).map(Found::Item),
             Self::Rows(rows) => rows.ready(index).map(Found::Row),
             Self::Stations(rows) => rows.ready(index).map(Found::Station),
+            Self::Plugins(rows) => rows.ready(index).map(Found::Plugin),
         }
     }
 
@@ -101,6 +129,7 @@ impl SectionRows {
             Self::Items(rows) => rows.list_model(),
             Self::Rows(rows) => rows.list_model(),
             Self::Stations(rows) => rows.list_model(),
+            Self::Plugins(rows) => rows.list_model(),
         }
     }
 
@@ -110,9 +139,11 @@ impl SectionRows {
             (Self::Items(rows), Some(Seed::Items(seed))) => rows.replace(len, 0, seed, same),
             (Self::Rows(rows), Some(Seed::Rows(seed))) => rows.replace(len, 0, seed, same),
             (Self::Stations(rows), Some(Seed::Stations(seed))) => rows.replace(len, 0, seed, same),
+            (Self::Plugins(rows), Some(Seed::Plugins(seed))) => rows.replace(len, 0, seed, same),
             (Self::Items(rows), _) => rows.replace(len, 0, Vec::new(), same),
             (Self::Rows(rows), _) => rows.replace(len, 0, Vec::new(), same),
             (Self::Stations(rows), _) => rows.replace(len, 0, Vec::new(), same),
+            (Self::Plugins(rows), _) => rows.replace(len, 0, Vec::new(), same),
         }
     }
 
@@ -121,6 +152,7 @@ impl SectionRows {
             Self::Items(rows) => rows.on_read(handler),
             Self::Rows(rows) => rows.on_read(handler),
             Self::Stations(rows) => rows.on_read(handler),
+            Self::Plugins(rows) => rows.on_read(handler),
         }
     }
 
@@ -133,7 +165,7 @@ impl SectionRows {
         match self {
             Self::Items(rows) => rows.show_changes(source, changed, view),
             Self::Rows(rows) => rows.show_changes(source, changed, view),
-            Self::Stations(_) => {}
+            Self::Stations(_) | Self::Plugins(_) => {}
         }
     }
 }
@@ -159,6 +191,7 @@ async fn read_section(
                 .collect(),
         ),
         SectionKind::Stations => Seed::Stations(view.search_stations(range, cancel).await?),
+        SectionKind::Plugins => Seed::Plugins(view.search_found(range)),
     })
 }
 
@@ -353,6 +386,19 @@ impl SearchSession {
                             Box::pin(async move {
                                 Ok(match read.await? {
                                     Some(Seed::Stations(stations)) => stations,
+                                    _ => Vec::new(),
+                                })
+                            })
+                        }),
+                    )),
+                    SectionKind::Plugins => SectionRows::Plugins(Rows::paged(
+                        runtime,
+                        0,
+                        Rc::new(move |range, cancel| {
+                            let read = read(range, cancel);
+                            Box::pin(async move {
+                                Ok(match read.await? {
+                                    Some(Seed::Plugins(found)) => found,
                                     _ => Vec::new(),
                                 })
                             })
@@ -720,8 +766,8 @@ impl SearchSession {
             .collect()
     }
 
-    /// Opens result `index` of `section`: a track or station plays, another result opens its
-    /// page.
+    /// Opens result `index` of `section`: a track or station plays, what a plugin found runs
+    /// its first action, another result opens its page.
     pub fn activate(&self, section: SearchSection, index: usize, catalog: &Rc<CatalogUi>) {
         match self.found_at(section, index) {
             Some(Found::Item(item)) => item.activate(catalog),
@@ -733,7 +779,18 @@ impl SearchSession {
             Some(Found::Station(station)) => {
                 crate::library::radio::play_card(catalog.shell(), &station, None);
             }
+            Some(Found::Plugin(found)) => run_first(catalog.shell(), &found),
             None => {}
+        }
+    }
+
+    /// Whether choosing result `index` of `section` does anything: what a plugin found that
+    /// offers no action does nothing.
+    pub fn chooses(&self, section: SearchSection, index: usize) -> bool {
+        match self.found_at(section, index) {
+            Some(Found::Plugin(found)) => !found.actions.is_empty(),
+            Some(_) => true,
+            None => false,
         }
     }
 
@@ -768,6 +825,8 @@ impl SearchSession {
             Some(Found::Station(station)) => {
                 crate::library::radio::play_card(catalog.shell(), &station, None);
             }
+            // Rufin plays nothing of what a plugin found: its first action runs.
+            Some(Found::Plugin(found)) => run_first(catalog.shell(), &found),
             None => {}
         }
     }
@@ -795,18 +854,42 @@ impl SearchSession {
         search_result_matches(result.kind, &result.media_uri, current)
     }
 
-    /// The library row of a result, when it is read; a station has none.
-    pub fn row(&self, section: SearchSection, index: usize) -> Option<library::Row> {
+    /// The library row of a result, when it is read; a station has none, nor has what a
+    /// plugin found.
+    fn row(&self, section: SearchSection, index: usize) -> Option<library::Row> {
         match self.found_at(section, index)? {
             Found::Item(item) => Some(item.row()),
             Found::Row(row) => Some((*row).clone()),
-            Found::Station(_) => None,
+            Found::Station(_) | Found::Plugin(_) => None,
         }
     }
 
-    /// Whether result `index` of `section` has a menu: a station has none.
-    pub fn has_menu(&self, section: SearchSection) -> bool {
-        section != SearchSection::Stations
+    /// Whether result `index` of `section` has a menu: a station has none, nor has what a
+    /// plugin found that offers no action.
+    pub fn has_menu(&self, section: SearchSection, index: usize) -> bool {
+        match self.found_at(section, index) {
+            Some(Found::Plugin(found)) => !found.actions.is_empty(),
+            Some(Found::Station(_)) | None => false,
+            Some(Found::Item(_) | Found::Row(_)) => true,
+        }
+    }
+
+    /// What the menu of result `index` of `section` offers, as rows for a surface that lists
+    /// them itself.
+    pub fn menu_rows(
+        &self,
+        section: SearchSection,
+        index: usize,
+        target: &gtk::Widget,
+        shell: &Rc<crate::shell::shell::Shell>,
+    ) -> Vec<(String, Option<gtk::gio::Icon>, Rc<dyn Fn()>)> {
+        use crate::menus::media_menus::{found_actions, row_actions};
+        match self.found_at(section, index) {
+            Some(Found::Plugin(found)) => found_actions(target, shell, &found),
+            _ => (self.row(section, index))
+                .map(|row| row_actions(target, shell, &row))
+                .unwrap_or_default(),
+        }
     }
 
     pub fn present_context(
@@ -821,8 +904,18 @@ impl SearchSession {
             Some(Found::Row(row)) => {
                 present_row_menu(target, catalog.shell(), (*row).clone(), None, None)
             }
-            _ => {}
+            Some(Found::Plugin(found)) => {
+                crate::menus::media_menus::present_found_menu(target, catalog.shell(), &found, None)
+            }
+            Some(Found::Station(_)) | None => {}
         }
+    }
+}
+
+/// Runs the first action of a result a plugin found; one that offers none does nothing.
+pub(super) fn run_first(shell: &crate::shell::shell::Shell, found: &PluginFound) {
+    if let Some(action) = found.actions.first() {
+        crate::menus::media_menus::run_found(shell, found, action);
     }
 }
 
@@ -840,6 +933,7 @@ fn preview(found: &Found) -> SearchPreview {
             subtitle: item.subtitle().to_owned(),
             artwork: item.artwork(),
             lyrics: item.lyrics().cloned(),
+            duration: String::new(),
         },
         Found::Row(row) => {
             let (title, artwork) = match &**row {
@@ -861,6 +955,7 @@ fn preview(found: &Found) -> SearchPreview {
                 subtitle: String::new(),
                 artwork,
                 lyrics: None,
+                duration: String::new(),
             }
         }
         Found::Station(station) => SearchPreview {
@@ -868,6 +963,14 @@ fn preview(found: &Found) -> SearchPreview {
             subtitle: station.description.clone(),
             artwork: opaque(&station.artwork_binding),
             lyrics: None,
+            duration: String::new(),
+        },
+        Found::Plugin(found) => SearchPreview {
+            title: found.title.clone(),
+            subtitle: found_subtitle(found),
+            artwork: opaque(&found.artwork_binding),
+            lyrics: None,
+            duration: found_duration(found),
         },
     }
 }

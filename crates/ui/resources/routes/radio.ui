@@ -3,8 +3,9 @@
   <requires lib="gtk" version="4.20"/>
   <requires lib="libadwaita" version="1.9"/>
 
-  <!-- The Radio page: the station on air, then the stations and the suggested ones as cards.
-       Rust sets the header's sizes, the grids' columns and everything a station gives. -->
+  <!-- The Radio page: the station on air, then the stations as cards. Rust appends Suggested
+       and each plugin's list after them, and sets the header's sizes, the grids' columns and
+       everything a station gives. -->
   <object class="GtkBox" id="content">
     <property name="orientation">vertical</property>
     <property name="spacing">14</property>
@@ -292,26 +293,6 @@
     </child>
     <child>
       <object class="GtkFlowBox" id="stations">
-        <property name="homogeneous">false</property>
-        <property name="selection-mode">none</property>
-        <property name="activate-on-single-click">true</property>
-        <property name="column-spacing">10</property>
-        <property name="row-spacing">10</property>
-        <property name="valign">start</property>
-        <style><class name="station-grid"/></style>
-      </object>
-    </child>
-    <child>
-      <object class="GtkLabel" id="suggested_heading">
-        <property name="visible">false</property>
-        <property name="label" translatable="yes">Suggested</property>
-        <property name="xalign">0</property>
-        <property name="margin-top">4</property>
-        <style><class name="section-heading"/></style>
-      </object>
-    </child>
-    <child>
-      <object class="GtkFlowBox" id="suggested">
         <property name="homogeneous">false</property>
         <property name="selection-mode">none</property>
         <property name="activate-on-single-click">true</property>

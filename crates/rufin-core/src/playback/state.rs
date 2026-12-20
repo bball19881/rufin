@@ -328,7 +328,9 @@ impl RunContext {
             title: metadata.title.clone(),
             artist: metadata.artist.clone(),
             album: metadata.album.clone(),
-            duration_millis: metadata.duration_millis,
+            // The length the play was judged against, which is the stream's once that is
+            // known: a tag may round it, and whoever judges the listen again reads this.
+            duration_millis: self.duration_millis.min(i64::MAX as u64) as i64,
             disc_number: (metadata.disc_number > 0).then_some(metadata.disc_number),
             track_number: (metadata.track_number > 0).then_some(metadata.track_number),
             year: metadata.year,
@@ -1942,6 +1944,13 @@ impl Player {
                 {
                     return self.resolve_next_candidate(failed);
                 }
+                // The player read Rufin's own server of the source's bytes, which knows why
+                // they stopped coming; the player only saw the status it was given.
+                let error = (current.resolved_stream.as_ref())
+                    .filter(|_| error.kind() != FailureKind::Output)
+                    .and_then(|stream| stream.failure())
+                    .map(|why| BackendFailure::with_kind(error.kind(), why))
+                    .unwrap_or(error);
                 let unanswered = (error.kind() == FailureKind::Connection)
                     .then(|| streamed_source(current))
                     .flatten();
@@ -4678,11 +4687,14 @@ impl Player {
                 });
                 // A radio station's row names the station: the song it announces is what plays.
                 let announced = playing.and_then(RunContext::announced);
-                self.owner().scrobbler.now_playing(match playing {
+                let track = match playing {
                     Some(run) if run.live => announced.as_ref(),
                     Some(run) => Some(&run.row.track.metadata),
                     None => None,
-                });
+                };
+                for listener in &self.owner().listeners {
+                    listener.now_playing(track);
+                }
             }
             if let Some(current) = self
                 .current_run

@@ -68,7 +68,8 @@ impl SourceSetupFlow for PlexFlow {
     fn view(&self, shell: &Rc<Shell>, context: &SetupViewContext) -> gtk::Widget {
         shell.select_discovery_provider(sources::DiscoveryProvider::Plex);
         shell.start_server_discovery_once();
-        let (scroller, content, _, status) = setup_scaffold(shell, context, self.presentation);
+        let (scroller, content, _, status) =
+            setup_scaffold(shell, self.presentation.icon(), &self.presentation.title());
         let resource = "preferences/source/plex_host.ui";
         let builder = crate::ui_resource::builder(resource);
         crate::objects!(builder, resource, {

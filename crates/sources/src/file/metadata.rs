@@ -1381,6 +1381,7 @@ mod tests {
                 roots: vec![root.clone()],
             },
             "",
+            None,
         )
         .await
         .unwrap()
@@ -1505,6 +1506,7 @@ mod tests {
             crate::SourceId::new("measured-tags"),
             crate::SourceSetup::Local { roots: vec![music] },
             "",
+            None,
         )
         .await
         .unwrap();
@@ -1618,6 +1620,7 @@ mod tests {
             crate::SourceId::new("metadata-pages"),
             crate::SourceSetup::Local { roots: vec![music] },
             "",
+            None,
         )
         .await
         .unwrap();
@@ -1797,6 +1800,7 @@ mod tests {
                 roots: vec![root.clone()],
             },
             "",
+            None,
         )
         .await
         .unwrap();
@@ -1891,6 +1895,7 @@ mod tests {
                 roots: vec![old_root.clone()],
             },
             "",
+            None,
         )
         .await
         .unwrap();
@@ -2047,7 +2052,7 @@ mod tests {
         catalog.close().await.unwrap();
 
         let catalog = library::Catalog::open(&database_path).await.unwrap();
-        let source = crate::Source::open(configuration.clone(), None, None, None).unwrap();
+        let source = crate::Source::open(configuration.clone(), None, None, None, None).unwrap();
         source
             .acquire_catalog(
                 &catalog,
@@ -2118,7 +2123,7 @@ mod tests {
         drop(source);
         catalog.close().await.unwrap();
         let catalog = library::Catalog::open(&database_path).await.unwrap();
-        let source = crate::Source::open(configuration.clone(), None, None, None).unwrap();
+        let source = crate::Source::open(configuration.clone(), None, None, None, None).unwrap();
         source
             .acquire_catalog(
                 &catalog,
@@ -2264,6 +2269,7 @@ mod tests {
             crate::SourceId::new("import-local"),
             crate::SourceSetup::Local { roots: Vec::new() },
             "",
+            None,
         )
         .await
         .unwrap();
@@ -2328,6 +2334,7 @@ mod tests {
             source_id.clone(),
             crate::SourceSetup::Local { roots: Vec::new() },
             "",
+            None,
         )
         .await
         .unwrap();
@@ -2597,6 +2604,7 @@ mod tests {
                 roots: vec![root.clone()],
             },
             "",
+            None,
         )
         .await
         .unwrap()

@@ -12,7 +12,7 @@ use tracing::warn;
 
 use super::PreferencesNavigationControls;
 use crate::shell::shell::Shell;
-use crate::widgets::source_labels::{configured_source_display_name, configured_source_icon_name};
+use crate::widgets::source_labels::{configured_source_display_name, configured_source_icon};
 use rufin_core::runtime::source::{LocalFolder, SourceSummary, source_row_subtitle};
 
 const SERVER_PROVIDER_ICON_SIZE: i32 = 28;
@@ -125,7 +125,8 @@ fn library_sources_page(
                     }
                 });
             }
-            let icon = gtk::Image::from_icon_name(configured_source_icon_name(server));
+            let icon = gtk::Image::new();
+            crate::widgets::controls::show_icon(&icon, &configured_source_icon(server));
             icon.set_pixel_size(SERVER_PROVIDER_ICON_SIZE);
             icon.set_size_request(SERVER_PROVIDER_ICON_SIZE, SERVER_PROVIDER_ICON_SIZE);
             icon.set_valign(gtk::Align::Center);
@@ -1455,7 +1456,7 @@ impl SearchSections {
                     title: tr(search_section_title(section)),
                     subtitle: String::new(),
                     icon: Some(search_section_icon(section)),
-                    visible: entry.visible,
+                    visible: Some(entry.visible),
                     visible_sensitive: entry.can_toggle,
                     up_sensitive: entry.visible && position > 0,
                     down_sensitive: entry.visible && position + 1 < shown,

@@ -2219,3 +2219,54 @@ button.detail-genre-chip:hover {
   color: var(--accent);
   font-weight: 700;
 }
+
+/* What plugins found: rows in one filled group, as a list's. */
+.found-list {
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 8%, var(--pane));
+}
+.found-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 14px;
+}
+.found-row + .found-row {
+  box-shadow: inset 0 1px var(--border-color, var(--line));
+}
+.found-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  align-items: flex-start;
+}
+.found-title {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+.found-title > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.found-title { cursor: pointer; }
+button.found-title:hover { text-decoration: underline; }
+.found-sub,
+.found-duration {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.9em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.found-sub { max-width: 100%; }
+.found-duration { font-variant-numeric: tabular-nums; }

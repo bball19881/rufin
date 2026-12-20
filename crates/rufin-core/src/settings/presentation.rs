@@ -531,6 +531,7 @@ pub fn search_section_title(section: library::SearchSection) -> &'static str {
         SearchSection::Playlists => msgid("Playlists"),
         SearchSection::SmartPlaylists => msgid("Smart Playlists"),
         SearchSection::Stations => msgid("Stations"),
+        SearchSection::Plugins => msgid("Plugins"),
     }
 }
 
@@ -548,6 +549,7 @@ pub fn search_section_icon(section: library::SearchSection) -> &'static str {
         SearchSection::Playlists => Item::Playlists,
         SearchSection::SmartPlaylists => Item::SmartPlaylists,
         SearchSection::Stations => Item::Radio,
+        SearchSection::Plugins => return "rufin-insert-object-symbolic",
     };
     crate::route::sidebar_route_descriptor(item).icon_name
 }
@@ -1186,6 +1188,7 @@ pub fn playback_output_kind(output: &playback::PlaybackOutput) -> Option<String>
             playback::RemoteOutputProtocol::GoogleCast => localization::tr("Google Cast"),
             playback::RemoteOutputProtocol::PlexCompanion => "Plex Companion".into(),
             playback::RemoteOutputProtocol::RufinConnect => localization::tr("Rufin Connect"),
+            playback::RemoteOutputProtocol::Plugin => localization::tr("Plugin"),
         },
     })
 }

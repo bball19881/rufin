@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 
+/** A link's icon. */
 @Composable
 internal fun DetailLinkIcon(iconId: String, modifier: Modifier) {
     val resource = when (iconId) {

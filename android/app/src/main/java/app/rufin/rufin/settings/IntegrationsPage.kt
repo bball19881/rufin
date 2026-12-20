@@ -17,15 +17,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewModelScope
 import app.rufin.rufin.app.RufinConnection
+import app.rufin.rufin.core.AndroidPlugins
 import app.rufin.rufin.core.folderCountText
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.player.PlayerConnection
-import app.rufin.rufin.shared.lyrics.ExternalLyricsProvider
-import app.rufin.rufin.shared.metadata_lookup.ArtistImageProvider
-import app.rufin.rufin.shared.metadata_lookup.CoverProvider
 import app.rufin.rufin.shared.rufin_core.SettingsSection
 import app.rufin.rufin.shared.rufin_connect.IrohRelay
 import app.rufin.rufin.shared.rufin_core.FileIntegration
+import app.rufin.rufin.shared.rufin_core.ProviderRow
 import app.rufin.rufin.shared.rufin_core.ScrobblingAccount
 import app.rufin.rufin.shared.rufin_core.ScrobblingConnection
 import app.rufin.rufin.shared.rufin_core.ScrobblingConnectionEvent
@@ -47,6 +46,8 @@ internal data class IntegrationPage(val id: String, val name: String) : java.io.
 
 /** The page id of an added scrobbling server. */
 private const val SERVER = "server:"
+/** The page id of a plugin's drive, by its plugin. */
+private const val DRIVE = "drive:"
 private const val LASTFM_API_CREATE_URL = "https://www.last.fm/api/account/create"
 private const val LISTENBRAINZ_TOKEN_URL = "https://listenbrainz.org/settings/"
 private const val FANART_KEY_URL = "https://fanart.tv/get-an-api-key/"
@@ -127,12 +128,11 @@ private fun protocolTitle(protocol: ScrobblingProtocol) = translate(when (protoc
     ScrobblingProtocol.AUDIOSCROBBLER -> "Audioscrobbler API"
 })
 
-private fun lyricsProviderTitle(provider: ExternalLyricsProvider) = when (provider) {
-    ExternalLyricsProvider.LRCLIB -> "LRCLIB"
-    ExternalLyricsProvider.NETEASE -> "NetEase"
-    ExternalLyricsProvider.GENIUS -> "Genius"
-    ExternalLyricsProvider.SIMP_MUSIC -> "SimpMusic"
-}
+/** A provider order's providers, as `rows` reads them: Rufin's own and the ones plugins add, read again with the
+ *  plugins' page. The page that shows them follows the plugins, once for all its lists. */
+@Composable
+private fun providerRows(plugins: PluginsConnection, rows: AndroidPlugins.() -> List<ProviderRow>): List<ProviderRow> =
+    remember(plugins.page) { plugins.providers(rows) }
 
 /** The remote folders Rufin reads besides its music sources, read again when `revision` changes. */
 @Composable
@@ -151,22 +151,28 @@ private fun rememberRemoteFolders(model: RufinConnection, revision: Int): List<F
  *  opens its own page. */
 @Composable
 internal fun IntegrationsPage(model: RufinConnection, preferences: PreferencesConnection, player: PlayerConnection,
-    open: (IntegrationPage) -> Unit) {
+    open: (IntegrationPage) -> Unit, openPlugin: (String) -> Unit) {
+    FollowPlugins(preferences.plugins)
     val accounts = preferences.accounts
     LaunchedEffect(preferences) { accounts.load() }
     val application = preferences.applicationSettings
     val lyrics = player.settings?.lyrics
+    val lyricsProviders = providerRows(preferences.plugins) { lyricsProviderRows() }
+    val scrobblers = remember(preferences.plugins.page, accounts.state) { preferences.plugins.scrobblers() }
     val folders = rememberRemoteFolders(model, 0)
+    val drives = providerRows(preferences.plugins) { driveRows() }
     val relay = model.preferences?.irohRelay
     SettingsPage {
         if (application == null || lyrics == null || relay == null) Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        else IntegrationList(accounts.state, application, lyrics, folders, relay, open)
+        else IntegrationList(accounts.state, application, lyrics, lyricsProviders, scrobblers, folders, drives, relay, open, openPlugin)
     }
 }
 
 @Composable
 private fun IntegrationList(state: ScrobblingPreferences?, application: app.rufin.rufin.shared.rufin_core.ApplicationPreferences,
-    lyrics: app.rufin.rufin.shared.lyrics.UserPreferences, folders: List<FileIntegration>, relay: IrohRelay, open: (IntegrationPage) -> Unit) {
+    lyrics: app.rufin.rufin.shared.lyrics.UserPreferences, lyricsProviders: List<ProviderRow>,
+    scrobblers: List<app.rufin.rufin.shared.rufin_core.PluginScrobblerRow>, folders: List<FileIntegration>,
+    drives: List<ProviderRow>, relay: IrohRelay, open: (IntegrationPage) -> Unit, openPlugin: (String) -> Unit) {
     SettingsGroup(translate("Scrobbling")) {
         state?.let { current ->
             ScrobblingAccountRows(current, open)
@@ -175,13 +181,18 @@ private fun IntegrationList(state: ScrobblingPreferences?, application: app.rufi
                     listOfNotNull(accountStatus(server.connected, server.username), protocolTitle(server.protocol)).joinToString(" · "), open)
             } }
         }
+        // A scrobbler a plugin adds: its settings and its switch are on the plugin's own page.
+        scrobblers.forEach { row -> key(row.id) {
+            IntegrationRow(IntegrationPage(row.id, row.name), row.status) { openPlugin(row.id) }
+        } }
         IntegrationRow(IntegrationPage("add_server", translate("Add server")), translate("ListenBrainz or Audioscrobbler API"), open)
     }
     SettingsGroup(translate("Lookups")) {
         IntegrationRow(IntegrationPage("metadata", translate("Metadata")),
             translate("Covers, artist images, tags").takeIf { application.externalMetadataEnabled }, open)
         IntegrationRow(IntegrationPage("lyrics", translate("Lyrics")),
-            lyrics.externalLyricsProviders.joinToString(", ", transform = ::lyricsProviderTitle).takeIf { lyrics.externalLyricsEnabled }, open)
+            lyrics.externalLyricsProviders.mapNotNull { id -> lyricsProviders.find { it.id == id }?.title }.joinToString(", ")
+                .takeIf { lyrics.externalLyricsEnabled }, open)
     }
     SettingsGroup(translate("Links")) {
         val links = application.externalSiteLinks
@@ -191,9 +202,17 @@ private fun IntegrationList(state: ScrobblingPreferences?, application: app.rufi
     }
     SettingsGroup(translate("Remote folders")) {
         for ((kind, name) in listOf("webdav" to translate("WebDAV / Nextcloud"), "smb" to translate("SMB / Samba"))) {
-            val count = folders.count { (it.kind == "smb") == (kind == "smb") }
+            val count = folders.count { it.kind == kind }
             IntegrationRow(IntegrationPage(kind, name), folderCountText(count.toULong()).takeIf { count > 0 }, open)
         }
+        // A kind of drive for each plugin that adds one, and for each plugin no longer installed that a saved
+        // connection is on.
+        val saved = folders.filter { it.kind == "plugin" }.mapNotNull { it.plugin }.distinct()
+        val kinds = drives.map { it.id to it.title } + saved.filter { id -> drives.none { it.id == id } }.map { it to it }
+        kinds.forEach { (plugin, name) -> key(plugin) {
+            val count = folders.count { it.kind == "plugin" && it.plugin == plugin }
+            IntegrationRow(IntegrationPage(DRIVE + plugin, name), folderCountText(count.toULong()).takeIf { count > 0 }, open)
+        } }
     }
     SettingsGroup(translate("Connection settings")) {
         IntegrationRow(relayPage(), relayLabel(relay).takeIf { relay != IrohRelay.Off }, open)
@@ -237,17 +256,17 @@ private fun ScrobblingSwitches(accounts: ScrobblingAccounts, enabled: Boolean, n
     }
 }
 
-/** Providers asked in order: the switched-on ones first, in their order, then the others. */
+/** A provider order: the providers `saved` switches on first, in its order, then the others. A saved provider with
+ *  nothing behind it, such as a plugin that is off, has no row. */
 @Composable
-private fun <T : Enum<T>> ProviderRows(all: List<T>, shown: List<T>, enabled: Boolean, describe: (T) -> Pair<String, String>,
-    write: (List<T>) -> Unit) {
+private fun ProviderRows(rows: List<ProviderRow>, saved: List<String>, enabled: Boolean, write: (List<String>) -> Unit) {
+    val shown = saved.filter { id -> rows.any { it.id == id } }
     // Off with its lookup, the list dims as the switch rows beside it do.
     Box(Modifier.alpha(if (enabled) 1f else .38f)) {
-        SettingsReorderRows((shown + all.filter { it !in shown }).map { provider ->
-            val (title, subtitle) = describe(provider)
-            SettingsReorderItem(provider.name, title, provider in shown, enabled && provider in shown, enabled, subtitle.ifEmpty { null })
-        }, onReorder = { next, _, _, _ -> write(next.mapNotNull { id -> shown.find { it.name == id } }) },
-            onToggle = { id, on -> all.first { it.name == id }.let { provider -> write(if (on) shown + provider else shown - provider) } })
+        SettingsReorderRows((shown.map { id -> rows.first { it.id == id } } + rows.filter { it.id !in shown }).map { row ->
+            SettingsReorderItem(row.id, row.title, row.id in shown, enabled && row.id in shown, enabled, row.subtitle.ifEmpty { null })
+        }, onReorder = { next, _, _, _ -> write(next.filter { it in shown }) },
+            onToggle = { toggled, on -> write(if (on) shown + toggled else shown - toggled) })
     }
 }
 
@@ -260,10 +279,13 @@ internal fun IntegrationDetailPage(model: RufinConnection, preferences: Preferen
     SettingsPage {
         when {
             page.id == "metadata" -> MetadataPage(preferences, player)
-            page.id == "lyrics" -> LyricsPage(player)
+            page.id == "lyrics" -> LyricsPage(preferences, player)
             page.id == "links" -> LinksPage(preferences)
             page.id == "iroh_relay" -> model.preferences?.irohRelay?.let { RelayPage(preferences, it) }
-            page.id == "webdav" || page.id == "smb" -> RemoteFoldersPage(model, page.id)
+            page.id == "webdav" || page.id == "smb" -> RemoteFoldersPage(model, page.id, null, null,
+                translate(if (page.id == "smb") "Remote folders on a Windows share or NAS" else "Remote folders over WebDAV"),
+                translate(if (page.id == "smb") "Add SMB folder" else "Add WebDAV folder"))
+            page.id.startsWith(DRIVE) -> DriveFoldersPage(model, preferences, page.id.removePrefix(DRIVE), page.name)
             page.id == "add_server" -> AddServerPage(accounts, open)
             else -> accounts.state?.let { state -> when {
                 page.id == "lastfm" -> LastFmPage(preferences, accounts, state)
@@ -504,6 +526,7 @@ internal fun ExternalLyricsSwitch(player: PlayerConnection, summary: String? = n
 
 @Composable
 private fun MetadataPage(preferences: PreferencesConnection, player: PlayerConnection) {
+    FollowPlugins(preferences.plugins)
     val application = preferences.applicationSettings ?: return
     val enabled = application.externalMetadataEnabled
     IntegrationHero(translate("Covers and artist images your library doesn't have"))
@@ -511,15 +534,14 @@ private fun MetadataPage(preferences: PreferencesConnection, player: PlayerConne
         ExternalMetadataSwitch(preferences, player, translate("Also album types and tag suggestions"))
     }
     SettingsGroup(translate("Album covers"), translate("Asked in this order."), reset = SettingsSection.COVER_PROVIDERS) {
-        ProviderRows(CoverProvider.entries, application.coverProviders, enabled, { provider -> when (provider) {
-            CoverProvider.MUSIC_BRAINZ -> "MusicBrainz" to ""
-        } }) { lookup(preferences, player) { setCoverProviders(it) } }
+        ProviderRows(providerRows(preferences.plugins) { coverProviderRows() }, application.coverProviders, enabled) {
+            lookup(preferences, player) { setCoverProviders(it) }
+        }
     }
     SettingsGroup(translate("Artist images"), translate("Asked in this order."), reset = SettingsSection.ARTIST_IMAGE_PROVIDERS) {
-        ProviderRows(ArtistImageProvider.entries, application.artistImageProviders, enabled, { provider -> when (provider) {
-            ArtistImageProvider.FANART_TV -> "fanart.tv" to ""
-            ArtistImageProvider.WIKIMEDIA_COMMONS -> "Wikimedia Commons" to ""
-        } }) { lookup(preferences, player) { setArtistImageProviders(it) } }
+        ProviderRows(providerRows(preferences.plugins) { artistImageProviderRows() }, application.artistImageProviders, enabled) {
+            lookup(preferences, player) { setArtistImageProviders(it) }
+        }
     }
     SettingsGroup(translate("fanart.tv key"), translate("Optional. New images show up sooner with your own key.")) {
         SettingsText(translate("Personal API key"), application.fanartApiKey, secretSummary(application.fanartApiKey, translate("Not set")), secret = true) { value ->
@@ -530,7 +552,8 @@ private fun MetadataPage(preferences: PreferencesConnection, player: PlayerConne
 }
 
 @Composable
-private fun LyricsPage(player: PlayerConnection) {
+private fun LyricsPage(preferences: PreferencesConnection, player: PlayerConnection) {
+    FollowPlugins(preferences.plugins)
     val lyrics = player.settings?.lyrics ?: return
     val enabled = lyrics.externalLyricsEnabled
     IntegrationHero(translate("Lyrics your library doesn't have"))
@@ -540,13 +563,9 @@ private fun LyricsPage(player: PlayerConnection) {
     }
     SettingsGroup(translate("Providers"), translate("The closest match wins; on a tie, the higher one."),
         reset = SettingsSection.LYRICS_PROVIDERS) {
-        ProviderRows(ExternalLyricsProvider.entries, lyrics.externalLyricsProviders, enabled, { provider ->
-            lyricsProviderTitle(provider) to translate(when (provider) {
-                ExternalLyricsProvider.LRCLIB, ExternalLyricsProvider.SIMP_MUSIC -> "Synced and plain lyrics"
-                ExternalLyricsProvider.NETEASE -> "Synced lyrics, some word by word"
-                ExternalLyricsProvider.GENIUS -> "Plain lyrics"
-            })
-        }) { player.lyricsPreference { setExternalLyricsProviders(it) } }
+        ProviderRows(providerRows(preferences.plugins) { lyricsProviderRows() }, lyrics.externalLyricsProviders, enabled) {
+            player.lyricsPreference { setExternalLyricsProviders(it) }
+        }
     }
 }
 
@@ -566,24 +585,37 @@ private fun LinksPage(preferences: PreferencesConnection) {
     }
 }
 
+/** A plugin's drive's page: its connections, and a new one while the plugin is installed. */
 @Composable
-private fun RemoteFoldersPage(model: RufinConnection, kind: String) {
+private fun DriveFoldersPage(model: RufinConnection, preferences: PreferencesConnection, plugin: String, name: String) {
+    FollowPlugins(preferences.plugins)
+    val drive = providerRows(preferences.plugins) { driveRows() }.find { it.id == plugin }
+    RemoteFoldersPage(model, "plugin", plugin, drive, translate("Remote folders on {name}").replace("{name}", name),
+        translate("Add {name} folder").replace("{name}", name).takeIf { drive != null })
+}
+
+/** The remote folders of a kind, `plugin`'s for a drive, each opening its edit view, over the way to add one where
+ *  `add` names it. */
+@Composable
+private fun RemoteFoldersPage(model: RufinConnection, kind: String, plugin: String?, drive: ProviderRow?, hero: String, add: String?) {
     var revision by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
-    val folders = rememberRemoteFolders(model, revision).filter { (it.kind == "smb") == (kind == "smb") }
-    IntegrationHero(translate(if (kind == "smb") "Remote folders on a Windows share or NAS" else "Remote folders over WebDAV"))
+    val folders = rememberRemoteFolders(model, revision).filter { it.kind == kind && it.plugin == plugin }
+    IntegrationHero(hero)
     SettingsGroup {
         folders.forEach { folder -> key(folder.id) {
             SettingsRow(folder.name, trailing = { RufinIcon("rufin-go-next-symbolic", null, Modifier.size(20.dp)) },
                 modifier = Modifier.clickable { editing = folder.id })
         } }
-        SettingsRow(translate(if (kind == "smb") "Add SMB folder" else "Add WebDAV folder"), titleColor = MaterialTheme.colorScheme.primary,
-            leading = { RufinIcon("rufin-list-add-symbolic", null, Modifier.size(24.dp), MaterialTheme.colorScheme.primary) },
-            modifier = Modifier.clickable { adding = true })
+        add?.let { label ->
+            SettingsRow(label, titleColor = MaterialTheme.colorScheme.primary,
+                leading = { RufinIcon("rufin-list-add-symbolic", null, Modifier.size(24.dp), MaterialTheme.colorScheme.primary) },
+                modifier = Modifier.clickable { adding = true })
+        }
     }
     if (adding || editing != null) Dialog(onDismissRequest = { model.closeSourceSetup(); adding = false; editing = null },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        SourceSetupScreen(model, { adding = false; editing = null; revision++ }, editing, connection = kind)
+        SourceSetupScreen(model, { adding = false; editing = null; revision++ }, editing, connection = kind, drive = drive)
     }
 }

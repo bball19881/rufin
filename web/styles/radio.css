@@ -423,6 +423,10 @@
 .station-dialog p.pref-note {
   margin: 0;
 }
+#station-results:not([hidden]) {
+  display: grid;
+  gap: 12px;
+}
 .station-dialog .failed {
   color: var(--destructive-color);
 }

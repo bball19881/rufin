@@ -201,10 +201,45 @@ pub struct RadioPage {
     pub stations: Vec<Station>,
     /// Rufin's list, without the stations already added.
     pub suggested: Vec<Station>,
+    /// The station lists plugins add, after Suggested, without the stations already added.
+    pub sections: Vec<RadioSection>,
     /// The server a station is saved on; None when Rufin keeps it.
     pub saved_on: Option<String>,
     /// What the page shows, which it has already applied to Suggested and Heard.
     pub display: crate::settings::app::RadioSettings,
+}
+
+/// A section of the Radio page that a plugin lists, under its name. Its stations are played
+/// and added by their `listed` id, as Suggested's are.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct RadioSection {
+    pub title: String,
+    pub stations: Vec<Station>,
+}
+
+/// A station of a plugin's list as its card shows it; `listed` is its id there.
+fn plugin_station(
+    listed: String,
+    station: &crate::plugins::ListedStation,
+    playing: Option<&str>,
+) -> Station {
+    Station {
+        key: None,
+        listed: Some(listed),
+        name: station.name.clone(),
+        description: station.description.clone(),
+        genres: station.genres.clone(),
+        homepage: station.homepage.clone(),
+        stream_url: station.url.clone(),
+        channels: Vec::new(),
+        artwork_binding: library::station_artwork(None, None, Some(&station.picture)),
+        picture_chosen: false,
+        playing: playing.is_some_and(|stream| same_stream(&station.url, stream)),
+        pin: None,
+        pinned: false,
+        channel: None,
+    }
 }
 
 /// What a person entered for a station.
@@ -230,10 +265,12 @@ pub struct StationProbe {
     pub host: String,
 }
 
-/// A station radio-browser.info found.
+/// A station a station directory found.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct StationFound {
+    /// The directory that found it: Radio Browser, or the name of the plugin that adds one.
+    pub directory: String,
     pub name: String,
     pub stream_url: String,
     pub homepage: String,
@@ -519,10 +556,27 @@ pub async fn page(owner: &SourceOwner, playback: &PlaybackOwner) -> Result<Radio
         })
         .map(|station| station_of(owner, None, &station.channels[0].stream, stream))
         .collect::<Vec<_>>();
+    let sections = (owner.shared.plugins.station_lists().iter())
+        .map(|list| RadioSection {
+            title: list.name.clone(),
+            stations: (list.stations.iter())
+                .filter(|station| {
+                    !stations
+                        .iter()
+                        .any(|added| same_stream(&added.stream_url, &station.url))
+                })
+                .map(|station| {
+                    plugin_station(format!("{}#{}", list.plugin, station.id), station, stream)
+                })
+                .collect(),
+        })
+        .filter(|section| !section.stations.is_empty())
+        .collect::<Vec<_>>();
     let on_air = playing.map(|(stream, media)| {
         let station = stations
             .iter()
             .chain(&suggested)
+            .chain(sections.iter().flat_map(|section| &section.stations))
             .find(|station| station.playing)
             .cloned()
             .unwrap_or_else(|| Station {
@@ -590,6 +644,7 @@ pub async fn page(owner: &SourceOwner, playback: &PlaybackOwner) -> Result<Radio
         } else {
             Vec::new()
         },
+        sections,
         saved_on: match keeper {
             Keeper::Server { name, .. } => Some(name),
             Keeper::Rufin => None,
@@ -677,8 +732,20 @@ pub async fn add(owner: &SourceOwner, input: StationInput) -> Result<(), String>
         .map_err(string_error)
 }
 
-/// Adds a station of Rufin's list, with every channel shown.
+/// Adds a station of Rufin's list, with every channel shown, or of a plugin's list.
 pub async fn add_listed(owner: &SourceOwner, id: String) -> Result<(), String> {
+    if let Some(station) = owner.shared.plugins.listed_station(&id) {
+        return add(
+            owner,
+            StationInput {
+                name: station.name,
+                stream_url: station.url,
+                homepage: station.homepage,
+                logo: station.picture,
+            },
+        )
+        .await;
+    }
     let station = listed()
         .iter()
         .find(|station| station.id == id)
@@ -868,6 +935,13 @@ pub async fn play(
             .map_err(string_error)?,
         None => None,
     };
+    // A station of a plugin's list plays its one stream.
+    if let (None, Some(listed)) = (&row, &listed_id)
+        && let Some(station) = owner.shared.plugins.listed_station(listed)
+    {
+        let shown = plugin_station(listed.clone(), &station, None);
+        return start(playback, &shown, &station.url);
+    }
     let list = match &row {
         Some(row) => listing(&row.stream_url).map(|(station, _)| station),
         None => listed()
@@ -897,12 +971,17 @@ pub async fn play(
         .or_else(|| row.as_ref().map(|row| row.stream_url.clone()))
         .ok_or("The station is gone")?;
     let station = station_of(owner, row.as_ref(), &stream, None);
-    let item = station.item(&stream);
+    start(playback, &station, &stream)
+}
+
+/// Plays `stream` of `station`, alone in the queue.
+fn start(playback: &PlaybackOwner, station: &Station, stream: &str) -> Result<(), String> {
+    let item = station.item(stream);
     let provenance = QueueProvenance::Context {
         context_id: format!("station:{stream}").into(),
         context_title: Some(Arc::new(QueueContextTitle {
             kind: None,
-            title: station.name.into(),
+            title: station.name.clone().into(),
         })),
         source_rank: 0,
     };
@@ -1048,15 +1127,52 @@ pub async fn probe(address: String) -> Result<StationProbe, String> {
     })
 }
 
-/// Finds stations by name on radio-browser.info, most listened first.
-pub async fn search(owner: &SourceOwner, query: String) -> Result<Vec<StationFound>, String> {
-    let query = query.trim();
-    if query.is_empty() {
-        return Ok(Vec::new());
+/// A station directory, searched by name. Radio Browser and the ones plugins add are asked
+/// through this alone.
+pub(crate) trait StationDirectory: Send + Sync {
+    fn name(&self) -> &str;
+
+    fn search<'a>(
+        &'a self,
+        query: &'a str,
+    ) -> futures_util::future::BoxFuture<'a, Result<Vec<DirectoryStation>, String>>;
+}
+
+/// A station as a directory describes it.
+#[derive(serde::Deserialize)]
+pub(crate) struct DirectoryStation {
+    name: String,
+    stream_url: String,
+    #[serde(default)]
+    homepage: String,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    codec: String,
+    /// In kilobits a second.
+    #[serde(default)]
+    bitrate: Option<f64>,
+    #[serde(default)]
+    logo: String,
+}
+
+/// radio-browser.info, most listened first.
+struct RadioBrowser;
+
+impl StationDirectory for RadioBrowser {
+    fn name(&self) -> &str {
+        "Radio Browser"
     }
-    if owner.shared.settings.load().ui.private() {
-        return Err("Private mode is on, so Rufin does not search radio-browser.info".into());
+
+    fn search<'a>(
+        &'a self,
+        query: &'a str,
+    ) -> futures_util::future::BoxFuture<'a, Result<Vec<DirectoryStation>, String>> {
+        Box::pin(radio_browser(query))
     }
+}
+
+async fn radio_browser(query: &str) -> Result<Vec<DirectoryStation>, String> {
     let url = url::Url::parse_with_params(
         "https://all.api.radio-browser.info/json/stations/search",
         [
@@ -1081,48 +1197,92 @@ pub async fn search(owner: &SourceOwner, query: String) -> Result<Vec<StationFou
     })
     .await
     .map_err(|_| "radio-browser.info did not answer".to_string())??;
+    let text = |value: &serde_json::Value, key: &str| {
+        value[key].as_str().unwrap_or_default().trim().to_string()
+    };
+    Ok(found
+        .iter()
+        .map(|station| DirectoryStation {
+            name: text(station, "name"),
+            stream_url: Some(text(station, "url_resolved"))
+                .filter(|url| !url.is_empty())
+                .unwrap_or_else(|| text(station, "url")),
+            homepage: text(station, "homepage"),
+            tags: text(station, "tags")
+                .split(',')
+                .map(str::to_owned)
+                .collect(),
+            codec: text(station, "codec"),
+            bitrate: station["bitrate"].as_f64(),
+            logo: text(station, "favicon"),
+        })
+        .collect())
+}
+
+/// Finds stations by name in every station directory: Radio Browser, then the ones plugins
+/// add, each directory's own order kept. A directory that fails is left out; when none
+/// answers, the first one's error is the answer.
+pub async fn search(owner: &SourceOwner, query: String) -> Result<Vec<StationFound>, String> {
+    let query = query.trim();
+    if query.is_empty() {
+        return Ok(Vec::new());
+    }
+    if owner.shared.settings.load().ui.private() {
+        return Err("Private mode is on, so Rufin does not search station directories".into());
+    }
+    let directories: Vec<Arc<dyn StationDirectory>> =
+        std::iter::once(Arc::new(RadioBrowser) as Arc<dyn StationDirectory>)
+            .chain(owner.shared.plugins.station_directories())
+            .collect();
+    let answers =
+        futures_util::future::join_all(directories.iter().map(|directory| directory.search(query)))
+            .await;
     let rows = owner
         .shared
         .catalog
         .stations()
         .await
         .map_err(string_error)?;
-    let text = |value: &serde_json::Value, key: &str| {
-        value[key].as_str().unwrap_or_default().trim().to_string()
-    };
-    Ok(found
-        .iter()
-        .filter_map(|station| {
-            let stream_url = Some(text(station, "url_resolved"))
-                .filter(|url| !url.is_empty())
-                .unwrap_or_else(|| text(station, "url"));
-            let name = text(station, "name");
+    let mut found = Vec::new();
+    let mut failed = None;
+    for (directory, answer) in directories.iter().zip(answers) {
+        let stations = match answer {
+            Ok(stations) => stations,
+            Err(error) => {
+                failed.get_or_insert(format!("{}: {error}", directory.name()));
+                continue;
+            }
+        };
+        found.extend(stations.into_iter().filter_map(|station| {
+            let (name, stream_url) = (station.name.trim(), station.stream_url.trim());
             if name.is_empty() || !stream_url.starts_with("http") {
                 return None;
             }
-            let host = url::Url::parse(&stream_url)
+            let host = url::Url::parse(stream_url)
                 .ok()
                 .and_then(|url| url.host_str().map(str::to_string))
                 .unwrap_or_default();
-            let tags = text(station, "tags")
-                .split(',')
-                .map(str::trim)
+            let tags = station
+                .tags
+                .iter()
+                .map(|tag| tag.trim())
                 .filter(|tag| !tag.is_empty())
                 .take(2)
                 .collect::<Vec<_>>()
                 .join(", ");
-            let bitrate = station["bitrate"].as_u64().filter(|rate| *rate > 0);
+            let bitrate = station.bitrate.filter(|rate| *rate >= 1.0);
             let format = [
-                text(station, "codec"),
-                bitrate.map(|rate| rate.to_string()).unwrap_or_default(),
+                station.codec.trim().to_string(),
+                bitrate.map(|rate| format!("{rate:.0}")).unwrap_or_default(),
             ]
             .into_iter()
             .filter(|part| !part.is_empty())
             .collect::<Vec<_>>()
             .join(" ");
-            let logo = Some(text(station, "favicon"))
+            let logo = Some(station.logo.trim())
                 .filter(|url| url.starts_with("https://"))
-                .unwrap_or_default();
+                .unwrap_or_default()
+                .to_string();
             Some(StationFound {
                 detail: [tags, format, host]
                     .into_iter()
@@ -1133,13 +1293,18 @@ pub async fn search(owner: &SourceOwner, query: String) -> Result<Vec<StationFou
                 logo,
                 added: rows
                     .iter()
-                    .any(|row| same_stream(&row.stream_url, &stream_url)),
-                homepage: text(station, "homepage"),
-                name,
-                stream_url,
+                    .any(|row| same_stream(&row.stream_url, stream_url)),
+                homepage: station.homepage.trim().to_string(),
+                directory: directory.name().to_owned(),
+                name: name.to_string(),
+                stream_url: stream_url.to_string(),
             })
-        })
-        .collect())
+        }));
+    }
+    match failed {
+        Some(error) if found.is_empty() => Err(error),
+        _ => Ok(found),
+    }
 }
 
 /// The songs the playing station announced since it was tuned in.

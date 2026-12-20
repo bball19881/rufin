@@ -253,7 +253,7 @@ function showAdd({ status = "", error = false, found = null, probe = null } = {}
   probed = probe;
   showStatus(status, error);
   $("station-results").replaceChildren(...(found || []));
-  $("station-results").hidden = $("station-results-note").hidden = !found?.length;
+  $("station-results").hidden = !found?.length;
   $("station-probe").hidden = $("station-add-actions").hidden = !probe;
   if (probe) {
     $("station-probe-name").textContent = probe.name;
@@ -262,6 +262,18 @@ function showAdd({ status = "", error = false, found = null, probe = null } = {}
     $("station-add-homepage").value = "";
   }
   releaseCovers();
+}
+
+// The stations found, each directory's in a group of its own with a line naming the directory.
+function foundGroups(stations, signal) {
+  const groups = [];
+  stations.forEach((station, index) => {
+    if (!index || stations[index - 1].directory !== station.directory) {
+      groups.push(el("div", "pref-group"), el("p", "pref-note", tr("Results from {directory}.", { directory: station.directory })));
+    }
+    groups.at(-2).append(foundRow(station, signal));
+  });
+  return groups;
 }
 
 function foundRow(station, signal) {
@@ -311,7 +323,7 @@ function look() {
       } else {
         const { stations } = await api(`/stations/search?${new URLSearchParams({ q: text })}`, "GET", undefined, signal);
         if (signal.aborted) return;
-        if (stations.length) showAdd({ found: stations.map((station) => foundRow(station, signal)) });
+        if (stations.length) showAdd({ found: foundGroups(stations, signal) });
         else showAdd({ status: tr("No results") });
       }
     } catch (error) {

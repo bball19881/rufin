@@ -1,5 +1,5 @@
-//! The Radio page: the station on air, then the selected source's stations and Rufin's
-//! suggested ones as cards, with the Add Station and Edit Station dialogs.
+//! The Radio page: the station on air, then the selected source's stations, Rufin's suggested
+//! ones and each plugin's list as cards, with the Add Station and Edit Station dialogs.
 
 use std::cell::{Cell, RefCell};
 use std::future::Future;
@@ -61,6 +61,17 @@ crate::composite_box!(
         genres: gtk::Label,
         description: gtk::Label,
         channels: adw::WrapBox,
+    }
+);
+
+crate::composite_box!(
+    pub RadioSectionView,
+    radio_section_view_imp,
+    "RufinRadioSectionView",
+    "/app/rufin/rufin/ui/routes/radio_section.ui",
+    {
+        heading: gtk::Label,
+        grid: gtk::FlowBox,
     }
 );
 
@@ -151,8 +162,8 @@ fn pin_station(shell: &Rc<Shell>, button: &gtk::Button, station: Station) {
     surface.popup();
 }
 
-/// Plays a station, alone in the queue: an added one by its key, a suggested one by its id
-/// in Rufin's list, and its channel `channel` when one is named.
+/// Plays a station, alone in the queue: an added one by its key, a listed one by its id in
+/// Rufin's list or a plugin's, and its channel `channel` when one is named.
 pub(crate) fn play_station(
     shell: &Rc<Shell>,
     key: Option<i64>,
@@ -443,18 +454,101 @@ impl StationCard {
     }
 }
 
+/// A grid of the page's station cards; an activated card plays its station.
+struct CardGrid {
+    grid: gtk::FlowBox,
+    cards: RefCell<Vec<StationCard>>,
+}
+
+impl CardGrid {
+    fn new(shell: &Rc<Shell>, grid: gtk::FlowBox) -> Rc<Self> {
+        let cards = Rc::new(Self {
+            grid,
+            cards: RefCell::new(Vec::new()),
+        });
+        let (weak, shell) = (Rc::downgrade(&cards), Rc::downgrade(shell));
+        cards.grid.connect_child_activated(move |_, child| {
+            let (Some(cards), Some(shell)) = (weak.upgrade(), shell.upgrade()) else {
+                return;
+            };
+            let station = (cards.cards.borrow().iter())
+                .find(|card| card.child == *child)
+                .map(|card| card.station.borrow().clone());
+            if let Some(station) = station {
+                play_card(&shell, &station, None);
+            }
+        });
+        cards
+    }
+
+    /// Shows `stations` as cards. Cards that show the same stations stay, unless `rebuild`;
+    /// whether the cards were built again.
+    fn show(
+        &self,
+        shell: &Rc<Shell>,
+        stations: &[Station],
+        saved_on: Option<&str>,
+        compact: bool,
+        rebuild: bool,
+    ) -> bool {
+        let same = !rebuild && {
+            let cards = self.cards.borrow();
+            cards.len() == stations.len()
+                && cards
+                    .iter()
+                    .zip(stations)
+                    .all(|(card, station)| same_card(&card.station.borrow(), station))
+        };
+        if same {
+            for (card, station) in self.cards.borrow().iter().zip(stations) {
+                card.show_playing(station);
+            }
+            return false;
+        }
+        self.grid.remove_all();
+        let built = stations
+            .iter()
+            .map(|station| {
+                let card = station_card(shell, station, saved_on, compact);
+                self.grid.append(&card.child);
+                card
+            })
+            .collect();
+        self.cards.replace(built);
+        true
+    }
+
+    /// Shows the cards whose station's name holds `query`, which is folded; whether any shows.
+    fn filter(&self, query: &str) -> bool {
+        let mut shown = false;
+        for card in self.cards.borrow().iter() {
+            let matches =
+                query.is_empty() || names::folded(&card.station.borrow().name).contains(query);
+            card.child.set_visible(matches);
+            shown |= matches;
+        }
+        shown
+    }
+}
+
+/// A section after the added stations, Suggested or a plugin's list, under its title.
+struct CardSection {
+    view: RadioSectionView,
+    cards: Rc<CardGrid>,
+}
+
 /// The mounted Radio page.
 struct RadioRoute {
     shell: Weak<Shell>,
     root: gtk::Widget,
+    /// The page's column, which ends with the sections.
+    content: gtk::Box,
     on_air: OnAirHeader,
-    stations: gtk::FlowBox,
-    suggested_heading: gtk::Label,
-    suggested: gtk::FlowBox,
+    stations: Rc<CardGrid>,
+    /// Suggested, then a section for each plugin's list, in the page's order.
+    sections: RefCell<Vec<CardSection>>,
     filter: gtk::SearchEntry,
     filter_toggle: gtk::ToggleButton,
-    station_cards: RefCell<Vec<StationCard>>,
-    suggested_cards: RefCell<Vec<StationCard>>,
     /// The stations' cards in the order the grid shows them, which a drag changes.
     order: ChildReorder,
     shown: RefCell<Option<RadioPage>>,
@@ -497,9 +591,7 @@ impl RadioRoute {
             add: gtk::Button,
             filter_toggle: gtk::ToggleButton,
             customize: gtk::Button,
-                    stations: gtk::FlowBox,
-            suggested_heading: gtk::Label,
-            suggested: gtk::FlowBox,
+            stations: gtk::FlowBox,
         });
         crate::widgets::controls::configure_search_entry(&filter);
         content.set_margin_top(ROUTE_TOP_MARGIN);
@@ -569,6 +661,7 @@ impl RadioRoute {
 
         let route = Rc::new_cyclic(|route: &Weak<Self>| {
             let order = Self::install_reorder(route, &stations);
+            let stations = CardGrid::new(shell, stations);
             let weak = route.clone();
             let page = width_allocation_owner(
                 &library_route_inset(content.clone().upcast()),
@@ -582,6 +675,7 @@ impl RadioRoute {
                 shell: Rc::downgrade(shell),
                 // The page scrolls the station on air away; its strip then stays at the top.
                 root: super::detail_scroll::detail_scroll(&page, &on_air, &strip.root, None),
+                content,
                 on_air: OnAirHeader {
                     root: on_air,
                     band,
@@ -619,12 +713,9 @@ impl RadioRoute {
                     width: Cell::new(0),
                 },
                 stations,
-                suggested_heading,
-                suggested,
+                sections: RefCell::new(Vec::new()),
                 filter,
                 filter_toggle,
-                station_cards: RefCell::new(Vec::new()),
-                suggested_cards: RefCell::new(Vec::new()),
                 order,
                 shown: RefCell::new(None),
                 read: Cell::new(0),
@@ -648,27 +739,6 @@ impl RadioRoute {
             }
         });
 
-        for (grid, suggested) in [(&route.stations, false), (&route.suggested, true)] {
-            let weak = Rc::downgrade(&route);
-            grid.connect_child_activated(move |_, child| {
-                let Some(route) = weak.upgrade() else {
-                    return;
-                };
-                let cards = if suggested {
-                    route.suggested_cards.borrow()
-                } else {
-                    route.station_cards.borrow()
-                };
-                let station = cards
-                    .iter()
-                    .find(|card| card.child == *child)
-                    .map(|card| card.station.borrow().clone());
-                drop(cards);
-                if let Some(station) = station {
-                    route.play(&station, None);
-                }
-            });
-        }
         let weak = Rc::downgrade(&route);
         add.connect_clicked(move |_| {
             if let Some(route) = weak.upgrade()
@@ -718,8 +788,9 @@ impl RadioRoute {
     /// The page's shape at `width`: the header's, and as many columns of cards as fit.
     fn lay_out(&self, width: i32) {
         self.on_air.lay_out(width);
-        for grid in [&self.stations, &self.suggested] {
-            lay_out_station_grid(grid, width, self.columns.get());
+        lay_out_station_grid(&self.stations.grid, width, self.columns.get());
+        for section in self.sections.borrow().iter() {
+            lay_out_station_grid(&section.cards.grid, width, self.columns.get());
         }
         self.columns.set(station_columns(width));
     }
@@ -816,70 +887,57 @@ impl RadioRoute {
             shown.saved_on != page.saved_on
                 || shown.display.compact_cards != page.display.compact_cards
         });
-        for (grid, cards, stations) in [
-            (&self.stations, &self.station_cards, &page.stations),
-            (&self.suggested, &self.suggested_cards, &page.suggested),
-        ] {
-            let same = !moved && {
-                let cards = cards.borrow();
-                cards.len() == stations.len()
-                    && cards
-                        .iter()
-                        .zip(stations)
-                        .all(|(card, station)| same_card(&card.station.borrow(), station))
-            };
-            if same {
-                for (card, station) in cards.borrow().iter().zip(stations) {
-                    card.show_playing(station);
-                }
-                continue;
-            }
-            grid.remove_all();
-            let built = stations
-                .iter()
-                .map(|station| {
-                    let card = station_card(
-                        &shell,
-                        station,
-                        page.saved_on.as_deref(),
-                        page.display.compact_cards,
-                    );
-                    grid.append(&card.child);
-                    card
-                })
-                .collect::<Vec<StationCard>>();
-            if grid == &self.stations {
-                self.order.set_order(
-                    built
-                        .iter()
-                        .map(|card| card.child.clone().upcast())
-                        .collect(),
-                );
-            }
-            cards.replace(built);
+        let (saved_on, compact) = (page.saved_on.as_deref(), page.display.compact_cards);
+        if (self.stations).show(&shell, &page.stations, saved_on, compact, moved) {
+            self.order.set_order(
+                (self.stations.cards.borrow().iter())
+                    .map(|card| card.child.clone().upcast())
+                    .collect(),
+            );
         }
-        self.stations.set_visible(!page.stations.is_empty());
+        self.stations.grid.set_visible(!page.stations.is_empty());
+        self.show_sections(&shell, &page, moved);
         self.shown.replace(Some(page));
         self.apply_filter();
     }
 
-    /// Shows the cards whose station's name holds the search text, in both sections.
+    /// Shows Suggested and each plugin's list as a section of cards after the added stations,
+    /// in the page's order; a section the page no longer has leaves.
+    fn show_sections(&self, shell: &Rc<Shell>, page: &RadioPage, rebuild: bool) {
+        let listed = std::iter::once((tr(msgid("Suggested")), &page.suggested))
+            .chain((page.sections.iter()).map(|section| (section.title.clone(), &section.stations)))
+            .collect::<Vec<_>>();
+        let gone = {
+            let mut sections = self.sections.borrow_mut();
+            let kept = sections.len().min(listed.len());
+            sections.split_off(kept)
+        };
+        for section in gone {
+            self.content.remove(&section.view);
+        }
+        while self.sections.borrow().len() < listed.len() {
+            let view = RadioSectionView::new();
+            let grid = view.imp().grid.get();
+            set_station_columns(&grid, self.columns.get(), 0);
+            self.content.append(&view);
+            let cards = CardGrid::new(shell, grid);
+            self.sections.borrow_mut().push(CardSection { view, cards });
+        }
+        let (saved_on, compact) = (page.saved_on.as_deref(), page.display.compact_cards);
+        for (section, (title, stations)) in self.sections.borrow().iter().zip(listed) {
+            section.view.imp().heading.set_text(&title);
+            (section.cards).show(shell, stations, saved_on, compact, rebuild);
+        }
+    }
+
+    /// Shows the cards whose station's name holds the search text, in every section; a section
+    /// shows while it has cards that do.
     fn apply_filter(&self) {
         let query = names::folded(self.filter.text().trim());
-        let filter = |cards: &RefCell<Vec<StationCard>>| {
-            let mut shown = false;
-            for card in cards.borrow().iter() {
-                let matches =
-                    query.is_empty() || names::folded(&card.station.borrow().name).contains(&query);
-                card.child.set_visible(matches);
-                shown |= matches;
-            }
-            shown
-        };
-        filter(&self.station_cards);
-        let suggested = filter(&self.suggested_cards);
-        self.suggested_heading.set_visible(suggested);
-        self.suggested.set_visible(suggested);
+        self.stations.filter(&query);
+        for section in self.sections.borrow().iter() {
+            section.view.set_visible(section.cards.filter(&query));
+        }
     }
 
     /// Lets a station be dragged by its handle to another's place. The card moves among the
@@ -900,7 +958,7 @@ impl RadioRoute {
                 let Some(route) = weak.upgrade() else {
                     return;
                 };
-                let (Some(shell), cards) = (route.shell.upgrade(), route.station_cards.borrow())
+                let (Some(shell), cards) = (route.shell.upgrade(), route.stations.cards.borrow())
                 else {
                     return;
                 };
@@ -942,7 +1000,11 @@ pub(crate) fn station_columns(width: i32) -> u32 {
 
 /// Gives a grid of station cards as many columns as fit `width`, `previous` the ones it had.
 pub(crate) fn lay_out_station_grid(grid: &gtk::FlowBox, width: i32, previous: u32) {
-    let columns = station_columns(width);
+    set_station_columns(grid, station_columns(width), previous);
+}
+
+/// Gives a grid of station cards `columns` columns, `previous` the ones it had.
+fn set_station_columns(grid: &gtk::FlowBox, columns: u32, previous: u32) {
     if columns > previous {
         grid.set_max_children_per_line(columns);
         grid.set_min_children_per_line(columns);
@@ -952,8 +1014,8 @@ pub(crate) fn lay_out_station_grid(grid: &gtk::FlowBox, width: i32, previous: u3
     }
 }
 
-/// Plays a card's station: an added one by its key, a suggested one by its place in Rufin's
-/// list, in `channel` when one is chosen.
+/// Plays a card's station: an added one by its key, a listed one by its id in Rufin's list or
+/// a plugin's, in `channel` when one is chosen.
 pub(crate) fn play_card(shell: &Rc<Shell>, station: &Station, channel: Option<String>) {
     let key = station.key;
     let listed = station.listed.clone().filter(|_| key.is_none());
@@ -1047,7 +1109,7 @@ pub(crate) fn station_card(
                 &shell,
                 async move { stations::add_listed(&source, listed).await },
                 move |added| {
-                    // An added station leaves Suggested with the page's next read.
+                    // An added station leaves its section with the page's next read.
                     if let (None, Some(button)) = (added, button.upgrade()) {
                         button.set_sensitive(true);
                     }
@@ -1136,14 +1198,14 @@ fn added_mark() -> gtk::Box {
     mark
 }
 
-/// Add Station: its field searches radio-browser.info by name as it is typed, and reads a
-/// stream address.
+/// Add Station: its field searches the station directories by name as it is typed, and reads
+/// a stream address.
 struct AddStation {
     shell: Weak<Shell>,
     dialog: glib::WeakRef<adw::Dialog>,
     entry: gtk::SearchEntry,
-    results: gtk::ListBox,
-    results_note: gtk::Label,
+    /// Each directory's stations in a list of their own, with a line naming the directory.
+    results: gtk::Box,
     probed: gtk::ListBox,
     stream: adw::ActionRow,
     name: adw::EntryRow,
@@ -1159,7 +1221,6 @@ struct AddStation {
 impl AddStation {
     fn show_message(&self, text: &str) {
         self.results.set_visible(false);
-        self.results_note.set_visible(false);
         self.probed.set_visible(false);
         self.add.set_visible(false);
         self.message.set_text(text);
@@ -1229,8 +1290,32 @@ impl AddStation {
             return;
         };
         self.show_message("");
-        self.results.remove_all();
-        for station in found {
+        while let Some(child) = self.results.first_child() {
+            self.results.remove(&child);
+        }
+        let mut list: Option<gtk::ListBox> = None;
+        for (index, station) in found.iter().enumerate() {
+            if index == 0 || found[index - 1].directory != station.directory {
+                let stations = gtk::ListBox::builder()
+                    .selection_mode(gtk::SelectionMode::None)
+                    .css_classes(["boxed-list"])
+                    .build();
+                let note = gtk::Label::builder()
+                    .label(tr_with(
+                        "Results from {directory}.",
+                        &[("directory", station.directory.as_str())],
+                    ))
+                    .xalign(0.0)
+                    .wrap(true)
+                    .css_classes(["caption", "dim-label"])
+                    .build();
+                self.results.append(&stations);
+                self.results.append(&note);
+                list = Some(stations);
+            }
+            let Some(list) = &list else {
+                continue;
+            };
             let row = adw::ActionRow::builder()
                 .use_markup(false)
                 .title(&station.name)
@@ -1284,10 +1369,9 @@ impl AddStation {
                 });
                 row.add_suffix(&button);
             }
-            self.results.append(&row);
+            list.append(&row);
         }
         self.results.set_visible(true);
-        self.results_note.set_visible(true);
     }
 
     fn show_probe(&self, probe: &StationProbe) {
@@ -1345,8 +1429,7 @@ fn present_add_dialog(shell: &Rc<Shell>, saved_on: Option<String>) {
         toolbar: adw::ToolbarView,
         header: adw::HeaderBar,
         entry: gtk::SearchEntry,
-        results: gtk::ListBox,
-        results_note: gtk::Label,
+        results: gtk::Box,
         probed: gtk::ListBox,
         stream: adw::ActionRow,
         name: adw::EntryRow,
@@ -1377,7 +1460,6 @@ fn present_add_dialog(shell: &Rc<Shell>, saved_on: Option<String>) {
         dialog: dialog.downgrade(),
         entry,
         results,
-        results_note,
         probed,
         stream,
         name,

@@ -208,7 +208,7 @@ private fun SourceSwitcher(open: Boolean, sources: List<SourceSummary>, selected
                     .toggleable(state.on, role = Role.Switch) { switchOffline() }
                     .heightIn(min = 46.dp).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    RufinIcon("rufin-network-wireless-offline-symbolic", null, Modifier.size(22.dp))
+                    RufinIcon("rufin-airplane-mode-symbolic", null, Modifier.size(22.dp))
                     Column(Modifier.weight(1f)) {
                         Text(translate("Offline"), maxLines = 1, overflow = TextOverflow.Ellipsis, style = label)
                         if (state.subtitle.isNotEmpty()) Text(state.subtitle, style = MaterialTheme.typography.bodySmall,

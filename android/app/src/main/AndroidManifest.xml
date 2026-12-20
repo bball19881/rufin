@@ -167,7 +167,7 @@
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
             <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
         </service>
-        <service android:name=".home.OfflineTile" android:exported="true" android:label="@string/tile_offline" android:icon="@drawable/rufin_network_wireless_offline_symbolic"
+        <service android:name=".home.OfflineTile" android:exported="true" android:label="@string/tile_offline" android:icon="@drawable/rufin_airplane_mode_symbolic"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
             <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />

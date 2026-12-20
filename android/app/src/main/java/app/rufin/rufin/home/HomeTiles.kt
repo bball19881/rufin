@@ -85,7 +85,7 @@ internal class OfflineTile : HomeTile() {
         val state = RufinService.running?.offline?.value
         val on = state?.on == true
         return Triple(on, state?.subtitle?.ifEmpty { null } ?: getString(if (on) R.string.tile_on else R.string.tile_off),
-            "rufin-network-wireless-offline-symbolic")
+            "rufin-airplane-mode-symbolic")
     }
 }
 

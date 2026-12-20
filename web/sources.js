@@ -40,7 +40,7 @@ function markSource() {
   const unreachable = sources.some((item) => item.id === state.source && item.unreachable);
   const button = $("source-menu-button");
   button.classList.toggle("source-unreachable", unreachable);
-  button.replaceChildren(icon(offline.on ? "rufin-network-wireless-offline-symbolic" : "rufin-library-symbolic"));
+  button.replaceChildren(icon(offline.on ? "rufin-airplane-mode-symbolic" : "rufin-library-symbolic"));
   button.title = offline.on ? offline.label : unreachable ? tr("Server is unreachable") : tr("Select Source");
 }
 
@@ -594,7 +594,7 @@ function init() {
           menu.hidePopover();
           run(toggleOffline);
         },
-        "rufin-network-wireless-offline-symbolic",
+        "rufin-airplane-mode-symbolic",
         "menu-item",
       );
       offlineItem.append(document.createTextNode(offline.label));

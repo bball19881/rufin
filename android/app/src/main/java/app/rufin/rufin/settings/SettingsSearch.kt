@@ -109,6 +109,7 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         rows(null, "Language")
         rows("Accessibility", "Reduce motion")
         rows("App settings", "Starting page", "App icon", "Keep running in the background", "Update check interval")
+        rows("Offline", "Offline", "When the server doesn’t answer")
         rows("Notifications", "Control notifications", "Release notifications")
         rows("Behavior", "Show whole covers", "Prefer distinct track covers")
     }
@@ -222,7 +223,6 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         rows("Audio effects", "Bass", "Treble", "Balance", "Crossfeed", "Mono")
     }
     page(MoreDestination.Library) {
-        rows("Offline", "Offline", "When the server doesn’t answer")
         group("Sources")
         model.sources?.sources.orEmpty().filter { it.name.isNotBlank() }.forEach { row(it.name, translate("Sources")) }
         rows("Sources", "Add Source")

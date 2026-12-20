@@ -16,6 +16,7 @@ import app.rufin.rufin.shared.rufin_core.sleepTimerText
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal abstract class HomeTile : TileService() {
     protected val playback get() = RufinService.running?.playback?.value
+    protected val offline get() = RufinService.running?.offline?.value
 
     /** Whether the tile is on, its label under its name, and its glyph. */
     protected abstract fun shown(): Triple<Boolean, String, String>
@@ -82,7 +83,7 @@ internal class AutoDjTile : HomeTile() {
 internal class OfflineTile : HomeTile() {
     override val command get() = HomeIntents.OFFLINE
     override fun shown(): Triple<Boolean, String, String> {
-        val state = RufinService.running?.offline?.value
+        val state = offline
         val on = state?.on == true
         return Triple(on, state?.subtitle?.ifEmpty { null } ?: getString(if (on) R.string.tile_on else R.string.tile_off),
             "rufin-network-wireless-offline-symbolic")

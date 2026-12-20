@@ -8,7 +8,7 @@ use sqlx::{QueryBuilder, Sqlite};
 use crate::catalog::snapshot::{AlbumRec, Packed, Snapshot, TrackRec};
 use crate::catalog::views::{Context, favorite, rating, year_of};
 use crate::{
-    AlbumKey, ArtistKey, Catalog, GenreKey, LibraryError, LibraryResult, PlaylistKey,
+    AlbumKey, ArtistKey, Catalog, FolderKey, GenreKey, LibraryError, LibraryResult, PlaylistKey,
     ReadCancellation, SourceKey, TrackKey,
 };
 
@@ -118,6 +118,8 @@ pub struct RadioTaste {
     pub steady_tempo: Option<SteadyTempo>,
     /// Picks only tracks that play on this device.
     pub here: bool,
+    /// Picks only the source's tracks in this music folder.
+    pub folder: Option<FolderKey>,
 }
 
 /// Whose tempo a radio's picks keep near.
@@ -185,13 +187,14 @@ impl Catalog {
     }
 
     /// Resolve provider recommendations in order, using the same queue and seed exclusions,
-    /// and leaving out low-rated tracks where the user skips them.
+    /// and leaving out low-rated tracks where the user skips them and tracks outside the
+    /// taste's music folder.
     pub async fn recommended_track_keys(
         &self,
         source: SourceKey,
         seed: &RadioSeed,
         object_ids: &[String],
-        skip_low_rated: bool,
+        taste: RadioTaste,
         cancellation: &ReadCancellation,
     ) -> LibraryResult<Vec<TrackKey>> {
         if object_ids.is_empty() {
@@ -205,7 +208,7 @@ impl Catalog {
         });
         query.push(") SELECT track.track_key FROM requested JOIN tracks track ON track.object_id=requested.object_id WHERE track.source_key=").push_bind(source)
             .push(" AND track.track_key NOT IN (SELECT track_key FROM queue_entries WHERE queue_key=(SELECT max(queue_key) FROM queues))");
-        if skip_low_rated {
+        if taste.skip_low_rated {
             query.push(" AND coalesce((SELECT state.rating FROM user_state state WHERE state.media_uri=track.media_uri),track.native_rating,0) NOT BETWEEN 1 AND ").push_bind(i64::from(LOW_RATING));
         }
         match seed {
@@ -227,11 +230,27 @@ impl Catalog {
             _ => {}
         }
         query.push(" GROUP BY track.track_key ORDER BY min(requested.position)");
-        Ok(query
+        let mut keys: Vec<TrackKey> = query
             .build_query_scalar()
             .persistent(false)
             .fetch_all(&mut *connection)
-            .await?)
+            .await?;
+        if taste.folder.is_some() {
+            drop(connection);
+            self.loaded().await;
+            let snapshot = self.snapshot();
+            let context = Context::new(&snapshot);
+            let Some(folder) = (snapshot.source_slot(source))
+                .and_then(|owner| context.folder_slot(taste.folder, Some(owner)))
+            else {
+                return Ok(Vec::new());
+            };
+            keys.retain(|key| {
+                (snapshot.tracks.get(key.raw()))
+                    .is_some_and(|track| context.in_source_folder(track, folder))
+            });
+        }
+        Ok(keys)
     }
 
     /// The names and MusicBrainz ids of a seed's artists in `source`, heaviest first: a
@@ -342,6 +361,9 @@ impl Catalog {
         let Some(owner) = snapshot.source_slot(source) else {
             return Ok(Vec::new());
         };
+        let Some(folder) = context.folder_slot(taste.folder, Some(owner)) else {
+            return Ok(Vec::new());
+        };
         let profile = SeedProfile::new(&snapshot, &context, owner, &seed, seed_track);
         let seed_track = seed_track.and_then(|key| snapshot.tracks.get(key));
         let seed_album = profile.album;
@@ -434,6 +456,7 @@ impl Catalog {
                         || seed_album.is_none_or(|album| track.album != album))
                     && !low_rated(track)
                     && (!taste.here || context.plays_here(track))
+                    && context.in_source_folder(track, folder)
             });
             drawn.filter(move |(_, track)| fill || !own.contains(&track.key))
         };

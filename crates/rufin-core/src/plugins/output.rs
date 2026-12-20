@@ -5,14 +5,15 @@
 //! The script's functions, by what they answer:
 //! - `outputs()`: the renderers it offers now, `{ { id, name, address } }`, where `address`
 //!   is the renderer's `host:port`, so Rufin serves from a network that reaches it;
-//! - `load({ output, url, content_type, start, title, artist, album, picture })`;
+//! - `load({ output, url, content_type, start, title, artist, album, picture })`, which plays
+//!   that address from `start`;
 //! - `play(output)`, `pause(output)`, `stop(output)`, `seek({ output, position })` and
 //!   `volume({ output, volume })`, with positions in seconds and volume from 0 to 1;
 //! - `status(output)`: `{ state, position, duration, volume, url }`, where `state` is
 //!   `idle`, `buffering`, `playing`, `paused` or `ended`.
 
 use std::net::ToSocketAddrs;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use playback_cast::{AddedOutput, Renderer, RendererMedia, RendererState, RendererStatus};
 use plugins::Place;
@@ -20,7 +21,7 @@ use serde::Deserialize;
 use serde_json::json;
 use tracing::warn;
 
-use super::{Plugin, PluginOwner};
+use super::PluginOwner;
 
 /// A renderer as `outputs()` answers it.
 #[derive(Deserialize)]
@@ -43,8 +44,11 @@ struct Status {
     url: Option<String>,
 }
 
+/// A renderer a plugin drives. It asks the plugin as it is now, so an update or a folder's
+/// change takes over a renderer already chosen.
 struct Driven {
-    plugin: Arc<Plugin>,
+    owner: Weak<PluginOwner>,
+    plugin: String,
     output: String,
     runtime: tokio::runtime::Handle,
 }
@@ -56,7 +60,8 @@ impl Driven {
         function: &'static str,
         argument: serde_json::Value,
     ) -> Result<T, String> {
-        let plugin = Arc::clone(&self.plugin);
+        let owner = self.owner.upgrade().ok_or("Rufin is closing")?;
+        let plugin = owner.plugin(&self.plugin)?;
         self.runtime
             .block_on(async move { plugin.call::<_, T>(function, &argument).await })
     }
@@ -122,7 +127,7 @@ impl Renderer for Driven {
 impl PluginOwner {
     /// The renderers the plugins that are on offer as outputs, each by
     /// `plugin:<plugin id>:<its own id>`. Asked from discovery's own thread.
-    pub(crate) fn added_outputs(&self) -> Vec<AddedOutput> {
+    pub(crate) fn added_outputs(self: &Arc<Self>) -> Vec<AddedOutput> {
         let Some(runtime) = self.runtime.get().cloned() else {
             return Vec::new();
         };
@@ -155,7 +160,8 @@ impl PluginOwner {
                     },
                     address,
                     renderer: Arc::new(Driven {
-                        plugin: Arc::clone(&plugin),
+                        owner: Arc::downgrade(self),
+                        plugin: plugin.id().to_owned(),
                         output: offered.id,
                         runtime: runtime.clone(),
                     }),

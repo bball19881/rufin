@@ -103,7 +103,14 @@ impl Service for PluginService {
             let url = url::Url::parse(&address.url).map_err(|error| failed(error.to_string()))?;
             self.requests.allowed(&url).map_err(failed)?;
             if address.headers.is_empty() {
-                return Ok(ServiceStream::Address(address.url));
+                // The player opens it, through a proxy that holds it to what the plugin may
+                // reach.
+                let proxy = self.requests.proxy().await.map_err(failed)?;
+                return Ok(ServiceStream::Address {
+                    url: address.url,
+                    proxy: proxy.url(),
+                    keep: proxy,
+                });
             }
             let until = std::time::Instant::now() + address.lasts();
             Ok(ServiceStream::Fetched(Arc::new(TrackBytes {

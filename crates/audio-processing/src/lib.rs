@@ -25,7 +25,7 @@ pub use iec61937::{
 mod media_input;
 mod payload_hash;
 mod speed;
-pub use media_input::{ResolvedStream, StreamWindow, TimeSeek};
+pub use media_input::{ResolvedStream, SourceSetup, StreamWindow, TimeSeek};
 pub use payload_hash::payload_hash;
 pub use speed::PlainSpeed;
 #[cfg(target_os = "macos")]
@@ -66,12 +66,18 @@ pub fn ensure_gstreamer_initialized() -> Result<(), String> {
 
 pub fn configure_sources(
     element: &gst::Element,
-    trust_invalid_certificate: impl Fn() -> bool + Send + Sync + 'static,
+    setup: impl Fn() -> SourceSetup + Send + Sync + 'static,
 ) {
     element.connect("source-setup", false, move |values| {
         let source = values[1].get::<gst::Element>().expect("decoder source");
+        let setup = setup();
         if source.find_property("ssl-strict").is_some() {
-            source.set_property("ssl-strict", !trust_invalid_certificate());
+            source.set_property("ssl-strict", !setup.trust_invalid_certificate);
+        }
+        if let Some(proxy) = &setup.proxy
+            && source.find_property("proxy").is_some()
+        {
+            source.set_property("proxy", proxy);
         }
         if source
             .factory()
@@ -97,13 +103,10 @@ pub fn configure_sources(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    };
+    use std::sync::Arc;
 
     #[test]
-    fn http_source_uses_the_prepared_certificate_policy() {
+    fn http_source_uses_the_prepared_certificate_policy_and_proxy() {
         ensure_gstreamer_initialized().expect("initialize GStreamer");
         let playbin = gst::ElementFactory::make("playbin")
             .build()
@@ -111,16 +114,23 @@ mod tests {
         let source = gst::ElementFactory::make("souphttpsrc")
             .build()
             .expect("GStreamer HTTP source");
-        let trust_invalid_certificate = Arc::new(AtomicBool::new(false));
-        let policy = Arc::clone(&trust_invalid_certificate);
-        configure_sources(&playbin, move || policy.load(Ordering::SeqCst));
+        let setup = Arc::new(parking_lot::Mutex::new(SourceSetup::default()));
+        let current = Arc::clone(&setup);
+        configure_sources(&playbin, move || current.lock().clone());
 
         playbin.emit_by_name::<()>("source-setup", &[&source]);
         assert!(source.property::<bool>("ssl-strict"));
 
-        trust_invalid_certificate.store(true, Ordering::SeqCst);
+        *setup.lock() = SourceSetup {
+            trust_invalid_certificate: true,
+            proxy: Some("http://127.0.0.1:9".into()),
+        };
         playbin.emit_by_name::<()>("source-setup", &[&source]);
         assert!(!source.property::<bool>("ssl-strict"));
+        assert_eq!(
+            source.property::<Option<String>>("proxy").as_deref(),
+            Some("http://127.0.0.1:9/")
+        );
     }
 }
 

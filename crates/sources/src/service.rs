@@ -57,8 +57,12 @@ pub trait Service: Send + Sync {
 
 /// Where a track plays from.
 pub enum ServiceStream {
-    /// An address the player opens by itself.
-    Address(String),
+    /// An address the player opens by itself, through `proxy`, which `keep` keeps running.
+    Address {
+        url: String,
+        proxy: String,
+        keep: Arc<dyn Send + Sync>,
+    },
     /// The track's bytes, which Rufin fetches with the request the plugin named; its one file
     /// is at any path.
     Fetched(Arc<dyn Drive>),
@@ -558,8 +562,10 @@ impl ServiceSource {
     ) -> SourceResult<audio_processing::ResolvedStream> {
         let id = raw(object_id, "track").ok_or(SourceError::NotFound)?;
         Ok(match self.service()?.stream(id).await? {
-            ServiceStream::Address(address) => {
-                audio_processing::ResolvedStream::with_redacted(&address, media_uri)
+            ServiceStream::Address { url, proxy, keep } => {
+                audio_processing::ResolvedStream::with_redacted(&url, media_uri)
+                    .with_proxy(proxy)
+                    .with_resource(keep)
             }
             ServiceStream::Fetched(drive) => crate::file::remote::input::FileInputServer::start(
                 crate::file::remote::input::FileInput::Drive(drive),

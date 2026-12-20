@@ -140,24 +140,39 @@ impl TransferClients {
         paths: &DownloadPaths,
         cancellation: &mut oneshot::Receiver<()>,
     ) -> SourceResult<()> {
-        let clients = if stream.trust_invalid_certificate() {
-            &self.insecure
-        } else {
-            &self.strict
-        };
         let trust_invalid_certificate = stream.trust_invalid_certificate();
-        let client = clients
-            .get_or_try_init(|| async move {
-                reqwest::Client::builder()
-                    .referer(false)
-                    .danger_accept_invalid_certs(trust_invalid_certificate)
-                    .connect_timeout(Duration::from_secs(15))
-                    // A server that sends no response or bytes for a minute has stalled.
-                    .read_timeout(Duration::from_secs(60))
+        let builder = move || {
+            reqwest::Client::builder()
+                .referer(false)
+                .danger_accept_invalid_certs(trust_invalid_certificate)
+                .connect_timeout(Duration::from_secs(15))
+                // A server that sends no response or bytes for a minute has stalled.
+                .read_timeout(Duration::from_secs(60))
+        };
+        // A stream with a proxy is a plugin's, held to what the plugin may reach.
+        let proxied;
+        let client = match stream.proxy() {
+            Some(proxy) => {
+                let proxy = reqwest::Proxy::all(proxy).map_err(download_request_error)?;
+                proxied = builder()
+                    .proxy(proxy)
                     .build()
-                    .map_err(download_request_error)
-            })
-            .await?;
+                    .map_err(download_request_error)?;
+                &proxied
+            }
+            None => {
+                let clients = if trust_invalid_certificate {
+                    &self.insecure
+                } else {
+                    &self.strict
+                };
+                clients
+                    .get_or_try_init(
+                        || async move { builder().build().map_err(download_request_error) },
+                    )
+                    .await?
+            }
+        };
         let resume = read_checkpoint(paths, Some(representation)).await?;
         let response = send_request(client, stream.uri(), resume.as_ref(), cancellation).await?;
         let status = response.status();

@@ -3,10 +3,10 @@
 //! state as backend events. It owns how a stream is decoded, processed and sent to an output;
 //! what plays next, and why, is decided in `rufin-core`.
 
-use audio_processing::ResolvedStream;
 use audio_processing::{
     ContentFailure, configure_sources, content_failure, ensure_gstreamer_initialized,
 };
+use audio_processing::{ResolvedStream, SourceSetup};
 use gst::glib;
 use gst::prelude::*;
 use gstreamer as gst;

@@ -146,7 +146,12 @@ impl Plugin {
             (Some(track), None, None) => self.track(track).await?,
             (None, Some(address), None) => {
                 requests.allowed(&url::Url::parse(address).map_err(string_error)?)?;
-                unknown(ResolvedStream::new(address.as_str()))
+                let proxy = requests.proxy().await?;
+                unknown(
+                    (ResolvedStream::new(address.as_str()))
+                        .with_proxy(proxy.url())
+                        .with_resource(proxy),
+                )
             }
             (None, None, Some(file)) => unknown(self.file_stream(file).await?),
             _ => return Err("An export names one of track, url and file".into()),

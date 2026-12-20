@@ -34,8 +34,8 @@ impl Frames {
         .map_err(|error| error.to_string())?;
         let bin = pipeline.downcast_ref::<gst::Bin>().expect("frame pipeline");
         let decoder = bin.by_name("decoder").expect("frame decoder");
-        let trust = stream.trust_invalid_certificate();
-        configure_sources(&decoder, move || trust);
+        let setup = stream.source_setup();
+        configure_sources(&decoder, move || setup.clone());
         decoder.set_property("uri", stream.uri());
         // Only the first video stream plays; an answer for every stream leaves the others out.
         decoder.connect("select-stream", false, |values| {

@@ -12,6 +12,7 @@ mod library_calls;
 mod lyrics;
 mod output;
 mod providers;
+mod proxy;
 mod requests;
 mod scrobbler;
 mod search;

@@ -155,7 +155,8 @@ pub(super) struct PlayerPipeline {
     session: Arc<AtomicU64>,
     last_error: Arc<Mutex<Option<gst::Message>>>,
     pub(super) initial_stream_started: bool,
-    trust_invalid_certificate: Arc<AtomicBool>,
+    /// How the HTTP source of the stream playbin takes next connects.
+    source_setup: Arc<Mutex<SourceSetup>>,
     about_to_finish_id: Option<glib::SignalHandlerId>,
     audio_graph: Option<AudioGraph>,
     visualizer_probe: Option<(gst::Pad, gst::PadProbeId)>,
@@ -266,7 +267,7 @@ impl PlayerPipeline {
             session: Arc::new(AtomicU64::new(0)),
             last_error: Arc::new(Mutex::new(None)),
             initial_stream_started: false,
-            trust_invalid_certificate: Arc::new(AtomicBool::new(false)),
+            source_setup: Arc::new(Mutex::new(SourceSetup::default())),
             about_to_finish_id: None,
             audio_graph: None,
             visualizer_probe: None,
@@ -852,8 +853,8 @@ impl PlayerPipeline {
             }
             gst::BusSyncReply::Drop
         });
-        let certificate_policy = Arc::clone(&self.trust_invalid_certificate);
-        configure_sources(&pipeline, move || certificate_policy.load(Ordering::SeqCst));
+        let source_setup = Arc::clone(&self.source_setup);
+        configure_sources(&pipeline, move || source_setup.lock().clone());
         let (draining, following) = (Arc::clone(&self.draining), Arc::clone(&self.following));
         uri_decoder(&pipeline)?.connect_pad_added(move |_, output| {
             // While draining, pass on the end that uridecodebin3 drops at decodebin3's output.
@@ -1232,7 +1233,7 @@ impl PlayerPipeline {
         let pipeline = element.downgrade();
         let queued_loudness = Arc::clone(&self.queued_loudness);
         let gapless = Arc::clone(&self.gapless);
-        let certificate_policy = Arc::clone(&self.trust_invalid_certificate);
+        let source_setup = Arc::clone(&self.source_setup);
         let played = Arc::clone(&self.played);
         let following = Arc::clone(&self.following);
         let inputs = self.inputs.clone();
@@ -1243,7 +1244,7 @@ impl PlayerPipeline {
                     &pipeline,
                     &following,
                     &queued_loudness,
-                    &certificate_policy,
+                    &source_setup,
                     &played,
                     &next,
                 );
@@ -1639,7 +1640,7 @@ impl PlayerPipeline {
         queue_stream(
             &self.native()?.0,
             &self.queued_loudness,
-            &self.trust_invalid_certificate,
+            &self.source_setup,
             &self.played,
             stream,
         );
@@ -1657,7 +1658,7 @@ impl PlayerPipeline {
             &self.native()?.0,
             &self.following,
             &self.queued_loudness,
-            &self.trust_invalid_certificate,
+            &self.source_setup,
             &self.played,
             stream,
         ))
@@ -2483,12 +2484,12 @@ fn uri_decoder(playbin: &gst::Element) -> Result<gst::Element, BackendFailure> {
 fn queue_stream(
     pipeline: &gst::Element,
     loudness: &SharedQueuedLoudness,
-    trust_invalid_certificate: &AtomicBool,
+    source_setup: &Mutex<SourceSetup>,
     played: &Mutex<Played>,
     stream: &PreparedStream,
 ) {
     *loudness.lock() = stream.loudness.clone();
-    trust_invalid_certificate.store(stream.trust_invalid_certificate(), Ordering::SeqCst);
+    *source_setup.lock() = stream.source_setup();
     played.lock().tracks = stream.tracks.clone();
     set_playbin_stream(pipeline, stream);
 }
@@ -2501,7 +2502,7 @@ fn queue_following_stream(
     pipeline: &gst::Element,
     following: &Mutex<Following>,
     loudness: &SharedQueuedLoudness,
-    trust_invalid_certificate: &AtomicBool,
+    source_setup: &Mutex<SourceSetup>,
     played: &Mutex<Played>,
     stream: &PreparedStream,
 ) -> bool {
@@ -2509,13 +2510,7 @@ fn queue_following_stream(
     if *following != Following::Open {
         return false;
     }
-    queue_stream(
-        pipeline,
-        loudness,
-        trust_invalid_certificate,
-        played,
-        stream,
-    );
+    queue_stream(pipeline, loudness, source_setup, played, stream);
     true
 }
 

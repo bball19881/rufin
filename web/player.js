@@ -391,6 +391,7 @@ function renderLyrics(pane) {
     container.append(row);
     pane.rows.push({ lineIndex, row, highlights });
   }
+  if (lyricsValue.credit) container.append(el("p", "lyric-credit", lyricsValue.credit));
 }
 
 // One singer's part of a karaoke line.

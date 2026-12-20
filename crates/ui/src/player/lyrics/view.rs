@@ -305,14 +305,21 @@ impl LyricsPane {
         seek: Rc<dyn Fn(u64)>,
     ) {
         use rufin_core::lyrics::{CurrentLyrics, CurrentLyricsContent};
-        let (media_id, content, origin, loading) = match projection {
+        let (media_id, content, origin, credit, loading) = match projection {
             CurrentLyrics::Ready {
                 media_id,
                 content,
                 origin,
-            } => (Some(media_id), content.as_ref(), origin.clone(), false),
-            CurrentLyrics::Loading { media_id } => (Some(media_id), None, None, true),
-            CurrentLyrics::Cleared => (None, None, None, false),
+                credit,
+            } => (
+                Some(media_id),
+                content.as_ref(),
+                origin.clone(),
+                credit.clone(),
+                false,
+            ),
+            CurrentLyrics::Loading { media_id } => (Some(media_id), None, None, None, true),
+            CurrentLyrics::Cleared => (None, None, None, None, false),
         };
         // A new playback run of the same queue item keeps the same lyrics and scroll extent.
         let matches_current =
@@ -363,6 +370,7 @@ impl LyricsPane {
                 show_romanization: settings.lyrics.preferences.show_romanization,
                 word_by_word_highlighting: settings.lyrics.preferences.karaoke_mode,
                 prepared: Arc::clone(prepared),
+                credit,
             }
         } else if instrumental {
             LyricsPaneContent::Instrumental
@@ -514,6 +522,8 @@ pub enum LyricsPaneContent {
         show_romanization: bool,
         word_by_word_highlighting: bool,
         prepared: Arc<PreparedLyrics>,
+        /// The line after the lyrics that names who gave them.
+        credit: Option<String>,
     },
     Instrumental,
     Loading,
@@ -531,6 +541,7 @@ impl PartialEq for LyricsPaneContent {
                     show_romanization,
                     word_by_word_highlighting,
                     prepared,
+                    credit,
                 },
                 Self::Document {
                     lyrics: next,
@@ -539,6 +550,7 @@ impl PartialEq for LyricsPaneContent {
                     show_romanization: next_romanization,
                     word_by_word_highlighting: next_highlighting,
                     prepared: next_prepared,
+                    credit: next_credit,
                 },
             ) => {
                 Arc::ptr_eq(lyrics, next)
@@ -547,6 +559,7 @@ impl PartialEq for LyricsPaneContent {
                     && show_romanization == next_romanization
                     && word_by_word_highlighting == next_highlighting
                     && Arc::ptr_eq(prepared, next_prepared)
+                    && credit == next_credit
             }
             (Self::Instrumental, Self::Instrumental) | (Self::Loading, Self::Loading) => true,
             (Self::Empty(previous), Self::Empty(next)) => previous == next,
@@ -929,6 +942,7 @@ impl LyricsPane {
             show_romanization,
             word_by_word_highlighting,
             prepared,
+            credit,
         } = &content
         {
             self.append_document_rows(
@@ -940,6 +954,15 @@ impl LyricsPane {
                 *word_by_word_highlighting,
                 seek,
             );
+            if let Some(credit) = credit {
+                let label = gtk::Label::new(Some(credit));
+                label.set_wrap(true);
+                align_label(&label, *alignment);
+                label.add_css_class("caption");
+                label.add_css_class("dim-label");
+                label.add_css_class("lyrics-credit");
+                self.body.append(&label);
+            }
         } else if matches!(&content, LyricsPaneContent::Instrumental) {
             let indicator = gtk::Box::new(gtk::Orientation::Vertical, 20);
             indicator.set_halign(gtk::Align::Center);

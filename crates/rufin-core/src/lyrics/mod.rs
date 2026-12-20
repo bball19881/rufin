@@ -304,7 +304,10 @@ impl LyricsService {
                     context.playable = current.context.playable.take();
                     let write_check = media_changed.then(|| context.clone());
                     current.context = context;
-                    (media_changed.then(|| current_lyrics(current)), write_check)
+                    (
+                        media_changed.then(|| self.current_lyrics(current)),
+                        write_check,
+                    )
                 } else {
                     cancel_current_work(&mut state);
                     let request = self.next_request.fetch_add(1, Ordering::AcqRel);
@@ -320,7 +323,7 @@ impl LyricsService {
                         subtitle: None,
                         edit: None,
                     };
-                    let event = Some(current_lyrics(&current));
+                    let event = Some(self.current_lyrics(&current));
                     state.current = Some(current);
                     state.search = None;
                     (event, Some(write_check))
@@ -404,7 +407,7 @@ impl LyricsService {
                     return;
                 }
                 current.writable = writable;
-                current_lyrics(current)
+                service.current_lyrics(current)
             };
             service.publish_current(event);
         });
@@ -593,7 +596,7 @@ impl LyricsService {
             else {
                 return;
             };
-            (current_lyrics(current), current.bundle.clone())
+            (self.current_lyrics(current), current.bundle.clone())
         };
         self.publish_current(event);
         let service = Arc::clone(self);
@@ -1173,7 +1176,7 @@ impl LyricsService {
                 current.content = content;
                 current.bundle = Some(Arc::clone(&bundle));
                 current.loading &= !complete;
-                let event = current_lyrics(current);
+                let event = service.current_lyrics(current);
                 if complete {
                     state.current_task = None;
                 }
@@ -1194,7 +1197,7 @@ impl LyricsService {
                 return;
             };
             current.loading = false;
-            let event = current_lyrics(current);
+            let event = self.current_lyrics(current);
             state.current_task = None;
             event
         };
@@ -2205,17 +2208,60 @@ fn keep_subtitle_file(bundle: &mut LyricsBundle, subtitle_file: Option<String>) 
     }
 }
 
-fn current_lyrics(current: &CurrentDocument) -> CurrentLyrics {
-    if current.loading && current.bundle.is_none() {
-        CurrentLyrics::Loading {
-            media_id: current.context.media.id.clone(),
+impl LyricsService {
+    fn current_lyrics(&self, current: &CurrentDocument) -> CurrentLyrics {
+        if current.loading && current.bundle.is_none() {
+            CurrentLyrics::Loading {
+                media_id: current.context.media.id.clone(),
+            }
+        } else {
+            CurrentLyrics::Ready {
+                media_id: current.context.media.id.clone(),
+                content: current.content.clone(),
+                origin: current.bundle.as_ref().map(|bundle| bundle.origin.clone()),
+                credit: self.lyrics_credit(current),
+            }
         }
-    } else {
-        CurrentLyrics::Ready {
-            media_id: current.context.media.id.clone(),
-            content: current.content.clone(),
-            origin: current.bundle.as_ref().map(|bundle| bundle.origin.clone()),
-        }
+    }
+
+    /// The line after the lyrics that names who gave them: a lyrics provider, or the server or
+    /// music service that keeps them. Lyrics from the files themselves name nobody, and nor do
+    /// a provider's whose plugin is off or gone, which nothing names any more.
+    fn lyrics_credit(&self, current: &CurrentDocument) -> Option<String> {
+        let Some(CurrentLyricsContent::Document { .. }) = current.content else {
+            return None;
+        };
+        let name = match &current.bundle.as_ref()?.origin {
+            LyricsOrigin::External(provider) => self
+                .source_owner
+                .shared
+                .plugins
+                .lyrics_providers(std::slice::from_ref(provider))
+                .first()?
+                .name()
+                .to_owned(),
+            LyricsOrigin::Native => {
+                let source = library::source_entity_parts(&current.context.media.id.media_uri)
+                    .map(|(source, _, _)| source)
+                    .or_else(|| current.context.playable.as_ref()?.source_id.clone())?;
+                let stored = self.settings();
+                let configuration = &(stored.sources.configured.iter())
+                    .chain(&stored.sources.integrations)
+                    .find(|configured| configured.configuration.source_id == source)?
+                    .configuration;
+                match configuration.source_kind()? {
+                    library::SourceKind::Service => configuration.name.clone(),
+                    kind if kind.file_library() || kind == library::SourceKind::Peer => {
+                        return None;
+                    }
+                    kind => {
+                        localization::tr(crate::runtime::source::source_kind_title(kind.name())?)
+                    }
+                }
+            }
+            LyricsOrigin::Local => return None,
+        };
+        Some(localization::tr("Lyrics from {source}").replace("{source}", &name))
     }
 }
 
@@ -2497,6 +2543,7 @@ mod tests {
                         media_id: actual,
                         content: Some(CurrentLyricsContent::Document { document, .. }),
                         origin: Some(LyricsOrigin::Local),
+                        credit: None,
                     } = current.borrow_and_update().clone()
                         && actual == media_id
                     {
@@ -2617,6 +2664,7 @@ mod tests {
                     media_id,
                     content: Some(CurrentLyricsContent::Document { document, .. }),
                     origin: Some(LyricsOrigin::Native),
+                    credit: None,
                 } = current.borrow_and_update().clone()
                     && media_id == cue_media_id
                 {

@@ -428,6 +428,7 @@ impl AndroidPlayer {
             instrumental: false,
             document: None,
             editing: None,
+            credit: None,
         };
         let (media_id, content) = match source.as_ref() {
             CurrentLyrics::Cleared => return state,
@@ -436,7 +437,9 @@ impl AndroidPlayer {
                 media_id,
                 content,
                 origin,
+                credit,
             } => {
+                state.credit = credit.clone();
                 state.writable = self.products.lyrics.current_writable(media_id);
                 state.clearable = media.as_ref().is_some_and(|media| {
                     settings.can_suppress_auto_lyrics(
@@ -1123,6 +1126,8 @@ pub struct AndroidLyricsState {
     pub document: Option<AndroidLyricsDocument>,
     /// The lyrics editor's state while it is open.
     pub editing: Option<rufin_core::lyrics::LyricsEditing>,
+    /// The line after the lyrics that names who gave them.
+    pub credit: Option<String>,
 }
 
 #[derive(uniffi::Object)]

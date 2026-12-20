@@ -78,6 +78,8 @@ pub enum CurrentLyrics {
         media_id: CurrentMediaId,
         content: Option<CurrentLyricsContent>,
         origin: Option<LyricsOrigin>,
+        /// The line after the lyrics that names who gave them.
+        credit: Option<String>,
     },
 }
 

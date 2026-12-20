@@ -635,6 +635,10 @@ private fun LyricsDocumentView(player: PlayerConnection, current: AndroidLyricsS
                 line.translation?.let { companion(it, Modifier.padding(top = 6.dp)) }
             }
         }
+        current.credit?.let { credit ->
+            item { Text(credit, Modifier.fillMaxWidth().padding(top = 12.dp), color = normal, textAlign = placement.text,
+                style = MaterialTheme.typography.bodySmall) }
+        }
     }
     }
 }

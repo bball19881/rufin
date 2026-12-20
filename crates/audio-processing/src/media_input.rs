@@ -27,6 +27,9 @@ pub struct ResolvedStream {
     uri: String,
     redacted_uri: String,
     trust_invalid_certificate: bool,
+    /// The proxy its HTTP requests go through, which holds a plugin's stream to what the plugin
+    /// may reach.
+    proxy: Option<String>,
     window: Option<StreamWindow>,
     time_seek: Option<TimeSeek>,
     time_offset_millis: Option<u64>,
@@ -40,6 +43,14 @@ pub struct ResolvedStream {
     failure: Option<InputFailure>,
 }
 
+/// How a stream's HTTP source connects: whether it trusts a certificate that does not verify,
+/// and the proxy its requests go through.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SourceSetup {
+    pub trust_invalid_certificate: bool,
+    pub proxy: Option<String>,
+}
+
 /// Asks the server of a stream's bytes why a request for it failed.
 pub type InputFailure = std::sync::Arc<dyn Fn() -> Option<String> + Send + Sync>;
 
@@ -50,6 +61,7 @@ impl PartialEq for ResolvedStream {
             && self.transcoded == other.transcoded
             && self.redacted_uri == other.redacted_uri
             && self.trust_invalid_certificate == other.trust_invalid_certificate
+            && self.proxy == other.proxy
             && self.window == other.window
             && self.time_seek == other.time_seek
             && self.time_offset_millis == other.time_offset_millis
@@ -71,6 +83,7 @@ impl ResolvedStream {
             transcoded: false,
             uri,
             trust_invalid_certificate: false,
+            proxy: None,
             window: None,
             time_seek: None,
             time_offset_millis: None,
@@ -91,6 +104,7 @@ impl ResolvedStream {
             uri,
             redacted_uri: redacted_uri.into(),
             trust_invalid_certificate: false,
+            proxy: None,
             window: None,
             time_seek: None,
             time_offset_millis: None,
@@ -105,6 +119,12 @@ impl ResolvedStream {
 
     pub fn with_trust_invalid_certificate(mut self, trust: bool) -> Self {
         self.trust_invalid_certificate = trust;
+        self
+    }
+
+    /// Its HTTP requests go through the proxy at this `http://host:port` address.
+    pub fn with_proxy(mut self, proxy: impl Into<String>) -> Self {
+        self.proxy = Some(proxy.into());
         self
     }
 
@@ -232,6 +252,16 @@ impl ResolvedStream {
     }
     pub fn trust_invalid_certificate(&self) -> bool {
         self.trust_invalid_certificate
+    }
+    pub fn proxy(&self) -> Option<&str> {
+        self.proxy.as_deref()
+    }
+    /// How its HTTP source connects.
+    pub fn source_setup(&self) -> SourceSetup {
+        SourceSetup {
+            trust_invalid_certificate: self.trust_invalid_certificate,
+            proxy: self.proxy.clone(),
+        }
     }
     pub fn start_millis(&self) -> u64 {
         self.window.as_ref().map_or(0, |window| window.start_millis)

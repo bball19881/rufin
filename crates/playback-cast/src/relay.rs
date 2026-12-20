@@ -456,7 +456,13 @@ fn stream_duration_millis(stream: &PreparedStream) -> Option<u64> {
 }
 
 fn direct_media_uri(stream: &PreparedStream, transcode: bool, target_is_local: bool) -> bool {
-    if transcode || stream.trust_invalid_certificate() || stream.window().is_some() {
+    // A stream with a proxy is held to what its plugin may reach: the renderer would fetch the
+    // address past the proxy.
+    if transcode
+        || stream.trust_invalid_certificate()
+        || stream.proxy().is_some()
+        || stream.window().is_some()
+    {
         return false;
     }
     Url::parse(stream.uri()).is_ok_and(|uri| {
@@ -1180,12 +1186,14 @@ async fn remote_response(
     }
     // The device is given the server's bytes and their length as they are, so neither relay
     // client asks for compression.
-    let client = reqwest::Client::builder()
+    let mut client = reqwest::Client::builder()
         .no_gzip()
         .referer(false)
-        .danger_accept_invalid_certs(resource.stream.trust_invalid_certificate())
-        .build()
-        .map_err(|error| error.to_string())?;
+        .danger_accept_invalid_certs(resource.stream.trust_invalid_certificate());
+    if let Some(proxy) = resource.stream.proxy() {
+        client = client.proxy(reqwest::Proxy::all(proxy).map_err(|error| error.to_string())?);
+    }
+    let client = client.build().map_err(|error| error.to_string())?;
     let mut upstream = if *method == Method::HEAD {
         client.head(resource.stream.uri())
     } else {
@@ -1346,12 +1354,14 @@ fn response_content_length(response: &reqwest::blocking::Response) -> Option<u64
 }
 
 fn upstream_client(stream: &PreparedStream) -> Result<reqwest::blocking::Client, String> {
-    reqwest::blocking::Client::builder()
+    let mut client = reqwest::blocking::Client::builder()
         .no_gzip()
         .referer(false)
-        .danger_accept_invalid_certs(stream.trust_invalid_certificate())
-        .build()
-        .map_err(|error| error.to_string())
+        .danger_accept_invalid_certs(stream.trust_invalid_certificate());
+    if let Some(proxy) = stream.proxy() {
+        client = client.proxy(reqwest::Proxy::all(proxy).map_err(|error| error.to_string())?);
+    }
+    client.build().map_err(|error| error.to_string())
 }
 
 fn header(name: &str, value: &str) -> Result<(HeaderName, HeaderValue), String> {

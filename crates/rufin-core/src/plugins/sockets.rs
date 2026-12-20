@@ -30,9 +30,10 @@ async fn open(requests: &Requests, argument: &Value) -> Result<Socket, String> {
     requests.allowed_at(&url, &["ws", "wss", "tcp"])?;
     if url.scheme() == "tcp" {
         let (host, port) = (url.host_str().zip(url.port())).ok_or("tcp takes a host and a port")?;
+        let addresses = requests.reach().addresses(host, port).await?;
         let stream = tokio::time::timeout(
             Duration::from_secs(10),
-            tokio::net::TcpStream::connect((host, port)),
+            tokio::net::TcpStream::connect(&addresses[..]),
         )
         .await
         .map_err(|_| "the server did not answer".to_owned())?

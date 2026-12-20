@@ -278,8 +278,8 @@ impl TranscodePipeline {
                 next_millis: 0,
             }
         });
-        let trust = stream.trust_invalid_certificate();
-        configure_sources(&decoder, move || trust);
+        let setup = stream.source_setup();
+        configure_sources(&decoder, move || setup.clone());
         decoder.set_property("uri", stream.uri());
         if let Some(path) = output {
             let uri = gst::glib::filename_to_uri(path, None).map_err(|error| error.to_string())?;

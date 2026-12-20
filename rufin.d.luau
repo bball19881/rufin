@@ -22,7 +22,10 @@
 type Headers = { [string]: string }
 
 -- A request a plugin makes. It reaches only the sites its manifest's `access` names, and the
--- server addresses the person entered; private mode stops it.
+-- server addresses the person entered; private mode stops it. A redirect is followed only to
+-- such a site, and a site's name never leads into the person's own network: only a server they
+-- entered is reached there. Addresses the plugin hands Rufin to play, export or download are
+-- held to the same.
 type HttpRequest = {
     url: string,
     -- GET when left out.

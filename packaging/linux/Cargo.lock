@@ -212,7 +212,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "app-identity"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "directories",
  "tempfile",
@@ -261,7 +261,7 @@ dependencies = [
 
 [[package]]
 name = "artwork"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "blurhash",
  "fast_image_resize",
@@ -527,7 +527,7 @@ checksum = "21e4227379beff4205943696e6c3e0cd809bacdf3f0edd6e3dd153e2269571a4"
 
 [[package]]
 name = "audio-processing"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "base64 0.23.1",
  "blake3",
@@ -880,7 +880,7 @@ dependencies = [
 
 [[package]]
 name = "build-info"
-version = "0.22.0"
+version = "0.23.0"
 
 [[package]]
 name = "bumpalo"
@@ -1191,7 +1191,7 @@ checksum = "1c133bc6a41be0d194c306b5506d15e6feeea7b1d6604bd3f8310dfb2ca96486"
 
 [[package]]
 name = "cli"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "app-identity",
  "serde_json",
@@ -1758,7 +1758,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-integration"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "app-identity",
  "artwork",
@@ -4724,7 +4724,7 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
 name = "library"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "blake3",
  "bytemuck",
@@ -4892,7 +4892,7 @@ dependencies = [
 
 [[package]]
 name = "localization"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "gettext-rs",
  "parking_lot 0.13.0",
@@ -5063,7 +5063,7 @@ dependencies = [
 
 [[package]]
 name = "lyrics"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "futures-util",
  "lindera",
@@ -5232,7 +5232,7 @@ dependencies = [
 
 [[package]]
 name = "metadata-lookup"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "blake3",
  "library",
@@ -5560,7 +5560,7 @@ dependencies = [
 
 [[package]]
 name = "names"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "icu_normalizer",
  "icu_properties",
@@ -6716,7 +6716,7 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "playback"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "audio-processing",
  "library",
@@ -6730,7 +6730,7 @@ dependencies = [
 
 [[package]]
 name = "playback-cast"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "audio-processing",
  "axum",
@@ -6759,7 +6759,7 @@ dependencies = [
 
 [[package]]
 name = "playback-gstreamer"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "alsa",
  "alsa-sys",
@@ -6799,7 +6799,7 @@ dependencies = [
 
 [[package]]
 name = "plugins"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "localization",
  "mlua",
@@ -7005,7 +7005,7 @@ dependencies = [
 
 [[package]]
 name = "process-memory"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "libc",
  "tracing",
@@ -7706,7 +7706,7 @@ dependencies = [
 
 [[package]]
 name = "rufin"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "app-identity",
  "build-info",
@@ -7728,7 +7728,7 @@ dependencies = [
 
 [[package]]
 name = "rufin-connect"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -7755,7 +7755,7 @@ dependencies = [
 
 [[package]]
 name = "rufin-controller"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "app-identity",
  "build-info",
@@ -7771,7 +7771,7 @@ dependencies = [
 
 [[package]]
 name = "rufin-core"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "aes 0.8.4",
  "age",
@@ -8161,7 +8161,7 @@ dependencies = [
 
 [[package]]
 name = "secrets"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "app-identity",
  "apple-native-keyring-store",
@@ -8726,7 +8726,7 @@ dependencies = [
 
 [[package]]
 name = "sources"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "async-channel",
  "audio-processing",
@@ -9846,7 +9846,7 @@ dependencies = [
 
 [[package]]
 name = "ui"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "app-identity",
  "ashpd 0.14.3",
@@ -10371,7 +10371,7 @@ dependencies = [
 
 [[package]]
 name = "web"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "askama",
  "async-channel",
@@ -10770,7 +10770,7 @@ dependencies = [
 
 [[package]]
 name = "windows-updater"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "app-identity",
  "directories",

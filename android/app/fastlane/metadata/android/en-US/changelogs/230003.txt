@@ -1,0 +1,3 @@
+Finally: plugins are here! Check out the new rufin-plugins repository to learn about how to develop them. The plugin API is extensive, and can still grow based on the needs. Currently the only plugins are lyrics providers (as I moved them). The other big change is the container image, you can now run Rufin inside a container as an app by itself, and you can run audio and video inside the browser!
+
+https://github.com/rufin-app/rufin/releases/tag/v0.23.0

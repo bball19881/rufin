@@ -1594,6 +1594,11 @@ msgstr "Menghubungkan ke server musik..."
 
 #, fuzzy
 #| msgid "Connecting..."
+msgid "Checking {server}..."
+msgstr "Menghubungkan..."
+
+#, fuzzy
+#| msgid "Connecting..."
 msgid "Checking..."
 msgstr "Menghubungkan..."
 
@@ -3159,6 +3164,13 @@ msgstr "Dapatkan kunci personal"
 msgid "Global shortcuts"
 msgstr "Pintasan Keyboard"
 
+#, fuzzy
+msgid "Go offline"
+msgstr "Offline"
+
+msgid "Go online"
+msgstr ""
+
 msgid "Go to Album"
 msgstr "Buka Album"
 
@@ -4705,6 +4717,9 @@ msgstr "Tidak valid"
 msgid "Notch"
 msgstr ""
 
+msgid "Nothing from {server} is downloaded"
+msgstr ""
+
 msgid "Nothing here yet"
 msgstr "Belum ada apapun di sini"
 
@@ -4776,6 +4791,20 @@ msgid "Off"
 msgstr "Mati"
 
 msgid "Off: they add up to 50 songs and vote to skip"
+msgstr ""
+
+msgid "Offline (checking {server}...)"
+msgstr ""
+
+#, fuzzy
+msgid "Offline is off"
+msgstr "Offline"
+
+#, fuzzy
+msgid "Offline is on"
+msgstr "Offline"
+
+msgid "Offline until {server} answers"
 msgstr ""
 
 #, fuzzy
@@ -5995,6 +6024,11 @@ msgstr "Host Rufin"
 msgid "Rufin icon"
 msgstr "Host Rufin"
 
+#, fuzzy
+#| msgid "Rufin host"
+msgid "Rufin is offline"
+msgstr "Host Rufin"
+
 msgid "Rufin lets go of it after 10 seconds paused."
 msgstr ""
 
@@ -6497,6 +6531,12 @@ msgid "Show in right sidebar"
 msgstr "Sembunyikan sidebar"
 
 msgid "Show lyrics"
+msgstr ""
+
+msgid "Show only downloads and send nothing"
+msgstr ""
+
+msgid "Show only downloads until it answers"
 msgstr ""
 
 msgid "Show paused status"
@@ -7427,6 +7467,9 @@ msgstr ""
 msgid "Turns off lookups, scrobbling, play reporting and update checks"
 msgstr ""
 
+msgid "Turns on by itself when the server doesn't answer"
+msgstr ""
+
 #, fuzzy
 #| msgid "All time"
 msgid "Type a time"
@@ -7740,6 +7783,11 @@ msgstr ""
 
 msgid "When Rufin starts"
 msgstr ""
+
+#, fuzzy
+#| msgid "Enter a server address and API key"
+msgid "When the server doesn’t answer"
+msgstr "Masukan alamat server dan kunci API"
 
 #, fuzzy
 #| msgid "Nearby devices"
@@ -8290,6 +8338,11 @@ msgstr "Tidak ada folder dipilih"
 
 msgid "{room} can't be reached right now"
 msgstr ""
+
+#, fuzzy
+#| msgid "Server prefix doesn't match"
+msgid "{server} doesn't answer"
+msgstr "Awalan server tidak cocok"
 
 msgid "{server} kept only the {count} song around the current one"
 msgid_plural "{server} kept only the {count} songs around the current one"

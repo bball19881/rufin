@@ -1502,6 +1502,11 @@ msgstr "Benutzer-Token wird überprüft …"
 msgid "Checking with a test tone..."
 msgstr "Prüfung mit einem Testton läuft …"
 
+#, fuzzy
+#| msgid "Checking..."
+msgid "Checking {server}..."
+msgstr "Wird geprüft …"
+
 msgid "Checking..."
 msgstr "Wird geprüft …"
 
@@ -2932,6 +2937,14 @@ msgstr "Persönlichen Schlüssel abrufen"
 msgid "Global shortcuts"
 msgstr "Globale Tastenkürzel"
 
+#, fuzzy
+#| msgid "Offline"
+msgid "Go offline"
+msgstr "Offline"
+
+msgid "Go online"
+msgstr ""
+
 msgid "Go to Album"
 msgstr "Zum Album gehen"
 
@@ -4315,6 +4328,9 @@ msgstr "Nicht gültig"
 msgid "Notch"
 msgstr "Kerbfilter"
 
+msgid "Nothing from {server} is downloaded"
+msgstr ""
+
 msgid "Nothing here yet"
 msgstr "Hier ist noch nichts"
 
@@ -4386,6 +4402,22 @@ msgid "Off: they add up to 50 songs and vote to skip"
 msgstr ""
 "Aus: Mitglieder können bis zu 50 Titel hinzufügen und über das Überspringen "
 "abstimmen."
+
+msgid "Offline (checking {server}...)"
+msgstr ""
+
+#, fuzzy
+#| msgid "Offline"
+msgid "Offline is off"
+msgstr "Offline"
+
+#, fuzzy
+#| msgid "Offline"
+msgid "Offline is on"
+msgstr "Offline"
+
+msgid "Offline until {server} answers"
+msgstr ""
 
 msgid "Offline"
 msgstr "Offline"
@@ -5477,6 +5509,11 @@ msgstr "Rufin-Host"
 msgid "Rufin icon"
 msgstr "Rufin-Symbol"
 
+#, fuzzy
+#| msgid "Rufin icon"
+msgid "Rufin is offline"
+msgstr "Rufin-Symbol"
+
 msgid "Rufin lets go of it after 10 seconds paused."
 msgstr "Nach 10 Sekunden Pause gibt Rufin den Ausgang wieder frei."
 
@@ -5950,6 +5987,12 @@ msgstr "In der rechten Seitenleiste anzeigen"
 
 msgid "Show lyrics"
 msgstr "Liedtexte einblenden"
+
+msgid "Show only downloads and send nothing"
+msgstr ""
+
+msgid "Show only downloads until it answers"
+msgstr ""
 
 msgid "Show paused status"
 msgstr "Pausierten Status anzeigen"
@@ -6805,6 +6848,9 @@ msgid "Turns off lookups, scrobbling, play reporting and update checks"
 msgstr ""
 "Deaktiviert Abfragen, Scrobbling, Wiedergabemeldungen und Update-Prüfungen"
 
+msgid "Turns on by itself when the server doesn't answer"
+msgstr ""
+
 msgid "Type a time"
 msgstr "Zeit eingeben"
 
@@ -7107,6 +7153,11 @@ msgstr "Aktueller und nächster Titel"
 
 msgid "When Rufin starts"
 msgstr "Beim Start von Rufin"
+
+#, fuzzy
+#| msgid "Enter a server address and API key"
+msgid "When the server doesn’t answer"
+msgstr "Serveradresse und API-Schlüssel eingeben"
 
 msgid "Where are your devices?"
 msgstr "Wo befinden sich deine Geräte?"
@@ -7606,6 +7657,11 @@ msgstr "{position} von {total}"
 
 msgid "{room} can't be reached right now"
 msgstr "„{room}“ ist gerade nicht erreichbar"
+
+#, fuzzy
+#| msgid "Server prefix doesn't match"
+msgid "{server} doesn't answer"
+msgstr "Serverpräfix stimmt nicht überein"
 
 msgid "{server} kept only the {count} song around the current one"
 msgid_plural "{server} kept only the {count} songs around the current one"

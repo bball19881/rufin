@@ -1314,6 +1314,9 @@ msgstr ""
 msgid "Checking with a test tone..."
 msgstr ""
 
+msgid "Checking {server}..."
+msgstr ""
+
 msgid "Checking..."
 msgstr ""
 
@@ -2697,6 +2700,12 @@ msgstr ""
 msgid "Global shortcuts"
 msgstr ""
 
+msgid "Go offline"
+msgstr ""
+
+msgid "Go online"
+msgstr ""
+
 msgid "Go to Album"
 msgstr ""
 
@@ -4015,6 +4024,9 @@ msgstr ""
 msgid "Notch"
 msgstr ""
 
+msgid "Nothing from {server} is downloaded"
+msgstr ""
+
 msgid "Nothing here yet"
 msgstr ""
 
@@ -4079,6 +4091,18 @@ msgid "Off"
 msgstr ""
 
 msgid "Off: they add up to 50 songs and vote to skip"
+msgstr ""
+
+msgid "Offline (checking {server}...)"
+msgstr ""
+
+msgid "Offline is off"
+msgstr ""
+
+msgid "Offline is on"
+msgstr ""
+
+msgid "Offline until {server} answers"
 msgstr ""
 
 msgid "Offline"
@@ -5126,6 +5150,9 @@ msgstr ""
 msgid "Rufin icon"
 msgstr ""
 
+msgid "Rufin is offline"
+msgstr ""
+
 msgid "Rufin lets go of it after 10 seconds paused."
 msgstr ""
 
@@ -5584,6 +5611,12 @@ msgid "Show in right sidebar"
 msgstr ""
 
 msgid "Show lyrics"
+msgstr ""
+
+msgid "Show only downloads and send nothing"
+msgstr ""
+
+msgid "Show only downloads until it answers"
 msgstr ""
 
 msgid "Show paused status"
@@ -6411,6 +6444,9 @@ msgstr ""
 msgid "Turns off lookups, scrobbling, play reporting and update checks"
 msgstr ""
 
+msgid "Turns on by itself when the server doesn't answer"
+msgstr ""
+
 msgid "Type a time"
 msgstr ""
 
@@ -6703,6 +6739,9 @@ msgid "What plays and what comes next"
 msgstr ""
 
 msgid "When Rufin starts"
+msgstr ""
+
+msgid "When the server doesn’t answer"
 msgstr ""
 
 msgid "Where are your devices?"
@@ -7184,6 +7223,9 @@ msgid "{position} of {total}"
 msgstr ""
 
 msgid "{room} can't be reached right now"
+msgstr ""
+
+msgid "{server} doesn't answer"
 msgstr ""
 
 msgid "{server} kept only the {count} song around the current one"

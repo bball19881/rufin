@@ -1530,6 +1530,11 @@ msgstr "Kontrollerar med en testton …"
 
 #, fuzzy
 #| msgid "Connecting..."
+msgid "Checking {server}..."
+msgstr "Ansluter …"
+
+#, fuzzy
+#| msgid "Connecting..."
 msgid "Checking..."
 msgstr "Ansluter …"
 
@@ -2987,6 +2992,14 @@ msgstr "Skaffa en personlig nyckel"
 msgid "Global shortcuts"
 msgstr "Kortkommandon"
 
+#, fuzzy
+#| msgid "Offline"
+msgid "Go offline"
+msgstr "Offline"
+
+msgid "Go online"
+msgstr ""
+
 msgid "Go to Album"
 msgstr "Gå till album"
 
@@ -4417,6 +4430,9 @@ msgstr "Ogiltig"
 msgid "Notch"
 msgstr "Skårfilter"
 
+msgid "Nothing from {server} is downloaded"
+msgstr ""
+
 msgid "Nothing here yet"
 msgstr "Inget här ännu"
 
@@ -4487,6 +4503,22 @@ msgstr "Av"
 
 msgid "Off: they add up to 50 songs and vote to skip"
 msgstr "Av: de kan lägga till upp till 50 låtar och rösta om att hoppa över"
+
+msgid "Offline (checking {server}...)"
+msgstr ""
+
+#, fuzzy
+#| msgid "Offline"
+msgid "Offline is off"
+msgstr "Offline"
+
+#, fuzzy
+#| msgid "Offline"
+msgid "Offline is on"
+msgstr "Offline"
+
+msgid "Offline until {server} answers"
+msgstr ""
 
 msgid "Offline"
 msgstr "Offline"
@@ -5613,6 +5645,11 @@ msgstr "Rufin-värd"
 msgid "Rufin icon"
 msgstr "Rufin-ikon"
 
+#, fuzzy
+#| msgid "Rufin icon"
+msgid "Rufin is offline"
+msgstr "Rufin-ikon"
+
 msgid "Rufin lets go of it after 10 seconds paused."
 msgstr "Rufin släpper den efter 10 sekunders paus."
 
@@ -6086,6 +6123,12 @@ msgstr "Visa i höger sidopanel"
 
 msgid "Show lyrics"
 msgstr "Visa låttext"
+
+msgid "Show only downloads and send nothing"
+msgstr ""
+
+msgid "Show only downloads until it answers"
+msgstr ""
 
 msgid "Show paused status"
 msgstr "Visa pausad status"
@@ -6969,6 +7012,9 @@ msgstr ""
 "Stänger av sökningar, skrobbling, rapportering av uppspelningar och "
 "uppdateringskontroller"
 
+msgid "Turns on by itself when the server doesn't answer"
+msgstr ""
+
 msgid "Type a time"
 msgstr "Ange en tid"
 
@@ -7276,6 +7322,11 @@ msgstr "Vad som spelas och vad som kommer härnäst"
 #| msgid "Open room when Rufin starts"
 msgid "When Rufin starts"
 msgstr "Öppna rummet när Rufin startar"
+
+#, fuzzy
+#| msgid "Enter a server address and API key"
+msgid "When the server doesn’t answer"
+msgstr "Ange en serveradress och API-nyckel"
 
 msgid "Where are your devices?"
 msgstr "Var finns dina enheter?"
@@ -7794,6 +7845,11 @@ msgstr "{position} av {total}"
 
 msgid "{room} can't be reached right now"
 msgstr "Det går inte att nå {room} just nu"
+
+#, fuzzy
+#| msgid "Server prefix doesn't match"
+msgid "{server} doesn't answer"
+msgstr "Serverprefixet matchar inte"
 
 msgid "{server} kept only the {count} song around the current one"
 msgid_plural "{server} kept only the {count} songs around the current one"

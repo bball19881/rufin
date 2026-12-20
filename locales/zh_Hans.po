@@ -1370,6 +1370,11 @@ msgstr "正在检查用户令牌…"
 msgid "Checking with a test tone..."
 msgstr "正在用测试音检测…"
 
+#, fuzzy
+#| msgid "Checking..."
+msgid "Checking {server}..."
+msgstr "正在检测…"
+
 msgid "Checking..."
 msgstr "正在检测…"
 
@@ -2799,6 +2804,14 @@ msgstr "获取个人密钥"
 msgid "Global shortcuts"
 msgstr "全局快捷键"
 
+#, fuzzy
+#| msgid "Offline"
+msgid "Go offline"
+msgstr "离线"
+
+msgid "Go online"
+msgstr ""
+
 msgid "Go to Album"
 msgstr "前往专辑"
 
@@ -4178,6 +4191,9 @@ msgstr "无效"
 msgid "Notch"
 msgstr "带阻"
 
+msgid "Nothing from {server} is downloaded"
+msgstr ""
+
 msgid "Nothing here yet"
 msgstr "暂无内容"
 
@@ -4247,6 +4263,22 @@ msgstr "禁用"
 
 msgid "Off: they add up to 50 songs and vote to skip"
 msgstr "禁用时，成员可添加最多 50 首曲目并投票跳过"
+
+msgid "Offline (checking {server}...)"
+msgstr ""
+
+#, fuzzy
+#| msgid "Offline"
+msgid "Offline is off"
+msgstr "离线"
+
+#, fuzzy
+#| msgid "Offline"
+msgid "Offline is on"
+msgstr "离线"
+
+msgid "Offline until {server} answers"
+msgstr ""
 
 msgid "Offline"
 msgstr "离线"
@@ -5341,6 +5373,11 @@ msgstr "Rufin 主机"
 msgid "Rufin icon"
 msgstr "Rufin 图标"
 
+#, fuzzy
+#| msgid "Rufin icon"
+msgid "Rufin is offline"
+msgstr "Rufin 图标"
+
 msgid "Rufin lets go of it after 10 seconds paused."
 msgstr "暂停 10 秒后，Rufin 会释放声卡。"
 
@@ -5816,6 +5853,12 @@ msgstr "显示在右侧栏"
 
 msgid "Show lyrics"
 msgstr "显示歌词"
+
+msgid "Show only downloads and send nothing"
+msgstr ""
+
+msgid "Show only downloads until it answers"
+msgstr ""
 
 msgid "Show paused status"
 msgstr "显示暂停状态"
@@ -6686,6 +6729,9 @@ msgstr "启用无痕模式"
 msgid "Turns off lookups, scrobbling, play reporting and update checks"
 msgstr "禁用在线查询、播放记录、播放状态上报和更新检查"
 
+msgid "Turns on by itself when the server doesn't answer"
+msgstr ""
+
 #, fuzzy
 #| msgid "All time"
 msgid "Type a time"
@@ -6997,6 +7043,11 @@ msgstr "当前与待播"
 
 msgid "When Rufin starts"
 msgstr "Rufin 启动时"
+
+#, fuzzy
+#| msgid "Enter a server address and API key"
+msgid "When the server doesn’t answer"
+msgstr "请输入服务器地址和 API 密钥"
 
 msgid "Where are your devices?"
 msgstr "设备位于何处？"
@@ -7507,6 +7558,11 @@ msgstr "{position} / {total}"
 
 msgid "{room} can't be reached right now"
 msgstr ""
+
+#, fuzzy
+#| msgid "Server prefix doesn't match"
+msgid "{server} doesn't answer"
+msgstr "服务器前缀不匹配"
 
 msgid "{server} kept only the {count} song around the current one"
 msgid_plural "{server} kept only the {count} songs around the current one"

@@ -1520,6 +1520,11 @@ msgstr "Verificando con un tono de prueba..."
 
 #, fuzzy
 #| msgid "Connecting..."
+msgid "Checking {server}..."
+msgstr "Conectando..."
+
+#, fuzzy
+#| msgid "Connecting..."
 msgid "Checking..."
 msgstr "Conectando..."
 
@@ -2980,6 +2985,14 @@ msgstr "Obtén una clave personal"
 msgid "Global shortcuts"
 msgstr "Atajos de teclado"
 
+#, fuzzy
+#| msgid "Offline"
+msgid "Go offline"
+msgstr "Sin conexión"
+
+msgid "Go online"
+msgstr ""
+
 msgid "Go to Album"
 msgstr "Ir al álbum"
 
@@ -4407,6 +4420,9 @@ msgstr "No válido"
 msgid "Notch"
 msgstr ""
 
+msgid "Nothing from {server} is downloaded"
+msgstr ""
+
 msgid "Nothing here yet"
 msgstr "Todavía no hay nada aquí"
 
@@ -4475,6 +4491,22 @@ msgid "Off"
 msgstr "Apagado"
 
 msgid "Off: they add up to 50 songs and vote to skip"
+msgstr ""
+
+msgid "Offline (checking {server}...)"
+msgstr ""
+
+#, fuzzy
+#| msgid "Offline"
+msgid "Offline is off"
+msgstr "Sin conexión"
+
+#, fuzzy
+#| msgid "Offline"
+msgid "Offline is on"
+msgstr "Sin conexión"
+
+msgid "Offline until {server} answers"
 msgstr ""
 
 msgid "Offline"
@@ -5604,6 +5636,11 @@ msgstr "Host de Rufin"
 msgid "Rufin icon"
 msgstr "Icono de Rufin"
 
+#, fuzzy
+#| msgid "Rufin icon"
+msgid "Rufin is offline"
+msgstr "Icono de Rufin"
+
 msgid "Rufin lets go of it after 10 seconds paused."
 msgstr ""
 
@@ -6073,6 +6110,12 @@ msgstr "Mostrar en la barra derecha"
 
 msgid "Show lyrics"
 msgstr "Mostrar letras"
+
+msgid "Show only downloads and send nothing"
+msgstr ""
+
+msgid "Show only downloads until it answers"
+msgstr ""
 
 msgid "Show paused status"
 msgstr "Mostrar estado pausado"
@@ -6961,6 +7004,9 @@ msgstr ""
 "Apaga la búsqueda, scrobbling, reporte de reproducción y controles de "
 "actualización"
 
+msgid "Turns on by itself when the server doesn't answer"
+msgstr ""
+
 msgid "Type a time"
 msgstr "Ingresa un tiempo"
 
@@ -7268,6 +7314,11 @@ msgstr ""
 
 msgid "When Rufin starts"
 msgstr ""
+
+#, fuzzy
+#| msgid "Enter a server address and API key"
+msgid "When the server doesn’t answer"
+msgstr "Ingresa una dirección de servidor y una clave de API"
 
 msgid "Where are your devices?"
 msgstr "¿Donde están tus dispositivos?"
@@ -7811,6 +7862,11 @@ msgstr "{status} · {stage} {completed}{total}"
 
 msgid "{room} can't be reached right now"
 msgstr ""
+
+#, fuzzy
+#| msgid "Server prefix doesn't match"
+msgid "{server} doesn't answer"
+msgstr "El prefijo del servidor no concuerda"
 
 msgid "{server} kept only the {count} song around the current one"
 msgid_plural "{server} kept only the {count} songs around the current one"

@@ -1507,6 +1507,11 @@ msgstr "Kontrollin teenusepakkuja serverit: {provider}…"
 
 #, fuzzy
 #| msgid "Connecting..."
+msgid "Checking {server}..."
+msgstr "Ühendamisel..."
+
+#, fuzzy
+#| msgid "Connecting..."
 msgid "Checking..."
 msgstr "Ühendamisel..."
 
@@ -2998,6 +3003,14 @@ msgstr "Tee endale isiklik võti"
 msgid "Global shortcuts"
 msgstr "Klaviatuuri kiirklahvid"
 
+#, fuzzy
+#| msgid "Offline"
+msgid "Go offline"
+msgstr "Pole võrgus"
+
+msgid "Go online"
+msgstr ""
+
 msgid "Go to Album"
 msgstr "Vaata albumit"
 
@@ -4470,6 +4483,9 @@ msgstr "Pole kehtiv"
 msgid "Notch"
 msgstr ""
 
+msgid "Nothing from {server} is downloaded"
+msgstr ""
+
 msgid "Nothing here yet"
 msgstr "Siin pole veel midagi"
 
@@ -4536,6 +4552,22 @@ msgid "Off"
 msgstr "Väljas"
 
 msgid "Off: they add up to 50 songs and vote to skip"
+msgstr ""
+
+msgid "Offline (checking {server}...)"
+msgstr ""
+
+#, fuzzy
+#| msgid "Offline"
+msgid "Offline is off"
+msgstr "Pole võrgus"
+
+#, fuzzy
+#| msgid "Offline"
+msgid "Offline is on"
+msgstr "Pole võrgus"
+
+msgid "Offline until {server} answers"
 msgstr ""
 
 msgid "Offline"
@@ -5703,6 +5735,11 @@ msgstr "Rufini host"
 msgid "Rufin icon"
 msgstr "Rufini host"
 
+#, fuzzy
+#| msgid "Rufin host"
+msgid "Rufin is offline"
+msgstr "Rufini host"
+
 msgid "Rufin lets go of it after 10 seconds paused."
 msgstr ""
 
@@ -6200,6 +6237,12 @@ msgstr "Kuva/peida parempoolne külgriba"
 
 msgid "Show lyrics"
 msgstr "Vaata laulusõnu"
+
+msgid "Show only downloads and send nothing"
+msgstr ""
+
+msgid "Show only downloads until it answers"
+msgstr ""
 
 msgid "Show paused status"
 msgstr "Näita peatamise olekut"
@@ -7127,6 +7170,9 @@ msgstr ""
 "Lülita otsingud, kraasimine, esituste teavitused ja uuenduste kontrollimine "
 "välja"
 
+msgid "Turns on by itself when the server doesn't answer"
+msgstr ""
+
 #, fuzzy
 #| msgid "All time"
 msgid "Type a time"
@@ -7456,6 +7502,11 @@ msgstr ""
 #| msgid "Open room when Rufin starts"
 msgid "When Rufin starts"
 msgstr "Rufini käivitamisel ava jututuba"
+
+#, fuzzy
+#| msgid "Enter a server address and API key"
+msgid "When the server doesn’t answer"
+msgstr "Sisesta serveri aadress ja API-võti"
 
 msgid "Where are your devices?"
 msgstr "Kus on sinu seadmed?"
@@ -8010,6 +8061,11 @@ msgstr "{stage} ({count} / {total} tracks)"
 
 msgid "{room} can't be reached right now"
 msgstr "Jututuba „{room}“ pole hetkel leitav"
+
+#, fuzzy
+#| msgid "Server prefix doesn't match"
+msgid "{server} doesn't answer"
+msgstr "Serveri prefiks ei klapi"
 
 msgid "{server} kept only the {count} song around the current one"
 msgid_plural "{server} kept only the {count} songs around the current one"

@@ -1508,6 +1508,11 @@ msgstr "Yhdistetään musiikkipalvelimeen..."
 
 #, fuzzy
 #| msgid "Connecting..."
+msgid "Checking {server}..."
+msgstr "Yhdistetään…"
+
+#, fuzzy
+#| msgid "Connecting..."
 msgid "Checking..."
 msgstr "Yhdistetään…"
 
@@ -3055,6 +3060,12 @@ msgstr ""
 msgid "Global shortcuts"
 msgstr "Pikanäppäimet"
 
+msgid "Go offline"
+msgstr ""
+
+msgid "Go online"
+msgstr ""
+
 msgid "Go to Album"
 msgstr "Siirry albumiin"
 
@@ -4594,6 +4605,9 @@ msgstr "Ei kelvollinen"
 msgid "Notch"
 msgstr ""
 
+msgid "Nothing from {server} is downloaded"
+msgstr ""
+
 msgid "Nothing here yet"
 msgstr "Täällä ei ole mitään vielä"
 
@@ -4666,6 +4680,20 @@ msgid "Off"
 msgstr ""
 
 msgid "Off: they add up to 50 songs and vote to skip"
+msgstr ""
+
+msgid "Offline (checking {server}...)"
+msgstr ""
+
+#, fuzzy
+#| msgid "Shuffle off"
+msgid "Offline is off"
+msgstr "Satunnaistoisto pois"
+
+msgid "Offline is on"
+msgstr ""
+
+msgid "Offline until {server} answers"
 msgstr ""
 
 msgid "Offline"
@@ -5911,6 +5939,11 @@ msgstr "Rufin-isäntä"
 msgid "Rufin icon"
 msgstr "Yhdistä"
 
+#, fuzzy
+#| msgid "Connect"
+msgid "Rufin is offline"
+msgstr "Yhdistä"
+
 msgid "Rufin lets go of it after 10 seconds paused."
 msgstr ""
 
@@ -6461,6 +6494,12 @@ msgstr "Näytä/piilota oikea sivupalkki"
 
 msgid "Show lyrics"
 msgstr "Näytä sanoitukset"
+
+msgid "Show only downloads and send nothing"
+msgstr ""
+
+msgid "Show only downloads until it answers"
+msgstr ""
 
 msgid "Show paused status"
 msgstr ""
@@ -7462,6 +7501,9 @@ msgstr "Ota yksityistila käyttöön"
 msgid "Turns off lookups, scrobbling, play reporting and update checks"
 msgstr ""
 
+msgid "Turns on by itself when the server doesn't answer"
+msgstr ""
+
 msgid "Type a time"
 msgstr ""
 
@@ -7814,6 +7856,11 @@ msgstr ""
 
 msgid "When Rufin starts"
 msgstr "Kun Rufin käynnistyy"
+
+#, fuzzy
+#| msgid "Enter a server address and API key"
+msgid "When the server doesn’t answer"
+msgstr "Kirjoita palvelimen osoite ja API-avain"
 
 #, fuzzy
 #| msgid "Nearby devices"
@@ -8385,6 +8432,9 @@ msgid "{position} of {total}"
 msgstr "{count} kansio valittu"
 
 msgid "{room} can't be reached right now"
+msgstr ""
+
+msgid "{server} doesn't answer"
 msgstr ""
 
 msgid "{server} kept only the {count} song around the current one"
@@ -9009,9 +9059,6 @@ msgstr "Tervetuloa Rufinin asennukseen"
 
 #~ msgid "Removed from favorites"
 #~ msgstr "Poistettu suosikeista"
-
-#~ msgid "Shuffle off"
-#~ msgstr "Satunnaistoisto pois"
 
 #~ msgid "Shuffle on"
 #~ msgstr "Satunnaistoisto päällä"

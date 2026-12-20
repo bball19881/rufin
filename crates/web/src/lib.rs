@@ -691,10 +691,10 @@ async fn queue_history_save(
         source: String,
     }
     let input: Input = body(request).await?;
-    rufin_core::queue_history::save_to_server(&products, input.source)
+    let note = rufin_core::queue_history::save_to_server(&products, input.source)
         .await
         .map_err(bad_request)?;
-    Ok(accepted())
+    Ok(json_response(StatusCode::OK, json!({ "note": note })))
 }
 
 async fn queue_activate(

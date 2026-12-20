@@ -2611,7 +2611,7 @@ impl Source {
         tracks: &[String],
         current: usize,
         position_millis: u64,
-    ) -> SourceResult<()> {
+    ) -> SourceResult<usize> {
         match &self.implementation {
             Implementation::OpenSubsonic(provider) => {
                 provider

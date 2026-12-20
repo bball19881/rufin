@@ -732,8 +732,12 @@ impl AndroidPlayer {
         rufin_core::queue_history::start_settings(&self.products)
     }
 
-    /// Saves this player's queue as the one the server `source` keeps.
-    pub async fn save_queue_to_server(&self, source: String) -> Result<(), AndroidError> {
+    /// Saves this player's queue as the one the server `source` keeps, and returns the note
+    /// that says the server kept only part of it.
+    pub async fn save_queue_to_server(
+        &self,
+        source: String,
+    ) -> Result<Option<String>, AndroidError> {
         let products = self.products.clone();
         self.on_runtime(async move {
             rufin_core::queue_history::save_to_server(&products, source).await

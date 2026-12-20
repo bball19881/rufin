@@ -68,6 +68,8 @@ what a route does updates its entry in the same pull request.
 - Plugins: `plugins` (the manifest, the sandboxed Luau host, the tags), `rufin-core/src/plugins`
   (installed plugins, the places they add to, their sources and installing). `rufin.d.luau` at
   the root declares every call for plugin authors' editors; a test fails when one is missing.
+  `crates/plugins/levels.toml`, written by `just generate`, records which plugin API level added
+  each call, place and manifest key; it sets `plugins::LEVEL`, and release preparation ships it.
 - Tooling: `xtask` behind the `just` recipes; `localization` for translation. Translators own
   `locales/*.po`.
 

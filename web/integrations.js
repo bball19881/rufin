@@ -3,8 +3,8 @@
 import { api, browserHeaders } from "./connection.js";
 import { openPluginPage } from "./plugins.js";
 import { listRows, openPreferences, set } from "./preferences.js";
-import { connectionKind, openSource } from "./sources.js";
-import { $, el, run, tr } from "./ui.js";
+import { chooseFolder, connectionKind, openSource } from "./sources.js";
+import { $, el, icon, run, tr } from "./ui.js";
 
 let values = {};
 let providers = {};
@@ -105,10 +105,98 @@ function showStatus() {
   const services = [["/external_site_links/lastfm", "Last.fm"], ["/external_site_links/musicbrainz", "MusicBrainz"], ["/external_site_links/server", tr("Server")]]
     .filter(([path]) => values[path]).map(([, name]) => name);
   showRow("links", links ? services.join(", ") : tr("Off"), links);
+  showNowPlayingFiles();
   for (const kind of ["webdav", "smb"])
     showRow(kind, folderStatus[kind] || "", folders.some((item) => item.kind === kind));
   for (const entry of driveKinds())
     showRow(entry.kind, folderStatus.drives?.[entry.plugin] || "", folders.some((item) => connectionKind(item) === entry.kind));
+}
+
+// Now playing files, as GTK's page: the folder, one row a text file and the cover's name.
+function showNowPlayingFiles() {
+  const enabled = values["/now_playing_files/enabled"] === true;
+  const folder = values["/now_playing_files/folder"] || "";
+  showRow("now_playing_files", !enabled ? tr("Off") : folder || tr("Choose a folder"), enabled);
+  $("now-playing-folder").textContent = folder || tr("None chosen");
+  const name = $("now-playing-cover-name");
+  if (document.activeElement !== name) name.value = values["/now_playing_files/cover_name"] || "";
+  const texts = values["/now_playing_files/texts"] || [];
+  $("now-playing-texts").replaceChildren(...texts.map((text, index) => {
+    const row = el("div", "pref-row");
+    const label = el("span", "pref-label");
+    label.append(el("span", "", text.name), el("small", "", text.template));
+    row.append(label);
+    for (const [name, title, action] of [
+      ["rufin-document-edit-symbolic", tr("Edit"), () => editText(index)],
+      ["rufin-user-trash-symbolic", tr("Remove"), () => set("/now_playing_files/texts", texts.filter((_, at) => at !== index))],
+    ]) {
+      const button = el("button", "icon-button");
+      button.type = "button";
+      button.title = title;
+      button.setAttribute("aria-label", `${title}: ${text.name}`);
+      button.append(icon(name));
+      button.addEventListener("click", action);
+      row.append(button);
+    }
+    return row;
+  }));
+}
+
+// The text file being edited in its dialog: its index, or null for a new one.
+let editing = null;
+
+// What the template holds for what plays now, and the fields to insert the first time.
+async function previewText() {
+  const answer = await api("/now-playing-files", "POST", { template: $("now-playing-text-template").value });
+  const fields = $("now-playing-text-fields");
+  if (!fields.childElementCount)
+    fields.replaceChildren(...answer.fields.map(({ field, title }) => {
+      const button = el("button", "", title);
+      button.type = "button";
+      button.addEventListener("click", () => {
+        const input = $("now-playing-text-template");
+        const at = input.selectionStart ?? input.value.length;
+        input.setRangeText(`{${field}}`, at, input.selectionEnd ?? at, "end");
+        input.focus();
+        run(previewText);
+      });
+      return button;
+    }));
+  const preview = $("now-playing-text-preview");
+  preview.classList.toggle("empty", answer.text == null);
+  preview.textContent = answer.text ?? tr("Nothing plays now");
+}
+
+function editText(index) {
+  editing = index;
+  const text = index == null ? { name: "", template: "" } : values["/now_playing_files/texts"][index];
+  $("now-playing-text-name").value = text.name;
+  $("now-playing-text-template").value = text.template;
+  $("now-playing-text-dialog").showModal();
+  $("now-playing-text-name").focus();
+  run(previewText);
+}
+
+function initNowPlayingFiles() {
+  $("now-playing-folder-choose").addEventListener("click", () =>
+    chooseFolder(values["/now_playing_files/folder"], (path) => set("/now_playing_files/folder", path)));
+  $("now-playing-add-text").addEventListener("click", () => editText(null));
+  const name = $("now-playing-cover-name");
+  name.addEventListener("change", () => {
+    if (name.value.trim()) set("/now_playing_files/cover_name", name.value.trim());
+    else name.value = values["/now_playing_files/cover_name"] || "";
+  });
+  $("now-playing-text-template").addEventListener("input", () => run(previewText));
+  $("now-playing-text-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const text = { name: $("now-playing-text-name").value.trim(), template: $("now-playing-text-template").value };
+    if (!text.name) return;
+    const texts = [...(values["/now_playing_files/texts"] || [])];
+    if (editing == null) texts.push(text);
+    else texts[editing] = text;
+    $("now-playing-text-dialog").close();
+    set("/now_playing_files/texts", texts);
+  });
 }
 
 // One row per scrobbler a plugin adds, before Add server. It opens the plugin's own page,
@@ -531,6 +619,7 @@ function init() {
   for (const input of document.querySelectorAll('[name="add-server-protocol"]')) input.addEventListener("change", showProtocol);
   for (const node of document.querySelectorAll("[data-file-connection]"))
     node.addEventListener("click", () => openSource(null, { kind: node.dataset.fileConnection, saved: () => run(loadFolders) }));
+  initNowPlayingFiles();
   document.querySelector('.pref-tab[data-page="integrations"]').addEventListener("click", () => {
     open(selected);
     closeIntegration();

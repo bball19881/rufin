@@ -149,6 +149,7 @@
             <div class="integration-group">
               {% call m::integration_row("discord", "Discord", "integration-row") %}{% endcall %}
               {% call m::integration_row("links", localization::tr("Page links"), "integration-row") %}{% endcall %}
+              {% call m::integration_row("now_playing_files", localization::tr("Now playing files"), "integration-row") %}{% endcall %}
             </div>
             <h5>{{ localization::tr("Remote folders") }}</h5>
             <div class="integration-group">
@@ -269,6 +270,25 @@
                 <label class="pref-row"><span class="pref-label"><span>{{ name }}</span></span><input type="checkbox" role="switch" data-setting="{{ path }}" /></label>
                 {% endfor %}
                 <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Server") }}</span></span><input type="checkbox" role="switch" data-setting="/external_site_links/server" /></label>
+              </div>
+            </div>
+            <div class="integration-page" data-integration-page="now_playing_files" hidden>
+              {% call m::integration_hero(localization::tr("Now playing files"), localization::tr("Writes what plays into files that streaming software such as OBS can show"), "") %}{% endcall %}
+              <div class="pref-group">{% call m::switch("/now_playing_files/enabled", localization::tr("Write now playing files"), "") %}{% endcall %}</div>
+              <h4>{{ localization::tr("Folder") }}</h4>
+              <div class="pref-group">
+                <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Folder") }}</span><small id="now-playing-folder"></small></span><button type="button" class="icon-button" id="now-playing-folder-choose" title="{{ localization::tr("Choose Folder") }}" aria-label="{{ localization::tr("Choose Folder") }}">{% call m::icon("rufin-folder-symbolic") %}{% endcall %}</button></div>
+              </div>
+              <h4>{{ localization::tr("Text files") }}</h4>
+              <p class="pref-note">{{ localization::tr("Each file is written again when the track changes") }}</p>
+              <div class="pref-group">
+                <div id="now-playing-texts"></div>
+                <button type="button" class="pref-row pref-action" id="now-playing-add-text">{% call m::icon("rufin-list-add-symbolic") %}{% endcall %}<span class="pref-label"><span>{{ localization::tr("Add text file") }}</span></span></button>
+              </div>
+              <h4>{{ localization::tr("Cover") }}</h4>
+              <div class="pref-group">
+                {% call m::switch("/now_playing_files/cover", localization::tr("Write cover image"), "") %}{% endcall %}
+                <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("File name") }}</span></span><input id="now-playing-cover-name" autocomplete="off" /></label>
               </div>
             </div>
             <div class="integration-page" data-integration-page="iroh_relay" hidden>

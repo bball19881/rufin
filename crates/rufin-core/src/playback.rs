@@ -1236,10 +1236,10 @@ impl PlaybackOwner {
         else {
             return;
         };
-        let song = (metadata.artist.clone(), metadata.title.clone());
-        if live.station == song.1 {
+        if !live.announced {
             return;
         }
+        let song = (metadata.artist.clone(), metadata.title.clone());
         let Some(binding) = library::station_song_cover(&song.0, &song.1) else {
             return;
         };

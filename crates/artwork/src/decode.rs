@@ -33,10 +33,22 @@ impl AsRef<[u8]> for RgbaImage {
 }
 
 impl RgbaImage {
+    /// JPEG, or PNG when the picture is transparent.
     pub fn encode(&self) -> Result<Vec<u8>, ArtworkError> {
-        let pixels = image::RgbaImage::from_raw(self.width, self.height, self.rgba().to_vec())
-            .ok_or_else(|| decode_error("artwork pixel data was truncated"))?;
-        encode_cover(&DynamicImage::ImageRgba8(pixels))
+        encode_cover(&DynamicImage::ImageRgba8(self.image()?))
+    }
+
+    pub fn encode_png(&self) -> Result<Vec<u8>, ArtworkError> {
+        let mut bytes = Vec::new();
+        self.image()?
+            .write_with_encoder(PngEncoder::new(&mut bytes))
+            .map_err(decode_error)?;
+        Ok(bytes)
+    }
+
+    fn image(&self) -> Result<image::RgbaImage, ArtworkError> {
+        image::RgbaImage::from_raw(self.width, self.height, self.rgba().to_vec())
+            .ok_or_else(|| decode_error("artwork pixel data was truncated"))
     }
 
     /// The small picture a preview draws as. A preview is the picture's blur hash, then its

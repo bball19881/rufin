@@ -1,6 +1,8 @@
-//! Rich presence: what plays, shown as Discord activity on desktop while it is on.
+//! Presence: what plays, shown outside Rufin while it is on: as Discord activity on desktop,
+//! and in now playing files.
 
 mod discord;
+pub mod files;
 
 use std::sync::Arc;
 
@@ -65,9 +67,79 @@ impl Settings {
     }
 }
 
-/// Shows playback through the platform's presence sink: Discord IPC on desktop, none elsewhere.
-/// The sink, its cover lookups and its playback observer run only while presence is on.
+/// Shows playback outside Rufin: in now playing files, and through the platform's presence
+/// sink, Discord IPC on desktop and none elsewhere. Each runs only while it is on.
 pub(crate) fn follow(
+    runtime: &tokio::runtime::Handle,
+    settings: &crate::settings::SettingsFile,
+    playback: &Arc<crate::playback::PlaybackOwner>,
+    artwork: &crate::artwork::Artwork,
+) {
+    follow_files(runtime, settings, playback, artwork);
+    follow_discord(runtime, settings, playback);
+}
+
+/// Keeps the now playing files while they are on: on every playback update, and again when
+/// their settings or the artwork settings change.
+fn follow_files(
+    runtime: &tokio::runtime::Handle,
+    settings: &crate::settings::SettingsFile,
+    playback: &Arc<crate::playback::PlaybackOwner>,
+    artwork: &crate::artwork::Artwork,
+) {
+    let writer = Arc::new(files::Writer::new(artwork.clone(), runtime));
+    let start = {
+        let (runtime, settings, writer) = (runtime.clone(), settings.clone(), Arc::clone(&writer));
+        move |playback: &Arc<crate::playback::PlaybackOwner>| {
+            let mut updates = playback.updates.subscribe();
+            let stored = settings.load();
+            let projection = playback.current_projection();
+            writer.show(
+                &stored.ui.now_playing_files,
+                stored.ui.artwork_policy(),
+                projection.as_ref(),
+            );
+            let (settings, writer) = (settings.clone(), Arc::clone(&writer));
+            runtime
+                .spawn(async move {
+                    while let Ok(projection) = updates.recv().await {
+                        let stored = settings.load();
+                        writer.show(
+                            &stored.ui.now_playing_files,
+                            stored.ui.artwork_policy(),
+                            projection.as_ref(),
+                        );
+                    }
+                })
+                .abort_handle()
+        }
+    };
+    let mut observer = settings
+        .load()
+        .ui
+        .now_playing_files
+        .enabled
+        .then(|| start(playback));
+    crate::settings::follow(
+        runtime,
+        settings,
+        Arc::downgrade(playback),
+        move |playback, previous, current| {
+            let (before, after) = (&previous.ui, &current.ui);
+            if before.now_playing_files != after.now_playing_files
+                || before.artwork_policy() != after.artwork_policy()
+            {
+                if let Some(observer) = observer.take() {
+                    observer.abort();
+                }
+                observer = after.now_playing_files.enabled.then(|| start(&playback));
+            }
+            std::future::ready(())
+        },
+    );
+}
+
+fn follow_discord(
     runtime: &tokio::runtime::Handle,
     settings: &crate::settings::SettingsFile,
     playback: &Arc<crate::playback::PlaybackOwner>,

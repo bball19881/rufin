@@ -223,7 +223,7 @@ where
         start_backend,
     );
     playback.start();
-    crate::presence::follow(&runtime, &settings, &playback);
+    crate::presence::follow(&runtime, &settings, &playback, &artwork);
     let scrobbling = ScrobblingOwner::new(
         settings.clone(),
         Arc::clone(&secrets),

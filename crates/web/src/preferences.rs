@@ -16,6 +16,30 @@ pub(super) fn routes() -> Router<ProductHandles> {
             get(iroh_relay).post(set_iroh_relay),
         )
         .route("/api/preferences/storage", get(storage).post(clear))
+        .route("/api/now-playing-files", post(now_playing_files))
+}
+
+#[derive(Deserialize)]
+struct NowPlayingTemplate {
+    template: String,
+}
+
+/// What a now playing text file's template holds for what plays now, and the fields it can
+/// name.
+async fn now_playing_files(
+    State(products): State<ProductHandles>,
+    axum::Json(asked): axum::Json<NowPlayingTemplate>,
+) -> axum::Json<Value> {
+    use rufin_core::presence::files;
+    let view = products.playback.updates.current();
+    let transport = view
+        .as_ref()
+        .map(|view| &view.transport)
+        .filter(|transport| transport.current.is_some());
+    axum::Json(json!({
+        "text": transport.map(|transport| files::render(&asked.template, Some(transport))),
+        "fields": files::FIELDS.map(|(field, title)| json!({"field": field, "title": localization::tr(title)})),
+    }))
 }
 
 async fn iroh_relay(
@@ -100,6 +124,11 @@ const SETTINGS: &[&str] = &[
     "/discord_links",
     "/discord_show_paused",
     "/discord_show_as_listening",
+    "/now_playing_files/enabled",
+    "/now_playing_files/folder",
+    "/now_playing_files/texts",
+    "/now_playing_files/cover",
+    "/now_playing_files/cover_name",
     "/external_site_links/enabled",
     "/external_site_links/lastfm",
     "/external_site_links/musicbrainz",

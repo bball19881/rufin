@@ -626,7 +626,7 @@ impl LyricsService {
         // A radio station has no file, no server and no cache of its own: the song it
         // announces is looked up, and a stream that announces none has no lyrics.
         let live = request.context.media.live.as_ref();
-        if live.is_some_and(|live| live.station == request.context.media.row.track.metadata.title) {
+        if live.is_some_and(|live| !live.announced) {
             if self.matches_current(request.id) {
                 self.finish_current(request.id);
             }

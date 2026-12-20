@@ -214,7 +214,12 @@ fn save(shell: &Rc<Shell>, source: String) {
         };
         page(&shell).busy.set(false);
         match saved {
-            Ok(()) => ask_servers(&shell),
+            Ok(note) => {
+                if let Some(note) = note {
+                    shell.control_feedback.show_feedback_toast(note);
+                }
+                ask_servers(&shell);
+            }
             Err(error) => shell.control_feedback.show_feedback_toast(error),
         }
     });

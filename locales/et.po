@@ -233,6 +233,10 @@ msgstr ""
 "kopeerides kutsekoodi"
 
 msgid ""
+"Optional, if you entered a public address and want faster connection on LAN."
+msgstr ""
+
+msgid ""
 "Plugins are programs written by other people. Rufin shows what each one may "
 "reach before you install it, but it cannot vouch for what they do."
 msgstr ""
@@ -2379,9 +2383,6 @@ msgstr "Laadi alla"
 
 msgid "Downloaded"
 msgstr "Allalaaditud"
-
-msgid "Downloading Japanese dictionary..."
-msgstr "Jaapani keele sõnastik on allalaadimisel…"
 
 msgid "Downloading artwork... {count} checked"
 msgstr "Kaanepildid on allalaadimisel... {count} on kontrollitud"
@@ -8010,6 +8011,11 @@ msgstr "{stage} ({count} / {total} tracks)"
 msgid "{room} can't be reached right now"
 msgstr "Jututuba „{room}“ pole hetkel leitav"
 
+msgid "{server} kept only the {count} song around the current one"
+msgid_plural "{server} kept only the {count} songs around the current one"
+msgstr[0] ""
+msgstr[1] ""
+
 #, fuzzy
 #| msgid "Ends around {time}"
 msgid "{song} · at {time}"
@@ -8126,6 +8132,9 @@ msgstr "Rakenduse automaatse uuenduse seadistus on vigane: {app_name}."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
+
+#~ msgid "Downloading Japanese dictionary..."
+#~ msgstr "Jaapani keele sõnastik on allalaadimisel…"
 
 #~ msgid "Genius"
 #~ msgstr "Genius"

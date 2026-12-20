@@ -1435,7 +1435,7 @@ private fun OverlayBar(color: Color, inset: Boolean = true, onBand: Boolean = fa
 }
 
 /** The phone's bottom: the mini player over the tabs and Actions, or, scrolled down, one row of a tab
- *  circle, the mini player and a Search circle. While the Actions panel is open its button is the marked one. */
+ *  circle, the mini player and an Actions circle. While the Actions panel is open its button is the marked one. */
 @Composable
 private fun PhoneDock(tab: ShellTab?, docked: Boolean, hasMedia: Boolean, player: PlayerConnection, panel: ActionsState,
     onTab: (ShellTab) -> Unit, onUnfold: () -> Unit, onPlayer: () -> Unit, onOutput: () -> Unit,
@@ -1448,9 +1448,9 @@ private fun PhoneDock(tab: ShellTab?, docked: Boolean, hasMedia: Boolean, player
     }) { folded ->
         if (folded) Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DockCircle((tab ?: ShellTab.Home).icon, "Show tabs", onUnfold)
+            DockCircle("Show tabs", onUnfold) { RufinIcon((tab ?: ShellTab.Home).icon, null, Modifier.size(24.dp)) }
             Box(Modifier.weight(1f)) { if (hasMedia) MiniPlayer(player, onPlayer, onOutput, Modifier, compact = true, onReveal = onReveal, onRevealEnd = onRevealEnd) }
-            DockCircle(ShellTab.Search.icon, "Search", { onTab(ShellTab.Search) })
+            DockCircle("Actions", { panel.open = !panel.open }, Modifier.focusRequester(panel.button)) { ActionsIcon(panel) }
         } else Column(Modifier.fillMaxWidth()) {
             if (hasMedia) MiniPlayer(player, onPlayer, onOutput, onReveal = onReveal, onRevealEnd = onRevealEnd)
             // A slimmer bar than Material's 80 dp.
@@ -1474,10 +1474,11 @@ private fun PhoneDock(tab: ShellTab?, docked: Boolean, hasMedia: Boolean, player
 }
 
 @Composable
-private fun DockCircle(icon: String, label: String, onClick: () -> Unit) {
-    Surface(onClick, Modifier.size(56.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 6.dp) {
-        Box(contentAlignment = Alignment.Center) { RufinIcon(icon, translate(label), Modifier.size(24.dp)) }
+private fun DockCircle(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: @Composable () -> Unit) {
+    val description = translate(label)
+    Surface(onClick, modifier.size(56.dp).semantics { contentDescription = description }, shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
+        Box(contentAlignment = Alignment.Center) { icon() }
     }
 }
 

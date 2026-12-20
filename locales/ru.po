@@ -271,6 +271,10 @@ msgstr ""
 "«Присоединиться» или путём копирования кода приглашения"
 
 msgid ""
+"Optional, if you entered a public address and want faster connection on LAN."
+msgstr ""
+
+msgid ""
 "Plugins are programs written by other people. Rufin shows what each one may "
 "reach before you install it, but it cannot vouch for what they do."
 msgstr ""
@@ -2319,9 +2323,6 @@ msgstr "Загрузить"
 
 msgid "Downloaded"
 msgstr "Загружено"
-
-msgid "Downloading Japanese dictionary..."
-msgstr "Загрузка японского словаря..."
 
 msgid "Downloading artwork... {count} checked"
 msgstr "Загрузка обложки... {count} проверено"
@@ -7594,6 +7595,12 @@ msgstr "{position} из {total}"
 msgid "{room} can't be reached right now"
 msgstr "Сейчас нет доступа к комнате {room}"
 
+msgid "{server} kept only the {count} song around the current one"
+msgid_plural "{server} kept only the {count} songs around the current one"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 msgid "{song} · at {time}"
 msgstr "{song} · в {time}"
 
@@ -7707,6 +7714,9 @@ msgstr "Параметр автоматического обновления {ap
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Добро пожаловать в программу установки Rufin"
+
+#~ msgid "Downloading Japanese dictionary..."
+#~ msgstr "Загрузка японского словаря..."
 
 #~ msgid "Genius"
 #~ msgstr "Genius"

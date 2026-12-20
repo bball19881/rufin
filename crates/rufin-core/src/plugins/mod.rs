@@ -896,6 +896,9 @@ impl PluginOwner {
                 let Some(owner) = owner.upgrade() else {
                     return;
                 };
+                // A folder removed and made again, as a checkout does, lost its watch.
+                owner.watched.lock().folders.clear();
+                owner.watch_folders();
                 for folder in folders {
                     owner.read_folder(&folder).await;
                 }
@@ -928,13 +931,26 @@ impl PluginOwner {
         if folders.is_empty() {
             return;
         }
-        let named = folders.clone();
+        // Events name a folder by its real path, which on macOS is /private/var for /var. The
+        // parent is resolved: the folder itself may be gone while it is made again.
+        let named: Vec<(String, [std::path::PathBuf; 2])> = (folders.iter())
+            .map(|(source, folder)| {
+                let folder = Path::new(folder);
+                let real = (folder.parent())
+                    .and_then(|parent| std::fs::canonicalize(parent).ok())
+                    .zip(folder.file_name())
+                    .map_or_else(|| folder.to_owned(), |(parent, name)| parent.join(name));
+                (source.clone(), [folder.to_owned(), real])
+            })
+            .collect();
         let created = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
             let Some(event) = event.ok().filter(|event| !event.kind.is_access()) else {
                 return;
             };
-            for (source, folder) in &named {
-                if event.paths.iter().any(|path| path.starts_with(folder)) {
+            for (source, names) in &named {
+                let inside =
+                    |path: &std::path::PathBuf| names.iter().any(|name| path.starts_with(name));
+                if event.paths.iter().any(inside) {
                     let _ = changes.try_send(source.clone());
                 }
             }
@@ -942,10 +958,13 @@ impl PluginOwner {
         match created {
             Ok(mut watcher) => {
                 for (_, folder) in &folders {
-                    if let Err(error) =
-                        watcher.watch(Path::new(folder), notify::RecursiveMode::Recursive)
-                    {
-                        warn!(%folder, %error, "a plugin folder is not watched");
+                    let folder = Path::new(folder);
+                    // Its parent tells when the folder itself is made again.
+                    if let Some(parent) = folder.parent() {
+                        let _ = watcher.watch(parent, notify::RecursiveMode::NonRecursive);
+                    }
+                    if let Err(error) = watcher.watch(folder, notify::RecursiveMode::Recursive) {
+                        warn!(folder = %folder.display(), %error, "a plugin folder is not watched");
                     }
                 }
                 watched.watcher = Some(watcher);
@@ -1027,11 +1046,14 @@ impl PluginOwner {
                         library::FavoriteTarget::Album(id) => ("album", id),
                         library::FavoriteTarget::Artist(id) => ("artist", id),
                     };
+                    // Kept from 0 to 100; plugins rate in half stars, from 1 to 10.
+                    let rating = (item.rating.filter(|rating| *rating > 0))
+                        .map(|rating| (rating / 10).clamp(1, 10));
                     owner.tell(
                         Place::Favorites,
                         serde_json::json!({
                             "kind": kind, "id": id,
-                            "favorite": item.favorite, "rating": item.rating,
+                            "favorite": item.favorite, "rating": rating,
                         }),
                     );
                 }
@@ -2335,6 +2357,42 @@ mod tests {
         owner.remove("words").await.unwrap();
         assert!(row(&owner).is_none());
         assert!(!directory.path().join("plugins/words").exists());
+    }
+
+    /// A folder source's plugin follows its files as they change, also after the folder was
+    /// removed and made again, as a checkout of another branch does.
+    #[tokio::test]
+    async fn a_folder_plugin_follows_its_folder_when_it_is_made_again() {
+        let directory = tempfile::tempdir().unwrap();
+        let owner = owner(directory.path());
+        owner.start(&tokio::runtime::Handle::current());
+        let address = source(directory.path(), "1.0.0", "");
+        owner.set_allowed(true).unwrap();
+        owner.add_source(&address).await.unwrap();
+        owner.install(&address, "words").await.unwrap();
+        let reaches = |version: &'static str| {
+            let owner = Arc::clone(&owner);
+            async move {
+                for _ in 0..100 {
+                    if (owner.page().plugins.iter())
+                        .any(|row| row.id == "words" && row.version == version)
+                    {
+                        return true;
+                    }
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+                false
+            }
+        };
+        std::fs::remove_dir_all(directory.path().join("source")).unwrap();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        source(directory.path(), "1.1.0", "");
+        assert!(reaches("1.1.0").await, "the folder made again was not read");
+        source(directory.path(), "1.2.0", "");
+        assert!(
+            reaches("1.2.0").await,
+            "the folder made again is not watched"
+        );
     }
 
     #[tokio::test]

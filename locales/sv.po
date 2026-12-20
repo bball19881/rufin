@@ -255,6 +255,10 @@ msgstr ""
 "genom att kopiera inbjudningskoden"
 
 msgid ""
+"Optional, if you entered a public address and want faster connection on LAN."
+msgstr ""
+
+msgid ""
 "Plugins are programs written by other people. Rufin shows what each one may "
 "reach before you install it, but it cannot vouch for what they do."
 msgstr ""
@@ -2372,9 +2376,6 @@ msgstr "Ladda ned"
 
 msgid "Downloaded"
 msgstr "Nedladdad"
-
-msgid "Downloading Japanese dictionary..."
-msgstr "Hämtar japansk ordbok …"
 
 msgid "Downloading artwork... {count} checked"
 msgstr "Hämtar bildmaterial … {count} kontrollerade"
@@ -7794,6 +7795,11 @@ msgstr "{position} av {total}"
 msgid "{room} can't be reached right now"
 msgstr "Det går inte att nå {room} just nu"
 
+msgid "{server} kept only the {count} song around the current one"
+msgid_plural "{server} kept only the {count} songs around the current one"
+msgstr[0] ""
+msgstr[1] ""
+
 #, fuzzy
 #| msgid "Ends around {time}"
 msgid "{song} · at {time}"
@@ -7909,6 +7915,9 @@ msgstr "Det automatiska uppdateringsalternativet för {app_name} är ogiltigt."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Välkommen till Rufin-installationen"
+
+#~ msgid "Downloading Japanese dictionary..."
+#~ msgstr "Hämtar japansk ordbok …"
 
 #~ msgid "Genius"
 #~ msgstr "Geni"

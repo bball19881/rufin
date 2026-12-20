@@ -206,6 +206,10 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Optional, if you entered a public address and want faster connection on LAN."
+msgstr ""
+
+msgid ""
 "Plugins are programs written by other people. Rufin shows what each one may "
 "reach before you install it, but it cannot vouch for what they do."
 msgstr ""
@@ -2402,9 +2406,6 @@ msgstr "Lataa"
 
 msgid "Downloaded"
 msgstr "Ladattu"
-
-msgid "Downloading Japanese dictionary..."
-msgstr "Ladataan japaninkielistä sanastoa..."
 
 msgid "Downloading artwork... {count} checked"
 msgstr ""
@@ -8386,6 +8387,11 @@ msgstr "{count} kansio valittu"
 msgid "{room} can't be reached right now"
 msgstr ""
 
+msgid "{server} kept only the {count} song around the current one"
+msgid_plural "{server} kept only the {count} songs around the current one"
+msgstr[0] ""
+msgstr[1] ""
+
 #, fuzzy
 #| msgid "Enable background image"
 msgid "{song} · at {time}"
@@ -8509,6 +8515,9 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Tervetuloa Rufinin asennukseen"
+
+#~ msgid "Downloading Japanese dictionary..."
+#~ msgstr "Ladataan japaninkielistä sanastoa..."
 
 #~ msgid "LRCLIB"
 #~ msgstr "LRCLIB"

@@ -203,6 +203,10 @@ msgid ""
 msgstr "在另一台裝置開啟 Rufin Connect，點選「加入」或複製邀請碼進行連線"
 
 msgid ""
+"Optional, if you entered a public address and want faster connection on LAN."
+msgstr ""
+
+msgid ""
 "Plugins are programs written by other people. Rufin shows what each one may "
 "reach before you install it, but it cannot vouch for what they do."
 msgstr ""
@@ -2151,9 +2155,6 @@ msgstr "下載"
 
 msgid "Downloaded"
 msgstr "已下載"
-
-msgid "Downloading Japanese dictionary..."
-msgstr "正在下載日語辭典…"
 
 msgid "Downloading artwork... {count} checked"
 msgstr "正在下載封面…已處理 {count} 個"
@@ -7292,6 +7293,10 @@ msgstr "{position}/{total}"
 msgid "{room} can't be reached right now"
 msgstr "目前無法連線 {room}"
 
+msgid "{server} kept only the {count} song around the current one"
+msgid_plural "{server} kept only the {count} songs around the current one"
+msgstr[0] ""
+
 msgid "{song} · at {time}"
 msgstr "{song} · 於 {time}"
 
@@ -7400,6 +7405,9 @@ msgstr "{app_name} 自動更新選項無效。"
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "歡迎使用 Rufin 安裝程式"
+
+#~ msgid "Downloading Japanese dictionary..."
+#~ msgstr "正在下載日語辭典…"
 
 #~ msgid "Genius"
 #~ msgstr "Genius"

@@ -14,6 +14,9 @@ const SUBSONIC_REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 pub(super) const SUBSONIC_JSON_MAX_BYTES: usize = 64 * 1024 * 1024;
 pub(super) const SUBSONIC_IMAGE_MAX_BYTES: usize = 32 * 1024 * 1024;
 const SUBSONIC_ERROR_BODY_MAX_BYTES: usize = 64 * 1024;
+/// The most parameters one request may carry: Go servers such as Navidrome refuse more than
+/// 10,000, counting the credentials.
+const MAX_REQUEST_PARAMS: usize = 10_000;
 const SUBSONIC_HTTP: RemoteHttpPolicy = RemoteHttpPolicy {
     service: "opensubsonic",
     auth_context: "Subsonic server returned",
@@ -433,7 +436,7 @@ impl SubsonicSource {
         track_object_id: &str,
         encoding: Option<library::AudioEncoding>,
     ) -> SourceResult<ResolvedStream> {
-        let stream = self.resolve_audio(track_object_id, encoding)?;
+        let stream = self.resolve_audio(track_object_id, encoding).await?;
         // An encoding has no length to seek in; a server that starts one at a time says so.
         if encoding.is_some()
             && self
@@ -447,7 +450,7 @@ impl SubsonicSource {
         Ok(stream)
     }
 
-    pub(crate) fn resolve_download(
+    pub(crate) async fn resolve_download(
         &self,
         track: &str,
         quality: crate::AudioQuality,
@@ -455,19 +458,21 @@ impl SubsonicSource {
         let Some(encoding) = quality.encoding() else {
             return self
                 .resolve_audio(track, None)
+                .await
                 .map(|stream| crate::ResolvedDownload::ready(stream, None));
         };
         if encoding.stereo() {
             return self
                 .resolve_audio(track, None)
+                .await
                 .map(|stream| crate::ResolvedDownload::encode(stream, quality));
         }
-        let stream = self.resolve_audio(track, Some(encoding))?;
+        let stream = self.resolve_audio(track, Some(encoding)).await?;
         Ok(crate::ResolvedDownload::ready(stream, Some(encoding.codec)))
     }
 
     /// The track's own file, or the server's encoding of it.
-    fn resolve_audio(
+    async fn resolve_audio(
         &self,
         track_id: &str,
         encoding: Option<library::AudioEncoding>,
@@ -482,7 +487,7 @@ impl SubsonicSource {
                 .map_or("raw", |encoding| encoding.codec.name())
                 .into(),
         ));
-        let url = self.authenticated_url("stream", &extra)?;
+        let url = self.authenticated_url("stream", &extra).await?;
         let redacted = redacted_subsonic_url(&url);
         Ok(ResolvedStream::with_redacted(url.to_string(), redacted)
             .with_content_type(encoding.map(|encoding| encoding.codec.content_type().into()))
@@ -530,7 +535,7 @@ impl SubsonicSource {
         {
             extra.push(("size", size.to_string()));
         }
-        let url = self.authenticated_url("getCoverArt", &extra)?;
+        let url = self.authenticated_url("getCoverArt", &extra).await?;
         subsonic_bytes(self.client.get(url)).await
     }
 }
@@ -547,13 +552,8 @@ impl SubsonicSource {
         track_ids: &[String],
         public: Option<bool>,
     ) -> SourceResult<(PlaylistId, usize)> {
-        let form = self.extension_version("formPost").await.unwrap_or_default() > 0;
-        // Without formPost the ids go in the URL, so the caller adds the rest in bounded calls.
-        let first = if form {
-            track_ids.len()
-        } else {
-            track_ids.len().min(256)
-        };
+        // The caller adds the rest in bounded calls.
+        let first = track_ids.len().min(self.change_fields().await - 1);
         let mut extra = vec![("name", name.trim().to_string())];
         extra.extend(
             track_ids[..first]
@@ -675,16 +675,16 @@ impl SubsonicSource {
     }
 
     /// Removes the entries at these indexes of the server's order, then appends these tracks.
-    /// A move removes the tail from its lower index and appends it again. With formPost it is
-    /// one updatePlaylist; without, the fields go in the URL, so they go in calls of 256,
-    /// removals from the highest index so the lower ones stay in place.
+    /// A move removes the tail from its lower index and appends it again. It is one
+    /// updatePlaylist when the fields fit in one call, else calls as large as fit, removals from
+    /// the highest index so the lower ones stay in place.
     pub async fn edit_playlist_entries(
         &self,
         playlist_id: &str,
         remove: &[usize],
         add: &[String],
     ) -> SourceResult<()> {
-        let form = self.extension_version("formPost").await.unwrap_or_default() > 0;
+        let per_call = self.change_fields().await - 1;
         let mut remove = remove.to_vec();
         remove.sort_unstable_by(|a, b| b.cmp(a));
         let fields = remove
@@ -695,7 +695,7 @@ impl SubsonicSource {
                     .map(|track_id| ("songIdToAdd", raw_item_id(track_id).to_string())),
             )
             .collect::<Vec<_>>();
-        for fields in fields.chunks(if form { fields.len().max(1) } else { 256 }) {
+        for fields in fields.chunks(per_call) {
             let mut extra = vec![("playlistId", raw_item_id(playlist_id).to_string())];
             extra.extend_from_slice(fields);
             self.change("updatePlaylist", &extra).await?;
@@ -704,7 +704,8 @@ impl SubsonicSource {
     }
 
     /// A call that changes the server. With formPost its fields go in the body, so a long list
-    /// of ids fits.
+    /// of ids fits; the credentials and format stay in the URL, so a server that cannot read the
+    /// body still answers in JSON.
     pub(super) async fn change(
         &self,
         method: &str,
@@ -713,20 +714,27 @@ impl SubsonicSource {
         if self.extension_version("formPost").await.unwrap_or_default() == 0 {
             return self.get_json(method, extra).await;
         }
-        let mut fields = self
-            .credential
-            .common_query(&self.username, &[])
-            .into_iter()
-            .map(|(key, value)| (key, value.to_owned()))
-            .collect::<Vec<_>>();
-        fields.extend(extra.iter().cloned());
         subsonic_json(
             self.client
-                .post(endpoint(&self.base_url(), method)?)
-                .form(&fields),
+                .post(self.authenticated_url(method, &[]).await?)
+                .form(extra),
         )
         .await
         .map(|response| response.body)
+    }
+
+    /// How many fields one call to `change` can carry besides the credentials. Without formPost
+    /// they go in the URL, so 256 at a time.
+    async fn change_fields(&self) -> usize {
+        if self.extension_version("formPost").await.unwrap_or_default() == 0 {
+            return 256;
+        }
+        self.request_fields()
+    }
+
+    /// How many fields one request can carry besides the credentials.
+    fn request_fields(&self) -> usize {
+        MAX_REQUEST_PARAMS - self.credential.common_query(&self.username, &[]).len()
     }
 }
 
@@ -801,13 +809,19 @@ impl SubsonicSource {
     }
 
     /// Saves these tracks, by their object ids, as the queue the server keeps for this user,
-    /// stopped at `current`.
+    /// stopped at `current`. A queue longer than one request holds is saved as the stretch
+    /// around `current` that fits. Returns how many tracks the server keeps.
     pub async fn save_server_queue(
         &self,
         tracks: &[String],
         current: usize,
         position_millis: u64,
-    ) -> SourceResult<()> {
+    ) -> SourceResult<usize> {
+        // Its position and current song take two fields.
+        let room = self.request_fields() - 2;
+        let start = (current.saturating_sub(room / 2)).min(tracks.len().saturating_sub(room));
+        let tracks = &tracks[start..tracks.len().min(start + room)];
+        let current = current - start;
         let mut fields = tracks
             .iter()
             .map(|track| ("id", raw_item_id(track).to_owned()))
@@ -822,7 +836,8 @@ impl SubsonicSource {
             }
             "savePlayQueue"
         };
-        self.change(method, &fields).await.map(drop)
+        self.change(method, &fields).await?;
+        Ok(tracks.len())
     }
 }
 
@@ -1535,8 +1550,8 @@ impl SubsonicSource {
             .unwrap_or(object_id)
     }
 
-    fn authenticated_url(&self, method: &str, extra: &[(&str, String)]) -> SourceResult<Url> {
-        let mut url = endpoint(&self.base_url(), method)?;
+    async fn authenticated_url(&self, method: &str, extra: &[(&str, String)]) -> SourceResult<Url> {
+        let mut url = endpoint(&self.base_url().await, method)?;
         {
             let mut query = url.query_pairs_mut();
             query.extend_pairs(self.credential.common_query(&self.username, &[]));
@@ -1552,7 +1567,7 @@ impl SubsonicSource {
         method: &str,
         extra: &[(&str, String)],
     ) -> SourceResult<Value> {
-        let url = self.authenticated_url(method, extra)?;
+        let url = self.authenticated_url(method, extra).await?;
         subsonic_json(self.client.get(url))
             .await
             .map(|response: SubsonicApiResponse| response.body)
@@ -1563,7 +1578,7 @@ impl SubsonicSource {
         method: &str,
         extra: &[(&str, String)],
     ) -> SourceResult<()> {
-        let url = self.authenticated_url(method, extra)?;
+        let url = self.authenticated_url(method, extra).await?;
         subsonic_json(self.client.get(url)).await.map(|_| ())
     }
 
@@ -2357,6 +2372,57 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_long_queue_is_saved_as_the_stretch_around_its_current_song() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/rest/getOpenSubsonicExtensions.view"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "subsonic-response": {
+                    "status": "ok",
+                    "openSubsonicExtensions": [
+                        {"name": "formPost", "versions": [1]},
+                        {"name": "indexBasedQueue", "versions": [1]}
+                    ]
+                }
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/rest/savePlayQueueByIndex.view"))
+            .and(query_param("f", "json"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "subsonic-response": {"status": "ok"}
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let source = source(&server.uri());
+        let tracks = (0..12_000)
+            .map(|index| source.id("track", &index.to_string()))
+            .collect::<Vec<_>>();
+
+        let kept = source.save_server_queue(&tracks, 11_000, 0).await.unwrap();
+
+        let requests = server.received_requests().await.unwrap();
+        let save = requests.last().unwrap();
+        let url_fields = save.url.query_pairs().count();
+        let body = url::form_urlencoded::parse(&save.body).collect::<Vec<_>>();
+        assert_eq!(url_fields + body.len(), super::MAX_REQUEST_PARAMS);
+        let ids = (body.iter())
+            .filter(|(key, _)| key == "id")
+            .map(|(_, id)| id.parse::<usize>().unwrap())
+            .collect::<Vec<_>>();
+        let current = (body.iter())
+            .find(|(key, _)| key == "currentIndex")
+            .map(|(_, index)| index.parse::<usize>().unwrap())
+            .unwrap();
+        assert_eq!(ids.last(), Some(&11_999));
+        assert!(ids.windows(2).all(|pair| pair[1] == pair[0] + 1));
+        assert_eq!(ids[current], 11_000);
+        assert_eq!(kept, ids.len());
+    }
+
     #[test]
     fn a_saved_id_gives_back_the_server_id() {
         let source = source("https://music.test");
@@ -2365,10 +2431,11 @@ mod tests {
         }
     }
 
-    #[test]
-    fn stream_urls_carry_server_ids_that_contain_colons_unchanged() {
+    #[tokio::test]
+    async fn stream_urls_carry_server_ids_that_contain_colons_unchanged() {
         let stream = source("https://music.test")
             .resolve_audio("subsonic:track:t:2401070209", None)
+            .await
             .expect("stream");
         let url = Url::parse(stream.uri()).expect("stream URL");
         let id = url

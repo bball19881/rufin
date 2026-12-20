@@ -778,6 +778,7 @@ type FavoriteChange = {
     kind: "track" | "album" | "artist",
     id: string,
     favorite: boolean,
+    -- One to ten, in half stars.
     rating: number?,
 }
 type FavoriteChanged = (change: FavoriteChange) -> ()
@@ -1069,6 +1070,7 @@ type OutputState = {
     url: string?,
 }
 type Outputs = () -> { OutputOffer }
+-- Plays the address, from `start`.
 type OutputLoad = (media: OutputMedia) -> ()
 -- `play(output)`, `pause(output)` and `stop(output)`.
 type OutputControl = (output: string) -> ()

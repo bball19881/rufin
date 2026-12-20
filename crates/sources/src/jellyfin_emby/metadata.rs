@@ -29,7 +29,10 @@ impl JellyfinEmbySource {
     ) -> SourceResult<()> {
         use base64::Engine;
         let raw = crate::policy::raw_item_id(object);
-        let url = endpoint(&self.base_url(), &format!("Items/{raw}/Images/Primary"))?;
+        let url = endpoint(
+            &self.base_url().await,
+            &format!("Items/{raw}/Images/Primary"),
+        )?;
         let request = match change {
             crate::ArtworkChange::Replace(image) => self
                 .client
@@ -171,8 +174,11 @@ impl JellyfinEmbySource {
     }
 
     async fn read_item_and_editor(&self, raw: &str) -> Result<(Value, Value), SourceMetadataError> {
-        let editor = endpoint(&self.base_url(), &format!("Items/{raw}/MetadataEditor"))
-            .map_err(metadata_write)?;
+        let editor = endpoint(
+            &self.base_url().await,
+            &format!("Items/{raw}/MetadataEditor"),
+        )
+        .map_err(metadata_write)?;
         let editor = self
             .get_json::<Value>(editor)
             .await
@@ -182,7 +188,7 @@ impl JellyfinEmbySource {
     }
 
     async fn read_metadata_item(&self, raw: &str) -> SourceResult<Value> {
-        let mut url = self.item_url(raw)?;
+        let mut url = self.item_url(raw).await?;
         url.query_pairs_mut().append_pair("Fields", ITEM_FIELDS);
         self.get_json(url).await
     }
@@ -206,7 +212,8 @@ impl JellyfinEmbySource {
         })?;
         preserve_complete_artist_items(object);
         apply_edit(self.kind, object, edit);
-        let url = endpoint(&self.base_url(), &format!("Items/{raw}")).map_err(metadata_write)?;
+        let url =
+            endpoint(&self.base_url().await, &format!("Items/{raw}")).map_err(metadata_write)?;
         self.send_unit(self.client.post(url).json(&item))
             .await
             .map_err(metadata_write)?;

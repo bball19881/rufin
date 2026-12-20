@@ -43,7 +43,7 @@ impl JellyfinEmbySource {
     async fn connect_library_socket(&self) -> SourceResult<WebSocketStream<reqwest::Upgraded>> {
         let key = websocket_key()?;
         let mut url = endpoint(
-            &self.socket_base_url(),
+            &self.socket_base_url().await,
             match self.kind {
                 ServerKind::Jellyfin => "socket",
                 ServerKind::Emby => "embywebsocket",
@@ -53,7 +53,10 @@ impl JellyfinEmbySource {
         // stand.
         self.send_unit(
             self.client
-                .post(endpoint(&self.base_url(), "Sessions/Capabilities/Full")?)
+                .post(endpoint(
+                    &self.base_url().await,
+                    "Sessions/Capabilities/Full",
+                )?)
                 .json(&serde_json::json!({
                     "PlayableMediaTypes": ["Audio"],
                     "SupportedCommands": SUPPORTED_COMMANDS,

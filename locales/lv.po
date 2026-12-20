@@ -227,6 +227,10 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Optional, if you entered a public address and want faster connection on LAN."
+msgstr ""
+
+msgid ""
 "Plugins are programs written by other people. Rufin shows what each one may "
 "reach before you install it, but it cannot vouch for what they do."
 msgstr ""
@@ -2654,9 +2658,6 @@ msgstr "Lejupielādēt"
 
 msgid "Downloaded"
 msgstr "Lejupielādēts"
-
-msgid "Downloading Japanese dictionary..."
-msgstr "Lejupielādē japāņu vārdnīcu..."
 
 msgid "Downloading artwork... {count} checked"
 msgstr ""
@@ -8942,6 +8943,12 @@ msgstr "{statuss} · {posms} {pabeigts}{kopā}"
 msgid "{room} can't be reached right now"
 msgstr ""
 
+msgid "{server} kept only the {count} song around the current one"
+msgid_plural "{server} kept only the {count} songs around the current one"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 #, fuzzy
 #| msgid "Enable background image"
 msgid "{song} · at {time}"
@@ -9071,6 +9078,9 @@ msgstr "Lietotnes {app_name} automātiskās atjaunināšanas opcija ir nederīga
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Laipni lūdzam Rufin instalācijas programmā"
+
+#~ msgid "Downloading Japanese dictionary..."
+#~ msgstr "Lejupielādē japāņu vārdnīcu..."
 
 #~ msgid "Genius"
 #~ msgstr "Genius"

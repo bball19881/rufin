@@ -67,11 +67,9 @@ impl PlexSourceConfig {
 pub struct PlexSource {
     pub(crate) login: Arc<tokio::sync::Mutex<PlexLogin>>,
     config: PlexSourceConfig,
-    /// The connection requests use now.
+    /// The connection requests use now. A saved source's first request waits for the first
+    /// choice of this run: the saved connection may be another network's.
     connection: crate::address::Chosen<PlexConnection>,
-    /// Set once a connection was chosen in this run. A saved source's first request waits
-    /// for that: the saved connection may be another network's.
-    chosen: tokio::sync::OnceCell<()>,
     /// Follows the certificate setting.
     client: Client,
     /// Accepts only a valid certificate, for the connections that must present one.
@@ -108,7 +106,6 @@ impl PlexSource {
         Ok(Self {
             config,
             connection,
-            chosen: tokio::sync::OnceCell::new_with(Some(())),
             client,
             strict_client,
             media_client,
@@ -120,49 +117,38 @@ impl PlexSource {
     /// saved ones while plex.tv does not answer. An address typed for the server stays.
     /// Returns whether the connection changed.
     pub(crate) async fn select_address(&self) -> bool {
-        if self.chosen.initialized() {
-            return self.choose_connection().await;
-        }
-        // The choice a first request waits for is this one.
-        let mut moved = false;
-        self.chosen
-            .get_or_init(async || moved = self.choose_connection().await)
-            .await;
-        moved
+        self.connection
+            .choose(async || self.find_connection().await)
+            .await
     }
 
-    async fn choose_connection(&self) -> bool {
+    async fn find_connection(&self) -> Option<PlexConnection> {
         if self
             .config
             .address_override
             .as_deref()
             .is_some_and(|address| !address.trim().is_empty())
         {
-            return false;
+            return None;
         }
-        self.connection
-            .choose(async || {
-                let profile = &self.config.profile_id;
-                let login = self.login.lock().await.for_setup();
-                let listed =
-                    tokio::time::timeout(LIST_TIMEOUT, login.listed_servers(profile, &[])).await;
-                let login = match listed {
-                    Ok(Ok((servers, tokens))) => {
-                        let mut login = self.login.lock().await;
-                        if let Err(error) = login.remember_servers(profile, &servers, tokens) {
-                            tracing::warn!(%error, "Plex connections were not saved");
-                        }
-                        login.for_setup()
-                    }
-                    _ => login,
-                };
-                let server = login.server(&self.config.server_id)?;
-                login
-                    .select_connection(profile, &server, None, self.config.trust_invalid_cert)
-                    .await
-                    .ok()
-            })
+        let profile = &self.config.profile_id;
+        let login = self.login.lock().await.for_setup();
+        let listed = tokio::time::timeout(LIST_TIMEOUT, login.listed_servers(profile, &[])).await;
+        let login = match listed {
+            Ok(Ok((servers, tokens))) => {
+                let mut login = self.login.lock().await;
+                if let Err(error) = login.remember_servers(profile, &servers, tokens) {
+                    tracing::warn!(%error, "Plex connections were not saved");
+                }
+                login.for_setup()
+            }
+            _ => login,
+        };
+        let server = login.server(&self.config.server_id)?;
+        login
+            .select_connection(profile, &server, None, self.config.trust_invalid_cert)
             .await
+            .ok()
     }
 
     /// The connection requests use now, once one was chosen in this run.
@@ -171,12 +157,9 @@ impl PlexSource {
     }
 
     async fn connection(&self) -> PlexConnection {
-        self.chosen
-            .get_or_init(async || {
-                self.choose_connection().await;
-            })
-            .await;
-        self.connection.current()
+        self.connection
+            .settled(async || self.find_connection().await)
+            .await
     }
 
     /// The client a connection's requests use.
@@ -325,7 +308,7 @@ pub(crate) fn open(
             &credential.ok_or_else(|| SourceError::Auth("Saved Plex login is missing".into()))?,
         )?,
     )?;
-    source.chosen = tokio::sync::OnceCell::new();
+    source.connection = crate::address::Chosen::unsettled(source.connection.current());
     Ok(source)
 }
 pub(crate) async fn edit(

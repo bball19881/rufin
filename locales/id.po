@@ -739,6 +739,11 @@ msgstr "Tambah aturan"
 msgid "Add sort"
 msgstr "Tambah aturan"
 
+#, fuzzy
+#| msgid "Add to folder"
+msgid "Add text file"
+msgstr "Tambahkan ke folder"
+
 msgid "Add them from your launcher's widget list"
 msgstr ""
 
@@ -1625,6 +1630,11 @@ msgstr ""
 #| msgid "Choose at least one local music folder"
 msgid "Choose a folder inside a music folder"
 msgstr "Pilih minimal satu folder musik lokal"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a folder"
+msgstr "Pilih folder"
 
 msgid "Choose a local music folder"
 msgstr "Pilih folder musik lokal"
@@ -2564,6 +2574,9 @@ msgstr "EP"
 msgid "ERB"
 msgstr "ERB"
 
+msgid "Each file is written again when the track changes"
+msgstr ""
+
 msgid "Each plays whole"
 msgstr "Masing-masing diputar sampai tuntas"
 
@@ -2918,6 +2931,11 @@ msgstr "Koneksi file"
 
 msgid "File format"
 msgstr "Format file"
+
+#, fuzzy
+#| msgid "Filename"
+msgid "File name"
+msgstr "Nama file"
 
 msgid "File path"
 msgstr "Jalur file"
@@ -4650,6 +4668,9 @@ msgstr "Folder"
 msgid "No"
 msgstr "Tidak"
 
+msgid "None chosen"
+msgstr ""
+
 msgid "None"
 msgstr "Tidak ada"
 
@@ -4737,6 +4758,11 @@ msgstr "Belum ada yang diputar"
 msgid "Nothing playing"
 msgstr "Tidak ada yang diputar"
 
+#, fuzzy
+#| msgid "Nothing playing"
+msgid "Nothing plays now"
+msgstr "Tidak ada yang diputar"
+
 msgid "Nothing queued"
 msgstr "Antrean kosong"
 
@@ -4763,11 +4789,21 @@ msgstr "November {year}"
 msgid "Now Playing"
 msgstr "Sedang Diputar"
 
+#, fuzzy
+#| msgid "Now playing updates"
+msgid "Now playing files"
+msgstr "Pembaruan lagu yang sedang diputar"
+
 msgid "Now playing notifications"
 msgstr "Notifikasi lagu yang sedang diputar"
 
 msgid "Now playing updates"
 msgstr "Pembaruan lagu yang sedang diputar"
+
+#, fuzzy
+#| msgid "No"
+msgid "Now"
+msgstr "Tidak"
 
 msgid "Number of backups"
 msgstr "Jumlah cadangan"
@@ -7089,6 +7125,16 @@ msgstr ""
 msgid "Test tone"
 msgstr "Dapatkan token"
 
+#, fuzzy
+#| msgid "New file"
+msgid "Text file"
+msgstr "File baru"
+
+#, fuzzy
+#| msgid "Image files"
+msgid "Text files"
+msgstr "File gambar"
+
 msgid "Text"
 msgstr ""
 
@@ -7835,6 +7881,16 @@ msgstr ""
 msgid "Write Stored Values to Files?"
 msgstr ""
 
+#, fuzzy
+#| msgid "Choose Server"
+msgid "Write cover image"
+msgstr "Pilih server"
+
+#, fuzzy
+#| msgid "Now playing updates"
+msgid "Write now playing files"
+msgstr "Pembaruan lagu yang sedang diputar"
+
 msgid "Write stored values"
 msgstr ""
 
@@ -7849,6 +7905,10 @@ msgstr ""
 #| msgid "Favorite"
 msgid "Write"
 msgstr "Favorit"
+
+msgid ""
+"Writes what plays into files that streaming software such as OBS can show"
+msgstr ""
 
 msgid "Year"
 msgstr ""

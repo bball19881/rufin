@@ -692,6 +692,11 @@ msgstr "Aggiungi Regola"
 msgid "Add sort"
 msgstr "Aggiungi Regola"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add text file"
+msgstr "Aggiungi cartella"
+
 msgid "Add them from your launcher's widget list"
 msgstr ""
 
@@ -1596,6 +1601,11 @@ msgstr ""
 #| msgid "Choose at least one local music folder"
 msgid "Choose a folder inside a music folder"
 msgstr "Seleziona almeno una cartella con la musica locale"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a folder"
+msgstr "Seleziona una Cartella"
 
 msgid "Choose a local music folder"
 msgstr "Seleziona una cartella locale"
@@ -2625,6 +2635,9 @@ msgstr ""
 msgid "ERB"
 msgstr ""
 
+msgid "Each file is written again when the track changes"
+msgstr ""
+
 msgid "Each plays whole"
 msgstr ""
 
@@ -2974,6 +2987,11 @@ msgstr "Connessione"
 
 msgid "File format"
 msgstr ""
+
+#, fuzzy
+#| msgid "Backup Folder"
+msgid "File name"
+msgstr "Cartella di Backup"
 
 msgid "File path"
 msgstr ""
@@ -4562,6 +4580,9 @@ msgstr ""
 msgid "No"
 msgstr ""
 
+msgid "None chosen"
+msgstr ""
+
 msgid "None"
 msgstr ""
 
@@ -4645,6 +4666,11 @@ msgstr ""
 msgid "Nothing playing"
 msgstr ""
 
+#, fuzzy
+#| msgid "Delete Playlist"
+msgid "Nothing plays now"
+msgstr "Cancella Playlist"
+
 msgid "Nothing queued"
 msgstr ""
 
@@ -4670,10 +4696,18 @@ msgstr ""
 msgid "Now Playing"
 msgstr ""
 
+#, fuzzy
+#| msgid "Change Profile"
+msgid "Now playing files"
+msgstr "Cambia Profilo"
+
 msgid "Now playing notifications"
 msgstr ""
 
 msgid "Now playing updates"
+msgstr ""
+
+msgid "Now"
 msgstr ""
 
 msgid "Number of backups"
@@ -6930,6 +6964,16 @@ msgstr "Connessione"
 msgid "Test tone"
 msgstr "Connessione"
 
+#, fuzzy
+#| msgid "Change Profile"
+msgid "Text file"
+msgstr "Cambia Profilo"
+
+#, fuzzy
+#| msgid "Change Profile"
+msgid "Text files"
+msgstr "Cambia Profilo"
+
 msgid "Text"
 msgstr ""
 
@@ -7683,6 +7727,16 @@ msgstr ""
 msgid "Write Stored Values to Files?"
 msgstr ""
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Write cover image"
+msgstr "Aggiungi cartella"
+
+#, fuzzy
+#| msgid "Delete Playlist"
+msgid "Write now playing files"
+msgstr "Cancella Playlist"
+
 msgid "Write stored values"
 msgstr ""
 
@@ -7694,6 +7748,10 @@ msgid "Write to Files"
 msgstr ""
 
 msgid "Write"
+msgstr ""
+
+msgid ""
+"Writes what plays into files that streaming software such as OBS can show"
 msgstr ""
 
 msgid "Year"
@@ -8400,11 +8458,6 @@ msgstr ""
 #~ msgstr ""
 #~ "Ciò rimuove il server, i metadati della libreria nella cache, gli "
 #~ "snapshot in coda e i token salvati"
-
-#, fuzzy
-#~| msgid "Change Profile"
-#~ msgid "Applying profile"
-#~ msgstr "Cambia Profilo"
 
 #, fuzzy
 #~| msgid "Change Profile"

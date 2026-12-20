@@ -604,6 +604,9 @@ msgstr ""
 msgid "Add sort"
 msgstr ""
 
+msgid "Add text file"
+msgstr ""
+
 msgid "Add them from your launcher's widget list"
 msgstr ""
 
@@ -1336,6 +1339,9 @@ msgid "Choose a device for bit-perfect playback"
 msgstr ""
 
 msgid "Choose a folder inside a music folder"
+msgstr ""
+
+msgid "Choose a folder"
 msgstr ""
 
 msgid "Choose a local music folder"
@@ -2178,6 +2184,9 @@ msgstr ""
 msgid "ERB"
 msgstr ""
 
+msgid "Each file is written again when the track changes"
+msgstr ""
+
 msgid "Each plays whole"
 msgstr ""
 
@@ -2494,6 +2503,9 @@ msgid "File connection"
 msgstr ""
 
 msgid "File format"
+msgstr ""
+
+msgid "File name"
 msgstr ""
 
 msgid "File path"
@@ -3967,6 +3979,9 @@ msgstr ""
 msgid "No"
 msgstr ""
 
+msgid "None chosen"
+msgstr ""
+
 msgid "None"
 msgstr ""
 
@@ -4042,6 +4057,9 @@ msgstr ""
 msgid "Nothing playing"
 msgstr ""
 
+msgid "Nothing plays now"
+msgstr ""
+
 msgid "Nothing queued"
 msgstr ""
 
@@ -4063,10 +4081,16 @@ msgstr ""
 msgid "Now Playing"
 msgstr ""
 
+msgid "Now playing files"
+msgstr ""
+
 msgid "Now playing notifications"
 msgstr ""
 
 msgid "Now playing updates"
+msgstr ""
+
+msgid "Now"
 msgstr ""
 
 msgid "Number of backups"
@@ -6099,6 +6123,12 @@ msgstr ""
 msgid "Test tone"
 msgstr ""
 
+msgid "Text file"
+msgstr ""
+
+msgid "Text files"
+msgstr ""
+
 msgid "Text"
 msgstr ""
 
@@ -6786,6 +6816,12 @@ msgstr ""
 msgid "Write Stored Values to Files?"
 msgstr ""
 
+msgid "Write cover image"
+msgstr ""
+
+msgid "Write now playing files"
+msgstr ""
+
 msgid "Write stored values"
 msgstr ""
 
@@ -6797,6 +6833,10 @@ msgid "Write to Files"
 msgstr ""
 
 msgid "Write"
+msgstr ""
+
+msgid ""
+"Writes what plays into files that streaming software such as OBS can show"
 msgstr ""
 
 msgid "Year"

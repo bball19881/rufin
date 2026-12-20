@@ -776,6 +776,11 @@ msgstr "Server hinzufügen"
 msgid "Add sort"
 msgstr "Sortierkriterium hinzufügen"
 
+#, fuzzy
+#| msgid "Add to folder"
+msgid "Add text file"
+msgstr "Zu Ordner hinzufügen"
+
 msgid "Add them from your launcher's widget list"
 msgstr "Füge sie über die Widget-Liste deines Launchers hinzu"
 
@@ -1529,6 +1534,11 @@ msgstr "Gerät für die bitgenaue Wiedergabe auswählen"
 
 msgid "Choose a folder inside a music folder"
 msgstr "Unterordner eines Musikordners auswählen"
+
+#, fuzzy
+#| msgid "Choose a Folder"
+msgid "Choose a folder"
+msgstr "Ordner auswählen"
 
 msgid "Choose a local music folder"
 msgstr "Lokalen Musikordner auswählen"
@@ -2391,6 +2401,11 @@ msgstr "EPs"
 msgid "ERB"
 msgstr "ERB"
 
+#, fuzzy
+#| msgid "Values are written as they change"
+msgid "Each file is written again when the track changes"
+msgstr "Änderungen werden sofort in die Dateien geschrieben"
+
 msgid "Each plays whole"
 msgstr "Jeder Titel wird vollständig wiedergegeben"
 
@@ -2718,6 +2733,11 @@ msgstr "Dateiverbindung"
 
 msgid "File format"
 msgstr "Dateiformat"
+
+#, fuzzy
+#| msgid "Filename"
+msgid "File name"
+msgstr "Dateiname"
 
 msgid "File path"
 msgstr "Dateipfad"
@@ -4269,6 +4289,9 @@ msgstr "Keine Videos"
 msgid "No"
 msgstr "Nein"
 
+msgid "None chosen"
+msgstr ""
+
 msgid "None"
 msgstr "Keines"
 
@@ -4348,6 +4371,11 @@ msgstr "Noch nichts abgespielt"
 msgid "Nothing playing"
 msgstr "Keine Wiedergabe"
 
+#, fuzzy
+#| msgid "Nothing playing"
+msgid "Nothing plays now"
+msgstr "Keine Wiedergabe"
+
 msgid "Nothing queued"
 msgstr "Nichts in der Warteschlange"
 
@@ -4369,11 +4397,21 @@ msgstr "November {year}"
 msgid "Now Playing"
 msgstr "Aktuelle Wiedergabe"
 
+#, fuzzy
+#| msgid "Now playing updates"
+msgid "Now playing files"
+msgstr "„Aktueller Titel“-Updates"
+
 msgid "Now playing notifications"
 msgstr "Wiedergabe-Benachrichtigungen"
 
 msgid "Now playing updates"
 msgstr "„Aktueller Titel“-Updates"
+
+#, fuzzy
+#| msgid "No"
+msgid "Now"
+msgstr "Nein"
 
 msgid "Number of backups"
 msgstr "Anzahl der Sicherungen"
@@ -6486,6 +6524,16 @@ msgstr "Verbindung testen"
 msgid "Test tone"
 msgstr "Testton"
 
+#, fuzzy
+#| msgid "New file"
+msgid "Text file"
+msgstr "Neue Datei"
+
+#, fuzzy
+#| msgid "Image files"
+msgid "Text files"
+msgstr "Bilddateien"
+
 msgid "Text"
 msgstr "Text"
 
@@ -7203,6 +7251,16 @@ msgstr "Werk"
 msgid "Write Stored Values to Files?"
 msgstr "Gespeicherte Werte in Dateien schreiben?"
 
+#, fuzzy
+#| msgid "Remove image"
+msgid "Write cover image"
+msgstr "Bild entfernen"
+
+#, fuzzy
+#| msgid "Write to Files"
+msgid "Write now playing files"
+msgstr "In Dateien schreiben"
+
 msgid "Write stored values"
 msgstr "Gespeicherte Werte schreiben"
 
@@ -7217,6 +7275,10 @@ msgstr "In Dateien schreiben"
 
 msgid "Write"
 msgstr "Schreiben"
+
+msgid ""
+"Writes what plays into files that streaming software such as OBS can show"
+msgstr ""
 
 msgid "Year"
 msgstr "Jahr"

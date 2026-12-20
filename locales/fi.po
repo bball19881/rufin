@@ -640,6 +640,11 @@ msgstr "Lisää palvelin"
 msgid "Add sort"
 msgstr "Lisää palvelin"
 
+#, fuzzy
+#| msgid "Add to folder"
+msgid "Add text file"
+msgstr "Lisää kansioon"
+
 msgid "Add them from your launcher's widget list"
 msgstr ""
 
@@ -1539,6 +1544,11 @@ msgstr ""
 #| msgid "Choose at least one local music folder"
 msgid "Choose a folder inside a music folder"
 msgstr "Valitse vähintään yksi paikallinen musiikkikansio"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a folder"
+msgstr "Valitse kansio"
 
 msgid "Choose a local music folder"
 msgstr "Valitse paikallinen musiikkikansio"
@@ -2472,6 +2482,9 @@ msgstr ""
 msgid "ERB"
 msgstr ""
 
+msgid "Each file is written again when the track changes"
+msgstr ""
+
 msgid "Each plays whole"
 msgstr ""
 
@@ -2825,6 +2838,11 @@ msgstr "Yhteys"
 
 msgid "File format"
 msgstr "Tiedostomuoto"
+
+#, fuzzy
+#| msgid "Filename"
+msgid "File name"
+msgstr "Tiedostonimi"
 
 msgid "File path"
 msgstr "Tiedostopolku"
@@ -4536,6 +4554,9 @@ msgstr "Kansiot"
 msgid "No"
 msgstr ""
 
+msgid "None chosen"
+msgstr ""
+
 msgid "None"
 msgstr ""
 
@@ -4625,6 +4646,11 @@ msgstr "Mitään ei ole vielä toistettu"
 msgid "Nothing playing"
 msgstr "Mitään ei toisteta"
 
+#, fuzzy
+#| msgid "Nothing playing"
+msgid "Nothing plays now"
+msgstr "Mitään ei toisteta"
+
 msgid "Nothing queued"
 msgstr "Ei mitään jonossa"
 
@@ -4652,11 +4678,21 @@ msgstr "marraskuu {year}"
 msgid "Now Playing"
 msgstr "Nyt toistetaan"
 
+#, fuzzy
+#| msgid "Now playing updates"
+msgid "Now playing files"
+msgstr "Nyt soi -päivitykset"
+
 msgid "Now playing notifications"
 msgstr "Nyt soi -ilmoitukset"
 
 msgid "Now playing updates"
 msgstr "Nyt soi -päivitykset"
+
+#, fuzzy
+#| msgid "Window"
+msgid "Now"
+msgstr "Ikkuna"
 
 msgid "Number of backups"
 msgstr ""
@@ -7096,6 +7132,16 @@ msgstr "Yhteys"
 msgid "Test tone"
 msgstr "Yhteys"
 
+#, fuzzy
+#| msgid "New file"
+msgid "Text file"
+msgstr "Uusi tiedosto"
+
+#, fuzzy
+#| msgid "Image files"
+msgid "Text files"
+msgstr "Kuvatiedostot"
+
 msgid "Text"
 msgstr "Teksti"
 
@@ -7911,6 +7957,16 @@ msgid "Write Stored Values to Files?"
 msgstr "Kirjoitetaanko arviot tiedostoihin?"
 
 #, fuzzy
+#| msgid "Remove rule"
+msgid "Write cover image"
+msgstr "Poista sääntö"
+
+#, fuzzy
+#| msgid "Now playing updates"
+msgid "Write now playing files"
+msgstr "Nyt soi -päivitykset"
+
+#, fuzzy
 #| msgid "Write ratings to files"
 msgid "Write stored values"
 msgstr "Kirjoita arviot tiedostoihin"
@@ -7926,6 +7982,10 @@ msgstr ""
 #| msgid "Favorite"
 msgid "Write"
 msgstr "Suosikki"
+
+msgid ""
+"Writes what plays into files that streaming software such as OBS can show"
+msgstr ""
 
 msgid "Year"
 msgstr "Vuosi"

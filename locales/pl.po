@@ -716,6 +716,11 @@ msgstr "Dodaj serwer"
 msgid "Add sort"
 msgstr "Dodaj serwer"
 
+#, fuzzy
+#| msgid "Add to folder"
+msgid "Add text file"
+msgstr "Dodaj do folderu"
+
 msgid "Add them from your launcher's widget list"
 msgstr ""
 
@@ -1517,6 +1522,9 @@ msgstr ""
 #| msgid "Add a music folder"
 msgid "Choose a folder inside a music folder"
 msgstr "Dodaj folder z muzyką"
+
+msgid "Choose a folder"
+msgstr ""
 
 msgid "Choose a local music folder"
 msgstr ""
@@ -2361,6 +2369,9 @@ msgstr ""
 msgid "ERB"
 msgstr ""
 
+msgid "Each file is written again when the track changes"
+msgstr ""
+
 msgid "Each plays whole"
 msgstr ""
 
@@ -2680,6 +2691,11 @@ msgstr ""
 
 msgid "File format"
 msgstr ""
+
+#, fuzzy
+#| msgid "Artist name"
+msgid "File name"
+msgstr "Nazwa artysty"
 
 msgid "File path"
 msgstr ""
@@ -4174,6 +4190,9 @@ msgstr ""
 msgid "No"
 msgstr ""
 
+msgid "None chosen"
+msgstr ""
+
 msgid "None"
 msgstr ""
 
@@ -4251,6 +4270,9 @@ msgstr ""
 msgid "Nothing playing"
 msgstr ""
 
+msgid "Nothing plays now"
+msgstr ""
+
 msgid "Nothing queued"
 msgstr ""
 
@@ -4272,10 +4294,16 @@ msgstr ""
 msgid "Now Playing"
 msgstr ""
 
+msgid "Now playing files"
+msgstr ""
+
 msgid "Now playing notifications"
 msgstr ""
 
 msgid "Now playing updates"
+msgstr ""
+
+msgid "Now"
 msgstr ""
 
 msgid "Number of backups"
@@ -6349,6 +6377,12 @@ msgstr ""
 msgid "Test tone"
 msgstr ""
 
+msgid "Text file"
+msgstr ""
+
+msgid "Text files"
+msgstr ""
+
 msgid "Text"
 msgstr ""
 
@@ -7048,6 +7082,14 @@ msgstr ""
 msgid "Write Stored Values to Files?"
 msgstr ""
 
+#, fuzzy
+#| msgid "Artist images"
+msgid "Write cover image"
+msgstr "Zdjęcia artystów"
+
+msgid "Write now playing files"
+msgstr ""
+
 msgid "Write stored values"
 msgstr ""
 
@@ -7059,6 +7101,10 @@ msgid "Write to Files"
 msgstr ""
 
 msgid "Write"
+msgstr ""
+
+msgid ""
+"Writes what plays into files that streaming software such as OBS can show"
 msgstr ""
 
 msgid "Year"

@@ -765,6 +765,11 @@ msgstr "Добавить сервер"
 msgid "Add sort"
 msgstr "Добавить сортировку"
 
+#, fuzzy
+#| msgid "Add to folder"
+msgid "Add text file"
+msgstr "Добавить в папку"
+
 msgid "Add them from your launcher's widget list"
 msgstr "Добавить их из списка виджетов лаунчера"
 
@@ -1521,6 +1526,11 @@ msgstr "Выбрать устройство для воспроизведени�
 
 msgid "Choose a folder inside a music folder"
 msgstr "Выбрать папку внутри папки с музыкой"
+
+#, fuzzy
+#| msgid "Choose a Folder"
+msgid "Choose a folder"
+msgstr "Выбрать папку"
 
 msgid "Choose a local music folder"
 msgstr "Выбрать локальную папку с музыкой"
@@ -2383,6 +2393,11 @@ msgstr "EP-альбомы"
 msgid "ERB"
 msgstr "ERB"
 
+#, fuzzy
+#| msgid "Values are written as they change"
+msgid "Each file is written again when the track changes"
+msgstr "Значения записываются по мере их изменения"
+
 msgid "Each plays whole"
 msgstr "Каждый воспроизводится целиком"
 
@@ -2705,6 +2720,11 @@ msgstr "Подключение к файлу"
 
 msgid "File format"
 msgstr "Формат файла"
+
+#, fuzzy
+#| msgid "Filename"
+msgid "File name"
+msgstr "Имя файла"
 
 msgid "File path"
 msgstr "Путь к файлу"
@@ -4249,6 +4269,9 @@ msgstr "Нет видео"
 msgid "No"
 msgstr "Нет"
 
+msgid "None chosen"
+msgstr ""
+
 msgid "None"
 msgstr "Нет"
 
@@ -4328,6 +4351,11 @@ msgstr "Сейчас не играет"
 msgid "Nothing playing"
 msgstr "Не играет"
 
+#, fuzzy
+#| msgid "Nothing playing"
+msgid "Nothing plays now"
+msgstr "Не играет"
+
 msgid "Nothing queued"
 msgstr "В очереди ничего нет"
 
@@ -4349,11 +4377,21 @@ msgstr "Ноябрь {year}"
 msgid "Now Playing"
 msgstr "Сейчас играет"
 
+#, fuzzy
+#| msgid "Now playing updates"
+msgid "Now playing files"
+msgstr "Обновление информации о текущем воспроизводимом треке"
+
 msgid "Now playing notifications"
 msgstr "Уведомления о текущем воспроизведении"
 
 msgid "Now playing updates"
 msgstr "Обновление информации о текущем воспроизводимом треке"
+
+#, fuzzy
+#| msgid "No"
+msgid "Now"
+msgstr "Нет"
 
 msgid "Number of backups"
 msgstr "Количество резервных копий"
@@ -6457,6 +6495,16 @@ msgstr "Проверить соединение"
 msgid "Test tone"
 msgstr "Тестовый сигнал"
 
+#, fuzzy
+#| msgid "New file"
+msgid "Text file"
+msgstr "Новый файл"
+
+#, fuzzy
+#| msgid "Image files"
+msgid "Text files"
+msgstr "Файлы изображений"
+
 msgid "Text"
 msgstr "Текст"
 
@@ -7172,6 +7220,16 @@ msgstr "Произведение"
 msgid "Write Stored Values to Files?"
 msgstr "Записать сохраненные значения в файлы?"
 
+#, fuzzy
+#| msgid "Remove image"
+msgid "Write cover image"
+msgstr "Удалить изображение"
+
+#, fuzzy
+#| msgid "Write to Files"
+msgid "Write now playing files"
+msgstr "Записать в файлы"
+
 msgid "Write stored values"
 msgstr "Записать сохраненные значения"
 
@@ -7186,6 +7244,10 @@ msgstr "Записать в файлы"
 
 msgid "Write"
 msgstr "Записать"
+
+msgid ""
+"Writes what plays into files that streaming software such as OBS can show"
+msgstr ""
 
 msgid "Year"
 msgstr "Год"

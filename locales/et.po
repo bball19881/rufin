@@ -689,6 +689,11 @@ msgstr "Lisa server"
 msgid "Add sort"
 msgstr "Lisa server"
 
+#, fuzzy
+#| msgid "Add to folder"
+msgid "Add text file"
+msgstr "Lisa kausta"
+
 msgid "Add them from your launcher's widget list"
 msgstr ""
 
@@ -1538,6 +1543,11 @@ msgstr ""
 #| msgid "Choose at least one local music folder"
 msgid "Choose a folder inside a music folder"
 msgstr "Palun vali vähemalt üks kohaliku muusika kaust"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a folder"
+msgstr "Vali kaust"
 
 msgid "Choose a local music folder"
 msgstr "Vali kohalik muusikakaust"
@@ -2443,6 +2453,9 @@ msgstr "EP-plaadid"
 msgid "ERB"
 msgstr "ERB"
 
+msgid "Each file is written again when the track changes"
+msgstr ""
+
 msgid "Each plays whole"
 msgstr ""
 
@@ -2772,6 +2785,11 @@ msgstr "Failiühendus"
 
 msgid "File format"
 msgstr "Failivorming"
+
+#, fuzzy
+#| msgid "Filename"
+msgid "File name"
+msgstr "Failinimi"
 
 msgid "File path"
 msgstr "Faili asukoht"
@@ -4420,6 +4438,9 @@ msgstr "Videoid pole"
 msgid "No"
 msgstr "Ei"
 
+msgid "None chosen"
+msgstr ""
+
 msgid "None"
 msgstr "Määramata"
 
@@ -4503,6 +4524,11 @@ msgstr "Mitte midagi pole esitatud"
 msgid "Nothing playing"
 msgstr "Mitte midagi pole esitamisel"
 
+#, fuzzy
+#| msgid "Nothing playing"
+msgid "Nothing plays now"
+msgstr "Mitte midagi pole esitamisel"
+
 msgid "Nothing queued"
 msgstr "Mitte midagi pole lisatud järjekorda"
 
@@ -4524,11 +4550,21 @@ msgstr "November {year}"
 msgid "Now Playing"
 msgstr "Hetkel esitamisel"
 
+#, fuzzy
+#| msgid "Now playing updates"
+msgid "Now playing files"
+msgstr "„Hetkel esitamisel“ uuendused"
+
 msgid "Now playing notifications"
 msgstr "Tevitused hetkel esitamisel lugude kohta"
 
 msgid "Now playing updates"
 msgstr "„Hetkel esitamisel“ uuendused"
+
+#, fuzzy
+#| msgid "No"
+msgid "Now"
+msgstr "Ei"
 
 msgid "Number of backups"
 msgstr "Varukoopiate arv"
@@ -6787,6 +6823,16 @@ msgstr "Testi ühendust"
 msgid "Test tone"
 msgstr "Testi ühendust"
 
+#, fuzzy
+#| msgid "New file"
+msgid "Text file"
+msgstr "Uus fail"
+
+#, fuzzy
+#| msgid "Image files"
+msgid "Text files"
+msgstr "Pildifailid"
+
 msgid "Text"
 msgstr "Tekst"
 
@@ -7555,6 +7601,16 @@ msgid "Write Stored Values to Files?"
 msgstr "Kas salvestad hinnangute sildid failidesse?"
 
 #, fuzzy
+#| msgid "Remove image"
+msgid "Write cover image"
+msgstr "Eemalda pilt"
+
+#, fuzzy
+#| msgid "Write to Files"
+msgid "Write now playing files"
+msgstr "Kirjuta failidesse"
+
+#, fuzzy
 #| msgid "Write to Files"
 msgid "Write stored values"
 msgstr "Kirjuta failidesse"
@@ -7570,6 +7626,10 @@ msgstr "Kirjuta failidesse"
 #| msgid "Favorite"
 msgid "Write"
 msgstr "Lemmik"
+
+msgid ""
+"Writes what plays into files that streaming software such as OBS can show"
+msgstr ""
 
 msgid "Year"
 msgstr "Aasta"

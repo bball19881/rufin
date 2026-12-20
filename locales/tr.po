@@ -722,6 +722,11 @@ msgstr "Sunucu ekle"
 msgid "Add sort"
 msgstr "Sunucu ekle"
 
+#, fuzzy
+#| msgid "Add to folder"
+msgid "Add text file"
+msgstr "Klasöre ekle"
+
 msgid "Add them from your launcher's widget list"
 msgstr ""
 
@@ -1582,6 +1587,11 @@ msgstr ""
 #| msgid "Choose at least one local music folder"
 msgid "Choose a folder inside a music folder"
 msgstr "En az bir yerel müzik klasörü seçin"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a folder"
+msgstr "Klasör Seç"
 
 msgid "Choose a local music folder"
 msgstr "Yerel bir müzik klasörü seçin"
@@ -2474,6 +2484,9 @@ msgstr "EP'ler"
 msgid "ERB"
 msgstr "ERB"
 
+msgid "Each file is written again when the track changes"
+msgstr ""
+
 msgid "Each plays whole"
 msgstr "Her biri tamamını oynatır"
 
@@ -2804,6 +2817,11 @@ msgstr "Dosya bağlantısı"
 
 msgid "File format"
 msgstr "Dosya formatı"
+
+#, fuzzy
+#| msgid "Filename"
+msgid "File name"
+msgstr "Dosya adı"
 
 msgid "File path"
 msgstr "Dosya yolu"
@@ -4436,6 +4454,9 @@ msgstr "Sağlayıcılar"
 msgid "No"
 msgstr "Hayır"
 
+msgid "None chosen"
+msgstr ""
+
 msgid "None"
 msgstr "Yok"
 
@@ -4521,6 +4542,11 @@ msgstr "Henüz bir şey çalınmadı"
 msgid "Nothing playing"
 msgstr "Çalan bir şey yok"
 
+#, fuzzy
+#| msgid "Nothing playing"
+msgid "Nothing plays now"
+msgstr "Çalan bir şey yok"
+
 msgid "Nothing queued"
 msgstr "Kuyrukta bir şey yok"
 
@@ -4546,11 +4572,21 @@ msgstr "Kasım {year}"
 msgid "Now Playing"
 msgstr "Şimdi Çalıyor"
 
+#, fuzzy
+#| msgid "Now playing updates"
+msgid "Now playing files"
+msgstr "Şimdi çalıyor güncellemeleri"
+
 msgid "Now playing notifications"
 msgstr "Şimdi çalıyor bildirimleri"
 
 msgid "Now playing updates"
 msgstr "Şimdi çalıyor güncellemeleri"
+
+#, fuzzy
+#| msgid "No"
+msgid "Now"
+msgstr "Hayır"
 
 msgid "Number of backups"
 msgstr "Yedek sayısı"
@@ -6771,6 +6807,16 @@ msgstr "Bağlantıyı test et"
 msgid "Test tone"
 msgstr "Bağlantıyı test et"
 
+#, fuzzy
+#| msgid "New file"
+msgid "Text file"
+msgstr "Yeni dosya"
+
+#, fuzzy
+#| msgid "Image files"
+msgid "Text files"
+msgstr "Görsel dosyaları"
+
 msgid "Text"
 msgstr "Metin"
 
@@ -7519,6 +7565,16 @@ msgid "Write Stored Values to Files?"
 msgstr "Puanlar dosyalara yazılsın mı?"
 
 #, fuzzy
+#| msgid "Remove image"
+msgid "Write cover image"
+msgstr "Görseli kaldır"
+
+#, fuzzy
+#| msgid "Write to Files"
+msgid "Write now playing files"
+msgstr "Dosyalara yaz"
+
+#, fuzzy
 #| msgid "Write to Files"
 msgid "Write stored values"
 msgstr "Dosyalara yaz"
@@ -7534,6 +7590,10 @@ msgstr "Dosyalara yaz"
 #| msgid "Favorite"
 msgid "Write"
 msgstr "Favori"
+
+msgid ""
+"Writes what plays into files that streaming software such as OBS can show"
+msgstr ""
 
 msgid "Year"
 msgstr "Yıl"

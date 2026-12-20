@@ -732,6 +732,11 @@ msgstr "Lägg till server"
 msgid "Add sort"
 msgstr "Lägg till server"
 
+#, fuzzy
+#| msgid "Add to folder"
+msgid "Add text file"
+msgstr "Lägg till i mapp"
+
 msgid "Add them from your launcher's widget list"
 msgstr "Lägg till dem från startprogrammets lista över widgetar"
 
@@ -1559,6 +1564,11 @@ msgstr "Välj en enhet för bitperfekt uppspelning"
 
 msgid "Choose a folder inside a music folder"
 msgstr "Välj en mapp i en musikmapp"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a folder"
+msgstr "Välj mapp"
 
 msgid "Choose a local music folder"
 msgstr "Välj en lokal musikmapp"
@@ -2436,6 +2446,9 @@ msgstr "EP-skivor"
 msgid "ERB"
 msgstr "ERB"
 
+msgid "Each file is written again when the track changes"
+msgstr ""
+
 msgid "Each plays whole"
 msgstr "Varje spår spelas upp i sin helhet"
 
@@ -2766,6 +2779,11 @@ msgstr "Filanslutning"
 
 msgid "File format"
 msgstr "Filformat"
+
+#, fuzzy
+#| msgid "Filename"
+msgid "File name"
+msgstr "Filnamn"
 
 msgid "File path"
 msgstr "Sökväg till fil"
@@ -4369,6 +4387,9 @@ msgstr "Inga videor"
 msgid "No"
 msgstr "Nej"
 
+msgid "None chosen"
+msgstr ""
+
 msgid "None"
 msgstr "Ingen"
 
@@ -4450,6 +4471,11 @@ msgstr "Inget har spelats ännu"
 msgid "Nothing playing"
 msgstr "Spelar inget"
 
+#, fuzzy
+#| msgid "Nothing playing"
+msgid "Nothing plays now"
+msgstr "Spelar inget"
+
 msgid "Nothing queued"
 msgstr "Inget i kön"
 
@@ -4473,11 +4499,21 @@ msgstr "November {year}"
 msgid "Now Playing"
 msgstr "Spelas nu"
 
+#, fuzzy
+#| msgid "Now playing updates"
+msgid "Now playing files"
+msgstr "Uppspelningsuppdateringar"
+
 msgid "Now playing notifications"
 msgstr "Aviseringar om uppspelning"
 
 msgid "Now playing updates"
 msgstr "Uppspelningsuppdateringar"
+
+#, fuzzy
+#| msgid "No"
+msgid "Now"
+msgstr "Nej"
 
 msgid "Number of backups"
 msgstr "Antal säkerhetskopior"
@@ -6650,6 +6686,16 @@ msgstr "Testa anslutningen"
 msgid "Test tone"
 msgstr "Testton"
 
+#, fuzzy
+#| msgid "New file"
+msgid "Text file"
+msgstr "Ny fil"
+
+#, fuzzy
+#| msgid "Image files"
+msgid "Text files"
+msgstr "Bildfiler"
+
 msgid "Text"
 msgstr "Text"
 
@@ -7375,6 +7421,16 @@ msgid "Write Stored Values to Files?"
 msgstr "Skriva betyg till filer?"
 
 #, fuzzy
+#| msgid "Remove image"
+msgid "Write cover image"
+msgstr "Ta bort bild"
+
+#, fuzzy
+#| msgid "Write to Files"
+msgid "Write now playing files"
+msgstr "Skriv till filer"
+
+#, fuzzy
 #| msgid "Write to Files"
 msgid "Write stored values"
 msgstr "Skriv till filer"
@@ -7390,6 +7446,10 @@ msgstr "Skriv till filer"
 #| msgid "Favorite"
 msgid "Write"
 msgstr "Favorit"
+
+msgid ""
+"Writes what plays into files that streaming software such as OBS can show"
+msgstr ""
 
 msgid "Year"
 msgstr "År"

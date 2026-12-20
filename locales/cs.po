@@ -671,6 +671,11 @@ msgstr "Přidat server"
 msgid "Add sort"
 msgstr "Přidat server"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add text file"
+msgstr "Přidat složku"
+
 msgid "Add them from your launcher's widget list"
 msgstr ""
 
@@ -1641,6 +1646,11 @@ msgstr ""
 #| msgid "Choose at least one local music folder"
 msgid "Choose a folder inside a music folder"
 msgstr "Zvolte alespoň jednu lokální hudební složku"
+
+#, fuzzy
+#| msgid "Locate Folder"
+msgid "Choose a folder"
+msgstr "Vyhledat složku"
 
 msgid "Choose a local music folder"
 msgstr "Vyberte místní hudební složku"
@@ -2737,6 +2747,9 @@ msgstr "EP"
 msgid "ERB"
 msgstr ""
 
+msgid "Each file is written again when the track changes"
+msgstr ""
+
 msgid "Each plays whole"
 msgstr ""
 
@@ -3144,6 +3157,11 @@ msgstr "Spojení"
 #| msgid "Folder"
 msgid "File format"
 msgstr "Složka"
+
+#, fuzzy
+#| msgid "Rename"
+msgid "File name"
+msgstr "Přejmenovat"
 
 #, fuzzy
 #| msgid "Folder"
@@ -4994,6 +5012,9 @@ msgstr "Složky"
 msgid "No"
 msgstr "Ne"
 
+msgid "None chosen"
+msgstr ""
+
 msgid "None"
 msgstr "Žádné"
 
@@ -5085,6 +5106,11 @@ msgstr "Zatím nic nepřehráváno"
 msgid "Nothing playing"
 msgstr "Nic se nepřehrává"
 
+#, fuzzy
+#| msgid "Nothing playing"
+msgid "Nothing plays now"
+msgstr "Nic se nepřehrává"
+
 msgid "Nothing queued"
 msgstr "Nic ve frontě"
 
@@ -5114,11 +5140,21 @@ msgstr ""
 msgid "Now Playing"
 msgstr "Nový playlist"
 
+#, fuzzy
+#| msgid "Now playing updates"
+msgid "Now playing files"
+msgstr "Aktualizace „Nyní se přehrává“"
+
 msgid "Now playing notifications"
 msgstr "Oznámení o tom, co se aktuálně přehrává"
 
 msgid "Now playing updates"
 msgstr "Aktualizace „Nyní se přehrává“"
+
+#, fuzzy
+#| msgid "No"
+msgid "Now"
+msgstr "Ne"
 
 #, fuzzy
 #| msgid "Number of songs"
@@ -7716,6 +7752,16 @@ msgstr "Spojení"
 msgid "Test tone"
 msgstr "Spojení"
 
+#, fuzzy
+#| msgid "Saved Sources"
+msgid "Text file"
+msgstr "Uložené zdroje"
+
+#, fuzzy
+#| msgid "Saved Sources"
+msgid "Text files"
+msgstr "Uložené zdroje"
+
 msgid "Text"
 msgstr "Text"
 
@@ -8547,6 +8593,16 @@ msgstr ""
 msgid "Write Stored Values to Files?"
 msgstr ""
 
+#, fuzzy
+#| msgid "Remove folder"
+msgid "Write cover image"
+msgstr "Odebrat složku"
+
+#, fuzzy
+#| msgid "Now playing updates"
+msgid "Write now playing files"
+msgstr "Aktualizace „Nyní se přehrává“"
+
 msgid "Write stored values"
 msgstr ""
 
@@ -8561,6 +8617,10 @@ msgstr ""
 #| msgid "Favorite"
 msgid "Write"
 msgstr "Oblíbené"
+
+msgid ""
+"Writes what plays into files that streaming software such as OBS can show"
+msgstr ""
 
 msgid "Year"
 msgstr "Rok"

@@ -710,6 +710,11 @@ msgstr "Pievienot serveri"
 msgid "Add sort"
 msgstr "Pievienot serveri"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add text file"
+msgstr "Pievienot mapi"
+
 msgid "Add them from your launcher's widget list"
 msgstr ""
 
@@ -1658,6 +1663,11 @@ msgstr ""
 #| msgid "Choose at least one local music folder"
 msgid "Choose a folder inside a music folder"
 msgstr "Izvēlieties vismaz vienu lokālo mūzikas mapi"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a folder"
+msgstr "Izvēlēties mapi"
 
 msgid "Choose a local music folder"
 msgstr "Izvēlieties lokālo mūzikas mapi"
@@ -2726,6 +2736,9 @@ msgstr "EP"
 msgid "ERB"
 msgstr ""
 
+msgid "Each file is written again when the track changes"
+msgstr ""
+
 msgid "Each plays whole"
 msgstr ""
 
@@ -3117,6 +3130,11 @@ msgstr "Savienojums"
 #| msgid "Format"
 msgid "File format"
 msgstr "Formāts"
+
+#, fuzzy
+#| msgid "Filename"
+msgid "File name"
+msgstr "Faila nosaukums"
 
 #, fuzzy
 #| msgid "Folder"
@@ -4947,6 +4965,9 @@ msgstr "Pakalpojuma sniedzējs"
 msgid "No"
 msgstr "Nē"
 
+msgid "None chosen"
+msgstr ""
+
 msgid "None"
 msgstr "Nav"
 
@@ -5036,6 +5057,11 @@ msgstr "Vēl nekas nav atskaņots"
 msgid "Nothing playing"
 msgstr "Nekas netiek atskaņots"
 
+#, fuzzy
+#| msgid "Nothing playing"
+msgid "Nothing plays now"
+msgstr "Nekas netiek atskaņots"
+
 msgid "Nothing queued"
 msgstr "Rindā nav neviena elementa"
 
@@ -5065,11 +5091,21 @@ msgstr ""
 msgid "Now Playing"
 msgstr "Jauns atskaņošanas saraksts"
 
+#, fuzzy
+#| msgid "Now playing updates"
+msgid "Now playing files"
+msgstr "Atjauninājumi par pašreiz atskaņoto"
+
 msgid "Now playing notifications"
 msgstr "Paziņojumi par pašreiz atskaņoto"
 
 msgid "Now playing updates"
 msgstr "Atjauninājumi par pašreiz atskaņoto"
+
+#, fuzzy
+#| msgid "No"
+msgid "Now"
+msgstr "Nē"
 
 msgid "Number of backups"
 msgstr "Dublējumu skaits"
@@ -7595,6 +7631,16 @@ msgstr "Savienojums"
 msgid "Test tone"
 msgstr "Savienojums"
 
+#, fuzzy
+#| msgid "Change Profile"
+msgid "Text file"
+msgstr "Mainīt profilu"
+
+#, fuzzy
+#| msgid "Change Profile"
+msgid "Text files"
+msgstr "Mainīt profilu"
+
 msgid "Text"
 msgstr "Teksts"
 
@@ -8429,6 +8475,16 @@ msgid "Write Stored Values to Files?"
 msgstr "Ierakstīt EBU R128 tagus failos"
 
 #, fuzzy
+#| msgid "Remove folder"
+msgid "Write cover image"
+msgstr "Dzēst mapi"
+
+#, fuzzy
+#| msgid "Write EBU R128 tags to files"
+msgid "Write now playing files"
+msgstr "Ierakstīt EBU R128 tagus failos"
+
+#, fuzzy
 #| msgid "Write EBU R128 tags to files"
 msgid "Write stored values"
 msgstr "Ierakstīt EBU R128 tagus failos"
@@ -8446,6 +8502,10 @@ msgstr "Ierakstīt EBU R128 tagus failos"
 #| msgid "Favorite"
 msgid "Write"
 msgstr "Izlase"
+
+msgid ""
+"Writes what plays into files that streaming software such as OBS can show"
+msgstr ""
 
 msgid "Year"
 msgstr "Gads"

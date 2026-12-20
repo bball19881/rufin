@@ -627,6 +627,11 @@ msgstr "新增伺服器"
 msgid "Add sort"
 msgstr "新增排序"
 
+#, fuzzy
+#| msgid "Add to folder"
+msgid "Add text file"
+msgstr "加入資料夾"
+
 msgid "Add them from your launcher's widget list"
 msgstr "從啟動器的 widget 清單中新增"
 
@@ -1377,6 +1382,11 @@ msgstr "選擇一款支援 bit-perfect 播放的裝置"
 
 msgid "Choose a folder inside a music folder"
 msgstr "選擇音樂資料夾中的一個資料夾"
+
+#, fuzzy
+#| msgid "Choose a Folder"
+msgid "Choose a folder"
+msgstr "選擇資料夾"
 
 msgid "Choose a local music folder"
 msgstr "選擇本機音樂資料夾"
@@ -2215,6 +2225,11 @@ msgstr "EP"
 msgid "ERB"
 msgstr "ERB"
 
+#, fuzzy
+#| msgid "Values are written as they change"
+msgid "Each file is written again when the track changes"
+msgstr "數值會在變更時寫入"
+
 msgid "Each plays whole"
 msgstr "整張播放"
 
@@ -2532,6 +2547,11 @@ msgstr "檔案連接"
 
 msgid "File format"
 msgstr "檔案格式"
+
+#, fuzzy
+#| msgid "Filename"
+msgid "File name"
+msgstr "檔案名稱"
 
 msgid "File path"
 msgstr "檔案路徑"
@@ -4039,6 +4059,9 @@ msgstr "無影片"
 msgid "No"
 msgstr "不"
 
+msgid "None chosen"
+msgstr ""
+
 msgid "None"
 msgstr "無"
 
@@ -4118,6 +4141,11 @@ msgstr "尚未播放任何內容"
 msgid "Nothing playing"
 msgstr "未播放任何內容"
 
+#, fuzzy
+#| msgid "Nothing playing"
+msgid "Nothing plays now"
+msgstr "未播放任何內容"
+
 msgid "Nothing queued"
 msgstr "未佇列任何內容"
 
@@ -4139,11 +4167,21 @@ msgstr "{year} 年 11 月"
 msgid "Now Playing"
 msgstr "正在播放"
 
+#, fuzzy
+#| msgid "Now playing updates"
+msgid "Now playing files"
+msgstr "正在播放更新"
+
 msgid "Now playing notifications"
 msgstr "「正在播放」通知"
 
 msgid "Now playing updates"
 msgstr "正在播放更新"
+
+#, fuzzy
+#| msgid "No"
+msgid "Now"
+msgstr "不"
 
 msgid "Number of backups"
 msgstr "備份數量"
@@ -6213,6 +6251,16 @@ msgstr "測試連線"
 msgid "Test tone"
 msgstr "測試音"
 
+#, fuzzy
+#| msgid "New file"
+msgid "Text file"
+msgstr "更換檔案"
+
+#, fuzzy
+#| msgid "Image files"
+msgid "Text files"
+msgstr "圖片檔案"
+
 msgid "Text"
 msgstr "文字"
 
@@ -6914,6 +6962,16 @@ msgstr ""
 msgid "Write Stored Values to Files?"
 msgstr "將儲存的值寫入檔案？"
 
+#, fuzzy
+#| msgid "Remove image"
+msgid "Write cover image"
+msgstr "移除圖片"
+
+#, fuzzy
+#| msgid "Write to Files"
+msgid "Write now playing files"
+msgstr "寫入檔案"
+
 msgid "Write stored values"
 msgstr "寫入儲存值"
 
@@ -6926,6 +6984,10 @@ msgstr "寫入檔案"
 
 msgid "Write"
 msgstr "寫入"
+
+msgid ""
+"Writes what plays into files that streaming software such as OBS can show"
+msgstr ""
 
 msgid "Year"
 msgstr "年份"

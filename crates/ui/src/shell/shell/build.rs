@@ -57,7 +57,6 @@ pub async fn build(
     storage_reset: crate::shell::application::StorageResetResult,
     force_initial_presentation: bool,
     presented: Option<Box<dyn FnOnce()>>,
-    window_bar_preview: Option<crate::shell::application::WindowBarPreview>,
     (open_commands, open_requests): (
         async_channel::Sender<crate::shell::application::Opening>,
         async_channel::Receiver<crate::shell::application::Opening>,
@@ -106,7 +105,6 @@ pub async fn build(
         window_height,
         &topbar.window_content,
         &topbar.header,
-        window_bar_preview,
     );
 
     startup_loading_host.set_visible(true);
@@ -209,8 +207,6 @@ pub async fn build(
         release_history: RefCell::new(release_history),
         release_history_view: RefCell::new(None),
         _release_checks: products.release_updates.clone().check_periodically(),
-        preview_windows_updates: window_bar_preview
-            == Some(crate::shell::application::WindowBarPreview::Windows),
         release_updating: RefCell::new(None),
     };
     let downloads = crate::downloads::DownloadsState::new(Rc::clone(&settings_state));

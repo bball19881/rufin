@@ -1,5 +1,4 @@
 use std::cell::{Cell, RefCell};
-use std::io::{self, Write};
 use std::ops::ControlFlow;
 use std::process::ExitCode;
 use std::rc::Rc;
@@ -13,30 +12,10 @@ use rufin_core::runtime::RuntimeInputs;
 
 const ICON_RESOURCE_ROOT: &str = "/app/rufin/rufin/icons/hicolor";
 const GTK_DECORATION_LAYOUT_OPTION: &str = "gtk-decoration-layout";
-const WINDOW_BAR_PREVIEW_OPTION: &str = "window-bar-preview";
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum WindowBarPreview {
-    Macos,
-    Windows,
-}
-
-impl WindowBarPreview {
-    fn parse(value: &str) -> Result<Self, String> {
-        match value {
-            "macos" => Ok(Self::Macos),
-            "windows" => Ok(Self::Windows),
-            _ => Err(format!(
-                "Unknown window bar preview '{value}'. Use 'macos' or 'windows'."
-            )),
-        }
-    }
-}
 
 #[derive(Default)]
 struct ApplicationOptions {
     decoration_layout: Option<String>,
-    window_bar_preview: Option<WindowBarPreview>,
 }
 
 pub struct ApplicationExit {
@@ -120,7 +99,6 @@ where
         let quitting = Rc::clone(&quitting);
         let storage_reset = Rc::clone(&storage_reset);
         let presented = presented.borrow_mut().take();
-        let window_bar_preview = options.borrow().window_bar_preview;
         let open = (open_sender.clone(), open_receiver.clone());
         gtk::glib::spawn_future_local(async move {
             let _hold = hold;
@@ -132,13 +110,12 @@ where
                 Rc::clone(&storage_reset),
                 force_initial_presentation,
                 presented,
-                window_bar_preview,
                 open,
             )
             .await
             {
                 error!(%error, "failed to start Rufin");
-                present_startup_error(&app, &error, window_bar_preview);
+                present_startup_error(&app, &error);
             }
         });
     });
@@ -156,13 +133,13 @@ where
 /// `language_preference` is the saved language, which GTK's own text follows too.
 pub fn run_startup_error_application(error: String, language_preference: &str) -> ApplicationExit {
     let (app, options) = application();
-    connect_startup_configuration(&app, Rc::clone(&options), language_preference.to_string());
+    connect_startup_configuration(&app, options, language_preference.to_string());
     app.connect_open(|app, _, _| app.activate());
     app.connect_activate(move |app| {
         if let Some(window) = app.active_window() {
             present_window(&window);
         } else {
-            present_startup_error(app, &error, options.borrow().window_bar_preview);
+            present_startup_error(app, &error);
         }
     });
     let code = app.run().into();
@@ -208,28 +185,11 @@ fn application() -> (adw::Application, Rc<RefCell<ApplicationOptions>>) {
         "Override GTK's window control layout for this run",
         Some("LAYOUT"),
     );
-    app.add_main_option(
-        WINDOW_BAR_PREVIEW_OPTION,
-        0u8.into(),
-        gtk::glib::OptionFlags::NONE,
-        gtk::glib::OptionArg::String,
-        "Preview a 25px platform window bar and Windows update preferences",
-        Some("macos|windows"),
-    );
     let options = Rc::new(RefCell::new(ApplicationOptions::default()));
     let requested_options = Rc::clone(&options);
     app.connect_handle_local_options(move |_, options| {
         if let Ok(Some(layout)) = options.lookup::<String>(GTK_DECORATION_LAYOUT_OPTION) {
             requested_options.borrow_mut().decoration_layout = Some(layout);
-        }
-        if let Ok(Some(value)) = options.lookup::<String>(WINDOW_BAR_PREVIEW_OPTION) {
-            match WindowBarPreview::parse(&value) {
-                Ok(preview) => requested_options.borrow_mut().window_bar_preview = Some(preview),
-                Err(message) => {
-                    let _ = writeln!(io::stderr().lock(), "{message}");
-                    return ControlFlow::Break(gtk::glib::ExitCode::FAILURE);
-                }
-            }
         }
         ControlFlow::Continue(())
     });
@@ -275,14 +235,10 @@ fn connect_startup_configuration(
         }
         configure_app_icon();
         let requested_options = options.borrow();
-        let layout = requested_options.decoration_layout.as_deref().or(
-            match requested_options.window_bar_preview {
-                Some(WindowBarPreview::Macos) => Some("close,minimize,maximize:"),
-                Some(WindowBarPreview::Windows) => Some(":minimize,maximize,close"),
-                None if cfg!(target_os = "macos") => Some("close,minimize,maximize:"),
-                None => None,
-            },
-        );
+        let layout = requested_options
+            .decoration_layout
+            .as_deref()
+            .or(cfg!(target_os = "macos").then_some("close,minimize,maximize:"));
         let Some(settings) = gtk::Settings::default() else {
             error!("could not apply the GTK settings");
             return;
@@ -354,9 +310,8 @@ pub(crate) fn application_window(
     default_height: i32,
     content: &gtk::Box,
     header: &gtk::HeaderBar,
-    preview: Option<WindowBarPreview>,
 ) -> gtk::ApplicationWindow {
-    header.set_use_native_controls(cfg!(target_os = "macos") && preview.is_none());
+    header.set_use_native_controls(cfg!(target_os = "macos"));
     adw::ApplicationWindow::builder()
         .application(app)
         .title(title)
@@ -371,7 +326,7 @@ pub(crate) fn application_window(
         .upcast()
 }
 
-fn present_startup_error(app: &adw::Application, error: &str, preview: Option<WindowBarPreview>) {
+fn present_startup_error(app: &adw::Application, error: &str) {
     let resource = "application/startup_error.ui";
     let builder = crate::ui_resource::builder(resource);
     crate::objects!(builder, resource, {
@@ -382,7 +337,7 @@ fn present_startup_error(app: &adw::Application, error: &str, preview: Option<Wi
     status.set_icon_name(Some(STABLE_APP_ID));
     status.set_title(DISPLAY_NAME);
     status.set_description(Some(error));
-    let window = application_window(app, DISPLAY_NAME, 480, 320, &content, &header, preview);
+    let window = application_window(app, DISPLAY_NAME, 480, 320, &content, &header);
     present_window(&window);
 }
 
@@ -395,22 +350,4 @@ fn configure_app_icon() {
         return;
     };
     gtk::IconTheme::for_display(&display).add_resource_path(ICON_RESOURCE_ROOT);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn window_bar_preview_accepts_only_named_platforms() {
-        assert_eq!(
-            WindowBarPreview::parse("macos"),
-            Ok(WindowBarPreview::Macos)
-        );
-        assert_eq!(
-            WindowBarPreview::parse("windows"),
-            Ok(WindowBarPreview::Windows)
-        );
-        assert!(WindowBarPreview::parse("linux").is_err());
-    }
 }

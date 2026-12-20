@@ -77,7 +77,6 @@ pub struct PreferencesState {
     pub release_history_view: RefCell<Option<dialogs::release_notes::ReleaseHistoryView>>,
     /// Held so the periodic release checks keep running.
     pub _release_checks: std::sync::Arc<rufin_core::release_update::PeriodicReleaseChecks>,
-    pub preview_windows_updates: bool,
     pub release_updating: RefCell<Option<String>>,
 }
 
@@ -1346,7 +1345,6 @@ fn general_page(shell: &Rc<Shell>) -> gtk::Widget {
             .release_history
             .borrow()
             .automatic_updates_supported
-            || shell.preferences.preview_windows_updates
         {
             shell.settings.bind_switch(
                 &automatic_updates_row,

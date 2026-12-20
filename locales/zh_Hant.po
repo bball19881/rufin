@@ -1350,6 +1350,11 @@ msgstr "正在檢查用戶令牌…"
 msgid "Checking with a test tone..."
 msgstr "正在以測試音檢查…"
 
+#, fuzzy
+#| msgid "Checking..."
+msgid "Checking {server}..."
+msgstr "檢查中…"
+
 msgid "Checking..."
 msgstr "檢查中…"
 
@@ -2742,6 +2747,14 @@ msgstr "取得個人金鑰"
 msgid "Global shortcuts"
 msgstr "全域快捷鍵"
 
+#, fuzzy
+#| msgid "Offline"
+msgid "Go offline"
+msgstr "離線"
+
+msgid "Go online"
+msgstr ""
+
 msgid "Go to Album"
 msgstr "前往專輯"
 
@@ -4085,6 +4098,9 @@ msgstr "無效"
 msgid "Notch"
 msgstr ""
 
+msgid "Nothing from {server} is downloaded"
+msgstr ""
+
 msgid "Nothing here yet"
 msgstr "這裡目前還沒有任何東西"
 
@@ -4151,6 +4167,22 @@ msgid "Off"
 msgstr "關閉"
 
 msgid "Off: they add up to 50 songs and vote to skip"
+msgstr ""
+
+msgid "Offline (checking {server}...)"
+msgstr ""
+
+#, fuzzy
+#| msgid "Offline"
+msgid "Offline is off"
+msgstr "離線"
+
+#, fuzzy
+#| msgid "Offline"
+msgid "Offline is on"
+msgstr "離線"
+
+msgid "Offline until {server} answers"
 msgstr ""
 
 msgid "Offline"
@@ -5220,6 +5252,11 @@ msgstr "Rufin 主機"
 msgid "Rufin icon"
 msgstr "Rufin 圖示"
 
+#, fuzzy
+#| msgid "Rufin icon"
+msgid "Rufin is offline"
+msgstr "Rufin 圖示"
+
 msgid "Rufin lets go of it after 10 seconds paused."
 msgstr "暫停 10 秒後，Rufin 會釋放聲卡。"
 
@@ -5683,6 +5720,12 @@ msgstr "在右側邊欄顯示"
 
 msgid "Show lyrics"
 msgstr "顯示歌詞"
+
+msgid "Show only downloads and send nothing"
+msgstr ""
+
+msgid "Show only downloads until it answers"
+msgstr ""
 
 msgid "Show paused status"
 msgstr ""
@@ -6521,6 +6564,9 @@ msgstr "開啟無痕模式"
 msgid "Turns off lookups, scrobbling, play reporting and update checks"
 msgstr ""
 
+msgid "Turns on by itself when the server doesn't answer"
+msgstr ""
+
 msgid "Type a time"
 msgstr "不限"
 
@@ -6820,6 +6866,11 @@ msgstr "正在播放與後續曲目"
 
 msgid "When Rufin starts"
 msgstr "Rufin 啟動時"
+
+#, fuzzy
+#| msgid "Enter a server address and API key"
+msgid "When the server doesn’t answer"
+msgstr "輸入伺服器位置與 API 金鑰"
 
 msgid "Where are your devices?"
 msgstr "裝置位於何處？"
@@ -7292,6 +7343,11 @@ msgstr "{position}/{total}"
 
 msgid "{room} can't be reached right now"
 msgstr "目前無法連線 {room}"
+
+#, fuzzy
+#| msgid "Server prefix doesn't match"
+msgid "{server} doesn't answer"
+msgstr "伺服器前綴不匹配"
 
 msgid "{server} kept only the {count} song around the current one"
 msgid_plural "{server} kept only the {count} songs around the current one"

@@ -1606,6 +1606,11 @@ msgstr "Připojování k hudebnímu serveru..."
 
 #, fuzzy
 #| msgid "Connection"
+msgid "Checking {server}..."
+msgstr "Spojení"
+
+#, fuzzy
+#| msgid "Connection"
 msgid "Checking..."
 msgstr "Spojení"
 
@@ -3398,6 +3403,12 @@ msgstr ""
 msgid "Global shortcuts"
 msgstr "Klávesové zkratky"
 
+msgid "Go offline"
+msgstr ""
+
+msgid "Go online"
+msgstr ""
+
 msgid "Go to Album"
 msgstr "Přejít do alba"
 
@@ -5054,6 +5065,9 @@ msgstr ""
 msgid "Notch"
 msgstr ""
 
+msgid "Nothing from {server} is downloaded"
+msgstr ""
+
 msgid "Nothing here yet"
 msgstr "Zatím tu nic není"
 
@@ -5130,6 +5144,20 @@ msgid "Off"
 msgstr "Vypnuto"
 
 msgid "Off: they add up to 50 songs and vote to skip"
+msgstr ""
+
+msgid "Offline (checking {server}...)"
+msgstr ""
+
+#, fuzzy
+#| msgid "Shuffle off"
+msgid "Offline is off"
+msgstr "Promíchání vypnuto"
+
+msgid "Offline is on"
+msgstr ""
+
+msgid "Offline until {server} answers"
 msgstr ""
 
 msgid "Offline"
@@ -6463,6 +6491,11 @@ msgstr ""
 msgid "Rufin icon"
 msgstr "Připojit"
 
+#, fuzzy
+#| msgid "Connect"
+msgid "Rufin is offline"
+msgstr "Připojit"
+
 msgid "Rufin lets go of it after 10 seconds paused."
 msgstr ""
 
@@ -7055,6 +7088,12 @@ msgstr "Zobrazit/skrýt pravý postranní panel"
 
 msgid "Show lyrics"
 msgstr "Zobrazit texty skladeb"
+
+msgid "Show only downloads and send nothing"
+msgstr ""
+
+msgid "Show only downloads until it answers"
+msgstr ""
 
 msgid "Show paused status"
 msgstr "Zobrazit stav pozastaveno"
@@ -8092,6 +8131,9 @@ msgstr "Zapnout soukromý režim"
 msgid "Turns off lookups, scrobbling, play reporting and update checks"
 msgstr ""
 
+msgid "Turns on by itself when the server doesn't answer"
+msgstr ""
+
 msgid "Type a time"
 msgstr ""
 
@@ -8453,6 +8495,11 @@ msgstr ""
 
 msgid "When Rufin starts"
 msgstr ""
+
+#, fuzzy
+#| msgid "Enter a server address and API key"
+msgid "When the server doesn’t answer"
+msgstr "Zadejte adresu serveru a API klíč"
 
 #, fuzzy
 #| msgid "Next audio device"
@@ -9048,6 +9095,11 @@ msgstr "{count} složka vybrána"
 
 msgid "{room} can't be reached right now"
 msgstr ""
+
+#, fuzzy
+#| msgid "Server prefix doesn't match"
+msgid "{server} doesn't answer"
+msgstr "Prefix serveru se neshoduje"
 
 msgid "{server} kept only the {count} song around the current one"
 msgid_plural "{server} kept only the {count} songs around the current one"
@@ -9756,9 +9808,6 @@ msgstr ""
 
 #~ msgid "Secure storage"
 #~ msgstr "Bezpečné úložiště"
-
-#~ msgid "Shuffle off"
-#~ msgstr "Promíchání vypnuto"
 
 #~ msgid "Shuffle on"
 #~ msgstr "Promíchání zapnuto"

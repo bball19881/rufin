@@ -1551,6 +1551,11 @@ msgstr "Kullanıcı token'ı kontrol ediliyor..."
 
 #, fuzzy
 #| msgid "Connecting..."
+msgid "Checking {server}..."
+msgstr "Bağlanılıyor..."
+
+#, fuzzy
+#| msgid "Connecting..."
 msgid "Checking..."
 msgstr "Bağlanılıyor..."
 
@@ -3031,6 +3036,14 @@ msgstr "Kişisel anahtar al"
 msgid "Global shortcuts"
 msgstr "Klavye Kısayolları"
 
+#, fuzzy
+#| msgid "Offline"
+msgid "Go offline"
+msgstr "Çevrimdışı"
+
+msgid "Go online"
+msgstr ""
+
 msgid "Go to Album"
 msgstr "Albüme Git"
 
@@ -4488,6 +4501,9 @@ msgstr "Geçerli değil"
 msgid "Notch"
 msgstr ""
 
+msgid "Nothing from {server} is downloaded"
+msgstr ""
+
 msgid "Nothing here yet"
 msgstr "Burada henüz bir şey yok"
 
@@ -4558,6 +4574,22 @@ msgid "Off"
 msgstr "Kapalı"
 
 msgid "Off: they add up to 50 songs and vote to skip"
+msgstr ""
+
+msgid "Offline (checking {server}...)"
+msgstr ""
+
+#, fuzzy
+#| msgid "Offline"
+msgid "Offline is off"
+msgstr "Çevrimdışı"
+
+#, fuzzy
+#| msgid "Offline"
+msgid "Offline is on"
+msgstr "Çevrimdışı"
+
+msgid "Offline until {server} answers"
 msgstr ""
 
 msgid "Offline"
@@ -5714,6 +5746,11 @@ msgstr "Rufin ana bilgisayarı"
 msgid "Rufin icon"
 msgstr "Rufin ana bilgisayarı"
 
+#, fuzzy
+#| msgid "Rufin host"
+msgid "Rufin is offline"
+msgstr "Rufin ana bilgisayarı"
+
 msgid "Rufin lets go of it after 10 seconds paused."
 msgstr ""
 
@@ -6197,6 +6234,12 @@ msgstr "Sağ kenar çubuğunu göster/gizle"
 
 msgid "Show lyrics"
 msgstr "Şarkı sözlerini göster"
+
+msgid "Show only downloads and send nothing"
+msgstr ""
+
+msgid "Show only downloads until it answers"
+msgstr ""
 
 msgid "Show paused status"
 msgstr "Duraklatıldı durumunu göster"
@@ -7103,6 +7146,9 @@ msgstr ""
 "Aramaları, scrobbling'i, çalma raporlamayı ve güncelleme kontrollerini "
 "kapatır"
 
+msgid "Turns on by itself when the server doesn't answer"
+msgstr ""
+
 #, fuzzy
 #| msgid "Any time"
 msgid "Type a time"
@@ -7420,6 +7466,11 @@ msgstr ""
 
 msgid "When Rufin starts"
 msgstr ""
+
+#, fuzzy
+#| msgid "Enter a server address and API key"
+msgid "When the server doesn’t answer"
+msgstr "Bir sunucu adresi ve API anahtarı girin"
 
 msgid "Where are your devices?"
 msgstr "Cihazlarınız nerede?"
@@ -7966,6 +8017,11 @@ msgstr "{total} içinden {shown} gösteriliyor"
 
 msgid "{room} can't be reached right now"
 msgstr ""
+
+#, fuzzy
+#| msgid "Server prefix doesn't match"
+msgid "{server} doesn't answer"
+msgstr "Sunucu öneki eşleşmiyor"
 
 msgid "{server} kept only the {count} song around the current one"
 msgid_plural "{server} kept only the {count} songs around the current one"

@@ -150,7 +150,9 @@ if(APPLE)
   list(REMOVE_ITEM RUFIN_REQUIRED_GSTREAMER_PLUGINS fdkaac)
   list(APPEND RUFIN_REQUIRED_GSTREAMER_PLUGINS osxaudio)
 elseif(WIN32)
-  list(APPEND RUFIN_REQUIRED_GSTREAMER_PLUGINS directsound wasapi)
+  # The GPU's video decoders, which these register only on a machine whose GPU has them, so
+  # the role scan below misses them on a build machine without one.
+  list(APPEND RUFIN_REQUIRED_GSTREAMER_PLUGINS d3d11 d3d12 directsound wasapi)
 endif()
 
 if((APPLE OR WIN32) AND (RUFIN_ENABLE_PACKAGING OR RUFIN_VALIDATE_DEVELOPMENT_RUNTIME))

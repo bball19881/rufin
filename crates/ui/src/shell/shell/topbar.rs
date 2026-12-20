@@ -85,7 +85,7 @@ impl Topbar {
             self.source.remove_css_class("source-unreachable");
         }
         self.source.set_icon_name(if offline.is_some() {
-            "rufin-network-wireless-offline-symbolic"
+            "rufin-airplane-mode-symbolic"
         } else {
             "rufin-library-symbolic"
         });

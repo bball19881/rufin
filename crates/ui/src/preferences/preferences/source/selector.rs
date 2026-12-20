@@ -141,7 +141,7 @@ pub(crate) fn source_submenu(shell: &Rc<Shell>) -> gio::Menu {
     offline.append_item(&source_menu_item(
         &configured.offline.label,
         &format!("win.{OFFLINE_SHOWN_ACTION}"),
-        &gio::ThemedIcon::new("rufin-network-wireless-offline-symbolic"),
+        &gio::ThemedIcon::new("rufin-airplane-mode-symbolic"),
     ));
     menu.append_section(None, &offline);
 

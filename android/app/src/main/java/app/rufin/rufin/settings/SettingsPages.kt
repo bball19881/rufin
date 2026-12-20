@@ -180,6 +180,13 @@ internal fun AppSettingsPage(destination: MoreDestination, model: RufinConnectio
                     KeepRunningInBackground(preferences)
                     UpdateCheckInterval(preferences)
                 }
+                SettingsGroup(translate("Offline")) {
+                    SettingsSwitch(translate("Offline"), state.offline, translate("Show only downloads and send nothing")) {
+                        preferences.changePreference { setOffline(it) }
+                    }
+                    SettingsSwitch(translate("When the server doesn’t answer"), state.offlineWhenUnreachable,
+                        translate("Show only downloads until it answers")) { preferences.changePreference { setOfflineWhenUnreachable(it) } }
+                }
                 SettingsGroup(translate("Notifications")) {
                     SettingsSwitch(translate("Control notifications"), state.controlNotificationsEnabled) { preferences.changePreference { setControlNotificationsEnabled(it) } }
                     SettingsSwitch(translate("Release notifications"), state.releaseNotificationsEnabled) { preferences.changePreference { setReleaseNotificationsEnabled(it) } }

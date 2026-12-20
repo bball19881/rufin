@@ -54,21 +54,8 @@ fn library_sources_page(
         search_group: adw::PreferencesGroup, search_scope_row: adw::ComboRow,
         empty_remote_row: adw::ActionRow,
         local_source_row: adw::ActionRow, add_source: gtk::Button,
-        offline_row: adw::SwitchRow, offline_when_unreachable_row: adw::SwitchRow,
     });
 
-    shell.settings.bind_switch(
-        &offline_row,
-        "offline setting",
-        |settings| &mut settings.application.offline,
-        |_| {},
-    );
-    shell.settings.bind_switch(
-        &offline_when_unreachable_row,
-        "automatic offline setting",
-        |settings| &mut settings.application.offline_when_unreachable,
-        |_| {},
-    );
     search_scope(shell, &search_scope_row);
     SearchSections::show(
         &Rc::new(SearchSections {

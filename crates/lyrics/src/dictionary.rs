@@ -3,6 +3,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use lindera::dictionary::core::metadata::DICTIONARY_FORMAT_VERSION;
 use lindera::dictionary::load_fs_dictionary;
 use sha2::{Digest, Sha256};
 
@@ -13,9 +14,10 @@ uniffi::custom_type!(PathBuf, String, {
     try_lift: |path| Ok(PathBuf::from(path)),
 });
 
-// The IPADIC that lindera's own release publishes, for the lindera in Cargo.lock: lindera reads
-// only its own major version's dictionary format. `cargo run --locked -p japanese-dictionary`
-// writes both values after checking that lindera reads the archive.
+// The IPADIC that lindera's own release publishes, for the lindera in Cargo.lock.
+// `cargo run --locked -p japanese-dictionary` writes both values after checking that lindera
+// reads the archive. An installed dictionary stays until lindera changes its format version:
+// releases with the same format publish the same files.
 const LINDERA_VERSION: &str = "7.4.2";
 const DICTIONARY_SHA256: &str = "351e03fb1b03381e61c44166dfb1b6b496c016a69d8c261b2cfe19d3a30b6446";
 
@@ -25,30 +27,27 @@ pub enum JapaneseDictionaryStatus {
     #[default]
     Idle,
     Loading,
-    Downloading,
     Ready(PathBuf),
     Failed,
     /// Not installed, and private mode keeps it from downloading.
     Private,
 }
 
-pub fn prepare_dictionary(directory: &Path, downloading: impl FnOnce()) -> Result<PathBuf, String> {
+pub fn prepare_dictionary(directory: &Path) -> Result<PathBuf, String> {
     let url = format!(
         "https://github.com/lindera/lindera/releases/download/v{LINDERA_VERSION}/lindera-ipadic-{LINDERA_VERSION}.zip"
     );
-    install_dictionary(directory, &url, DICTIONARY_SHA256, downloading)
-        .map_err(|error| error.to_string())
+    install_dictionary(directory, &url, DICTIONARY_SHA256).map_err(|error| error.to_string())
 }
 
 pub fn japanese_dictionary_path(directory: &Path) -> PathBuf {
-    directory.join(format!("ipadic-{LINDERA_VERSION}"))
+    directory.join(format!("ipadic-format-{DICTIONARY_FORMAT_VERSION}"))
 }
 
 fn install_dictionary(
     directory: &Path,
     url: &str,
     sha256: &str,
-    downloading: impl FnOnce(),
 ) -> Result<PathBuf, Box<dyn std::error::Error>> {
     let destination = japanese_dictionary_path(directory);
     if destination.is_dir() {
@@ -61,7 +60,6 @@ fn install_dictionary(
     // so publication is a rename. Dropping the temporary directory cleans up failures.
     let staging = tempfile::tempdir_in(directory)?;
     let mut archive = tempfile::tempfile_in(staging.path())?;
-    downloading();
     reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(180))
         .build()?
@@ -109,13 +107,7 @@ mod tests {
     fn failed_download_does_not_install_partial_dictionary() {
         let directory = tempfile::tempdir().unwrap();
         assert!(
-            install_dictionary(
-                directory.path(),
-                "http://127.0.0.1:0/unavailable",
-                "",
-                || {}
-            )
-            .is_err()
+            install_dictionary(directory.path(), "http://127.0.0.1:0/unavailable", "").is_err()
         );
         assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 0);
     }

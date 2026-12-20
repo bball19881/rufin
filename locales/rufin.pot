@@ -2149,9 +2149,6 @@ msgstr ""
 msgid "Downloaded"
 msgstr ""
 
-msgid "Downloading Japanese dictionary..."
-msgstr ""
-
 #, rust-format
 msgid "Downloading artwork... {count} checked"
 msgstr ""

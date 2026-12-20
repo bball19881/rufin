@@ -246,16 +246,14 @@ function showPlayback(value) {
   updatePosition();
 }
 
-// The Japanese dictionary's download, as GTK shows it: progress while it downloads, a failure
-// with Retry, and once that private mode keeps it from downloading.
+// The Japanese dictionary's download, as GTK shows it: a failure with Retry, and once that
+// private mode keeps it from downloading.
 let dictionaryStatus = null;
 
 function showDictionary(status) {
   const previous = dictionaryStatus;
   dictionaryStatus = status;
-  if (status === "downloading")
-    setSticky("japanese-dictionary", { title: tr("Downloading Japanese dictionary..."), progress: null });
-  else if (status === "failed")
+  if (status === "failed")
     setSticky("japanese-dictionary", {
       title: tr("Couldn’t download Japanese dictionary"),
       action: { label: tr("Retry"), run: () => api("/lyrics/dictionary", "POST") },

@@ -702,7 +702,6 @@ pub(super) fn dictionary_json(status: &rufin_core::lyrics::JapaneseDictionarySta
     json!(match status {
         JapaneseDictionaryStatus::Idle => "idle",
         JapaneseDictionaryStatus::Loading => "loading",
-        JapaneseDictionaryStatus::Downloading => "downloading",
         JapaneseDictionaryStatus::Ready(_) => "ready",
         JapaneseDictionaryStatus::Failed => "failed",
         JapaneseDictionaryStatus::Private => "private",

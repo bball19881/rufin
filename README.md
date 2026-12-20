@@ -40,6 +40,22 @@ Rufin Connect syncs your devices and moves playback between them, and Rooms let 
 
 For more details and screenshots, check out [rufin.app/about](https://rufin.app/about).
 
+## Goals 
+
+Rufin is an ambitious project that wants to make use of new technologies and standards, contribute to digital sovereignty of individuals, and have strong guarantees for anything it offers. 
+
+### Modern 
+
+I want to make use of latest features, and fixes in frameworks Rufin uses and follow upstream project updates closely. This is mainly because there are many GStreamer and security-related fixes I want inside Rufin. For foreseeable future, dependency baseline for Linux will be what Flatpak uses, which means tracking GNOME SDK. If you want to build Rufin yourself with older packages, you should either use an earlier package or apply patches.
+
+### Feel native on each platform
+
+Rufin desktop uses GTK and libadwaita, with which Rufin inherits a mature cross-platform system integration, top-notch accessibility baseline and a strong video player (as Rust bindings of GStreamer and GTK are released on the same schedule and have strong integration). The cross-platform part was on my mind from the start, therefore I wanted to do few things (menus, routes, and so on) differently for Rufin to not make it feel alien outside Linux; though the main reason is me feeling the conventional HIG doesn't fit well for such a wide feature list. Outside this, I want Rufin to have strong system integration on anything it runs on; we make use of portals on Linux fully including GNOME background portal and Wayland global shortcuts portal, media notifications on all systems, trays, Android widgets, Windows thumb bar, CLI for desktop and Automation intents for Android. JavaScript is only used on Web UI for extra app feel, while the site itself works without JavaScript. 
+
+### Customizable
+
+Rufin should offer many customization options so that people can feel at home, but only as much as an option is worth to be maintained. I always think about giving user more power for controls, but also often times will show resistance against a feature request if I think that it doesn't necessarily enable anything worth having. 
+
 ## Install
 
 **Flatpak:** [Flathub](https://flathub.org/apps/app.rufin.rufin)

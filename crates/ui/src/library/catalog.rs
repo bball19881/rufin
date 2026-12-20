@@ -57,7 +57,7 @@ impl CatalogUi {
             .max(1)
     }
 
-    pub fn source_label(&self, source_id: Option<&str>) -> (&'static str, String) {
+    pub fn source_label(&self, source_id: Option<&str>) -> (gtk::gio::Icon, String) {
         let configured = self.source.configured.borrow();
         crate::widgets::source_labels::source_display_label(
             configured

@@ -1403,6 +1403,11 @@ impl Records {
                     &preference(&stored.ui, name)?,
                 )?);
             }
+            items.push(secret_item(
+                "setting:plugins:shared".to_owned(),
+                &stored.plugins.shared(secrets.as_ref())?,
+                &key,
+            )?);
             let scrobbling = read_scrobbling(&stored, secrets.as_ref())?;
             for account in scrobbling.accounts() {
                 items.push(secret_item(
@@ -2046,6 +2051,7 @@ impl Records {
                         .settings
                         .update_preferences(move |ui| set_preference(ui, &name, value))?;
                 }
+                "plugins" if !row.deleted => owner.source.shared.plugins.receive(decode(row)?)?,
                 "scrobbling" => {
                     let value = (!row.deleted).then(|| decode(row)).transpose()?;
                     self.apply_scrobbling(&owner, name, value).await?;
@@ -2079,6 +2085,7 @@ impl Records {
                     },
                     false,
                 )?;
+                owner.connection_gone(&id);
             } else if owner
                 .settings
                 .file()
@@ -2535,6 +2542,7 @@ pub(super) fn shared_settings(stored: &crate::settings::StoredSettings) -> Optio
         &stored.scrobbling_credentials,
         &stored.ui.lastfm_api_key,
         stored.ui.auto_dj_enabled,
+        stored.plugins.shared_marks(),
     ))
     .ok()
 }

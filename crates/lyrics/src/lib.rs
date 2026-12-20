@@ -6,12 +6,14 @@
 #[cfg(feature = "bindings")]
 uniffi::setup_scaffolding!();
 
+use futures_util::future::BoxFuture;
 use lindera::segmenter::Segmenter;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 use wana_kana::ConvertJapanese;
 
 mod prepared;
@@ -39,58 +41,73 @@ pub use dictionary::{JapaneseDictionaryStatus, japanese_dictionary_path, prepare
 pub use lyrics::{
     LYRICS_SIDECAR_EXTENSIONS, LocalLyricsInput, LyricsLookup, LyricsPlan, cached_lyrics_allowed,
     external_best_lyrics, is_lyrics_sidecar, local_file_lyrics, local_sidecar_candidates,
-    lyrics_from_edited_text, lyrics_from_search_result, lyrics_sidecar_names, lyrics_time_text,
-    lyrics_to_lrc_text, lyrics_with_displayable_content, parse_lyrics_time, save_current_lyrics,
-    search_lyrics, shift_lrc_text_timestamps, untimed_lyrics_lines,
+    lyrics_from_edited_text, lyrics_from_provided, lyrics_from_search_result, lyrics_sidecar_names,
+    lyrics_time_text, lyrics_to_lrc_text, lyrics_with_displayable_content, parse_lyrics_time,
+    save_current_lyrics, search_lyrics, shift_lrc_text_timestamps, untimed_lyrics_lines,
 };
 
 pub const LYRICS_PROVIDER_SETTINGS_VERSION: u8 = 1;
 
-const fn msgid(message: &'static str) -> &'static str {
-    message
+/// The providers Rufin asks by itself, as the provider order in the settings names them.
+/// Every other provider is added by a plugin and goes by that plugin's id.
+pub const LRCLIB: &str = "lrclib";
+
+/// What a provider answers for one song whose search did not carry its lyrics.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ProvidedLyrics {
+    /// The song has no words.
+    Instrumental,
+    /// Its texts: the lyrics, and their translations and pronunciations.
+    Texts(Vec<ProvidedText>),
 }
 
-#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
-#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
-pub enum ExternalLyricsProvider {
-    #[serde(rename = "lrclib")]
-    Lrclib,
-    #[serde(rename = "netease")]
-    Netease,
-    #[serde(rename = "genius")]
-    Genius,
-    #[serde(rename = "simpmusic")]
-    SimpMusic,
+/// One text of a song, LRC or plain. A word's time is written `<mm:ss.xx>` before it, and a
+/// time with nothing after it ends the word before.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProvidedText {
+    pub role: LyricsRole,
+    pub language: Option<String>,
+    pub text: String,
 }
 
-impl ExternalLyricsProvider {
-    pub const fn all() -> [Self; 4] {
-        [Self::Lrclib, Self::Netease, Self::Genius, Self::SimpMusic]
+/// A lyrics provider. Rufin's own and the ones plugins add are asked through this alone: the
+/// lookup knows no provider by name.
+pub trait LyricsProvider: Send + Sync {
+    /// What the provider order in the settings calls it.
+    fn id(&self) -> &str;
+
+    fn name(&self) -> &str;
+
+    /// What it finds for these names. `automatic` is a lookup Rufin makes for a song by
+    /// itself, where a provider may search more narrowly than for a search a person makes.
+    fn search<'a>(
+        &'a self,
+        artist_name: &'a str,
+        track_name: &'a str,
+        automatic: bool,
+    ) -> BoxFuture<'a, Result<Vec<LyricsSearchResult>, String>>;
+
+    /// The song itself, for a provider that can look one up by its names and length without
+    /// searching.
+    fn exact<'a>(
+        &'a self,
+        _lookup: &'a LyricsLookup,
+    ) -> BoxFuture<'a, Result<Option<LyricsSearchResult>, String>> {
+        Box::pin(async { Ok(None) })
     }
 
-    pub const fn title(self) -> &'static str {
-        match self {
-            Self::Lrclib => msgid("LRCLIB"),
-            Self::Netease => msgid("NetEase"),
-            Self::Genius => msgid("Genius"),
-            Self::SimpMusic => msgid("SimpMusic"),
-        }
+    /// The lyrics of a result whose search did not carry them.
+    fn fetch<'a>(&'a self, _id: &'a str) -> BoxFuture<'a, Result<Option<ProvidedLyrics>, String>> {
+        Box::pin(async { Ok(None) })
     }
+}
 
-    pub const fn key(self) -> &'static str {
-        match self {
-            Self::Lrclib => "lrclib",
-            Self::Netease => "netease",
-            Self::Genius => "genius",
-            Self::SimpMusic => "simpmusic",
-        }
-    }
+/// A provider to ask for lyrics.
+pub type Provider = Arc<dyn LyricsProvider>;
 
-    pub fn from_key(value: &str) -> Option<Self> {
-        Self::all()
-            .into_iter()
-            .find(|provider| provider.key() == value)
-    }
+/// The providers Rufin has by itself.
+pub fn own_providers() -> [Provider; 1] {
+    [Arc::new(lyrics::Lrclib)]
 }
 
 /// The lyrics font size, in pixels, while none is chosen.
@@ -132,11 +149,8 @@ pub enum LyricsAlignment {
     End,
 }
 
-pub fn default_external_lyrics_providers() -> Vec<ExternalLyricsProvider> {
-    vec![
-        ExternalLyricsProvider::Lrclib,
-        ExternalLyricsProvider::Netease,
-    ]
+pub fn default_external_lyrics_providers() -> Vec<String> {
+    vec![LRCLIB.to_owned()]
 }
 
 #[macro_export]
@@ -145,7 +159,7 @@ macro_rules! lyrics_preference_fields {
         $callback! { [$($args)*]
             external_lyrics_enabled: bool = true => set_external_lyrics_enabled;
             #[serde(default = "default_external_lyrics_providers")]
-            external_lyrics_providers: Vec<ExternalLyricsProvider> = default_external_lyrics_providers() => set_external_lyrics_providers;
+            external_lyrics_providers: Vec<String> = default_external_lyrics_providers() => set_external_lyrics_providers;
             #[serde(default = "default_true")]
             prefer_server_lyrics: bool = true => set_prefer_server_lyrics;
             #[serde(default, alias = "save_fetched_lyrics")]
@@ -294,7 +308,7 @@ impl UserPreferences {
             if seen.contains(provider) {
                 false
             } else {
-                seen.push(*provider);
+                seen.push(provider.clone());
                 true
             }
         });
@@ -344,11 +358,12 @@ impl UserPreferences {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum LyricsOrigin {
     Local,
     Native,
-    External(ExternalLyricsProvider),
+    /// From a provider, by its id.
+    External(String),
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
@@ -610,7 +625,7 @@ impl LyricsBundle {
                 .filter(|document| **document != chosen)
                 .cloned(),
         );
-        Some(Self::from_documents(self.origin, documents))
+        Some(Self::from_documents(self.origin.clone(), documents))
     }
 
     /// The pronunciation of `document`'s own lines. One without a language is the lyrics'
@@ -713,7 +728,9 @@ impl LyricsSearchContent {
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct LyricsSearchResult {
-    pub provider: ExternalLyricsProvider,
+    /// The provider that found it, by its id.
+    pub provider: String,
+    pub provider_name: String,
     pub id: String,
     pub track_name: String,
     pub artist_name: String,
@@ -1401,7 +1418,7 @@ mod tests {
     #[test]
     fn sparse_settings_preserve_flat_defaults_and_provider_order() {
         let mut settings = serde_json::from_str::<Settings>(
-            r#"{"external_lyrics_enabled":false,"external_lyrics_providers":["genius","genius","lrclib"],"word_by_word_highlighting":true}"#,
+            r#"{"external_lyrics_enabled":false,"external_lyrics_providers":["genius","simpmusic","genius","lrclib"],"word_by_word_highlighting":true}"#,
         )
         .expect("settings");
         settings.sanitize();
@@ -1420,10 +1437,7 @@ mod tests {
         assert!(settings.preferences.save_lyrics_as_sidecar);
         assert_eq!(
             settings.preferences.external_lyrics_providers,
-            vec![
-                ExternalLyricsProvider::Genius,
-                ExternalLyricsProvider::Lrclib
-            ]
+            ["genius", "simpmusic", "lrclib"]
         );
     }
 
@@ -1766,9 +1780,4 @@ mod tests {
             agents: Vec::new(),
         }
     }
-}
-
-#[cfg_attr(feature = "bindings", uniffi::export)]
-pub fn external_lyrics_provider_title(provider: ExternalLyricsProvider) -> String {
-    localization::tr(provider.title())
 }

@@ -444,7 +444,7 @@ button.pref-row:hover {
   align-items: center;
   gap: 6px;
 }
-.pref-row :is(input[type="password"], input[type="url"], input:not([type])) {
+.pref-row :is(input[type="password"], input[type="url"], input[type="text"], input:not([type])) {
   flex: 0 1 55%;
   min-width: 0;
 }
@@ -922,3 +922,247 @@ button.rate-toggle[aria-pressed="true"]:hover {
 /* The queue source's picker, as GTK's: the chosen source's icon and name, then a small chevron. */
 .pref-picker { font-weight: 600; }
 .pref-picker > .icon:last-child { width: 12px; height: 12px; }
+
+/* Plugins: the sources, the plugins there are, and a plugin's own page, a popup over them. */
+.plugin-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+.plugin-tag {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 12em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.plugin-version {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+/* A plugin's name with its tag and version on its line. */
+.plugin-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.plugin-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plugin-row {
+  cursor: pointer;
+}
+/* A plugin that is off, or not allowed on this device, shows as set but not in use. */
+.plugin-row.plugin-off > .pref-label {
+  opacity: 0.5;
+}
+.pref-row .plugin-attention {
+  color: var(--warning-color, #e5a50a);
+  opacity: 1;
+}
+.plugins-notice {
+  justify-items: start;
+  gap: 8px;
+}
+.plugins-notice-title {
+  font-weight: 700;
+}
+.plugins-notice small {
+  white-space: pre-line;
+}
+.plugins-offer-description {
+  white-space: pre-line;
+}
+/* An offered plugin's text reads from the start of its lines, as its page's does. */
+#plugins-offer-dialog :is(p, small) {
+  text-align: start;
+}
+.plugins-source-field {
+  display: flex;
+  gap: 6px;
+}
+.plugins-source-field input {
+  flex: 1;
+  min-width: 0;
+}
+.plugins-source-field button {
+  display: inline-grid;
+  place-items: center;
+  padding: 0 12px;
+}
+.plugins-checking {
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: plugins-checking 0.8s linear infinite;
+}
+@keyframes plugins-checking {
+  to { rotate: 360deg; }
+}
+.plugins-search {
+  width: 100%;
+  margin-bottom: 12px;
+}
+/* A plugin's tags: chips that wrap. In the list's row of them each is a button, the chosen one
+   filled with the accent color. */
+.plugins-submit-entry {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.plugin-tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+#plugins-tags {
+  margin: 0 0 12px;
+}
+.plugin-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+button.plugin-tag-chip {
+  cursor: pointer;
+}
+button.plugin-tag-chip:hover {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+button.plugin-tag-chip[aria-pressed="true"] {
+  background: var(--blue);
+  color: var(--accent-foreground);
+}
+.plugin-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 8px;
+}
+.plugin-header > .pref-label {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.plugin-header strong {
+  font-size: 20px;
+}
+.plugin-header small {
+  overflow-wrap: anywhere;
+}
+.plugin-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.plugins-empty {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: 32px 0;
+  text-align: center;
+}
+.plugins-dialog {
+  padding: 20px;
+}
+.plugins-dialog form {
+  display: grid;
+  gap: 12px;
+}
+.plugins-dialog h3,
+.plugins-dialog p {
+  margin: 0;
+  text-align: center;
+  white-space: pre-line;
+}
+.plugins-dialog .pref-group {
+  margin: 0;
+}
+.plugins-understood {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.plugins-dialog .dialog-actions > button {
+  flex: 1;
+}
+#plugin-settings > .pref-group:first-child {
+  margin-top: 16px;
+}
+.pref-row.plugin-lines {
+  display: grid;
+  gap: 8px;
+}
+.pref-row.plugin-lines textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+/* A plugin's richer settings: a value beside its label, lengths of time, pairs, jobs. */
+.plugin-value {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+#plugin-settings input[type="range"] {
+  flex: none;
+  width: min(240px, 45%);
+}
+#plugin-settings input[type="time"] {
+  flex: none;
+  width: auto;
+}
+.plugin-duration {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.plugin-duration input {
+  width: 4.5em;
+}
+.plugin-pair input {
+  flex: 1;
+  min-width: 0;
+}
+.plugin-jobs progress {
+  flex: 1;
+  min-width: 80px;
+}
+.plugin-code {
+  display: block;
+  padding: 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 8%, var(--pane));
+  font-size: 1.6em;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  text-align: center;
+  user-select: all;
+}
+#plugin-sign-in-busy {
+  width: 100%;
+}
+.plugin-field-error {
+  color: var(--error-color);
+}

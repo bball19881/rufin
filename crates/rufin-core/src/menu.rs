@@ -49,6 +49,35 @@ pub struct Menu {
     pub delete_permanently: bool,
     /// What a track offers of its video, while videos show.
     pub video: Option<VideoEntry>,
+    /// What plugins add to the row's menu.
+    pub actions: Vec<PluginAction>,
+    /// What a plugin is told of the row when one of those runs, as JSON; empty without them.
+    /// A client that sends an action from another machine hands it back as it is.
+    pub plugin_row: String,
+}
+
+/// An action a plugin adds to a row's menu: [`run_action`] runs it.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct PluginAction {
+    pub plugin: String,
+    pub function: String,
+    pub title: String,
+}
+
+/// Runs an action a plugin added to `row`'s menu. What it answers is for the client it was
+/// chosen on.
+pub async fn run_action(
+    owner: &SourceOwner,
+    row: &Row,
+    action: &PluginAction,
+) -> Result<crate::plugins::PluginAnswer, String> {
+    let (_, told) = crate::plugins::tables::row(row);
+    owner
+        .shared
+        .plugins
+        .act(&action.plugin, &action.function, told)
+        .await
 }
 
 /// A track's video entry: Pair with a video for a track without one, Pair with a track for a
@@ -235,7 +264,14 @@ fn offered(
     menu.favorite = rated && shown(ContextMenuItem::Favorites);
     menu.rating = rated && settings.application.context_menu.rating_visible;
     menu.edit_metadata &= shown(ContextMenuItem::EditMetadata);
-    menu.go_to = shown(ContextMenuItem::GoTo) && targets(source, row).next().is_some();
+    let (kind, told) = crate::plugins::tables::row(row);
+    menu.actions = owner.shared.plugins.row_actions(kind);
+    if !menu.actions.is_empty() {
+        menu.plugin_row = told.to_string();
+    }
+    menu.go_to = shown(ContextMenuItem::GoTo)
+        && (targets(source, row).next().is_some()
+            || !sites(owner, &settings.application.external_site_links, row).is_empty());
     let downloaded = match row {
         Row::Folder(folder) => folder.summary.downloaded(),
         row => row.downloaded(),
@@ -313,11 +349,56 @@ pub fn selection(settings: &Settings) -> Menu {
     }
 }
 
-/// Where Go to on `row` leads: its artists, its album and its folder or server page.
+/// Where Go to on `row` leads: its artists, its album, its folder or server page, and the
+/// sites the page links are set to show, the ones plugins add among them.
 pub fn go_to(owner: &SourceOwner, row: &Row) -> Vec<GoTo> {
     let stored = owner.shared.settings.load();
     let source = row_source(owner, &stored.sources, row);
-    targets(source.map(|source| &source.configuration), row).collect()
+    targets(source.map(|source| &source.configuration), row)
+        .chain(
+            sites(owner, &stored.ui.application.external_site_links, row)
+                .into_iter()
+                .map(GoTo::Source),
+        )
+        .collect()
+}
+
+/// The sites a row's album, artist or track has a page on.
+fn sites(
+    owner: &SourceOwner,
+    settings: &crate::settings::ExternalSiteLinkSettings,
+    row: &Row,
+) -> Vec<DetailLink> {
+    use crate::detail_links::{Named, site_links};
+    use plugins::Linked;
+    let (kind, named) = match row {
+        Row::Track(track) | Row::AlbumTrack { track, .. } => (
+            Linked::Track,
+            Named {
+                artist: &track.artist,
+                album: &track.album,
+                title: &track.title,
+                ..Named::default()
+            },
+        ),
+        Row::Album(album) | Row::AlbumHeading(album) => (
+            Linked::Album,
+            Named {
+                artist: &album.artist,
+                album: &album.title,
+                ..Named::default()
+            },
+        ),
+        Row::Artist(artist) => (
+            Linked::Artist,
+            Named {
+                artist: &artist.name,
+                ..Named::default()
+            },
+        ),
+        _ => return Vec::new(),
+    };
+    site_links(&owner.shared.plugins, settings, kind, named)
 }
 
 /// Go to's destinations, each built when it is asked for.

@@ -106,6 +106,7 @@ impl AndroidLibrary {
             Header::Album(album) => {
                 let credited = rufin_core::route::detail_links::album_artist_links(&album);
                 let links = links(rufin_core::detail_links::album_external_links(
+                    self.source.plugins(),
                     &link_settings,
                     configuration.as_ref(),
                     &album,
@@ -135,6 +136,7 @@ impl AndroidLibrary {
             }
             Header::Artist(artist) => {
                 let links = links(rufin_core::detail_links::artist_external_links(
+                    self.source.plugins(),
                     &link_settings,
                     configuration.as_ref(),
                     &artist,

@@ -3,7 +3,7 @@
   <requires lib="gtk" version="4.20"/>
   <requires lib="libadwaita" version="1.9"/>
 
-  <!-- Add Station: one field. A name searches radio-browser.info; an address reads the
+  <!-- Add Station: one field. A name searches the station directories; an address reads the
        stream and offers it with its own name. -->
   <object class="AdwDialog" id="dialog">
     <property name="title" translatable="yes">Add Station</property>
@@ -33,19 +33,10 @@
                   </object>
                 </child>
                 <child>
-                  <object class="GtkListBox" id="results">
+                  <object class="GtkBox" id="results">
                     <property name="visible">false</property>
-                    <property name="selection-mode">none</property>
-                    <style><class name="boxed-list"/></style>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkLabel" id="results_note">
-                    <property name="visible">false</property>
-                    <property name="label" translatable="yes">Results from radio-browser.info.</property>
-                    <property name="xalign">0</property>
-                    <property name="wrap">true</property>
-                    <style><class name="caption"/><class name="dim-label"/></style>
+                    <property name="orientation">vertical</property>
+                    <property name="spacing">14</property>
                   </object>
                 </child>
                 <child>

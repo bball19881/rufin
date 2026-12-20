@@ -7,3 +7,8 @@ warnings = "deny"
 # does not reach the linker in thin-LTO release links, so link it by name; ld looks for
 # /usr/lib/swift inside the SDK.
 rustflags = ["-C", "link-arg=-Wl,-rpath,/usr/lib/swift", "-C", "link-arg=-L/usr/lib/swift", "-C", "link-arg=-lswiftCore"]
+
+[env]
+# Luau reports script errors with setjmp/longjmp instead of C++ exceptions. Rufin's release and
+# Android builds abort on panic, where an exception crossing Rust code ends the process.
+LUAU_CXXFLAGS = "-DLUA_USE_LONGJMP=1"

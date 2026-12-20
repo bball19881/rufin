@@ -3,9 +3,12 @@
 use reqwest::Url;
 use serde_json::Value;
 
+use crate::LookupPolicy;
 use crate::http::{client, download, fetch_json, fetch_optional_json, ipv4_client};
 use crate::musicbrainz::{fetch_musicbrainz_entity, fetch_musicbrainz_json};
-use crate::{ArtistImageProvider, LookupPolicy};
+use crate::pictures::{
+    Added, Asked, COMMONS, FANART, PictureLookup, first, in_order, own_artist_image_providers,
+};
 
 const FANART_URL: &str = "https://webservice.fanart.tv/v3/music";
 /// Rufin's fanart.tv project key, which ships in the binary.
@@ -176,60 +179,31 @@ pub fn search_artwork(query: &ArtworkQuery) -> Result<Vec<ArtworkResult>, String
     }
 }
 
-/// Finds an artist portrait from the providers in the policy's order. fanart.tv and
-/// Wikimedia Commons take the artist's MusicBrainz ID: the one in the tags, or the first
-/// MusicBrainz search result.
+/// Finds an artist portrait from the providers in the policy's order.
 pub fn lookup_artist_image(
     name: &str,
     musicbrainz_id: Option<&str>,
     size: Option<u32>,
     policy: &LookupPolicy,
+    added: &Added<'_>,
 ) -> Result<Option<Vec<u8>>, String> {
-    let mut failures = Vec::new();
-    let mut artist_id = None;
-    let mut resolve = |failures: &mut Vec<String>| -> Option<String> {
-        artist_id
-            .get_or_insert_with(|| match musicbrainz_artist_id(name, musicbrainz_id) {
-                Ok(id) => id,
-                Err(error) => {
-                    failures.push(error);
-                    None
-                }
-            })
-            .clone()
+    let asked = Asked {
+        size,
+        fanart_api_key: &policy.fanart_api_key,
     };
-    for provider in &policy.artist_images {
-        let urls = match provider {
-            ArtistImageProvider::FanartTv => match resolve(&mut failures) {
-                Some(id) => fanart_url(&id, size, &policy.fanart_api_key).map(Vec::from_iter),
-                None => continue,
-            },
-            ArtistImageProvider::WikimediaCommons => match resolve(&mut failures) {
-                Some(id) => artist_images(&id, name, "", size).map(|images| {
-                    images
-                        .into_iter()
-                        .map(|image| {
-                            if size.is_none() {
-                                image.image_url
-                            } else {
-                                image.thumbnail_url
-                            }
-                        })
-                        .collect()
-                }),
-                None => continue,
-            },
-        };
-        match urls {
-            Ok(urls) => {
-                for url in urls {
-                    match download(client()?, &url, "artist portrait") {
-                        Ok(Some(bytes)) => return Ok(Some(bytes)),
-                        Ok(None) => {}
-                        Err(error) => failures.push(error),
-                    }
-                }
-            }
+    let providers = in_order(&policy.artist_images, own_artist_image_providers(), added);
+    first(providers, Vec::new(), |provider| {
+        provider.artist_image(name, musicbrainz_id, &asked)
+    })
+}
+
+/// The first of `urls` that downloads.
+fn first_download(urls: Vec<String>) -> Result<Option<Vec<u8>>, String> {
+    let mut failures = Vec::new();
+    for url in urls {
+        match download(client()?, &url, "artist portrait") {
+            Ok(Some(bytes)) => return Ok(Some(bytes)),
+            Ok(None) => {}
             Err(error) => failures.push(error),
         }
     }
@@ -237,6 +211,69 @@ pub fn lookup_artist_image(
         Ok(None)
     } else {
         Err(failures.join("; "))
+    }
+}
+
+/// fanart.tv's portrait of the artist the tags or a MusicBrainz search name.
+pub(crate) struct FanartTv;
+
+impl PictureLookup for FanartTv {
+    fn id(&self) -> &str {
+        FANART
+    }
+
+    fn name(&self) -> &str {
+        "fanart.tv"
+    }
+
+    fn artist_image(
+        &self,
+        name: &str,
+        musicbrainz_id: Option<&str>,
+        asked: &Asked,
+    ) -> Result<Option<Vec<u8>>, String> {
+        let Some(id) = musicbrainz_artist_id(name, musicbrainz_id)? else {
+            return Ok(None);
+        };
+        first_download(Vec::from_iter(fanart_url(
+            &id,
+            asked.size,
+            asked.fanart_api_key,
+        )?))
+    }
+}
+
+/// The portrait Wikidata names for the artist, from Wikimedia Commons.
+pub(crate) struct WikimediaCommons;
+
+impl PictureLookup for WikimediaCommons {
+    fn id(&self) -> &str {
+        COMMONS
+    }
+
+    fn name(&self) -> &str {
+        "Wikimedia Commons"
+    }
+
+    fn artist_image(
+        &self,
+        name: &str,
+        musicbrainz_id: Option<&str>,
+        asked: &Asked,
+    ) -> Result<Option<Vec<u8>>, String> {
+        let Some(id) = musicbrainz_artist_id(name, musicbrainz_id)? else {
+            return Ok(None);
+        };
+        let images = artist_images(&id, name, "", asked.size)?;
+        first_download(
+            images
+                .into_iter()
+                .map(|image| match asked.size {
+                    None => image.image_url,
+                    Some(_) => image.thumbnail_url,
+                })
+                .collect(),
+        )
     }
 }
 

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <!-- A number of a plugin's settings that is set with a slider. -->
+  <object class="AdwActionRow" id="row">
+    <property name="use-markup">false</property>
+    <property name="activatable-widget">scale</property>
+    <child type="suffix">
+      <object class="GtkScale" id="scale">
+        <property name="orientation">horizontal</property>
+        <property name="width-request">240</property>
+        <property name="valign">center</property>
+        <style>
+          <class name="playback-setting-scale" />
+        </style>
+      </object>
+    </child>
+  </object>
+</interface>

@@ -6,6 +6,7 @@
       {% call m::pref_page("customization", localization::tr("Customization"), "rufin-sliders-2-symbolic") %}{% endcall %}
       {% call m::pref_page("theme", localization::tr("Theme"), "rufin-preferences-desktop-appearance-symbolic") %}{% endcall %}
       {% call m::pref_page("integrations", localization::tr("Integrations"), "rufin-application-x-addon-symbolic") %}{% endcall %}
+      {% call m::pref_page("plugins", localization::tr("Plugins"), "rufin-insert-object-symbolic") %}{% endcall %}
       {% call m::pref_page("playback", localization::tr("Playback"), "rufin-music-queue-symbolic") %}{% endcall %}
       <button type="button" class="pref-tab" id="open-equalizer">{% call m::icon("rufin-sliders-vertical-symbolic") %}{% endcall %}<span>{{ localization::tr("Equalizer") }}</span></button>
       {% call m::pref_page("library", localization::tr("Library"), "rufin-library-symbolic") %}{% endcall %}
@@ -298,6 +299,48 @@
             {% endfor %}
           </div>
         </div>
+      </section>
+      <section id="pref-plugins" role="tabpanel" hidden>
+        <div>
+          <div class="pref-summary plugins-notice" id="plugins-waiting" hidden>
+            <span class="plugins-notice-title">{{ localization::tr("Plugins are off on this device") }}</span>
+            <small>{{ localization::tr("No plugin is downloaded or run here until you allow plugins.") }}</small>
+            <button type="button" class="primary" id="plugins-allow">{{ localization::tr("Allow Plugins...") }}</button>
+          </div>
+          <div class="pref-group-header"><h4>{{ localization::tr("Sources") }}</h4><span><span class="plugins-checking" id="plugins-checking" hidden></span><button type="button" class="icon-button" id="plugins-check" title="{{ localization::tr("Check for updates") }}" aria-label="{{ localization::tr("Check for updates") }}">{% call m::icon("rufin-view-refresh-symbolic") %}{% endcall %}</button><button type="button" id="plugins-add-source">{{ localization::tr("Add Source") }}</button></span></div>
+          <div class="pref-group">
+            <div class="pref-rows" id="plugins-source-rows"></div>
+            <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Update automatically") }}</span><small>{{ localization::tr("Keeps installed plugins current from the sources that are on") }}</small></span><input type="checkbox" role="switch" id="plugins-auto-update" /></label>
+          </div>
+          <div class="pref-group-header"><h4>{{ localization::tr("Plugins") }}</h4></div>
+          <input type="search" class="plugins-search" id="plugins-search" placeholder="{{ localization::tr("Search plugins") }}" aria-label="{{ localization::tr("Search plugins") }}" autocomplete="off" />
+          <div class="plugin-tag-chips" id="plugins-tags" role="group" aria-label="{{ localization::tr("Tags") }}" hidden></div>
+          <div class="pref-group" id="plugins-rows"></div>
+          <div class="plugins-empty" id="plugins-none" hidden></div>
+        </div>
+        <dialog id="plugin-dialog" class="pref-dialog plugins-dialog plugin-dialog" aria-labelledby="plugin-name">
+          <div class="plugin-header">
+            <span class="pref-label"><strong id="plugin-name"></strong><span class="plugin-meta"><span class="plugin-tag" id="plugin-tag"></span><small id="plugin-version"></small></span><small id="plugin-from"></small><small id="plugin-summary"></small><span class="plugin-tag-chips" id="plugin-tags" hidden></span></span>
+            <input type="checkbox" role="switch" id="plugin-on" aria-labelledby="plugin-name" />
+          </div>
+          <p class="plugins-offer-description" id="plugin-description" hidden></p>
+          <div class="pref-summary plugins-notice" id="plugin-notice" hidden>
+            <span class="plugins-notice-title" id="plugin-notice-text"></span>
+            <small id="plugin-notice-lines"></small>
+            <button type="button" class="primary" id="plugin-notice-action"></button>
+          </div>
+          <div id="plugin-settings"></div>
+          <div id="plugin-adds"><h4>{{ localization::tr("What it adds") }}</h4><div class="pref-group" id="plugin-adds-rows"></div></div>
+          <h4>{{ localization::tr("What it may reach") }}</h4>
+          <div class="pref-group" id="plugin-access-rows"></div>
+          <div class="pref-group">
+            <a class="pref-row pref-link" id="plugin-homepage" target="_blank" rel="noopener noreferrer"><span class="pref-label"><span>{{ localization::tr("Web page") }}</span><small id="plugin-homepage-address"></small></span>{% call m::icon("rufin-external-link-symbolic") %}{% endcall %}</a>
+            <a class="pref-row pref-link" id="plugin-repository" target="_blank" rel="noopener noreferrer"><span class="pref-label"><span>{{ localization::tr("Source code") }}</span><small id="plugin-repository-address"></small></span>{% call m::icon("rufin-external-link-symbolic") %}{% endcall %}</a>
+            <button type="button" class="pref-row pref-link" id="plugin-submit" hidden><span class="pref-label"><span>{{ localization::tr("Submit") }}</span><small>{{ localization::tr("List it in Rufin's plugin repository") }}</small></span></button>
+            <button type="button" class="pref-row pref-action destructive" id="plugin-remove">{{ localization::tr("Remove") }}</button>
+          </div>
+          <div class="dialog-actions"><button type="button" data-close="plugin-dialog">{{ localization::tr("Close") }}</button></div>
+        </dialog>
       </section>
       <section id="pref-playback" role="tabpanel" hidden>
         <div class="segmented pref-tabs" role="radiogroup" aria-label="{{ localization::tr("Playback") }}">

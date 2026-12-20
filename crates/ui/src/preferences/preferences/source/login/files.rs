@@ -1,6 +1,8 @@
 use super::*;
 use sources::{FileAuthentication, FileCredentials, FileCredentialsEdit, FileSourceSettings};
 
+const DIALOG: &str = "preferences/source/file_integration.ui";
+
 #[derive(Clone)]
 struct Draft {
     authorization: Option<Arc<SourceAuthorization>>,
@@ -179,7 +181,7 @@ pub(super) fn setup_flow(
 impl SourceSetupFlow for FileSetupFlow {
     fn view(&self, shell: &Rc<Shell>, context: &SetupViewContext) -> gtk::Widget {
         let (scroller, content, _actions, status) =
-            setup_scaffold(shell, context, self.presentation);
+            setup_scaffold(shell, self.presentation.icon(), &self.presentation.title());
         let form = form(
             shell,
             &self.draft,
@@ -265,10 +267,52 @@ struct Form {
     save: gtk::Button,
 }
 
+/// What a file connection is made with: WebDAV or SMB, or the drive a plugin adds.
+#[derive(Clone)]
+pub enum IntegrationKind {
+    Files(&'static str),
+    Drive(rufin_core::plugins::ProviderRow),
+}
+
+/// A drive is its plugin's, whatever it is titled now.
+impl PartialEq for IntegrationKind {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Files(kind), Self::Files(other)) => kind == other,
+            (Self::Drive(drive), Self::Drive(other)) => drive.id == other.id,
+            _ => false,
+        }
+    }
+}
+
+impl IntegrationKind {
+    /// A connection's kind, among the drives plugins add now.
+    pub fn of(
+        connection: &rufin_core::source::FileIntegration,
+        drives: &[rufin_core::plugins::ProviderRow],
+    ) -> Option<Self> {
+        match connection.kind.as_str() {
+            "webdav" => Some(Self::Files("webdav")),
+            "smb" => Some(Self::Files("smb")),
+            _ => (drives.iter())
+                .find(|drive| connection.plugin.as_deref() == Some(drive.id.as_str()))
+                .map(|drive| Self::Drive(drive.clone())),
+        }
+    }
+
+    fn matches(&self, connection: &rufin_core::source::FileIntegration) -> bool {
+        match self {
+            Self::Files(kind) => connection.kind == *kind,
+            Self::Drive(drive) => connection.plugin.as_deref() == Some(drive.id.as_str()),
+        }
+    }
+}
+
+/// A connection of this kind to use: one already saved, sources included, or a new one.
 pub fn choose_integration(
     shell: &Rc<Shell>,
     parent: &impl IsA<gtk::Widget>,
-    kind: &'static str,
+    kind: IntegrationKind,
     selected: Rc<dyn Fn(sources::SourceId)>,
 ) {
     let connections = shell
@@ -276,15 +320,14 @@ pub fn choose_integration(
         .source
         .file_integrations()
         .into_iter()
-        .filter(|connection| connection.kind == kind)
+        .filter(|connection| kind.matches(connection))
         .collect::<Vec<_>>();
     if connections.is_empty() {
-        present_integration(shell, parent, kind, None, selected);
+        present_new_integration(shell, parent, &kind, selected);
         return;
     }
-    let resource = "preferences/source/file_integration.ui";
-    let builder = crate::ui_resource::builder(resource);
-    crate::objects!(builder, resource, { reuse: adw::AlertDialog, existing: adw::ComboRow });
+    let builder = crate::ui_resource::builder(DIALOG);
+    crate::objects!(builder, DIALOG, { reuse: adw::AlertDialog, existing: adw::ComboRow });
     existing.set_model(Some(&gtk::StringList::new(
         &connections
             .iter()
@@ -303,24 +346,181 @@ pub fn choose_integration(
                     selected(connection.id.clone());
                 }
             }
-            "new" => present_integration(&shell, &parent, kind, None, selected),
+            "new" => present_new_integration(&shell, &parent, &kind, selected),
             _ => {}
         }
     });
 }
 
-pub fn present_integration(
+/// A new connection of this kind, by its own form; `finished` runs with it once it is saved.
+pub fn present_new_integration(
     shell: &Rc<Shell>,
     parent: &impl IsA<gtk::Widget>,
+    kind: &IntegrationKind,
+    finished: Rc<dyn Fn(sources::SourceId)>,
+) {
+    match kind {
+        IntegrationKind::Files(kind) => {
+            let builder = crate::ui_resource::builder(DIALOG);
+            crate::objects!(builder, DIALOG, { dialog: adw::Dialog, content: gtk::Box, status: gtk::Label });
+            files_form(shell, &dialog, &content, &status, kind, None, finished);
+            present_light_dismiss_dialog(&dialog, parent);
+        }
+        IntegrationKind::Drive(drive) => present_drive(shell, parent, drive, finished),
+    }
+}
+
+/// A new connection to a plugin's drive, by the drive's own form: only its name.
+fn present_drive(
+    shell: &Rc<Shell>,
+    parent: &impl IsA<gtk::Widget>,
+    drive: &rufin_core::plugins::ProviderRow,
+    finished: Rc<dyn Fn(sources::SourceId)>,
+) {
+    let builder = crate::ui_resource::builder(DIALOG);
+    crate::objects!(builder, DIALOG, { dialog: adw::Dialog, content: gtk::Box, status: gtk::Label });
+    dialog.set_title(&drive.title);
+    let (section, name, connect) = super::drive_form(&drive.title);
+    connect.set_halign(gtk::Align::End);
+    section.append(&connect);
+    section.append(&status);
+    content.append(&section);
+    let source = shell.products.source.clone();
+    let plugin = drive.id.clone();
+    let dialog_weak = dialog.downgrade();
+    connect.connect_clicked(move |button| {
+        button.set_sensitive(false);
+        let button = button.downgrade();
+        let status = status.downgrade();
+        let dialog = dialog_weak.clone();
+        let finished = finished.clone();
+        let (source, plugin, name) = (source.clone(), plugin.clone(), name.text().to_string());
+        gtk::glib::spawn_future_local(async move {
+            match source.save_plugin_source(plugin, name, true).await {
+                Ok(id) => {
+                    finished(id);
+                    if let Some(dialog) = dialog.upgrade() {
+                        dialog.close();
+                    }
+                }
+                Err(error) => {
+                    if let Some(status) = status.upgrade() {
+                        status.set_text(&error.to_string());
+                        status.set_visible(true);
+                    }
+                }
+            }
+            if let Some(button) = button.upgrade() {
+                button.set_sensitive(true);
+            }
+        });
+    });
+    present_light_dismiss_dialog(&dialog, parent);
+}
+
+/// A saved connection's settings: a WebDAV or SMB connection's form, or a drive's name. One
+/// that is not a music source ends with Remove; `changed` runs once it is saved or removed.
+pub fn present_saved_integration(
+    shell: &Rc<Shell>,
+    parent: &impl IsA<gtk::Widget>,
+    saved: EditableSource,
+    changed: Rc<dyn Fn()>,
+) {
+    let builder = crate::ui_resource::builder(DIALOG);
+    crate::objects!(builder, DIALOG, {
+        dialog: adw::Dialog, content: gtk::Box, status: gtk::Label,
+        remove_group: adw::PreferencesGroup, remove: adw::ButtonRow, remove_confirm: adw::AlertDialog,
+    });
+    let kind = match saved.source.kind.as_str() {
+        "webdav" => "webdav",
+        "smb" => "smb",
+        PLUGIN_SOURCE_KIND => {
+            content.append(&super::peer_settings_group(shell, &saved));
+            PLUGIN_SOURCE_KIND
+        }
+        _ => return,
+    };
+    if kind != PLUGIN_SOURCE_KIND {
+        let saved_changed = Rc::clone(&changed);
+        let finished = Rc::new(move |_| saved_changed());
+        files_form(
+            shell,
+            &dialog,
+            &content,
+            &status,
+            kind,
+            Some(saved.clone()),
+            finished,
+        );
+    }
+    // A music source is forgotten in Library instead.
+    if saved.integration {
+        content.append(&remove_group);
+        let (shell, dialog, id) = (
+            Rc::downgrade(shell),
+            dialog.downgrade(),
+            saved.source.id.clone(),
+        );
+        remove.connect_activated(move |row| {
+            let Some(shell) = shell.upgrade() else {
+                return;
+            };
+            // The name as it is now: it may have been saved since the dialog opened.
+            let name = (shell.products.source.file_integrations().into_iter())
+                .find(|connection| connection.id == id)
+                .map(|connection| connection.name)
+                .unwrap_or_default();
+            remove_confirm.set_body(&tr_with(
+                "Rufin forgets {name} here and on your paired devices. Files on it stay where they are, and a sync folder on it turns off.",
+                &[("name", &name)],
+            ));
+            let (dialog, confirm, id, changed, row) = (
+                dialog.clone(),
+                remove_confirm.clone(),
+                id.clone(),
+                Rc::clone(&changed),
+                row.downgrade(),
+            );
+            gtk::glib::spawn_future_local(async move {
+                let Some(parent) = row.upgrade() else {
+                    return;
+                };
+                if confirm.choose_future(Some(&parent)).await != "remove" {
+                    return;
+                }
+                parent.set_sensitive(false);
+                match shell.products.source.remove_file_integration(id).await {
+                    Ok(()) => {
+                        if let Some(dialog) = dialog.upgrade() {
+                            dialog.close();
+                        }
+                        changed();
+                    }
+                    Err(error) => {
+                        shell
+                            .control_feedback
+                            .show_feedback_toast(error.to_string());
+                        parent.set_sensitive(true);
+                    }
+                }
+            });
+        });
+    }
+    present_light_dismiss_dialog(&dialog, parent);
+}
+
+/// A WebDAV or SMB connection's form in `dialog`, which closes once it is saved.
+fn files_form(
+    shell: &Rc<Shell>,
+    dialog: &adw::Dialog,
+    content: &gtk::Box,
+    status: &gtk::Label,
     kind: &'static str,
     saved: Option<EditableSource>,
     finished: Rc<dyn Fn(sources::SourceId)>,
 ) {
-    let resource = "preferences/source/file_integration.ui";
-    let builder = crate::ui_resource::builder(resource);
-    crate::objects!(builder, resource, { dialog: adw::Dialog, content: gtk::Box, status: gtk::Label });
     let draft = Rc::new(RefCell::new(Draft::new(saved.as_ref())));
-    let form = form(shell, &draft, kind, saved.is_some(), false, &status);
+    let form = form(shell, &draft, kind, saved.is_some(), false, status);
     content.append(&form.section);
     let button = if saved.is_some() {
         form.save
@@ -329,11 +529,12 @@ pub fn present_integration(
     };
     let source = shell.products.source.clone();
     let dialog_weak = dialog.downgrade();
+    let status = status.downgrade();
     button.connect_clicked(move |button| {
         let value = draft.borrow().clone();
         button.set_sensitive(false);
         let button = button.downgrade();
-        let status = status.downgrade();
+        let status = status.clone();
         let dialog = dialog_weak.clone();
         let finished = finished.clone();
         let source = source.clone();
@@ -361,7 +562,6 @@ pub fn present_integration(
             }
         });
     });
-    present_light_dismiss_dialog(&dialog, parent);
 }
 
 fn form(

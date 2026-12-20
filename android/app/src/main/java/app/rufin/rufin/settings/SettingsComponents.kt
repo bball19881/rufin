@@ -43,6 +43,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -198,6 +200,7 @@ internal fun InfoTip(label: String, action: (@Composable (dismiss: () -> Unit) -
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SettingsRow(
     title: String,
@@ -211,6 +214,10 @@ internal fun SettingsRow(
     titleColor: Color = Color.Unspecified,
     /** A title in a narrow tile keeps to one line, ended by an ellipsis. */
     titleLines: Int = Int.MAX_VALUE,
+    /** What follows the title on its line, such as where the row's thing is from; it wraps under a long title. */
+    tags: (@Composable () -> Unit)? = null,
+    /** The summary's color where it says something is wrong. */
+    summaryColor: Color = Color.Unspecified,
 ) {
     // A plain row on the page: only the one picked is filled.
     Row(Modifier.fillMaxWidth().clip(shape ?: RoundedCornerShape(12.dp))
@@ -220,8 +227,15 @@ internal fun SettingsRow(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         leading?.let { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant, content = it) }
         Column(Modifier.weight(1f)) {
-            Text(title, color = titleColor, maxLines = titleLines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-            summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            val name = @Composable {
+                Text(title, color = titleColor, maxLines = titleLines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+            }
+            if (tags == null) name()
+            else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
+                itemVerticalAlignment = Alignment.CenterVertically) { name(); tags() }
+            summary?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = summaryColor.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant })
+            }
         }
         trailing?.let { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant, content = it) }
     }
@@ -231,14 +245,27 @@ internal fun SettingsRow(
 @Composable
 internal fun SettingsText(title: String, value: String, summary: String, secret: Boolean = false, enabled: Boolean = true,
     /** Whether the dialog is open, for a page that opens it from elsewhere too. */
-    editing: MutableState<Boolean> = remember { mutableStateOf(false) }, save: (String) -> Unit) {
+    editing: MutableState<Boolean> = remember { mutableStateOf(false) },
+    /** What the dialog says of the setting, over its field. */
+    description: String? = null,
+    /** What the field shows while it is empty. */
+    placeholder: String? = null,
+    /** Whether the text takes several lines. */
+    lines: Boolean = false,
+    keyboard: KeyboardOptions = KeyboardOptions.Default, save: (String) -> Unit) {
     var open by editing
     val draft = remember(value) { TextFieldState(value) }
     SettingsRow(title, summary = summary, modifier = Modifier.clickable(enabled = enabled) { draft.setTextAndPlaceCursorAtEnd(value); open = true })
     if (open) AlertDialog(onDismissRequest = { open = false }, title = { Text(title) },
         text = {
-            if (secret) OutlinedSecureTextField(draft, Modifier.fillMaxWidth(), colors = settingsTextFieldColors())
-            else OutlinedTextField(draft, Modifier.fillMaxWidth(), lineLimits = TextFieldLineLimits.SingleLine, colors = settingsTextFieldColors())
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                description?.let { Text(it) }
+                if (secret) OutlinedSecureTextField(draft, Modifier.fillMaxWidth(), colors = settingsTextFieldColors())
+                else OutlinedTextField(draft, Modifier.fillMaxWidth(), placeholder = placeholder?.let { { Text(it) } },
+                    keyboardOptions = keyboard,
+                    lineLimits = if (lines) TextFieldLineLimits.MultiLine(3, 8) else TextFieldLineLimits.SingleLine,
+                    colors = settingsTextFieldColors())
+            }
         },
         confirmButton = { TextButton({ save(draft.text.toString()); open = false }) { Text(translate("Save")) } },
         dismissButton = { TextButton({ open = false }) { Text(translate("Cancel")) } })
@@ -278,6 +305,8 @@ internal fun SettingsReorderRows(items: List<SettingsReorderItem>,
     onStep: ((String, Boolean) -> Unit)? = null,
     /** What a row with `details` shows under it. */
     details: (@Composable (String) -> Unit)? = null,
+    /** Whether each row ends with its switch; a list that is only put in order has none. */
+    switches: Boolean = true,
 ) {
     var order by remember(items) { mutableStateOf(items.map { it.id }) }
     var dragged by remember { mutableStateOf<String?>(null) }
@@ -339,10 +368,11 @@ internal fun SettingsReorderRows(items: List<SettingsReorderItem>,
                     RufinIcon("rufin-list-drag-handle-symbolic", null, Modifier.size(20.dp),
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (item.reorderable) 1f else .38f))
                 }
-            }, trailing = {
+            }, trailing = if (!switches) null else ({
                 Switch(item.enabled, { onToggle(id, it) }, Modifier.semantics { contentDescription = item.title }, enabled = item.toggleable)
+            }),
             // The handle drags; screen readers move a row a place at a time.
-            }, modifier = Modifier.semantics {
+            modifier = Modifier.semantics {
                 customActions = listOfNotNull(
                     CustomAccessibilityAction(translate("Move up")) { move(id, true); true }.takeIf { up },
                     CustomAccessibilityAction(translate("Move down")) { move(id, false); true }.takeIf { down })

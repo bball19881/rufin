@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <!-- A length of time of a plugin's settings: hours, where it may reach one, minutes and
+       seconds. -->
+  <object class="AdwActionRow" id="row">
+    <property name="use-markup">false</property>
+    <child type="suffix">
+      <object class="GtkBox">
+        <property name="accessible-role">generic</property>
+        <property name="spacing">6</property>
+        <property name="valign">center</property>
+        <child>
+          <object class="GtkSpinButton" id="hours">
+            <property name="numeric">true</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel" id="hours_unit">
+            <property name="label" translatable="yes">h</property>
+            <style><class name="dim-label" /></style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkSpinButton" id="minutes">
+            <property name="numeric">true</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel">
+            <property name="label" translatable="yes">min</property>
+            <style><class name="dim-label" /></style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkSpinButton" id="seconds">
+            <property name="numeric">true</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel">
+            <property name="label" translatable="yes">s</property>
+            <style><class name="dim-label" /></style>
+          </object>
+        </child>
+      </object>
+    </child>
+  </object>
+</interface>

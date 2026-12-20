@@ -30,18 +30,22 @@ pub(crate) enum DiscoveredTarget {
         output: RemoteOutput,
         address: SocketAddr,
     },
+    /// A renderer a plugin drives.
+    Driven(crate::AddedOutput),
 }
 
 impl DiscoveredTarget {
     pub(crate) fn output(&self) -> &RemoteOutput {
         match self {
             Self::Upnp { output, .. } | Self::GoogleCast { output, .. } => output,
+            Self::Driven(added) => &added.output,
         }
     }
 
     pub(crate) fn address(&self) -> SocketAddr {
         match self {
             Self::Upnp { address, .. } | Self::GoogleCast { address, .. } => *address,
+            Self::Driven(added) => added.address,
         }
     }
 }

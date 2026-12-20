@@ -28,6 +28,11 @@ import app.rufin.rufin.settings.settingsTextFieldColors
 import app.rufin.rufin.sources.hasDocumentPicker
 import app.rufin.rufin.shared.rufin_connect.IrohRelay
 import app.rufin.rufin.ui.SourceIcon
+import app.rufin.rufin.app.RufinConnection
+import app.rufin.rufin.sources.SourceSetupScreen
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.launch
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.ui.RufinSheet
 
@@ -131,13 +136,29 @@ private fun ConnectFolderChoice(name: String, selected: Boolean, leading: @Compo
     ) { Text(name) }
 }
 
-/** The sync folder: a document tree on this device, or a folder on a saved file connection. */
+/** A file connection's kind of storage: WebDAV, SMB, or a plugin's drive by its plugin. */
+private fun storageKind(connection: FileIntegration) = connection.plugin?.let { "plugin:$it" } ?: connection.kind
+
+/** The sync folder: a document tree on this device, or a folder on a file connection. The storage is chosen first:
+ *  this device, WebDAV, SMB or a plugin's drive; then one of its connections, or a new one. */
 @Composable
-internal fun ConnectFolderDialog(connect: ConnectConnection, current: SyncFolder?, dismiss: () -> Unit) {
+internal fun ConnectFolderDialog(model: RufinConnection, connect: ConnectConnection, current: SyncFolder?, dismiss: () -> Unit) {
     val context = LocalContext.current
     val picker = remember(context) { context.hasDocumentPicker() }
+    val scope = rememberCoroutineScope()
+    val drives by produceState(emptyList<ProviderRow>(), connect) { value = connect.drives() }
     var selected by remember { mutableStateOf((current as? SyncFolder.Connection)?.connection) }
+    // The saved folder's connection shows its kind chosen; null is this device.
+    var kind by remember { mutableStateOf(selected?.let { id -> connect.fileSources.find { it.id == id } }?.let(::storageKind)) }
     var path by remember { mutableStateOf((current as? SyncFolder.Connection)?.path.orEmpty()) }
+    // The kind a new connection is being set up for.
+    var adding by remember { mutableStateOf<String?>(null) }
+    val connections = connect.fileSources.filter { kind != null && storageKind(it) == kind }
+    fun choose(next: String) {
+        kind = next; selected = null; path = ""
+        // A kind with no connection yet asks for one at once.
+        if (connect.fileSources.none { storageKind(it) == next }) adding = next
+    }
     val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) try {
             context.contentResolver.takePersistableUriPermission(uri,
@@ -149,23 +170,49 @@ internal fun ConnectFolderDialog(connect: ConnectConnection, current: SyncFolder
     AlertDialog(onDismissRequest = dismiss, title = { Text(translate("Sync folder")) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // This device's folder comes from the picker: without one only the file connections are offered.
-            if (picker) ConnectFolderChoice(translate("This device"), selected == null,
-                { RufinIcon("rufin-phonelink-symbolic", null, Modifier.size(24.dp)) }) { selected = null; path = "" }
-            connect.fileSources.forEach { source ->
-                ConnectFolderChoice(source.name, source.id == selected,
-                    { SourceIcon(source.kind, Modifier.size(24.dp)) }) { selected = source.id; path = "" }
+            if (picker) ConnectFolderChoice(translate("This device"), kind == null,
+                { RufinIcon("rufin-phonelink-symbolic", null, Modifier.size(24.dp)) }) { kind = null; selected = null; path = "" }
+            ConnectFolderChoice(translate("WebDAV / Nextcloud"), kind == "webdav", { SourceIcon("webdav", Modifier.size(24.dp)) }) { choose("webdav") }
+            ConnectFolderChoice(translate("SMB / Samba"), kind == "smb", { SourceIcon("smb", Modifier.size(24.dp)) }) { choose("smb") }
+            drives.forEach { drive ->
+                ConnectFolderChoice(drive.title, kind == "plugin:${drive.id}", { SourceIcon("plugin", Modifier.size(24.dp)) }) {
+                    choose("plugin:${drive.id}")
+                }
+            }
+            if (kind != null) {
+                HorizontalDivider()
+                connections.forEach { connection ->
+                    ConnectFolderChoice(connection.name, connection.id == selected, { SourceIcon(connection.kind, Modifier.size(24.dp)) }) {
+                        selected = connection.id; path = ""
+                    }
+                }
+                TextButton({ adding = kind }) { Text(translate("Configure another")) }
             }
             if (selected != null) OutlinedTextField(path, { path = it }, Modifier.fillMaxWidth(),
                 label = { Text(translate("Folder path")) }, singleLine = true)
         }
-    }, confirmButton = { if (picker || selected != null) TextButton({
+    }, confirmButton = { if (picker || kind != null) TextButton({
         val connection = selected
-        if (connection == null) chooseFolder.launch(null)
-        else { connect.action(ConnectAction.Folder(SyncFolder.Connection(connection, path.trim()))); dismiss() }
-    }, enabled = !connect.pending) { Text(if (selected == null) translate("Choose folder") else translate("Apply")) } },
+        if (kind == null) chooseFolder.launch(null)
+        else if (connection != null) { connect.action(ConnectAction.Folder(SyncFolder.Connection(connection, path.trim()))); dismiss() }
+    }, enabled = !connect.pending && (kind == null || selected != null)) {
+        Text(if (kind == null) translate("Choose folder") else translate("Apply"))
+    } },
         dismissButton = { Row {
             if (current != null) TextButton({ connect.action(ConnectAction.Folder(null)); dismiss() },
                 enabled = !connect.pending) { Text(translate("Clear")) }
             TextButton(dismiss) { Text(translate("Cancel")) }
         } })
+    // A new connection: WebDAV's or SMB's form, or a drive's name only; saved, it is the one chosen.
+    adding?.let { setting ->
+        val drive = drives.find { "plugin:${it.id}" == setting }
+        val close = { adding = null }
+        Dialog(onDismissRequest = { model.closeSourceSetup(); close() },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            SourceSetupScreen(model, close, connection = if (drive != null) "plugin" else setting, drive = drive, onAdded = { id ->
+                kind = setting; selected = id; path = ""
+                scope.launch { connect.readFileSources() }
+            })
+        }
+    }
 }

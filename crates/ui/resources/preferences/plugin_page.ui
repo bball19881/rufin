@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <!-- One plugin's own page, a popup over the Plugins list: what it is, what it needs from the
+       person, what it adds and what it may reach. -->
+  <object class="AdwPreferencesDialog" id="dialog">
+    <child>
+      <object class="AdwPreferencesPage" id="content">
+        <child>
+          <object class="AdwPreferencesGroup">
+            <child>
+              <object class="GtkBox">
+                <property name="spacing">12</property>
+                <child>
+                  <object class="GtkBox">
+                    <property name="orientation">vertical</property>
+                    <property name="spacing">4</property>
+                    <property name="hexpand">true</property>
+                    <child>
+                      <object class="GtkLabel" id="name">
+                        <property name="xalign">0</property>
+                        <property name="wrap">true</property>
+                        <style><class name="title-2" /></style>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkBox">
+                        <property name="spacing">8</property>
+                        <child>
+                          <object class="GtkLabel" id="source">
+                            <property name="ellipsize">end</property>
+                            <property name="max-width-chars">20</property>
+                            <style>
+          <class name="plugin-tag" />
+        </style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel" id="version">
+                            <style>
+                              <class name="dim-label" />
+                              <class name="numeric" />
+                            </style>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkLabel" id="from">
+                        <property name="xalign">0</property>
+                        <property name="wrap">true</property>
+                        <property name="wrap-mode">word-char</property>
+                        <style>
+                          <class name="dim-label" />
+                          <class name="caption" />
+                        </style>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkLabel" id="summary">
+                        <property name="xalign">0</property>
+                        <property name="wrap">true</property>
+                        <style><class name="dim-label" /></style>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="AdwWrapBox" id="tags">
+                        <property name="child-spacing">6</property>
+                        <property name="line-spacing">6</property>
+                        <property name="margin-top">4</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkSwitch" id="on">
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="description">
+                <property name="xalign">0</property>
+                <property name="wrap">true</property>
+                <property name="margin-top">12</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPreferencesGroup" id="notice">
+            <property name="visible">false</property>
+            <child>
+              <object class="GtkBox">
+                <property name="orientation">vertical</property>
+                <property name="spacing">8</property>
+                <style>
+                  <class name="card" />
+                  <class name="plugins-notice" />
+                </style>
+                <child>
+                  <object class="GtkLabel" id="notice_text">
+                    <property name="xalign">0</property>
+                    <property name="wrap">true</property>
+                    <style><class name="heading" /></style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel" id="notice_lines">
+                    <property name="xalign">0</property>
+                    <property name="wrap">true</property>
+                    <style><class name="dim-label" /></style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="notice_action">
+                    <property name="halign">start</property>
+                    <style><class name="suggested-action" /></style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPreferencesGroup" id="account">
+            <property name="visible">false</property>
+            <child>
+              <object class="AdwActionRow" id="account_row">
+                <property name="title" translatable="yes">Account</property>
+                <property name="use-markup">false</property>
+                <child type="suffix">
+                  <object class="GtkButton" id="sign_in">
+                    <property name="label" translatable="yes">Sign in</property>
+                    <property name="valign">center</property>
+                    <style><class name="suggested-action" /></style>
+                  </object>
+                </child>
+                <child type="suffix">
+                  <object class="GtkButton" id="sign_out">
+                    <property name="label" translatable="yes">Disconnect</property>
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPreferencesGroup" id="adds">
+            <property name="title" translatable="yes">What it adds</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPreferencesGroup" id="access">
+            <property name="title" translatable="yes">What it may reach</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPreferencesGroup" id="more">
+            <child>
+              <object class="AdwActionRow" id="homepage">
+                <property name="title" translatable="yes">Web page</property>
+                <property name="use-markup">false</property>
+                <property name="activatable">true</property>
+                <child type="suffix">
+                  <object class="GtkImage">
+                    <property name="icon-name">rufin-external-link-symbolic</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwActionRow" id="repository">
+                <property name="title" translatable="yes">Source code</property>
+                <property name="use-markup">false</property>
+                <property name="activatable">true</property>
+                <child type="suffix">
+                  <object class="GtkImage">
+                    <property name="icon-name">rufin-external-link-symbolic</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwActionRow" id="submit">
+                <property name="title" translatable="yes">Submit</property>
+                <property name="subtitle" translatable="yes">List it in Rufin's plugin repository</property>
+                <property name="activatable">true</property>
+                <property name="visible">false</property>
+                <child type="suffix">
+                  <object class="GtkImage">
+                    <property name="icon-name">rufin-external-link-symbolic</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwButtonRow" id="remove">
+                <property name="title" translatable="yes">Remove</property>
+                <style><class name="destructive-action" /></style>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+  </object>
+</interface>

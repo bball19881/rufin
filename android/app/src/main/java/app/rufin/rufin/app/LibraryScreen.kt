@@ -320,6 +320,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     val settingsRoot = browse.section == AppSection.More && (moreDestination == MoreDestination.Root || settingsPanes)
     LaunchedEffect(settingsRoot) { if (!settingsRoot) settingsSearching = false }
     var integration by rememberSaveable { mutableStateOf<IntegrationPage?>(null) }
+    var plugin by rememberSaveable { mutableStateOf<String?>(null) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     // Closes once the page the drawer picked has composed, so building that page never uses up the slide.
@@ -755,7 +756,11 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         val moreBar: @Composable (MoreDestination) -> Unit = { page ->
             // Beside the list a page needs no way back to it, nor the sidebar's ☰.
             val beside = settingsSplit && page != MoreDestination.Root
-            ShellTopBar(browse, page, if (page == MoreDestination.Integration) integration?.name.orEmpty() else translate(page.title),
+            ShellTopBar(browse, page, when (page) {
+                    MoreDestination.Integration -> integration?.name.orEmpty()
+                    MoreDestination.Plugin -> preferences.plugins.page?.plugins?.find { it.id == plugin }?.name.orEmpty()
+                    else -> translate(page.title)
+                },
                 rootRoute?.title, searchExpanded, searchFocus, tabs && !beside,
                 underLibrary || browse.section == AppSection.More && page != MoreDestination.Root &&
                     (releaseOpened || moreStack.size > if (beside) 2 else 1), !split,
@@ -953,6 +958,10 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                                 integration, { page ->
                                     integration = page
                                     if (moreDestination != MoreDestination.Integration) moreStack = moreStack + MoreDestination.Integration
+                                },
+                                plugin, { id ->
+                                    plugin = id
+                                    moreStack = moreStack + MoreDestination.Plugin
                                 }, { if (moreStack.size > 1) moreStack = moreStack.dropLast(1) },
                                 onAddSource = { editSourceId = null; sources = true }, onEditSource = { editSourceId = it; sources = true },
                                 onOpen = onOpen, onOutput = { outputs = true }, navigationDepth = moreStack.size, wideKeys = wideLayout, highlight = settingsHighlight,

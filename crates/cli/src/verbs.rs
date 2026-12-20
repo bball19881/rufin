@@ -119,6 +119,11 @@ pub const VERBS: &[Verb] = &[
         does: "Show the current track's lyrics",
     },
     Verb {
+        name: "plugin",
+        arguments: "[ID BUTTON]",
+        does: "List the buttons installed plugins have, or press one",
+    },
+    Verb {
         name: "search",
         arguments: "[--lyrics] [--json] SEARCH",
         does: "List what a search finds in each section Search shows",
@@ -211,6 +216,9 @@ pub(crate) enum Control {
     /// An output's name or `default`; `None` lists the outputs.
     Output(Option<String>),
     Lyrics,
+    /// A plugin's id and the key of one of its buttons, to press it; `None` lists the buttons
+    /// of every installed plugin.
+    Plugin(Option<(String, String)>),
     /// Plays the first result of a search.
     Find {
         search: Search,
@@ -360,6 +368,11 @@ pub(crate) fn call(verb: &Verb, arguments: &[String]) -> Result<Call, String> {
         ("mix", []) => control(Control::Mix),
         ("radio", []) => control(Control::Radio),
         ("lyrics", []) => control(Control::Lyrics),
+        ("plugin", []) => control(Control::Plugin(None)),
+        ("plugin", [id, button]) => control(Control::Plugin(Some((
+            (*id).to_owned(),
+            (*button).to_owned(),
+        )))),
         ("equalizer", words) => control(Control::Equalizer(named(words))),
         ("output", words) => control(Control::Output(named(words))),
         ("status", []) => Ok(Call::Status { json: false }),

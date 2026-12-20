@@ -652,14 +652,27 @@ impl MetadataLookupReview {
         {
             return Ok(Some(vec![candidate]));
         }
-        editor
+        // What plugins find follows what MusicBrainz finds; one that finds nothing, or fails,
+        // leaves the others' as they are.
+        let added = (editor.source.shared.plugins)
+            .tag_candidates(kind, &values, &query)
+            .await;
+        let found = editor
             .source
             .shared
             .runtime
             .spawn_blocking(move || metadata_lookup::search_metadata(&cache, kind, &values, &query))
             .await
-            .map_err(|e| Error::Write(e.to_string()))?
-            .map_err(Error::Write)
+            .map_err(|e| Error::Write(e.to_string()))?;
+        match (found, added.is_empty()) {
+            (found, true) => found.map_err(Error::Write),
+            (Ok(found), false) => Ok(Some(
+                (found.unwrap_or_default().into_iter())
+                    .chain(added)
+                    .collect(),
+            )),
+            (Err(_), false) => Ok(Some(added)),
+        }
     }
 
     async fn identify_entity(
@@ -759,6 +772,15 @@ impl MetadataLookupReview {
             {
                 return Ok(Some(changes.clone()));
             }
+        }
+        // A plugin's candidate is its plugin's to fill in.
+        let held = editor.state().values();
+        let plugins = &editor.source.shared.plugins;
+        if let Some(changes) = plugins
+            .tag_changes(editor.draft.kind, &candidate, &held)
+            .await
+        {
+            return changes.map(Some).map_err(Error::Write);
         }
         let request = candidate.clone();
         let lookup = editor

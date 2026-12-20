@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <!-- A plugin's sign-in: the step its script asks for now, with what that step offers. -->
+  <object class="AdwDialog" id="dialog">
+    <!-- The dialog is as tall as the step that shows. -->
+    <property name="follows-content-size">true</property>
+    <property name="child">
+      <object class="AdwToolbarView" id="toolbar">
+        <child type="top"><object class="AdwHeaderBar" id="header" /></child>
+        <property name="content">
+          <object class="GtkScrolledWindow">
+            <property name="hscrollbar-policy">never</property>
+            <property name="propagate-natural-height">true</property>
+            <property name="max-content-height">560</property>
+            <property name="child">
+              <object class="GtkBox">
+                <property name="orientation">vertical</property>
+                <property name="spacing">14</property>
+                <property name="margin-top">4</property>
+                <property name="margin-bottom">18</property>
+                <property name="margin-start">16</property>
+                <property name="margin-end">16</property>
+                <child>
+                  <object class="GtkLabel" id="text">
+                    <property name="visible">false</property>
+                    <property name="xalign">0</property>
+                    <property name="wrap">true</property>
+                    <property name="wrap-mode">word-char</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel" id="code">
+                    <property name="visible">false</property>
+                    <property name="selectable">true</property>
+                    <property name="wrap">true</property>
+                    <property name="wrap-mode">word-char</property>
+                    <property name="justify">center</property>
+                    <property name="halign">center</property>
+                    <style><class name="title-1" /></style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkListBox" id="fields">
+                    <property name="visible">false</property>
+                    <property name="selection-mode">none</property>
+                    <style><class name="boxed-list" /></style>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwSpinner" id="busy">
+                    <property name="halign">center</property>
+                    <property name="width-request">32</property>
+                    <property name="height-request">32</property>
+                    <accessibility><property name="label" translatable="yes">Signing in...</property></accessibility>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkBox">
+                    <property name="spacing">8</property>
+                    <property name="halign">end</property>
+                    <child>
+                      <object class="GtkButton" id="cancel">
+                        <property name="label" translatable="yes">Cancel</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton" id="copy">
+                        <property name="visible">false</property>
+                        <property name="child">
+                          <object class="GtkBox">
+                            <property name="spacing">6</property>
+                            <child><object class="GtkImage" id="copy_icon"><property name="icon-name">rufin-edit-copy-symbolic</property></object></child>
+                            <child><object class="GtkLabel"><property name="label" translatable="yes">Copy</property></object></child>
+                          </object>
+                        </property>
+                        <accessibility><property name="label" translatable="yes">Copy</property></accessibility>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton" id="open">
+                        <property name="visible">false</property>
+                        <property name="label" translatable="yes">Open</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton" id="proceed">
+                        <property name="visible">false</property>
+                        <property name="label" translatable="yes">Continue</property>
+                        <style><class name="suggested-action" /></style>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </property>
+          </object>
+        </property>
+      </object>
+    </property>
+  </object>
+</interface>

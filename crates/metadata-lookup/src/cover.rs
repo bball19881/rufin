@@ -4,9 +4,12 @@ use library::AlbumCover;
 use reqwest::Url;
 use serde_json::Value;
 
+use crate::LookupPolicy;
 use crate::http::{client, download, fetch_optional_json};
 use crate::musicbrainz::{search_album_release_group_ids, search_album_release_ids};
-use crate::{CoverProvider, LookupPolicy};
+use crate::pictures::{
+    Added, Asked, MUSICBRAINZ, PictureLookup, first, in_order, own_cover_providers,
+};
 
 const RELEASE_URL: &str = "https://coverartarchive.org/release";
 const RELEASE_GROUP_URL: &str = "https://coverartarchive.org/release-group";
@@ -14,12 +17,13 @@ const RELEASE_GROUP_URL: &str = "https://coverartarchive.org/release-group";
 /// Finds cover bytes for an ordinary Rufin artwork binding.
 ///
 /// The album's MusicBrainz IDs are asked first, so a known album identity cannot be replaced
-/// by an approximate result; then a MusicBrainz search, when the policy has it.
+/// by an approximate result; then the providers in the policy's order.
 /// A missing size requests the original image.
 pub fn lookup_album_cover(
     album: &AlbumCover,
     size: Option<u32>,
     policy: &LookupPolicy,
+    added: &Added<'_>,
 ) -> Result<Option<Vec<u8>>, String> {
     let client = client()?;
     let mut failures = Vec::new();
@@ -35,33 +39,81 @@ pub fn lookup_album_cover(
             }
         }
     }
-    let Some((artist, title)) = album.text() else {
-        return missing_or_errors(failures);
+    let asked = Asked {
+        size,
+        fanart_api_key: &policy.fanart_api_key,
     };
-    if !searches_musicbrainz(policy) {
-        return missing_or_errors(failures);
-    }
-    for (search, root) in [
-        (
-            search_album_release_group_ids as fn(&str, &str) -> Result<Vec<String>, String>,
-            RELEASE_GROUP_URL,
-        ),
-        (search_album_release_ids, RELEASE_URL),
-    ] {
-        match search(artist, title) {
-            Ok(ids) => {
-                if let Some(bytes) = download_identities(client, root, ids, size, &mut failures) {
-                    return Ok(Some(bytes));
-                }
-            }
-            Err(error) => failures.push(error),
-        }
-    }
-    missing_or_errors(failures)
+    let providers = in_order(&policy.covers, own_cover_providers(), added);
+    first(providers, failures, |provider| {
+        provider.album_cover(album, &asked)
+    })
 }
 
-fn searches_musicbrainz(policy: &LookupPolicy) -> bool {
-    policy.covers.contains(&CoverProvider::MusicBrainz)
+/// The Cover Art Archive's fronts of the releases a MusicBrainz search finds.
+pub(crate) struct MusicBrainz;
+
+impl PictureLookup for MusicBrainz {
+    fn id(&self) -> &str {
+        MUSICBRAINZ
+    }
+
+    fn name(&self) -> &str {
+        "MusicBrainz"
+    }
+
+    fn album_cover(&self, album: &AlbumCover, asked: &Asked) -> Result<Option<Vec<u8>>, String> {
+        let Some((artist, title)) = album.text() else {
+            return Ok(None);
+        };
+        let client = client()?;
+        let mut failures = Vec::new();
+        for (search, root) in [
+            (
+                search_album_release_group_ids as fn(&str, &str) -> Result<Vec<String>, String>,
+                RELEASE_GROUP_URL,
+            ),
+            (search_album_release_ids, RELEASE_URL),
+        ] {
+            match search(artist, title) {
+                Ok(ids) => {
+                    if let Some(bytes) =
+                        download_identities(client, root, ids, asked.size, &mut failures)
+                    {
+                        return Ok(Some(bytes));
+                    }
+                }
+                Err(error) => failures.push(error),
+            }
+        }
+        missing_or_errors(failures)
+    }
+
+    /// MusicBrainz names the releases the recording is on and the Cover Art Archive has
+    /// their fronts.
+    fn song_cover(
+        &self,
+        artist: &str,
+        title: &str,
+        asked: &Asked,
+    ) -> Result<Option<Vec<u8>>, String> {
+        let client = client()?;
+        let mut failures = Vec::new();
+        for (artist, title) in song_searches(artist, title) {
+            match crate::musicbrainz::search_song_release_ids(&artist, &title) {
+                Ok((groups, releases)) => {
+                    for (root, ids) in [(RELEASE_GROUP_URL, groups), (RELEASE_URL, releases)] {
+                        if let Some(bytes) =
+                            download_identities(client, root, ids, asked.size, &mut failures)
+                        {
+                            return Ok(Some(bytes));
+                        }
+                    }
+                }
+                Err(error) => failures.push(error),
+            }
+        }
+        missing_or_errors(failures)
+    }
 }
 
 /// How many ways MusicBrainz is asked for one song's cover.
@@ -70,11 +122,8 @@ const SONG_SEARCHES: usize = 3;
 /// What MusicBrainz is asked for a song's cover: the credit and title as they are given
 /// first, then each artist the credit names and the title without its version. A stream
 /// credits a song to all its artists at once, or to a character and its voice, where
-/// MusicBrainz lists it under one of them. None when the policy leaves MusicBrainz out.
-fn song_searches(policy: &LookupPolicy, artist: &str, title: &str) -> Vec<(String, String)> {
-    if !searches_musicbrainz(policy) {
-        return Vec::new();
-    }
+/// MusicBrainz lists it under one of them.
+fn song_searches(artist: &str, title: &str) -> Vec<(String, String)> {
     let mut artists = vec![artist.trim().to_owned()];
     artists.extend(names::credit_artists(artist));
     let mut titles = vec![title.trim().to_owned(), names::base_title(title).to_owned()];
@@ -100,30 +149,22 @@ fn song_searches(policy: &LookupPolicy, artist: &str, title: &str) -> Vec<(Strin
 }
 
 /// Finds the cover of a song by its artist and title, for a song a radio stream announced:
-/// MusicBrainz names the releases the recording is on and the Cover Art Archive has their
-/// fronts.
+/// the providers in the policy's order.
 pub fn lookup_song_cover(
     artist: &str,
     title: &str,
     size: Option<u32>,
     policy: &LookupPolicy,
+    added: &Added<'_>,
 ) -> Result<Option<Vec<u8>>, String> {
-    let client = client()?;
-    let mut failures = Vec::new();
-    for (artist, title) in song_searches(policy, artist, title) {
-        match crate::musicbrainz::search_song_release_ids(&artist, &title) {
-            Ok((groups, releases)) => {
-                for (root, ids) in [(RELEASE_GROUP_URL, groups), (RELEASE_URL, releases)] {
-                    if let Some(bytes) = download_identities(client, root, ids, size, &mut failures)
-                    {
-                        return Ok(Some(bytes));
-                    }
-                }
-            }
-            Err(error) => failures.push(error),
-        }
-    }
-    missing_or_errors(failures)
+    let asked = Asked {
+        size,
+        fanart_api_key: &policy.fanart_api_key,
+    };
+    let providers = in_order(&policy.covers, own_cover_providers(), added);
+    first(providers, Vec::new(), |provider| {
+        provider.song_cover(artist, title, &asked)
+    })
 }
 
 /// Finds a public cover URL for Discord, which cannot use Rufin's cached bytes: the album's
@@ -176,8 +217,12 @@ pub fn public_song_cover_url(
     title: &str,
     policy: &LookupPolicy,
 ) -> Result<Option<String>, String> {
+    // The Cover Art Archive's listing is MusicBrainz's: none while the person left it out.
+    if !policy.covers.iter().any(|id| id == MUSICBRAINZ) {
+        return Ok(None);
+    }
     let mut failures = Vec::new();
-    for (artist, title) in song_searches(policy, artist, title) {
+    for (artist, title) in song_searches(artist, title) {
         match crate::musicbrainz::search_song_release_ids(&artist, &title) {
             Ok((groups, releases)) => {
                 for (root, ids) in [(RELEASE_GROUP_URL, groups), (RELEASE_URL, releases)] {

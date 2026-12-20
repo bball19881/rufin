@@ -220,6 +220,7 @@ def set_up(profile, args, size, web_port):
         "discord": {"enabled": False},
         "metadata": {"external_lookups": False, "download_artwork_automatically": False},
         "lyrics": {"external": False, "download_automatically": False},
+        "plugins": {"update_automatically": False},
         "privacy": {"secret_storage": "config-file"},
         "web_controller": {"enabled": web_port is not None, "address": "127.0.0.1", "port": web_port or 0},
         # The copy's sources are the real music files: a run never writes tags into them, and

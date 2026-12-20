@@ -190,6 +190,7 @@ mod tests {
             crate::SourceId::new("delete"),
             crate::SourceSetup::Local { roots: vec![music] },
             "",
+            None,
         )
         .await
         .unwrap()

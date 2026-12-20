@@ -476,14 +476,18 @@ struct Head<'a> {
 /// A link in a detail header's corner: an external site, or a playlist's source.
 struct HeadLink {
     title: String,
-    /// Its picture's address.
+    /// Its picture's address; empty for a site a plugin links to, which shows the link icon.
     image: String,
     /// A playlist's source without a page of its own only shows its picture.
     url: Option<String>,
 }
 
-/// The address of the picture core names `icon`: a site's or a source's.
+/// The address of the picture core names `icon`: a site's or a source's. A site a plugin links
+/// to has none, and is drawn with the icon itself.
 pub(super) fn link_image(icon: &str) -> Option<String> {
+    if icon == "rufin-external-link-symbolic" {
+        return Some(String::new());
+    }
     match icon.strip_prefix("app.rufin.rufin.")?.split_once('.')? {
         ("external", site) => Some(format!("/site-icons/{site}")),
         ("source", "opensubsonic") => Some("/source-icons/subsonic".to_owned()),
@@ -510,8 +514,8 @@ fn head_links(
             .into_iter()
             .filter_map(|link| {
                 Some(HeadLink {
-                    image: link_image(link.icon_name)?,
-                    title: localization::tr(link.title),
+                    image: link_image(&link.icon_name)?,
+                    title: localization::tr(&link.title),
                     url: Some(link.url?),
                 })
             })
@@ -519,11 +523,13 @@ fn head_links(
     };
     match header {
         library::Header::Album(album) => shown(detail_links::album_external_links(
+            &products.plugins,
             sites,
             source(&album.row.media_uri).as_ref(),
             album,
         )),
         library::Header::Artist(artist) => shown(detail_links::artist_external_links(
+            &products.plugins,
             sites,
             source(&artist.row.media_uri).as_ref(),
             artist,
@@ -876,6 +882,8 @@ struct Library<'a> {
     stations: Vec<StationCard<'a>>,
     compact: bool,
     add: String,
+    /// What plugins found for a Search page.
+    found: Vec<FoundRow<'a>>,
     /// What the page says when it lists nothing.
     empty: String,
     /// A Search page's mode, section and tabs as JSON, as [`page::search_json`] gives them;
@@ -1053,6 +1061,9 @@ pub(super) fn library(
             .collect(),
         compact: settings.application.radio.compact_cards,
         add: localization::tr("Add"),
+        found: (opened.found.iter())
+            .map(|found| FoundRow::new(products, found))
+            .collect(),
         // As GTK's Search page: what to do before a query, and what an empty section says.
         empty: localization::tr(match search {
             Some(_) if token.options.filter.trim().is_empty() => "Type to search",
@@ -1271,6 +1282,49 @@ pub(super) fn home(
 }
 
 /// A radio station as its card or the on-air header shows it.
+/// A result a plugin found, as a Search page lists it.
+struct FoundRow<'a> {
+    found: &'a rufin_core::plugins::PluginFound,
+    /// What asks for its picture, or nothing.
+    picture: String,
+    preview: String,
+    /// Its length, or nothing.
+    duration: String,
+    /// Its actions: each one's title and what its button posts.
+    actions: Vec<(&'a str, String)>,
+    /// Its actions as JSON, `[[title, post]]`, for the row's menu.
+    menu: String,
+}
+
+impl<'a> FoundRow<'a> {
+    fn new(products: &ProductHandles, found: &'a rufin_core::plugins::PluginFound) -> Self {
+        let actions: Vec<_> = (found.actions.iter())
+            .map(|action| {
+                let post = json!({
+                    "operation":"found","plugin":action.plugin,
+                    "function":action.function,"row":found.row,
+                });
+                (action.title.as_str(), post.to_string())
+            })
+            .collect();
+        Self {
+            found,
+            menu: json!(actions).to_string(),
+            picture: (found.artwork_binding.as_deref())
+                .map(media::picture)
+                .unwrap_or_default(),
+            preview: artwork_previews(products, found.artwork_binding.iter())
+                .pop()
+                .flatten()
+                .unwrap_or_default(),
+            duration: found.duration_millis.map_or_else(String::new, |millis| {
+                rufin_core::settings::presentation::format_duration((millis / 1000) as u32)
+            }),
+            actions,
+        }
+    }
+}
+
 struct StationCard<'a> {
     station: &'a rufin_core::stations::Station,
     /// Its JSON for the script, as the API lists it.
@@ -1439,7 +1493,8 @@ pub(super) fn radio(
             },
             band: band(products, &settings, air.station.artwork_binding.as_deref()),
         }),
-        sections: vec![
+        // Stations, Suggested, then a section for each plugin's list.
+        sections: [
             (
                 localization::tr("Stations"),
                 cards(products, &page.stations),
@@ -1448,7 +1503,13 @@ pub(super) fn radio(
                 localization::tr("Suggested"),
                 cards(products, &page.suggested),
             ),
-        ],
+        ]
+        .into_iter()
+        .chain(
+            (page.sections.iter())
+                .map(|section| (section.title.clone(), cards(products, &section.stations))),
+        )
+        .collect(),
         add: match saved_on {
             Some(server) => localization::tr_with("Add to {saved_on}", &[("saved_on", server)]),
             None => localization::tr("Add"),

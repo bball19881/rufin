@@ -406,18 +406,21 @@ private fun MenuEntryLabel(label: String, shown: Boolean, style: androidx.compos
 }
 
 /** A setting that takes one of `options`. Two short ones are segmented buttons at the end of the row and three
- *  segmented buttons under the title; more, longer ones, or any with a `summary` open a sheet of them. Such a row names the picked one under its
+ *  segmented buttons under the title; more, longer ones, or any with a `summary` open a sheet of them, unless
+ *  `segments` says which of the two it is. A row with a sheet names the picked one under its
  *  title, or at its end where `summary` says what the setting does. `tip` is the information button of a setting
  *  with three options, beside its title or before what ends its row. */
 @Composable
 internal fun <T> PreferenceChoice(title: String, selected: T, options: List<Pair<T, String>>,
     preview: (@Composable (T) -> Unit)? = null, rowPreview: Boolean = true, enabled: (T) -> Boolean = { true },
     summary: String? = null, tip: (@Composable () -> Unit)? = null,
+    /** Whether the options are segmented buttons, for a setting that says so itself. */
+    segments: Boolean? = null,
     /** The heading a choice begins in the sheet, such as Devices before the first device. */
     heading: (T) -> String? = { null }, select: (T) -> Unit,
 ) {
     val active = options.any { enabled(it.first) }
-    if (preview == null && summary == null && options.size in 2..3 && options.all { it.second.length <= 12 && enabled(it.first) == active }) {
+    if (segments ?: (preview == null && summary == null && options.size in 2..3 && options.all { it.second.length <= 12 && enabled(it.first) == active })) {
         val titleColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (active) 1f else .38f)
         val buttons: @Composable (Modifier) -> Unit = { modifier ->
             SegmentedChoice(options.map { it.first }, selected, select, modifier, enabled = active) { id ->
@@ -430,6 +433,7 @@ internal fun <T> PreferenceChoice(title: String, selected: T, options: List<Pair
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = titleColor)
                 tip?.invoke()
             }
+            summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             buttons(Modifier.fillMaxWidth())
         }
         return

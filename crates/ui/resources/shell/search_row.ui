@@ -48,6 +48,11 @@
       </object></child>
       <child><object class="RufinLyricsSnippetView" id="lyrics"/></child>
     </object></child>
+    <child><object class="GtkLabel" id="duration">
+      <property name="valign">center</property>
+      <property name="visible">false</property>
+      <style><class name="dim-label"/><class name="tabular-numeric"/></style>
+    </object></child>
     <child><object class="GtkButton" id="menu">
       <property name="icon-name">rufin-more-symbolic</property>
       <property name="tooltip-text" translatable="yes">Options</property>

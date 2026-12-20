@@ -14,10 +14,14 @@ pub enum SourceKind {
     Navidrome,
     Subsonic,
     Peer,
+    /// A drive a plugin carries, read as a file share is.
+    Plugin,
+    /// A music service a plugin carries, read as a server is; Rufin counts its plays.
+    Service,
 }
 
 impl SourceKind {
-    const NAMES: [(Self, &'static str); 9] = [
+    const NAMES: [(Self, &'static str); 11] = [
         (Self::Local, "local"),
         (Self::Webdav, "webdav"),
         (Self::Smb, "smb"),
@@ -27,6 +31,8 @@ impl SourceKind {
         (Self::Navidrome, "navidrome"),
         (Self::Subsonic, "subsonic"),
         (Self::Peer, "peer"),
+        (Self::Plugin, "plugin"),
+        (Self::Service, "service"),
     ];
 
     pub fn parse(name: &str) -> Option<Self> {
@@ -45,7 +51,7 @@ impl SourceKind {
 
     /// Rufin reads the files itself, so albums come from tags and plays from Rufin's listens.
     pub fn file_library(self) -> bool {
-        matches!(self, Self::Local | Self::Webdav | Self::Smb)
+        matches!(self, Self::Local | Self::Webdav | Self::Smb | Self::Plugin)
     }
 
     /// The SQL condition that `column` holds the kind of a file library.
@@ -100,8 +106,9 @@ impl SourceKind {
     /// favorites and Emby no numeric ratings; Rufin holds those values itself.
     pub fn delivers(self, delivery: DeliveryKind) -> bool {
         match delivery {
+            // A music service is told when its plugin keeps favorites, and Rufin keeps them too.
             DeliveryKind::Favorite => {
-                matches!(self, Self::Jellyfin | Self::Emby) || self.subsonic()
+                matches!(self, Self::Jellyfin | Self::Emby | Self::Service) || self.subsonic()
             }
             DeliveryKind::Rating => matches!(self, Self::Jellyfin | Self::Plex) || self.subsonic(),
         }

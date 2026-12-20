@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <!-- A time of day of a plugin's settings, on a 24-hour clock. -->
+  <object class="AdwActionRow" id="row">
+    <property name="use-markup">false</property>
+    <property name="activatable-widget">hour</property>
+    <child type="suffix">
+      <object class="GtkBox" id="clock">
+        <property name="accessible-role">generic</property>
+        <property name="spacing">6</property>
+        <property name="valign">center</property>
+        <child>
+          <object class="GtkSpinButton" id="hour">
+            <property name="numeric">true</property>
+            <property name="wrap">true</property>
+            <property name="width-chars">2</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel">
+            <property name="label">:</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkSpinButton" id="minute">
+            <property name="numeric">true</property>
+            <property name="wrap">true</property>
+            <property name="width-chars">2</property>
+          </object>
+        </child>
+      </object>
+    </child>
+  </object>
+</interface>

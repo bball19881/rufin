@@ -12,6 +12,7 @@ use crate::{SourceConfiguration, SourceError, SourceId, SourceResult};
 
 pub(crate) mod artwork;
 pub(crate) mod changes;
+pub(crate) mod drive;
 mod folder_file;
 pub(crate) mod input;
 pub(crate) mod metadata;
@@ -103,6 +104,36 @@ pub(crate) async fn connect(
         source,
         credential,
     ))
+}
+
+/// A drive a plugin carries, as a source.
+pub(crate) async fn connect_drive(
+    source_id: SourceId,
+    plugin: &str,
+    name: String,
+    drives: Option<Arc<dyn crate::PluginSources>>,
+) -> SourceResult<crate::ConnectedSource> {
+    let settings = FileSourceSettings {
+        url: drive::drive_address(plugin),
+        alternate_urls: Vec::new(),
+        folders: Vec::new(),
+        excluded_folders: Vec::new(),
+        username: String::new(),
+        domain: String::new(),
+        authentication: FileAuthentication::Anonymous,
+        trust_invalid_certificate: false,
+        certificate_pem: None,
+        require_smb_encryption: false,
+    };
+    let configuration = settings.configuration(source_id, "plugin", name)?;
+    let source = FileSource::open(&configuration, None)?.with_drives(drives);
+    let input = source.input().await?;
+    if source.stat(&input, "").await?.kind != library::LocalFileKind::Directory {
+        return Err(SourceError::InvalidConfig(
+            "The plugin's drive has no top folder".into(),
+        ));
+    }
+    Ok(crate::ConnectedSource::files(configuration, source, None))
 }
 
 pub(crate) async fn edit(
@@ -249,6 +280,8 @@ pub struct FileSource {
     reached: parking_lot::Mutex<Option<String>>,
     pub(crate) artwork: crate::file::walk::ArtworkState,
     pub(crate) walked: crate::file::walk::Walked,
+    /// The plugin-made sources, whose drive a source of kind `plugin` reads.
+    drives: Option<Arc<dyn crate::PluginSources>>,
 }
 
 enum FileBackend {
@@ -284,6 +317,9 @@ impl FileSourceSettings {
                         })
                 }
                 "webdav" => matches!(url.scheme(), "http" | "https"),
+                "plugin" => {
+                    url.scheme() == drive::DRIVE_SCHEME && drive::drive_plugin(&url).is_some()
+                }
                 _ => false,
             };
             if !valid {
@@ -368,6 +404,7 @@ impl FileSource {
             reached: parking_lot::Mutex::new(None),
             artwork: Default::default(),
             walked: Default::default(),
+            drives: None,
         }
     }
 
@@ -469,7 +506,25 @@ impl FileSource {
             reached: parking_lot::Mutex::new(None),
             artwork: Default::default(),
             walked: Default::default(),
+            drives: None,
         })
+    }
+
+    /// The drive a source of kind `plugin` reads, while its plugin is on.
+    pub(crate) fn drive(&self) -> Option<Arc<dyn drive::Drive>> {
+        if self.kind != "plugin" {
+            return None;
+        }
+        let url = collection_url(&self.namespace_url).ok()?;
+        (self.drives.as_ref())?
+            .drive(&drive::drive_plugin(&url)?)
+            .ok()
+    }
+
+    /// Hands a source of kind `plugin` the plugins' drives.
+    pub(crate) fn with_drives(mut self, drives: Option<Arc<dyn crate::PluginSources>>) -> Self {
+        self.drives = drives;
+        self
     }
 
     pub(crate) async fn freshness(&self) -> SourceResult<Option<library::Freshness>> {
@@ -518,7 +573,7 @@ impl FileSource {
             && !match input.input() {
                 FileInput::Smb(client) => client.is_disconnected(),
                 FileInput::WebDav(client) => client.is_disconnected(),
-                FileInput::Documents(_) | FileInput::Link { .. } => false,
+                FileInput::Documents(_) | FileInput::Link { .. } | FileInput::Drive(_) => false,
             }
         {
             return Ok(Arc::clone(input));
@@ -555,6 +610,15 @@ impl FileSource {
     async fn connect_input(&self, address: &str) -> SourceResult<FileInput> {
         let (settings, credentials) = self.network()?;
         let url = collection_url(address)?;
+        if self.kind == "plugin" {
+            let plugin = drive::drive_plugin(&url).ok_or(SourceError::NotFound)?;
+            let drives = (self.drives.as_ref()).ok_or(SourceError::InvalidRequest(
+                "Plugins are not available here",
+            ))?;
+            let drive = drives.drive(&plugin)?;
+            drive.describe("").await?;
+            return Ok(FileInput::Drive(drive));
+        }
         if self.kind == "smb" {
             let parts = decoded_parts(&url)?;
             let guest = settings.authentication == FileAuthentication::Anonymous;
@@ -692,9 +756,10 @@ impl FileSource {
 
     pub(crate) fn input_path(&self, input: &FileInput, relative: &str) -> SourceResult<String> {
         match input {
-            FileInput::Smb(_) | FileInput::Documents(_) | FileInput::Link { .. } => {
-                Ok(relative.into())
-            }
+            FileInput::Smb(_)
+            | FileInput::Documents(_)
+            | FileInput::Link { .. }
+            | FileInput::Drive(_) => Ok(relative.into()),
             FileInput::WebDav(client) => {
                 let mut url = client.root().clone();
                 {

@@ -29,6 +29,14 @@ internal class ConnectConnection(private val model: RufinConnection) {
         private set
     var fileSources by mutableStateOf<List<FileIntegration>>(emptyList())
         private set
+
+    /** Reads the file connections again, as after one is added. */
+    suspend fun readFileSources() {
+        runtime?.source()?.use { source -> fileSources = withContext(Dispatchers.IO) { source.fileIntegrations() } }
+    }
+
+    /** The drives plugins that are on add: kinds of storage after WebDAV and SMB. */
+    suspend fun drives(): List<ProviderRow> = withContext(Dispatchers.IO) { runtime?.plugins()?.use { it.driveRows() } }.orEmpty()
     private var bridge: ConnectOwner? = null
     private var runtime: AndroidRuntime? = null
     private var dismissedStatusError: String? = null

@@ -323,6 +323,8 @@ pub enum RemoteOutputProtocol {
     GoogleCast,
     PlexCompanion,
     RufinConnect,
+    /// A renderer a plugin drives, such as MPD.
+    Plugin,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]

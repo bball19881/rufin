@@ -51,10 +51,12 @@ pub enum SearchSection {
     Playlists,
     SmartPlaylists,
     Stations,
+    /// What plugins find, which the library holds none of: its keys count its results.
+    Plugins,
 }
 
 impl SearchSection {
-    pub const COUNT: usize = 9;
+    pub const COUNT: usize = 10;
     pub const ALL: [Self; Self::COUNT] = [
         Self::Tracks,
         Self::Albums,
@@ -65,6 +67,7 @@ impl SearchSection {
         Self::Playlists,
         Self::SmartPlaylists,
         Self::Stations,
+        Self::Plugins,
     ];
     /// The sections a server's search finds, by the index of their kind in its pages.
     pub const SERVER: [Self; 3] = [Self::Tracks, Self::Albums, Self::Artists];
@@ -330,7 +333,10 @@ fn section_read(
         }),
         SearchSection::Genres => list(ListKind::Genres),
         SearchSection::Moods => list(ListKind::Moods),
-        SearchSection::Playlists | SearchSection::SmartPlaylists | SearchSection::Stations => {
+        SearchSection::Playlists
+        | SearchSection::SmartPlaylists
+        | SearchSection::Stations
+        | SearchSection::Plugins => {
             return None;
         }
     })
@@ -407,7 +413,7 @@ impl Catalog {
                 SearchSection::SmartPlaylists => {
                     Item::Smart(crate::SmartPlaylistKey::from_raw(key))
                 }
-                SearchSection::Stations => return None,
+                SearchSection::Stations | SearchSection::Plugins => return None,
             })
         };
         let items = (keys.iter().take(crate::read::WINDOW))
@@ -442,7 +448,7 @@ impl Catalog {
                 (snapshot.playlists.get(*key)).is_some_and(|it| !it.deleted())
             }
             SearchSection::SmartPlaylists => snapshot.smart_playlists.contains_key(key),
-            SearchSection::Stations => true,
+            SearchSection::Stations | SearchSection::Plugins => true,
         };
         SearchFound {
             keys: std::array::from_fn(|index| {

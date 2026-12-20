@@ -97,7 +97,7 @@
     <input type="hidden" name="csrf" value="{{ head.form.csrf }}" />
     <input type="hidden" name="return" value="{{ head.form.return_to }}" />
     <input type="hidden" name="payload" value="{{ head.play }}" />
-  {% if !head.links.is_empty() %}<div class="detail-links">{% for link in head.links %}{% if let Some(url) = link.url %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer" title="{{ link.title }}" aria-label="{{ link.title }}"><img src="{{ link.image }}" alt="" /></a>{% else %}<span title="{{ link.title }}"><img src="{{ link.image }}" alt="{{ link.title }}" /></span>{% endif %}{% endfor %}</div>{% endif %}
+  {% if !head.links.is_empty() %}<div class="detail-links">{% for link in head.links %}{% if let Some(url) = link.url %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer" title="{{ link.title }}" aria-label="{{ link.title }}">{% if link.image.is_empty() %}{% call icon("rufin-external-link-symbolic") %}{% endcall %}{% else %}<img src="{{ link.image }}" alt="" />{% endif %}</a>{% else %}<span title="{{ link.title }}"><img src="{{ link.image }}" alt="{{ link.title }}" /></span>{% endif %}{% endfor %}</div>{% endif %}
   <div class="detail-body">
     <div class="detail-band" style="{{ head.band }}"></div>
     {% if head.section.is_none() %}<div class="detail-cover">{% if head.home %}<button type="button" class="cover-open" data-action="menu" aria-label="{{ head.title }}">{% endif %}<div class="cover{% if head.mosaic %} cover-mosaic{% endif %}">{% for preview in head.tiles %}{% if head.mosaic %}<span class="cover-quadrant">{% endif %}{% if preview != "" %}<img src="{{ preview }}" alt="" />{% else %}{% call icon("rufin-symbolic") %}{% endcall %}{% endif %}{% if head.mosaic %}</span>{% endif %}{% endfor %}{% if !head.artwork.is_empty() %}<noscript><img src="{{ head.artwork }}" loading="lazy" alt="" /></noscript>{% endif %}</div>{% if head.home %}</button>{% endif %}</div>{% endif %}
@@ -181,6 +181,22 @@
   <div class="pref-row"><input data-connect="peer" placeholder="{{ localization::tr("Device invitation") }}" aria-label="{{ localization::tr("Device invitation") }}" /><button data-connect="join">{{ localization::tr("Join profile") }}</button></div>
 </section>
 {% endmacro %}
+{# A result a plugin found. Its first action is the row's own and has a button; its menu lists them all. #}
+{% macro found_row(row, form) %}
+      <form class="found-row" role="listitem" method="post" action="/api/plugins" data-enhanced-form data-picture="{{ row.picture }}">
+        <input type="hidden" name="csrf" value="{{ form.csrf }}" />
+        <input type="hidden" name="return" value="{{ form.return_to }}" />
+        <div class="cover mini">{% if row.preview != "" %}<img src="{{ row.preview }}" alt="" />{% else %}{% call icon("rufin-insert-object-symbolic") %}{% endcall %}{% endif %}</div>
+        <div class="found-text">
+          {% if let Some((_, post)) = row.actions.first() %}<button type="submit" name="payload" value="{{ post }}" class="found-title" data-action="found"><span>{{ row.found.title }}</span></button>{% else %}<span class="found-title"><span>{{ row.found.title }}</span></span>{% endif %}
+          <span class="found-sub">{% if row.found.subtitle != "" %}{{ row.found.subtitle }} · {% endif %}{{ row.found.from }}</span>
+        </div>
+        {% if row.duration != "" %}<span class="found-duration">{{ row.duration }}</span>{% endif %}
+        {% if let Some((title, post)) = row.actions.first() %}<button type="submit" name="payload" value="{{ post }}" class="found-action" data-action="found">{{ title }}</button>{% endif %}
+        {% if row.actions.len() > 1 %}<button type="button" class="icon-button" data-action="found-menu" data-actions="{{ row.menu }}" aria-haspopup="menu" aria-label="{{ localization::tr("More actions") }}" title="{{ localization::tr("More actions") }}">{% call icon("rufin-view-more-symbolic") %}{% endcall %}</button>{% endif %}
+      </form>
+{% endmacro %}
+
 {# A station as the Radio page shows it; `movable` shows the grip that reorders the stations. #}
 {% macro station_card(card, form, add, compact, movable) %}
       <article class="station-card{% if card.station.playing %} playing{% endif %}" data-station="{{ card.data }}">

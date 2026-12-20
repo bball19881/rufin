@@ -6,6 +6,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,6 +29,10 @@ internal val LocalGridFavoriteBadges = staticCompositionLocalOf { true }
 internal val LocalGridStarRatings = staticCompositionLocalOf { false }
 /** Covers show whole inside their frames instead of filling them. */
 internal val LocalFitCovers = staticCompositionLocalOf { false }
+
+/** The color of a warning's text, which Material's scheme has no role for: the desktop Adwaita's. */
+@Composable
+internal fun warningColor() = if (MaterialTheme.colorScheme.surface.luminance() < .5f) Color(0xFFFFC252) else Color(0xFF905400)
 
 /** Android's Remove animations, which sets the animator duration scale to zero. */
 @Composable

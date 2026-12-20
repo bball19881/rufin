@@ -30,6 +30,7 @@ internal class PreferencesConnection(private val connection: RufinConnection, co
     private val context = context.applicationContext
     private val packaged = context.assets.list("").orEmpty().filter { it.endsWith(".po") }.toSet()
     val accounts = ScrobblingAccounts(connection, this, this.context)
+    val plugins = PluginsConnection(connection)
     var state by mutableStateOf<AndroidPreferencesState?>(null)
         private set
     var translationRevision by mutableIntStateOf(0)
@@ -97,6 +98,8 @@ internal class PreferencesConnection(private val connection: RufinConnection, co
                 }
                 settings = runtime.settings()
                 scrobbling = runtime.scrobbling()
+                val corePlugins = runtime.plugins()
+                plugins.attach(corePlugins)
                 installedCatalogIds = null
                 bridge = preferences
                 val subscription = preferences.subscribe(packaged.map { it.removeSuffix(".po") })
@@ -112,6 +115,8 @@ internal class PreferencesConnection(private val connection: RufinConnection, co
                     preferences.destroy()
                     settings?.destroy(); settings = null
                     scrobbling?.destroy(); scrobbling = null
+                    plugins.attach(null)
+                    corePlugins.destroy()
                 }
             }
         }

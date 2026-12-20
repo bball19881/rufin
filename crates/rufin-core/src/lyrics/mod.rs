@@ -837,9 +837,14 @@ impl LyricsService {
                         .map(String::as_str),
                 ),
         );
+        let providers = self
+            .source_owner
+            .shared
+            .plugins
+            .lyrics_providers(request.plan.external_providers());
         let document = external_best_lyrics(
             &lookup,
-            request.plan.external_providers(),
+            &providers,
             request.plan.requires_word_timing(),
             request.plan.translations(),
             request.plan.preferred_translation_language(),
@@ -1253,6 +1258,11 @@ impl LyricsService {
             if service.state.lock().search != Some(request) {
                 return;
             }
+            let providers = service
+                .source_owner
+                .shared
+                .plugins
+                .lyrics_providers(&providers);
             let result = search_lyrics(&providers, &query.artist_name, &query.track_name).await;
             service.finish_search(request, query, result);
         });
@@ -1282,13 +1292,27 @@ impl LyricsService {
         });
     }
 
+    /// The lyrics of a search result, fetched from its provider where the search did not carry
+    /// them.
+    async fn result_lyrics(
+        &self,
+        result: &LyricsSearchResult,
+    ) -> Result<Option<LyricsBundle>, String> {
+        let providers = self
+            .source_owner
+            .shared
+            .plugins
+            .lyrics_providers(std::slice::from_ref(&result.provider));
+        lyrics_from_search_result(&providers, result).await
+    }
+
     fn preview(self: &Arc<Self>, media_id: CurrentMediaId, result: LyricsSearchResult) {
         let Some((request, picked)) = self.begin_external_document(&media_id, &result) else {
             return;
         };
         let service = Arc::clone(self);
         let _task = self.runtime.spawn(async move {
-            match lyrics_from_search_result(&result).await {
+            match service.result_lyrics(&result).await {
                 Ok(Some(document)) => {
                     service.cache_and_accept(&request, document, picked).await;
                 }
@@ -1309,7 +1333,7 @@ impl LyricsService {
         let service = Arc::clone(self);
         let save_to_source = path.is_none();
         let _task = self.runtime.spawn(async move {
-            let Ok(Some(bundle)) = lyrics_from_search_result(&result).await else {
+            let Ok(Some(bundle)) = service.result_lyrics(&result).await else {
                 service.finish_current(request.id);
                 return;
             };
@@ -2190,7 +2214,7 @@ fn current_lyrics(current: &CurrentDocument) -> CurrentLyrics {
         CurrentLyrics::Ready {
             media_id: current.context.media.id.clone(),
             content: current.content.clone(),
-            origin: current.bundle.as_ref().map(|bundle| bundle.origin),
+            origin: current.bundle.as_ref().map(|bundle| bundle.origin.clone()),
         }
     }
 }
@@ -2296,7 +2320,7 @@ fn cache_write(
     plan: &LyricsPlan,
     document: &LyricsBundle,
 ) -> Result<(String, String, String, String, String, i64), serde_json::Error> {
-    let authority = cache_authority(document.origin);
+    let authority = cache_authority(&document.origin);
     let (role, language, script) = if matches!(document.origin, LyricsOrigin::External(_))
         && plan.translations().wanted()
         && document.has_preferred_translation(&selection_settings(plan))
@@ -2315,7 +2339,7 @@ fn cache_write(
     ))
 }
 
-fn cache_authority(origin: LyricsOrigin) -> &'static str {
+fn cache_authority(origin: &LyricsOrigin) -> &'static str {
     match origin {
         LyricsOrigin::Local | LyricsOrigin::Native => "source",
         LyricsOrigin::External(_) => "external",
@@ -2500,6 +2524,7 @@ mod tests {
                 roots: vec![directory.path().to_path_buf()],
             },
             "",
+            None,
         )
         .await
         .expect("local source")
@@ -2645,9 +2670,9 @@ mod tests {
         for origin in [
             LyricsOrigin::Local,
             LyricsOrigin::Native,
-            LyricsOrigin::External(::lyrics::ExternalLyricsProvider::Lrclib),
+            LyricsOrigin::External(::lyrics::LRCLIB.to_owned()),
         ] {
-            assert!(!acquisition_complete(&bundle(origin, false), &plan));
+            assert!(!acquisition_complete(&bundle(origin.clone(), false), &plan));
             assert!(acquisition_complete(&bundle(origin, true), &plan));
         }
     }
@@ -2672,10 +2697,7 @@ mod tests {
         assert!(
             prefer_fallback(
                 &mut fallback,
-                bundle(
-                    LyricsOrigin::External(::lyrics::ExternalLyricsProvider::Lrclib),
-                    false,
-                ),
+                bundle(LyricsOrigin::External(::lyrics::LRCLIB.to_owned()), false,),
                 &plan,
             )
             .is_none()

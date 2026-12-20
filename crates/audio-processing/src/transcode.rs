@@ -22,6 +22,11 @@ pub struct TranscodeOptions {
     pub start_offset_millis: u64,
     pub duration_millis: Option<u64>,
     pub visualizer_fft_size: Option<usize>,
+    /// Every stretch of the file takes the same rate, for a player that needs that. FLAC has
+    /// no rate to hold.
+    pub constant_bitrate: bool,
+    /// The highest sample rate of the output; audio above it is resampled down to it.
+    pub max_sample_rate: Option<u32>,
 }
 
 impl From<AudioEncoding> for TranscodeOptions {
@@ -32,9 +37,16 @@ impl From<AudioEncoding> for TranscodeOptions {
             start_offset_millis: 0,
             duration_millis: None,
             visualizer_fft_size: None,
+            constant_bitrate: false,
+            max_sample_rate: None,
         }
     }
 }
+
+/// The rates one frame size of MP3 holds: a constant rate is one of them.
+const MP3_CONSTANT_BITRATES: [u32; 17] = [
+    8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320,
+];
 
 pub struct VisualizerFrame {
     pub position_millis: u64,
@@ -76,8 +88,20 @@ impl TranscodePipeline {
         let bitrate = encoding
             .bitrate_kbps
             .map(|value| value.saturating_mul(1000));
+        let constant = options.constant_bitrate;
         let encoder = match encoding.codec {
-            AudioCodec::Opus => format!("opusenc bitrate={} ! oggmux", bitrate.unwrap_or(128000)),
+            AudioCodec::Opus => format!(
+                "opusenc bitrate={}{} ! oggmux",
+                bitrate.unwrap_or(128000),
+                if constant { " bitrate-type=cbr" } else { "" }
+            ),
+            // The encoder's rate management holds one rate; its own limit is 250 kbit/s.
+            AudioCodec::Vorbis if constant => {
+                let rate = bitrate.unwrap_or(128000).min(250000);
+                format!(
+                    "vorbisenc managed=true bitrate={rate} min-bitrate={rate} max-bitrate={rate} ! oggmux"
+                )
+            }
             AudioCodec::Vorbis => "vorbisenc name=encoder ! oggmux".into(),
             AudioCodec::Aac => format!(
                 "avenc_aac bitrate={} ! aacparse ! audio/mpeg,mpegversion=4,stream-format=adts",
@@ -90,6 +114,16 @@ impl TranscodePipeline {
                     .find(|name| gst::ElementFactory::find(name).is_some())
                     .ok_or("GStreamer MP3 encoding support is unavailable")?;
                 match encoding.bitrate_kbps {
+                    Some(value) if encoder == "lamemp3enc" && constant => {
+                        let value = MP3_CONSTANT_BITRATES
+                            .into_iter()
+                            .min_by_key(|rate| rate.abs_diff(value))
+                            .expect("MP3 rates");
+                        format!("{encoder} target=bitrate cbr=true bitrate={value}")
+                    }
+                    None if encoder == "lamemp3enc" && constant => {
+                        format!("{encoder} target=bitrate cbr=true bitrate=128")
+                    }
                     Some(value) if encoder == "lamemp3enc" => {
                         format!("{encoder} target=bitrate bitrate={value}")
                     }
@@ -99,13 +133,19 @@ impl TranscodePipeline {
             }
         };
         let mut raw = Vec::new();
+        // Under a cap the rate is the nearest one below it that the encoder takes.
+        let capped = |cap: u32| format!("rate=[1,{cap}]");
         if encoding.codec != AudioCodec::Flac {
-            raw.push("rate=48000");
+            raw.push(match options.max_sample_rate {
+                Some(cap) if cap < 48000 => capped(cap),
+                _ => "rate=48000".into(),
+            });
         } else {
-            raw.push("format=S24LE");
+            raw.push("format=S24LE".into());
+            raw.extend(options.max_sample_rate.map(capped));
         }
         if encoding.stereo() {
-            raw.push("channels=2");
+            raw.push("channels=2".into());
         }
         let raw = if raw.is_empty() {
             String::new()
@@ -640,8 +680,7 @@ mod tests {
                         ..Default::default()
                     }),
                     start_offset_millis: 10,
-                    duration_millis: None,
-                    visualizer_fft_size: None,
+                    ..TranscodeOptions::from(AudioEncoding::mp3())
                 },
                 || false,
             )
@@ -666,9 +705,51 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_constant_rate_and_a_sample_rate_cap_shape_the_file() {
+        let directory = tempfile::tempdir().expect("transcode directory");
+        let path = directory.path().join("source.wav");
+        write_wave(&path, 48_000, 48_000);
+        let uri = gst::glib::filename_to_uri(&path, None).expect("wave URI");
+        let output = directory.path().join("out.mp3");
+        transcode_audio(
+            &ResolvedStream::new(uri.as_str()),
+            TranscodeOptions {
+                constant_bitrate: true,
+                max_sample_rate: Some(44_100),
+                ..TranscodeOptions::from(AudioEncoding {
+                    bitrate_kbps: Some(190),
+                    ..AudioEncoding::mp3()
+                })
+            },
+            &output,
+            || false,
+        )
+        .expect("transcode");
+        // Every frame of the file: MPEG-1 layer III at 44.1 kHz and 192 kbit/s, the constant
+        // rate nearest the one asked for.
+        let encoded = std::fs::read(&output).expect("encoded file");
+        let (mut at, mut frames) = (0, 0);
+        while at + 4 <= encoded.len() {
+            let header = &encoded[at..at + 4];
+            assert_eq!(
+                (header[0], header[1] & 0xFE),
+                (0xFF, 0xFA),
+                "frame {frames}"
+            );
+            assert_eq!(header[2] >> 4, 11, "the rate of frame {frames}");
+            assert_eq!((header[2] >> 2) & 3, 0, "the sample rate of frame {frames}");
+            at += 144 * 192_000 / 44_100 + usize::from((header[2] >> 1) & 1);
+            frames += 1;
+        }
+        assert!(frames > 30, "{frames} frames");
+    }
+
     fn write_silence_wave(path: &std::path::Path) {
-        let sample_rate = 8_000_u32;
-        let samples = 800_u32;
+        write_wave(path, 8_000, 800);
+    }
+
+    fn write_wave(path: &std::path::Path, sample_rate: u32, samples: u32) {
         let data_size = samples * 2;
         let mut file = File::create(path).expect("create wave");
         file.write_all(b"RIFF").expect("RIFF");

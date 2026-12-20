@@ -5,13 +5,14 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
+use futures_util::future::BoxFuture;
 use serde_json::Value;
 use tracing::debug;
 
 use crate::{
-    ExternalLyricsProvider, LyricsBundle as Lyrics, LyricsCue, LyricsCueLine, LyricsDocument,
-    LyricsLine as LyricLine, LyricsOrigin, LyricsRole, LyricsSearchContent, LyricsSearchResult,
-    normalize_language_tag,
+    LRCLIB, LyricsBundle as Lyrics, LyricsCue, LyricsCueLine, LyricsDocument,
+    LyricsLine as LyricLine, LyricsOrigin, LyricsProvider, LyricsRole, LyricsSearchContent,
+    LyricsSearchResult, ProvidedLyrics, Provider, normalize_language_tag,
 };
 
 const EXTERNAL_LYRICS_REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
@@ -21,7 +22,7 @@ const LOCAL_LYRICS_MAX_BYTES: usize = 2 * 1024 * 1024;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LyricsPlan {
-    external_providers: Vec<ExternalLyricsProvider>,
+    external_providers: Vec<String>,
     allow_external_fallback: bool,
     prefer_server: bool,
     require_word_timing: bool,
@@ -30,7 +31,8 @@ pub struct LyricsPlan {
 }
 
 impl LyricsPlan {
-    pub fn external_providers(&self) -> &[ExternalLyricsProvider] {
+    /// The providers to ask, by id and in order.
+    pub fn external_providers(&self) -> &[String] {
         &self.external_providers
     }
 
@@ -283,7 +285,7 @@ impl Lyrics {
             .map(|document| document.fitted_to(duration_millis))
             .collect::<Vec<_>>();
         fitted.iter().any(Option::is_some).then(|| Self {
-            origin: self.origin,
+            origin: self.origin.clone(),
             content: crate::LyricsContent::Documents(
                 fitted
                     .into_iter()
@@ -312,21 +314,22 @@ fn shifted_lyrics_time(time: Option<u64>, offset_millis: i64) -> Option<u64> {
 }
 
 pub fn cached_lyrics_allowed(lyrics: &Lyrics, plan: &LyricsPlan, cue_track: bool) -> bool {
-    let allowed = match lyrics.origin {
+    let allowed = match &lyrics.origin {
         LyricsOrigin::Local | LyricsOrigin::Native => true,
-        LyricsOrigin::External(provider) => plan.external_providers.contains(&provider),
+        LyricsOrigin::External(provider) => plan.external_providers.contains(provider),
     };
     allowed && !(cue_track && lyrics.origin == LyricsOrigin::Local)
 }
 
 fn lyrics_from_text_content(origin: LyricsOrigin, content: &str) -> Lyrics {
-    let provider = match origin {
-        LyricsOrigin::External(provider) => Some(provider),
-        LyricsOrigin::Local | LyricsOrigin::Native => None,
-    };
-    if content_marks_instrumental(content, provider) {
+    if content_marks_instrumental(content) {
         return Lyrics::instrumental(origin);
     }
+    Lyrics::from_documents(origin, vec![document_from_text(content)])
+}
+
+/// A text's lines, read as LRC where it is and as plain lines where it is not.
+fn document_from_text(content: &str) -> LyricsDocument {
     let mut offset_millis = 0;
     let mut length_millis = None;
     let mut lines = Vec::new();
@@ -337,9 +340,7 @@ fn lyrics_from_text_content(origin: LyricsOrigin, content: &str) -> Lyrics {
         } else if let Some(value) = lrc_tag_value(line, "length") {
             length_millis = parse_lrc_time(value).filter(|length| *length > 0);
         } else {
-            lines.extend(lyric_lines_from_text(line).into_iter().filter(|line| {
-                provider.is_none_or(|provider| provider_line_has_content(provider, line))
-            }));
+            lines.extend(lyric_lines_from_text(line));
         }
     }
     sort_timed_lines(&mut lines);
@@ -354,7 +355,29 @@ fn lyrics_from_text_content(origin: LyricsOrigin, content: &str) -> Lyrics {
         agents: Vec::new(),
     };
     document.normalize_timing_and_language();
-    Lyrics::from_documents(origin, vec![document])
+    document
+}
+
+/// What a plugin answered, as lyrics from `origin`: a lyrics provider's, or a music service's
+/// own for one of its tracks.
+pub fn lyrics_from_provided(origin: LyricsOrigin, provided: ProvidedLyrics) -> Option<Lyrics> {
+    let texts = match provided {
+        ProvidedLyrics::Instrumental => return Some(Lyrics::instrumental(origin)),
+        ProvidedLyrics::Texts(texts) => texts,
+    };
+    let mut documents = Vec::new();
+    for text in texts {
+        if text.role == LyricsRole::Original && content_marks_instrumental(&text.text) {
+            return Some(Lyrics::instrumental(origin));
+        }
+        let mut document = document_from_text(&text.text);
+        document.role = text.role;
+        if let Some(language) = text.language.as_deref().and_then(normalize_language_tag) {
+            document.language = Some(language);
+        }
+        documents.push(document);
+    }
+    lyrics_with_displayable_content(Lyrics::from_documents(origin, documents))
 }
 
 /// Puts lines that each have a time in the order they are sung: a line sung more than once
@@ -369,42 +392,22 @@ pub fn lyrics_with_displayable_content(mut lyrics: Lyrics) -> Option<Lyrics> {
     if lyrics.is_instrumental() {
         return Some(lyrics);
     }
-    if let LyricsOrigin::External(provider) = lyrics.origin {
-        for document in lyrics.documents_mut() {
-            document
-                .lines
-                .retain(|line| provider_line_has_content(provider, line));
-            if provider == ExternalLyricsProvider::Genius {
-                let page_chrome_lines = genius_page_chrome_line_count(
-                    document.lines.iter().map(|line| line.text.as_str()),
-                );
-                document.lines.drain(..page_chrome_lines);
-            }
-        }
-    }
     lyrics
         .documents_mut()
         .retain(|document| !document.lines.is_empty());
     (!lyrics.documents().is_empty()).then_some(lyrics)
 }
 
-fn content_marks_instrumental(content: &str, provider: Option<ExternalLyricsProvider>) -> bool {
-    const NETEASE_INSTRUMENTAL_TEXT: &str = "纯音乐，请欣赏";
+fn content_marks_instrumental(content: &str) -> bool {
     let has_marker = content.lines().any(|line| {
         let trimmed = line.trim().trim_start_matches('\u{feff}');
         lrc_tag_value(trimmed, "au").is_some_and(|value| value.eq_ignore_ascii_case("instrumental"))
-            || provider == Some(ExternalLyricsProvider::Netease)
-                && lyric_lines_from_text(trimmed)
-                    .iter()
-                    .any(|line| line.text.trim() == NETEASE_INSTRUMENTAL_TEXT)
     });
     has_marker
-        && !content.lines().flat_map(lyric_lines_from_text).any(|line| {
-            provider.map_or_else(
-                || !line.text.trim().is_empty(),
-                |provider| provider_line_has_content(provider, &line),
-            )
-        })
+        && !content
+            .lines()
+            .flat_map(lyric_lines_from_text)
+            .any(|line| !line.text.trim().is_empty())
 }
 
 fn lrc_tag_value<'a>(line: &'a str, tag: &str) -> Option<&'a str> {
@@ -413,52 +416,6 @@ fn lrc_tag_value<'a>(line: &'a str, tag: &str) -> Option<&'a str> {
     name.trim()
         .eq_ignore_ascii_case(tag)
         .then_some(value.trim())
-}
-
-fn provider_line_has_content(provider: ExternalLyricsProvider, line: &LyricLine) -> bool {
-    const NETEASE_INSTRUMENTAL_TEXT: &str = "纯音乐，请欣赏";
-    const NETEASE_NO_TEXT_LYRICS_MARKER: &str = "暂无文本歌词";
-    const NETEASE_CREDIT_LABELS: &[&str] = &[
-        "作词",
-        "作詞",
-        "作曲",
-        "编曲",
-        "制作人",
-        "作曲、编曲",
-        "专集",
-        "监制",
-        "弦乐编写",
-        "弦乐监制",
-        "弦乐",
-        "弦乐录音",
-        "人声录音",
-        "音乐制作助理",
-        "和声编写",
-        "和声",
-        "音频编辑",
-        "混音师",
-        "母带工程师",
-        "混音工作室",
-        "母带工作室",
-        "co-arrangement",
-        "acoustic piano",
-        "strings",
-        "backing vocals",
-        "recording & mixing engineer",
-        "vocal recording engineer",
-    ];
-    if provider != ExternalLyricsProvider::Netease {
-        return true;
-    }
-    let text = line.text.trim();
-    !text.is_empty()
-        && text != NETEASE_INSTRUMENTAL_TEXT
-        && !text.contains(NETEASE_NO_TEXT_LYRICS_MARKER)
-        && !NETEASE_CREDIT_LABELS.iter().any(|label| {
-            text.strip_prefix(label).is_some_and(|tail| {
-                matches!(tail.trim_start().chars().next(), Some(':') | Some('：'))
-            })
-        })
 }
 
 /// A text line's lyric lines: one for each time it starts with, or one without a time.
@@ -645,60 +602,6 @@ fn parse_lrc_time(timestamp: &str) -> Option<u64> {
     Some((minutes * 60 + seconds.parse::<u64>().ok()?) * 1_000 + fraction_millis)
 }
 
-fn parse_yrc_line(line: &str) -> Option<LyricLine> {
-    let line = line.strip_prefix('[')?;
-    let (line_timing, mut words) = line.split_once(']')?;
-    let (line_start, line_duration) = parse_yrc_pair(line_timing)?;
-    let mut text = String::new();
-    let mut cues = Vec::new();
-    while let Some(stamp) = words.strip_prefix('(') {
-        let (timing, after_timing) = stamp.split_once(')')?;
-        let (start_millis, duration_millis) = parse_yrc_pair(timing)?;
-        let next_stamp = after_timing
-            .match_indices('(')
-            .find_map(|(index, _)| {
-                parse_yrc_word_stamp(after_timing.get(index..)?).then_some(index)
-            })
-            .unwrap_or(after_timing.len());
-        let word = after_timing.get(..next_stamp)?;
-        let byte_start = text.len();
-        text.push_str(word);
-        cues.push(LyricsCue {
-            text: word.to_string(),
-            start_millis,
-            end_millis: Some(start_millis.saturating_add(duration_millis)),
-            byte_start,
-            byte_end_exclusive: text.len(),
-        });
-        words = after_timing.get(next_stamp..)?;
-    }
-    (!cues.is_empty()).then(|| LyricLine {
-        text: text.clone(),
-        start_millis: Some(line_start),
-        end_millis: Some(line_start.saturating_add(line_duration)),
-        cue_lines: vec![LyricsCueLine {
-            text,
-            start_millis: Some(line_start),
-            end_millis: Some(line_start.saturating_add(line_duration)),
-            agent_id: None,
-            cues,
-        }],
-    })
-}
-
-fn parse_yrc_pair(value: &str) -> Option<(u64, u64)> {
-    let mut values = value.split(',');
-    Some((values.next()?.parse().ok()?, values.next()?.parse().ok()?))
-}
-
-fn parse_yrc_word_stamp(value: &str) -> bool {
-    value
-        .strip_prefix('(')
-        .and_then(|value| value.split_once(')'))
-        .and_then(|(timing, _)| parse_yrc_pair(timing))
-        .is_some()
-}
-
 fn inline_search_content(
     synced_lyrics: Option<String>,
     plain_lyrics: Option<String>,
@@ -728,7 +631,8 @@ fn lrclib_result(value: &Value) -> Option<LyricsSearchResult> {
         .unwrap_or_default()
         .to_owned();
     Some(LyricsSearchResult {
-        provider: ExternalLyricsProvider::Lrclib,
+        provider: LRCLIB.to_owned(),
+        provider_name: Lrclib.name().to_owned(),
         id,
         track_name,
         artist_name: value["artistName"].as_str().unwrap_or_default().to_owned(),
@@ -926,7 +830,7 @@ impl LyricsLookup {
     }
 }
 pub async fn search_lyrics(
-    providers: &[ExternalLyricsProvider],
+    providers: &[Provider],
     artist_name: &str,
     track_name: &str,
 ) -> Result<Vec<LyricsSearchResult>, String> {
@@ -937,7 +841,7 @@ pub async fn search_lyrics(
     let batches = futures_util::future::join_all(
         providers
             .iter()
-            .map(|&provider| external_provider_search_for_lookup(provider, &lookup, false)),
+            .map(|provider| external_provider_search_for_lookup(provider, &lookup, false)),
     )
     .await;
     for (provider, result) in providers.iter().zip(batches) {
@@ -948,7 +852,7 @@ pub async fn search_lyrics(
                 order_external_provider_results(&mut batch, &lookup);
                 results.extend(batch);
             }
-            Err(error) => errors.push(format!("{}: {error}", provider.title())),
+            Err(error) => errors.push(format!("{}: {error}", provider.name())),
         }
     }
     if !had_success && !errors.is_empty() {
@@ -958,7 +862,7 @@ pub async fn search_lyrics(
 }
 pub async fn external_best_lyrics(
     lookup: &LyricsLookup,
-    providers: &[ExternalLyricsProvider],
+    providers: &[Provider],
     require_word_timing: bool,
     translations: crate::LyricsTranslations,
     preferred_translation_language: &str,
@@ -970,7 +874,7 @@ pub async fn external_best_lyrics(
     let batches = futures_util::future::join_all(
         providers
             .iter()
-            .map(|&provider| external_best_lyrics_for_provider(lookup, provider)),
+            .map(|provider| external_best_lyrics_for_provider(lookup, provider)),
     )
     .await;
     for (provider, result) in providers.iter().zip(batches) {
@@ -979,7 +883,7 @@ pub async fn external_best_lyrics(
                 had_success = true;
                 results.extend(batch);
             }
-            Err(error) => errors.push(format!("{}: {error}", provider.title())),
+            Err(error) => errors.push(format!("{}: {error}", provider.name())),
         }
     }
     dedupe_external_results(&mut results);
@@ -1000,26 +904,29 @@ pub async fn external_best_lyrics(
         preferred_translation_language: preferred_translation_language.to_string(),
         ..crate::UserPreferences::default()
     };
-    Ok(select_external_lyrics(results, &selection, has_existing_lyrics).await)
+    Ok(select_external_lyrics(providers, results, &selection, has_existing_lyrics).await)
 }
 
 async fn select_external_lyrics(
+    providers: &[Provider],
     results: Vec<LyricsSearchResult>,
     selection: &crate::UserPreferences,
     has_existing_lyrics: bool,
 ) -> Option<Lyrics> {
     let mut fallback = None;
     let mut fallback_satisfies_selection = false;
-    let mut deferred_attempts = HashMap::<ExternalLyricsProvider, usize>::new();
+    let mut deferred_attempts = HashMap::<String, usize>::new();
     for result in results {
         if matches!(result.content, LyricsSearchContent::Deferred) {
-            let attempts = deferred_attempts.entry(result.provider).or_default();
+            let attempts = deferred_attempts
+                .entry(result.provider.clone())
+                .or_default();
             if *attempts >= EXTERNAL_LYRICS_FETCH_CANDIDATES_PER_PROVIDER {
                 continue;
             }
             *attempts += 1;
         }
-        match lyrics_from_search_result(&result).await {
+        match lyrics_from_search_result(providers, &result).await {
             Ok(Some(lyrics)) if lyrics.is_instrumental() => {
                 if !has_existing_lyrics && fallback.is_none() {
                     return Some(lyrics);
@@ -1041,7 +948,7 @@ async fn select_external_lyrics(
             }
             Ok(None) => {}
             Err(error) => {
-                debug!(provider = result.provider.title(), %error, "could not fetch lyric candidate")
+                debug!(provider = %result.provider, %error, "could not fetch lyric candidate")
             }
         }
     }
@@ -1049,12 +956,10 @@ async fn select_external_lyrics(
 }
 async fn external_best_lyrics_for_provider(
     lookup: &LyricsLookup,
-    provider: ExternalLyricsProvider,
+    provider: &Provider,
 ) -> Result<Vec<LyricsSearchResult>, String> {
     let mut results = Vec::new();
-    if provider == ExternalLyricsProvider::Lrclib
-        && let Some(result) = lrclib_exact_result(lookup).await?
-    {
+    if let Some(result) = provider.exact(lookup).await? {
         results.push(result);
     }
     results.extend(external_provider_search_for_lookup(provider, lookup, true).await?);
@@ -1088,7 +993,7 @@ async fn lrclib_exact_result(lookup: &LyricsLookup) -> Result<Option<LyricsSearc
 /// A provider's results for a song: its searches in turn until one finds the song, and where
 /// none does, one by its title alone, for a provider that credits it to someone else.
 async fn external_provider_search_for_lookup(
-    provider: ExternalLyricsProvider,
+    provider: &Provider,
     lookup: &LyricsLookup,
     automatic: bool,
 ) -> Result<Vec<LyricsSearchResult>, String> {
@@ -1103,7 +1008,7 @@ async fn external_provider_search_for_lookup(
     let mut errors = Vec::new();
     let mut had_success = queries.is_empty();
     for (artist_name, track_name) in queries {
-        match external_provider_search(provider, &artist_name, &track_name, automatic).await {
+        match provider.search(&artist_name, &track_name, automatic).await {
             Ok(batch) => {
                 had_success = true;
                 results.extend(batch);
@@ -1129,27 +1034,44 @@ async fn external_provider_search_for_lookup(
 
 fn dedupe_external_results(results: &mut Vec<LyricsSearchResult>) {
     let mut seen = HashSet::new();
-    results.retain(|result| seen.insert((result.provider, result.id.clone())));
+    results.retain(|result| seen.insert((result.provider.clone(), result.id.clone())));
 }
-async fn external_provider_search(
-    provider: ExternalLyricsProvider,
-    artist_name: &str,
-    track_name: &str,
-    automatic: bool,
-) -> Result<Vec<LyricsSearchResult>, String> {
-    match provider {
-        ExternalLyricsProvider::Lrclib => {
+
+/// LRCLIB: it looks a song up directly by its names and length, and searches.
+pub struct Lrclib;
+
+impl LyricsProvider for Lrclib {
+    fn id(&self) -> &str {
+        LRCLIB
+    }
+
+    fn name(&self) -> &str {
+        "LRCLIB"
+    }
+
+    fn search<'a>(
+        &'a self,
+        artist_name: &'a str,
+        track_name: &'a str,
+        automatic: bool,
+    ) -> BoxFuture<'a, Result<Vec<LyricsSearchResult>, String>> {
+        Box::pin(async move {
             if automatic {
                 lrclib_automatic_search(artist_name, track_name).await
             } else {
                 lrclib_search(artist_name, track_name).await
             }
-        }
-        ExternalLyricsProvider::Netease => netease_search(artist_name, track_name).await,
-        ExternalLyricsProvider::Genius => genius_search(artist_name, track_name).await,
-        ExternalLyricsProvider::SimpMusic => simpmusic_search(artist_name, track_name).await,
+        })
+    }
+
+    fn exact<'a>(
+        &'a self,
+        lookup: &'a LyricsLookup,
+    ) -> BoxFuture<'a, Result<Option<LyricsSearchResult>, String>> {
+        Box::pin(lrclib_exact_result(lookup))
     }
 }
+
 fn external_lyrics_client() -> Result<&'static reqwest::Client, String> {
     static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
     CLIENT
@@ -1163,329 +1085,7 @@ fn external_lyrics_client() -> Result<&'static reqwest::Client, String> {
         .as_ref()
         .map_err(Clone::clone)
 }
-async fn netease_search(
-    artist_name: &str,
-    track_name: &str,
-) -> Result<Vec<LyricsSearchResult>, String> {
-    let query = [artist_name.trim(), track_name.trim()]
-        .into_iter()
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ");
-    if query.is_empty() {
-        return Ok(Vec::new());
-    }
-    let mut url = reqwest::Url::parse("https://music.163.com/api/search/get")
-        .map_err(|error| error.to_string())?;
-    {
-        let mut pairs = url.query_pairs_mut();
-        pairs.append_pair("s", &query);
-        pairs.append_pair("type", "1");
-        pairs.append_pair("limit", "5");
-        pairs.append_pair("offset", "0");
-    }
-    let body = fetch_text(external_lyrics_client()?, url, "NetEase lyric search").await?;
-    parse_netease_search_body(&body)
-}
-pub(crate) fn parse_netease_search_body(body: &str) -> Result<Vec<LyricsSearchResult>, String> {
-    let response: Value = serde_json::from_str(body)
-        .map_err(|error| format!("NetEase lyric search returned invalid data: {error}"))?;
-    Ok(response["result"]["songs"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|song| {
-            Some(LyricsSearchResult {
-                provider: ExternalLyricsProvider::Netease,
-                id: song["id"].as_u64()?.to_string(),
-                track_name: song["name"].as_str().unwrap_or_default().to_owned(),
-                artist_name: song["artists"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|artist| artist["name"].as_str())
-                    .filter(|name| !name.trim().is_empty())
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                album_name: song["album"]["name"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .to_owned(),
-                duration_seconds: song["duration"].as_u64().unwrap_or_default().div_ceil(1000)
-                    as u32,
-                content: LyricsSearchContent::Deferred,
-            })
-        })
-        .collect())
-}
-async fn netease_fetch_lyrics(id: &str) -> Result<Option<String>, String> {
-    Ok(netease_fetch_lyrics_response(id).await?["lrc"]["lyric"]
-        .as_str()
-        .filter(|lyrics| !lyrics.trim().is_empty())
-        .map(str::to_owned))
-}
-async fn netease_fetch_lyrics_bundle(id: &str) -> Result<Option<Lyrics>, String> {
-    Ok(lyrics_from_netease_response(
-        netease_fetch_lyrics_response(id).await?,
-    ))
-}
-fn netease_lrc_lines(content: &str) -> Vec<LyricLine> {
-    let mut lines = content
-        .lines()
-        .flat_map(lyric_lines_from_text)
-        .filter(|line| provider_line_has_content(ExternalLyricsProvider::Netease, line))
-        .collect::<Vec<_>>();
-    sort_timed_lines(&mut lines);
-    lines
-}
 
-fn lyrics_from_netease_response(response: Value) -> Option<Lyrics> {
-    if response["lrc"]["lyric"].as_str().is_some_and(|content| {
-        content_marks_instrumental(content, Some(ExternalLyricsProvider::Netease))
-    }) {
-        return Some(Lyrics::instrumental(LyricsOrigin::External(
-            ExternalLyricsProvider::Netease,
-        )));
-    }
-    let mut documents = Vec::new();
-    let yrc_lines = response["yrc"]["lyric"]
-        .as_str()
-        .map(|content| {
-            content
-                .lines()
-                .filter_map(parse_yrc_line)
-                .filter(|line| provider_line_has_content(ExternalLyricsProvider::Netease, line))
-                .collect::<Vec<_>>()
-        })
-        .filter(|lines| !lines.is_empty());
-    debug!(
-        yrc_lines = yrc_lines.as_ref().map_or(0, Vec::len),
-        "parsed NetEase word timing"
-    );
-    let lrc = response["lrc"]["lyric"].as_str();
-    let original_lines = yrc_lines.or_else(|| {
-        lrc.filter(|lyrics| !lyrics.trim().is_empty())
-            .map(netease_lrc_lines)
-    });
-    if let Some(lines) = original_lines.filter(|lines| !lines.is_empty()) {
-        documents.push(LyricsDocument {
-            role: LyricsRole::Original,
-            language: None,
-            offset_millis: 0,
-            length_millis: None,
-            label: None,
-            subtitle_file: None,
-            lines,
-            agents: Vec::new(),
-        });
-    }
-    if let Some(content) = response["tlyric"]["lyric"]
-        .as_str()
-        .filter(|lyrics| !lyrics.trim().is_empty())
-    {
-        documents.push(LyricsDocument {
-            role: LyricsRole::Translation,
-            language: Some("zh".to_string()),
-            offset_millis: 0,
-            length_millis: None,
-            label: None,
-            subtitle_file: None,
-            lines: netease_lrc_lines(content),
-            agents: Vec::new(),
-        });
-    }
-    if let Some(content) = response["romalrc"]["lyric"]
-        .as_str()
-        .filter(|lyrics| !lyrics.trim().is_empty())
-    {
-        documents.push(LyricsDocument {
-            role: LyricsRole::Pronunciation,
-            language: None,
-            offset_millis: 0,
-            length_millis: None,
-            label: None,
-            subtitle_file: None,
-            lines: netease_lrc_lines(content),
-            agents: Vec::new(),
-        });
-    }
-    lyrics_with_displayable_content(Lyrics::from_documents(
-        LyricsOrigin::External(ExternalLyricsProvider::Netease),
-        documents,
-    ))
-}
-async fn netease_fetch_lyrics_response(id: &str) -> Result<Value, String> {
-    let mut url = reqwest::Url::parse("https://music.163.com/api/song/lyric")
-        .map_err(|error| error.to_string())?;
-    {
-        let mut pairs = url.query_pairs_mut();
-        pairs.append_pair("id", id);
-        pairs.append_pair("kv", "-1");
-        pairs.append_pair("lv", "-1");
-        pairs.append_pair("tv", "-1");
-        pairs.append_pair("yv", "-1");
-        pairs.append_pair("rv", "-1");
-    }
-    let body = fetch_text(external_lyrics_client()?, url, "NetEase lyric lookup").await?;
-    let response = serde_json::from_str::<Value>(&body)
-        .map_err(|error| format!("NetEase lyric lookup returned invalid data: {error}"))?;
-    debug!(
-        yrc_bytes = response["yrc"]["lyric"].as_str().map_or(0, str::len),
-        lrc_bytes = response["lrc"]["lyric"].as_str().map_or(0, str::len),
-        romalrc_bytes = response["romalrc"]["lyric"].as_str().map_or(0, str::len),
-        "received NetEase lyric payload"
-    );
-    Ok(response)
-}
-async fn genius_search(
-    artist_name: &str,
-    track_name: &str,
-) -> Result<Vec<LyricsSearchResult>, String> {
-    let query = [artist_name.trim(), track_name.trim()]
-        .into_iter()
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ");
-    if query.is_empty() {
-        return Ok(Vec::new());
-    }
-    let mut url = reqwest::Url::parse("https://genius.com/api/search/song")
-        .map_err(|error| error.to_string())?;
-    {
-        let mut pairs = url.query_pairs_mut();
-        pairs.append_pair("q", &query);
-        pairs.append_pair("per_page", "5");
-    }
-    let body = fetch_text(external_lyrics_client()?, url, "Genius lyric search").await?;
-    parse_genius_search_body(&body)
-}
-pub(crate) fn parse_genius_search_body(body: &str) -> Result<Vec<LyricsSearchResult>, String> {
-    let response: Value = serde_json::from_str(body)
-        .map_err(|error| format!("Genius lyric search returned invalid data: {error}"))?;
-    let mut results = Vec::new();
-    for section in response["response"]["sections"]
-        .as_array()
-        .into_iter()
-        .flatten()
-    {
-        for hit in section["hits"].as_array().into_iter().flatten() {
-            let song = &hit["result"];
-            let Some(url) = song["url"].as_str().and_then(trusted_genius_lyrics_url) else {
-                continue;
-            };
-            results.push(LyricsSearchResult {
-                provider: ExternalLyricsProvider::Genius,
-                id: url.to_string(),
-                track_name: song["full_title"]
-                    .as_str()
-                    .filter(|title| !title.trim().is_empty())
-                    .or_else(|| song["title"].as_str())
-                    .unwrap_or_default()
-                    .to_owned(),
-                artist_name: song["artist_names"].as_str().unwrap_or_default().to_owned(),
-                album_name: String::new(),
-                duration_seconds: 0,
-                content: if song["instrumental"].as_bool() == Some(true) {
-                    LyricsSearchContent::Instrumental
-                } else {
-                    LyricsSearchContent::Deferred
-                },
-            });
-        }
-    }
-    Ok(results)
-}
-async fn genius_fetch_lyrics(url: &str) -> Result<Option<String>, String> {
-    let Some(url) = trusted_genius_lyrics_url(url) else {
-        return Ok(None);
-    };
-    let body = fetch_text(external_lyrics_client()?, url, "Genius lyric lookup").await?;
-    Ok(extract_genius_lyrics(&body).filter(|lyrics| !lyrics.trim().is_empty()))
-}
-fn trusted_genius_lyrics_url(raw: &str) -> Option<reqwest::Url> {
-    let url = reqwest::Url::parse(raw).ok()?;
-    (url.scheme() == "https"
-        && url.host_str() == Some("genius.com")
-        && url.port_or_known_default() == Some(443)
-        && url.username().is_empty()
-        && url.password().is_none())
-    .then_some(url)
-}
-async fn simpmusic_search(
-    artist_name: &str,
-    track_name: &str,
-) -> Result<Vec<LyricsSearchResult>, String> {
-    let query = if !track_name.trim().is_empty() {
-        track_name.trim().to_string()
-    } else {
-        artist_name.trim().to_string()
-    };
-    if query.is_empty() {
-        return Ok(Vec::new());
-    }
-    let mut url = reqwest::Url::parse("https://api-lyrics.simpmusic.org/v1/search")
-        .map_err(|error| error.to_string())?;
-    url.query_pairs_mut().append_pair("q", &query);
-    let body = fetch_text(external_lyrics_client()?, url, "SimpMusic lyric search").await?;
-    parse_simpmusic_search_body(&body)
-}
-pub(crate) fn parse_simpmusic_search_body(body: &str) -> Result<Vec<LyricsSearchResult>, String> {
-    let response: Value = serde_json::from_str(body)
-        .map_err(|error| format!("SimpMusic lyric search returned invalid data: {error}"))?;
-    Ok(response["data"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|song| {
-            Some(LyricsSearchResult {
-                provider: ExternalLyricsProvider::SimpMusic,
-                id: song["videoId"]
-                    .as_str()
-                    .filter(|id| !id.trim().is_empty())?
-                    .to_owned(),
-                track_name: song["songTitle"].as_str().unwrap_or_default().to_owned(),
-                artist_name: song["artistName"].as_str().unwrap_or_default().to_owned(),
-                album_name: song["albumName"].as_str().unwrap_or_default().to_owned(),
-                duration_seconds: song["durationSeconds"]
-                    .as_u64()
-                    .and_then(|value| u32::try_from(value).ok())
-                    .unwrap_or_default(),
-                content: match inline_search_content(
-                    song["syncedLyrics"].as_str().map(str::to_owned),
-                    song["plainLyric"].as_str().map(str::to_owned),
-                ) {
-                    LyricsSearchContent::Unavailable => LyricsSearchContent::Deferred,
-                    content => content,
-                },
-            })
-        })
-        .collect())
-}
-async fn simpmusic_fetch_lyrics(id: &str) -> Result<Option<String>, String> {
-    let url = reqwest::Url::parse(&format!("https://api-lyrics.simpmusic.org/v1/{id}"))
-        .map_err(|error| error.to_string())?;
-    let body = fetch_text(external_lyrics_client()?, url, "SimpMusic lyric lookup").await?;
-    parse_simpmusic_lyrics_body(&body)
-}
-fn parse_simpmusic_lyrics_body(body: &str) -> Result<Option<String>, String> {
-    let response: Value = serde_json::from_str(body)
-        .map_err(|error| format!("SimpMusic lyric lookup returned invalid data: {error}"))?;
-    let songs = response["data"]
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or(std::slice::from_ref(&response));
-    Ok(songs.iter().find_map(|song| {
-        song["syncedLyrics"]
-            .as_str()
-            .filter(|lyrics| !lyrics.trim().is_empty())
-            .or_else(|| {
-                song["plainLyric"]
-                    .as_str()
-                    .filter(|lyrics| !lyrics.trim().is_empty())
-            })
-            .map(str::to_owned)
-    }))
-}
 async fn fetch_text(
     client: &reqwest::Client,
     url: reqwest::Url,
@@ -1587,37 +1187,33 @@ async fn lrclib_search_priority_urls(
         Err(errors.join("; "))
     }
 }
+/// The lyrics of a search result. One whose search did not carry them is fetched from its
+/// provider, when that is among `providers`.
 pub async fn lyrics_from_search_result(
+    providers: &[Provider],
     result: &LyricsSearchResult,
 ) -> Result<Option<Lyrics>, String> {
+    let origin = LyricsOrigin::External(result.provider.clone());
     match &result.content {
-        LyricsSearchContent::Instrumental => {
-            return Ok(Some(Lyrics::instrumental(LyricsOrigin::External(
-                result.provider,
-            ))));
+        LyricsSearchContent::Instrumental => Ok(Some(Lyrics::instrumental(origin))),
+        LyricsSearchContent::Unavailable => Ok(None),
+        LyricsSearchContent::Inline { .. } => {
+            Ok(lyrics_result_content(result).and_then(|content| {
+                lyrics_with_displayable_content(lyrics_from_text_content(origin, content))
+            }))
         }
-        LyricsSearchContent::Unavailable => return Ok(None),
-        LyricsSearchContent::Deferred if result.provider == ExternalLyricsProvider::Netease => {
-            return netease_fetch_lyrics_bundle(&result.id).await;
+        LyricsSearchContent::Deferred => {
+            let Some(provider) = providers
+                .iter()
+                .find(|provider| provider.id() == result.provider)
+            else {
+                return Ok(None);
+            };
+            Ok(provider
+                .fetch(&result.id)
+                .await?
+                .and_then(|provided| lyrics_from_provided(origin, provided)))
         }
-        LyricsSearchContent::Inline { .. } | LyricsSearchContent::Deferred => {}
-    }
-    let content = match lyrics_result_content(result) {
-        Some(content) => Some(content.to_string()),
-        None => external_fetch_lyrics(result).await?,
-    };
-    let Some(content) = content.filter(|lyrics| !lyrics.trim().is_empty()) else {
-        return Ok(None);
-    };
-    let lyrics = lyrics_from_text_content(LyricsOrigin::External(result.provider), &content);
-    Ok(lyrics_with_displayable_content(lyrics))
-}
-async fn external_fetch_lyrics(result: &LyricsSearchResult) -> Result<Option<String>, String> {
-    match result.provider {
-        ExternalLyricsProvider::Lrclib => Ok(None),
-        ExternalLyricsProvider::Netease => netease_fetch_lyrics(&result.id).await,
-        ExternalLyricsProvider::Genius => genius_fetch_lyrics(&result.id).await,
-        ExternalLyricsProvider::SimpMusic => simpmusic_fetch_lyrics(&result.id).await,
     }
 }
 pub(crate) fn lrclib_get_url(
@@ -1768,13 +1364,13 @@ pub(crate) fn order_external_provider_results(
 fn order_external_results(
     results: &mut [LyricsSearchResult],
     lookup: &LyricsLookup,
-    providers: &[ExternalLyricsProvider],
+    providers: &[Provider],
 ) {
     results.sort_by(|a, b| {
         lyrics_match_score(a, lookup)
             .cmp(&lyrics_match_score(b, lookup))
             .then_with(|| {
-                provider_rank(a.provider, providers).cmp(&provider_rank(b.provider, providers))
+                provider_rank(&a.provider, providers).cmp(&provider_rank(&b.provider, providers))
             })
             .then_with(|| result_has_synced_lyrics(b).cmp(&result_has_synced_lyrics(a)))
             .then_with(|| result_has_plain_lyrics(b).cmp(&result_has_plain_lyrics(a)))
@@ -1782,10 +1378,10 @@ fn order_external_results(
             .then_with(|| a.artist_name.cmp(&b.artist_name))
     });
 }
-fn provider_rank(provider: ExternalLyricsProvider, providers: &[ExternalLyricsProvider]) -> usize {
+fn provider_rank(provider: &str, providers: &[Provider]) -> usize {
     providers
         .iter()
-        .position(|candidate| *candidate == provider)
+        .position(|candidate| candidate.id() == provider)
         .unwrap_or(usize::MAX)
 }
 /// How far a result is from the song, the closest lowest. Lyrics without timing count as a
@@ -1847,109 +1443,6 @@ pub(crate) fn text_match_score(query: &str, candidate: &str) -> u16 {
         return 100 + query_tokens.len() as u16 * 10;
     }
     (missing as u16 * 30) + (extra.min(6) as u16 * 4)
-}
-pub(crate) fn extract_genius_lyrics(body: &str) -> Option<String> {
-    let mut sections = Vec::new();
-    let mut remaining = body;
-    while let Some(marker_start) = remaining.find("data-lyrics-container=\"true\"") {
-        let after_marker = remaining.get(marker_start..)?;
-        let tag_end = after_marker.find('>')? + marker_start;
-        let after_tag = remaining.get(tag_end + 1..)?;
-        let section_end = after_tag.find("</div>").unwrap_or(after_tag.len());
-        let section = strip_html_tags(after_tag.get(..section_end).unwrap_or_default());
-        if !section.trim().is_empty() {
-            sections.push(section);
-        }
-        remaining = after_tag
-            .get(section_end.min(after_tag.len())..)
-            .unwrap_or_default();
-    }
-    if sections.is_empty()
-        && let Some(lyrics_start) = body.find("class=\"lyrics\"")
-    {
-        let after_marker = body.get(lyrics_start..)?;
-        let tag_end = after_marker.find('>')? + lyrics_start;
-        let after_tag = body.get(tag_end + 1..)?;
-        let section_end = after_tag.find("</div>").unwrap_or(after_tag.len());
-        let section = strip_html_tags(after_tag.get(..section_end).unwrap_or_default());
-        if !section.trim().is_empty() {
-            sections.push(section);
-        }
-    }
-    let lyrics = sections.join("\n");
-    let page_chrome_lines = genius_page_chrome_line_count(lyrics.lines());
-    let lyrics = lyrics
-        .lines()
-        .skip(page_chrome_lines)
-        .collect::<Vec<_>>()
-        .join("\n");
-    (!lyrics.trim().is_empty()).then(|| lyrics.trim().to_string())
-}
-fn genius_page_chrome_line_count<'a>(lines: impl IntoIterator<Item = &'a str>) -> usize {
-    let mut lines = lines.into_iter();
-    let Some(contributors) = lines.next() else {
-        return 0;
-    };
-    if !genius_contributors_heading(contributors) {
-        return 0;
-    }
-    let Some(translations) = lines.next() else {
-        return 1;
-    };
-    if !translations.trim().eq_ignore_ascii_case("translations") {
-        return 1;
-    }
-    2 + usize::from(lines.next().is_some())
-}
-fn genius_contributors_heading(line: &str) -> bool {
-    let line = line.trim();
-    let heading = line.trim_start_matches(|character: char| character.is_ascii_digit());
-    if heading.len() == line.len() {
-        return false;
-    }
-    let heading = heading.trim_start().to_ascii_lowercase();
-    ["contributors", "contributor"].iter().any(|label| {
-        heading
-            .strip_prefix(label)
-            .is_some_and(|tail| tail.trim().is_empty() || tail.ends_with(" lyrics"))
-    })
-}
-fn strip_html_tags(value: &str) -> String {
-    let mut stripped = String::new();
-    let mut in_tag = false;
-    let mut tag = String::new();
-    for character in value.chars() {
-        match character {
-            '<' => {
-                in_tag = true;
-                tag.clear();
-            }
-            '>' if in_tag => {
-                in_tag = false;
-                let tag_name = tag.trim().to_ascii_lowercase();
-                if tag_name.starts_with("br") || tag_name.starts_with("/p") {
-                    stripped.push('\n');
-                }
-            }
-            _ if in_tag => tag.push(character),
-            _ => stripped.push(character),
-        }
-    }
-    decode_html_entities(&stripped)
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-fn decode_html_entities(value: &str) -> String {
-    value
-        .replace("&amp;", "&")
-        .replace("&quot;", "\"")
-        .replace("&#x27;", "'")
-        .replace("&#39;", "'")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
 }
 pub(crate) fn lrclib_has_synced_lyrics(result: &LyricsSearchResult) -> bool {
     result_has_synced_lyrics(result)
@@ -2271,12 +1764,8 @@ mod tests {
                     let lookup = LyricsLookup::from_search("Goose house", title, 254);
                     let mut results = candidates.clone();
                     filter_external_results_for_lookup(&mut results, &lookup);
-                    order_external_results(
-                        &mut results,
-                        &lookup,
-                        &[ExternalLyricsProvider::Lrclib],
-                    );
-                    let lyrics = select_external_lyrics(results, &selection, false)
+                    order_external_results(&mut results, &lookup, &[lrclib()]);
+                    let lyrics = select_external_lyrics(&[lrclib()], results, &selection, false)
                         .await
                         .unwrap();
                     assert_eq!(lyrics.is_instrumental(), instrumental);
@@ -2302,7 +1791,7 @@ mod tests {
             karaoke_mode: true,
             ..crate::UserPreferences::default()
         };
-        let lyrics = select_external_lyrics(candidates, &selection, false)
+        let lyrics = select_external_lyrics(&[lrclib()], candidates, &selection, false)
             .await
             .unwrap();
         assert!(lyrics.documents()[0].has_word_timing());
@@ -2311,7 +1800,8 @@ mod tests {
     #[test]
     fn a_song_is_found_by_any_name_it_goes_by() {
         let result = |title: &str, artist: &str, seconds: u32, synced: bool| LyricsSearchResult {
-            provider: ExternalLyricsProvider::Lrclib,
+            provider: LRCLIB.to_owned(),
+            provider_name: "LRCLIB".to_owned(),
             id: format!("{title}/{artist}/{seconds}"),
             track_name: title.into(),
             artist_name: artist.into(),
@@ -2366,7 +1856,7 @@ mod tests {
             result("ショートショート (踊る様にver.)", "Artist", 200, false),
             result("ショートショート", "Artist", 203, true),
         ];
-        order_external_results(&mut results, &version, &[ExternalLyricsProvider::Lrclib]);
+        order_external_results(&mut results, &version, &[lrclib()]);
         assert_eq!(results[0].track_name, "ショートショート");
         // The song a long remix was made of is another arrangement; a version as long is not.
         let remix = LyricsLookup::from_search("King & Queen", "King and Queen (Maharaja Mix)", 391);
@@ -2382,55 +1872,6 @@ mod tests {
             &result("King and Queen (Maharaja Mix)", "King & Queen", 238, true),
             &remix
         ));
-    }
-
-    #[test]
-    fn provider_cleanup_removes_headers_and_credits_preserving_timed_words() {
-        for heading in [
-            "1 Contributor",
-            "3 Contributors桜花 (ouka) Lyrics",
-            "1 Contributor歌の中で (Uta no Naka de) Lyrics",
-        ] {
-            let origin = LyricsOrigin::External(ExternalLyricsProvider::Genius);
-            let content = format!("{heading}\n[00:01.000]<00:01.100>Keep <00:01.600>singing");
-            let raw = lyrics_from_text_content(origin, &content);
-            let expected = raw.documents()[0].lines[1].clone();
-            let cleaned = lyrics_with_displayable_content(raw).unwrap();
-            assert_eq!(cleaned.documents()[0].lines, vec![expected]);
-            assert!(
-                lyrics_with_displayable_content(lyrics_from_text_content(origin, heading))
-                    .is_none()
-            );
-        }
-        let response = serde_json::json!({
-            "lrc": {"lyric": "[00:01.00]监制：Someone\n[00:02.00]音乐制作助理：Someone\n[00:03.00]Keep singing\n[00:04.00]vocal recording engineer：Someone"},
-            "romalrc": {"lyric": "[00:03.00]Keep singing\n[00:04.00]vocal recording engineer:Someone"},
-            "tlyric": {"lyric": "[00:03.00]继续唱歌"}
-        });
-        let cleaned = lyrics_from_netease_response(response).unwrap();
-        assert_eq!(cleaned.documents().len(), 3);
-        for document in cleaned.documents() {
-            assert_eq!(document.lines.len(), 1);
-            assert_eq!(document.lines[0].start_millis, Some(3_000));
-        }
-        for text in [
-            "作曲家在唱歌",
-            "Contributors keep singing",
-            "3 contributors keep singing",
-            "Strings hold us together",
-        ] {
-            for provider in [
-                ExternalLyricsProvider::Genius,
-                ExternalLyricsProvider::Netease,
-            ] {
-                let cleaned = lyrics_with_displayable_content(lyrics_from_text_content(
-                    LyricsOrigin::External(provider),
-                    text,
-                ))
-                .unwrap();
-                assert_eq!(cleaned.documents()[0].lines[0].text, text);
-            }
-        }
     }
 
     #[tokio::test(flavor = "current_thread")]
@@ -2458,67 +1899,119 @@ mod tests {
             r#"{"id":1,"albumName":false,"duration":{},"syncedLyrics":[],"plainLyrics":"Words"}"#,
         )
         .unwrap();
-        assert!(lyrics_from_search_result(&exact).await.unwrap().is_some());
-
-        let netease = parse_netease_search_body(r#"{"result":{"songs":[
-            {"id":1,"name":"Song","artists":[false,{"name":7},{"name":"Artist"}],"album":[],"duration":"bad"},
-            {"id":null}, {"id":2,"name":"Sibling"}
-        ]}}"#).unwrap();
-        assert_eq!(netease.len(), 2);
-        assert_eq!(netease[0].artist_name, "Artist");
-        assert_eq!(netease[0].duration_seconds, 0);
-        assert_eq!(netease[1].id, "2");
-
-        let genius = parse_genius_search_body(r#"{"response":{"sections":[false,{"hits":[
-            {"result":{"url":"https://genius.com/Artist-song-lyrics","title":"Song","full_title":[],"artist_names":false,"instrumental":{}}},
-            {"result":{"url":5}},
-            {"result":{"url":"https://genius.com/Artist-other-lyrics","instrumental":true}}
-        ]}]}}"#).unwrap();
-        assert_eq!(genius.len(), 2);
-        assert_eq!(genius[0].track_name, "Song");
-        assert!(matches!(
-            genius[1].content,
-            LyricsSearchContent::Instrumental
-        ));
-
-        let simp = parse_simpmusic_search_body(r#"{"data":[
-            {"videoId":"one","albumName":[],"durationSeconds":"bad","syncedLyrics":5,"plainLyric":"Words"},
-            {"videoId":false}, {"videoId":"two","artistName":{}}
-        ]}"#).unwrap();
-        assert_eq!(simp.len(), 2);
-        assert!(lyrics_from_search_result(&simp[0]).await.unwrap().is_some());
-        assert_eq!(simp[0].duration_seconds, 0);
-        assert!(matches!(simp[1].content, LyricsSearchContent::Deferred));
-    }
-
-    #[test]
-    fn provider_lyric_variants_survive_malformed_optional_fields() {
-        let response = serde_json::json!({
-            "lrc": {"lyric":"[00:01.00]Original"},
-            "yrc": {"lyric":42},
-            "tlyric": {"lyric":"[00:01.00]Translation"},
-            "romalrc": {"lyric":"[00:01.00]Pronunciation"}
-        });
-        let lyrics = lyrics_from_netease_response(response).unwrap();
-        assert_eq!(lyrics.documents().len(), 3);
-        assert_eq!(lyrics.documents()[0].lines[0].text, "Original");
-        assert_eq!(lyrics.documents()[1].role, LyricsRole::Translation);
-        assert_eq!(lyrics.documents()[2].role, LyricsRole::Pronunciation);
-        for body in [
-            r#"{"albumName":[],"durationSeconds":"bad","syncedLyrics":{},"plainLyric":"Words"}"#,
-            r#"{"data":[false,{"syncedLyrics":5},{"albumName":[],"plainLyric":"Words"}]}"#,
-        ] {
-            assert_eq!(
-                parse_simpmusic_lyrics_body(body).unwrap().as_deref(),
-                Some("Words")
-            );
-        }
+        assert!(
+            lyrics_from_search_result(&[std::sync::Arc::new(Lrclib)], &exact)
+                .await
+                .unwrap()
+                .is_some()
+        );
         assert!(parse_lrclib_get_body("{").is_err());
         assert!(parse_lrclib_search_body("{").is_err());
-        assert!(parse_netease_search_body("{").is_err());
-        assert!(parse_genius_search_body("{").is_err());
-        assert!(parse_simpmusic_search_body("{").is_err());
-        assert!(parse_simpmusic_lyrics_body("{").is_err());
+    }
+
+    /// A provider a plugin adds: its search carries no lyrics, and its fetch answers with
+    /// texts.
+    fn lrclib() -> Provider {
+        std::sync::Arc::new(Lrclib)
+    }
+
+    struct Added(ProvidedLyrics);
+
+    impl crate::LyricsProvider for Added {
+        fn id(&self) -> &str {
+            "words"
+        }
+
+        fn name(&self) -> &str {
+            "Words"
+        }
+
+        fn search<'a>(
+            &'a self,
+            artist_name: &'a str,
+            track_name: &'a str,
+            _automatic: bool,
+        ) -> futures_util::future::BoxFuture<'a, Result<Vec<LyricsSearchResult>, String>> {
+            Box::pin(async move {
+                Ok(vec![LyricsSearchResult {
+                    provider: self.id().to_owned(),
+                    provider_name: self.name().to_owned(),
+                    id: "7".into(),
+                    track_name: track_name.to_owned(),
+                    artist_name: artist_name.to_owned(),
+                    album_name: String::new(),
+                    duration_seconds: 0,
+                    content: LyricsSearchContent::Deferred,
+                }])
+            })
+        }
+
+        fn fetch<'a>(
+            &'a self,
+            id: &'a str,
+        ) -> futures_util::future::BoxFuture<'a, Result<Option<ProvidedLyrics>, String>> {
+            Box::pin(async move { Ok((id == "7").then(|| self.0.clone())) })
+        }
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_provider_a_plugin_adds_is_asked_as_lrclib_is() {
+        let text = |role, language: Option<&str>, text: &str| crate::ProvidedText {
+            role,
+            language: language.map(str::to_owned),
+            text: text.to_owned(),
+        };
+        let providers: [Provider; 1] = [std::sync::Arc::new(Added(ProvidedLyrics::Texts(vec![
+            // A word's end is written as a time with nothing after it.
+            text(
+                LyricsRole::Original,
+                None,
+                "[00:01.000]<00:01.000>君と <00:01.400><00:01.500>blue<00:02.000>",
+            ),
+            text(LyricsRole::Translation, Some("zh"), "[00:01.000]你和蓝色"),
+            text(LyricsRole::Pronunciation, None, "[00:01.000]kimi to blue"),
+        ])))];
+        let lookup = LyricsLookup::from_search("Artist", "Song", 0);
+        let lyrics = external_best_lyrics(
+            &lookup,
+            &providers,
+            true,
+            crate::LyricsTranslations::Off,
+            "en",
+            false,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(lyrics.origin, LyricsOrigin::External("words".into()));
+        let [original, translation, pronunciation] = lyrics.documents() else {
+            panic!("three documents");
+        };
+        assert_eq!(original.lines[0].text, "君と blue");
+        let cues = &original.lines[0].cue_lines[0].cues;
+        assert_eq!(
+            cues.iter()
+                .map(|cue| (cue.start_millis, cue.end_millis))
+                .collect::<Vec<_>>(),
+            [(1_000, Some(1_400)), (1_500, Some(2_000))]
+        );
+        assert_eq!(translation.role, LyricsRole::Translation);
+        assert_eq!(translation.language.as_deref(), Some("zh"));
+        assert_eq!(pronunciation.role, LyricsRole::Pronunciation);
+
+        let providers: [Provider; 1] = [std::sync::Arc::new(Added(ProvidedLyrics::Instrumental))];
+        let lyrics = external_best_lyrics(
+            &lookup,
+            &providers,
+            false,
+            crate::LyricsTranslations::Off,
+            "en",
+            false,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(lyrics.is_instrumental());
     }
 
     #[test]
@@ -2597,46 +2090,5 @@ mod tests {
             shift_lrc_text_timestamps(content, -100),
             "[ar:Artist]\n[00:28.500]<00:28.500>君と <00:29.000>blue",
         );
-    }
-
-    #[test]
-    fn netease_yrc_becomes_the_original_word_timed_document() {
-        let response = serde_json::from_str::<Value>(
-            r#"{
-                "lrc":{"lyric":"[00:01.00]line timed fallback"},
-                "yrc":{"lyric":"[1000,1000](1000,400,0)君と (1400,600,0)blue"}
-            }"#,
-        )
-        .expect("NetEase response");
-        let lyrics = lyrics_from_netease_response(response).expect("lyrics");
-        let document = &lyrics.documents()[0];
-
-        assert_eq!(document.lines[0].text, "君と blue");
-        assert_eq!(document.lines[0].start_millis, Some(1_000));
-        assert_eq!(document.lines[0].end_millis, Some(2_000));
-        assert_eq!(document.lines[0].cue_lines[0].cues.len(), 2);
-        assert!(document.has_word_timing());
-    }
-
-    #[test]
-    fn netease_romalrc_becomes_a_pronunciation_document() {
-        let response = serde_json::from_str::<Value>(
-            r#"{
-                "lrc":{"lyric":"[00:01.00]あの娘たぶんいいひと"},
-                "romalrc":{"lyric":"[00:01.00]ano ko tabun ii hito"}
-            }"#,
-        )
-        .expect("NetEase response");
-        let lyrics = lyrics_from_netease_response(response).expect("lyrics");
-        let original = lyrics
-            .selected_document(&crate::UserPreferences::default())
-            .expect("original lyrics");
-        let pronunciation = lyrics
-            .pronunciation_for(original)
-            .expect("pronunciation lyrics");
-
-        assert_eq!(original.lines[0].text, "あの娘たぶんいいひと");
-        assert_eq!(pronunciation.lines[0].text, "ano ko tabun ii hito");
-        assert_eq!(pronunciation.lines[0].start_millis, Some(1_000));
     }
 }

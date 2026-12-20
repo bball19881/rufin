@@ -211,6 +211,7 @@ internal fun BrowseContent(
                 items(items.itemCount, key = items.itemKey(::browseItemKey)) { index ->
                     val item = items[index]
                     if (item == null) Spacer(Modifier.fillMaxWidth().height(if (pane) 52.dp else 60.dp))
+                    else if (item.row.found != null) FoundRow(item, player, onActivate)
                     else if (pane) PaneRow(item, player, onActivate, onMenu)
                     else if (item.row.station != null) StationRow(item, player, onActivate)
                     else if (item.row.row is LibraryRow.AlbumHeading) HomeShowcase(item, player, onActivate, onMenu, onFavorite,

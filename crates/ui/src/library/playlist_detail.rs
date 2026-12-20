@@ -64,7 +64,7 @@ impl PlaylistDetailOwner {
         source.detail_web_url("playlist", &summary.object_id).ok()
     }
 
-    fn source_label(&self, catalog: &CatalogUi) -> (&'static str, String) {
+    fn source_label(&self, catalog: &CatalogUi) -> (gtk::gio::Icon, String) {
         let source_id = match self {
             Self::Saved { summary, .. } => summary.source_id.as_deref(),
             Self::Smart { .. } | Self::QuickMix { .. } => None,
@@ -171,7 +171,7 @@ impl PlaylistDetailOwner {
     /// Its source at the end of the facts.
     fn source(&self, shell: &CatalogUi) -> gtk::Widget {
         let (icon, name) = self.source_label(shell);
-        source_link(shell, icon, &name, self.source_url(shell))
+        source_link(shell, &icon, &name, self.source_url(shell))
     }
 
     /// A saved playlist's genres.

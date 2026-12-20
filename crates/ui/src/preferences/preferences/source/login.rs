@@ -1,5 +1,7 @@
 mod files;
-pub use files::{choose_integration, present_integration};
+pub use files::{
+    IntegrationKind, choose_integration, present_new_integration, present_saved_integration,
+};
 mod jellyfin_emby;
 mod plex;
 
@@ -35,6 +37,7 @@ const SETUP_PROGRESS_PAGE: &str = "progress";
 const SETUP_LOADING_PAGE: &str = "loading";
 const JELLYFIN_SOURCE_KIND: &str = "jellyfin";
 const LOCAL_SOURCE_KIND: &str = "local";
+const PLUGIN_SOURCE_KIND: &str = "plugin";
 
 type SetupFlowFactory = fn(&Rc<Shell>, &'static SourcePresentation) -> Rc<dyn SourceSetupFlow>;
 type SettingsGroupFactory =
@@ -45,6 +48,18 @@ struct SourcePresentation {
     kind: &'static str,
     setup_flow: SetupFlowFactory,
     settings_group: Option<SettingsGroupFactory>,
+}
+
+impl SourcePresentation {
+    fn icon(&self) -> &'static str {
+        rufin_core::runtime::source::source_kind_icon_name(self.kind)
+            .expect("registered source presentation")
+    }
+
+    fn title(&self) -> String {
+        tr(rufin_core::runtime::source::source_kind_title(self.kind)
+            .expect("registered source presentation"))
+    }
 }
 
 static JELLYFIN: SourcePresentation = SourcePresentation {
@@ -106,7 +121,7 @@ pub fn source_settings_group(
     shell: &Rc<Shell>,
     saved: &EditableSource,
 ) -> Option<Result<gtk::Widget, String>> {
-    if saved.source.kind == "peer" {
+    if saved.source.kind == "peer" || saved.source.kind == PLUGIN_SOURCE_KIND {
         return Some(Ok(peer_settings_group(shell, saved)));
     }
     let presentation = source_presentation(&saved.source.kind)?;
@@ -674,10 +689,7 @@ fn subsonic_settings_group_for(
     let host = credential_host_view(&snapshot, true, authentication);
     host.fields_group.set_title(&tr("Server Settings"));
     host.fields_group
-        .set_description(Some(&tr(rufin_core::runtime::source::source_kind_title(
-            presentation.kind,
-        )
-        .expect("registered source presentation"))));
+        .set_description(Some(&presentation.title()));
     host.cert_verify
         .set_subtitle(&tr("Off only for a server you control"));
 
@@ -741,8 +753,8 @@ fn subsonic_settings_group(
     subsonic_settings_group_for(shell, saved, presentation, SubsonicFlavor::Subsonic)
 }
 
-/// Another device's Local source has only its name, kept on this device.
-fn peer_settings_group(shell: &Rc<Shell>, saved: &EditableSource) -> gtk::Widget {
+/// The form of a source whose only own setting is its name, with its hidden Save button.
+fn name_section(text: &str) -> (gtk::Box, adw::EntryRow, gtk::Button) {
     let resource = "preferences/source/credential_host.ui";
     let builder = crate::ui_resource::builder(resource);
     crate::objects!(builder, resource, {
@@ -753,8 +765,15 @@ fn peer_settings_group(shell: &Rc<Shell>, saved: &EditableSource) -> gtk::Widget
         save: gtk::Button,
     });
     rows.set_visible(false);
-    name.set_text(&saved.source.name);
+    name.set_text(text);
     fields_group.add(&name);
+    (section, name, save)
+}
+
+/// Another device's Local source, or a plugin's drive, has only its name, kept on this
+/// device.
+fn peer_settings_group(shell: &Rc<Shell>, saved: &EditableSource) -> gtk::Widget {
+    let (section, name, save) = name_section(&saved.source.name);
     save.set_visible(true);
     connect_entry_row_activation(&name, &save);
     let source = shell.products.source.clone();
@@ -767,7 +786,7 @@ fn peer_settings_group(shell: &Rc<Shell>, saved: &EditableSource) -> gtk::Widget
         if let Some(shell) = weak_shell.upgrade() {
             complete_source_save(&shell, button, async move {
                 source
-                    .save_peer(source_id, name)
+                    .rename_source(source_id, name)
                     .await
                     .map_err(|error| error.to_string())
             });
@@ -809,7 +828,7 @@ fn complete_source_save(
 impl SourceSetupFlow for CredentialSetupFlow {
     fn view(&self, shell: &Rc<Shell>, context: &SetupViewContext) -> gtk::Widget {
         let (scroller, content, actions, status) =
-            setup_scaffold(shell, context, self.presentation);
+            setup_scaffold(shell, self.presentation.icon(), &self.presentation.title());
         let host = credential_host(
             &self.draft,
             true,
@@ -850,7 +869,7 @@ impl SourceSetupFlow for LocalSetupFlow {
             }
         }
         let (scroller, content, actions, status) =
-            setup_scaffold(shell, context, self.presentation);
+            setup_scaffold(shell, self.presentation.icon(), &self.presentation.title());
         let resource = "preferences/source/local_setup.ui";
         let builder = crate::ui_resource::builder(resource);
         crate::objects!(builder, resource, {
@@ -926,10 +945,67 @@ impl SourceSetupFlow for LocalSetupFlow {
     }
 }
 
+/// The drive a plugin adds: it takes only a name, the drive's own title when left empty.
+struct DriveSetupFlow {
+    drive: rufin_core::plugins::ProviderRow,
+    name: Rc<RefCell<String>>,
+}
+
+fn drive_icon() -> &'static str {
+    rufin_core::runtime::source::source_kind_icon_name(PLUGIN_SOURCE_KIND)
+        .expect("plugin source kind")
+}
+
+impl SourceSetupFlow for DriveSetupFlow {
+    fn view(&self, shell: &Rc<Shell>, context: &SetupViewContext) -> gtk::Widget {
+        let (scroller, content, actions, status) =
+            setup_scaffold(shell, drive_icon(), &self.drive.title);
+        let (section, name, login) = drive_form(&self.name.borrow());
+        let draft = Rc::clone(&self.name);
+        name.connect_text_notify(move |row| *draft.borrow_mut() = row.text().to_string());
+        content.append(&section);
+        actions.append(&login);
+        content.append(&actions);
+        content.append(&status);
+        *context.actions.borrow_mut() = Some(SetupActions {
+            status: status.clone(),
+            connect: login.clone(),
+            ready: Rc::new(|| true),
+        });
+
+        let source = shell.products.source.clone();
+        let plugin = self.drive.id.clone();
+        let draft = Rc::clone(&self.name);
+        login.connect_clicked(move |login| {
+            begin_connect_attempt(&status, login, &tr("Connecting to music server..."));
+            let (source, plugin, name) = (source.clone(), plugin.clone(), draft.borrow().clone());
+            // The source operation shows how adding it goes.
+            gtk::glib::spawn_future_local(async move {
+                let _ = source.save_plugin_source(plugin, name, false).await;
+            });
+        });
+
+        scroller.upcast()
+    }
+}
+
+/// A drive's form: only its name, the drive's own title when left empty, and Connect.
+fn drive_form(name: &str) -> (gtk::Box, adw::EntryRow, gtk::Button) {
+    let (section, name, _) = name_section(name);
+    style_compact_field_row(&name);
+    let connect = text_button("rufin-network-server-symbolic", "Connect");
+    connect.add_css_class("suggested-action");
+    connect_entry_row_activation(&name, &connect);
+    source_enter_controller(&connect);
+    (section, name, connect)
+}
+
+/// The form's frame, headed by the kind being added: its icon, or the picture of a drive a
+/// plugin adds, and its title.
 fn setup_scaffold(
     shell: &Rc<Shell>,
-    _context: &SetupViewContext,
-    registration: &'static SourcePresentation,
+    icon: &str,
+    title: &str,
 ) -> (gtk::ScrolledWindow, gtk::Box, gtk::Box, gtk::Label) {
     let compact = true;
     let resource = "preferences/source/setup_scaffold.ui";
@@ -949,14 +1025,8 @@ fn setup_scaffold(
     if compact {
         content.add_css_class("add-server-compact-content");
     }
-    source_icon.set_icon_name(Some(
-        rufin_core::runtime::source::source_kind_icon_name(registration.kind)
-            .expect("registered source presentation"),
-    ));
-    source_title.set_label(&tr(rufin_core::runtime::source::source_kind_title(
-        registration.kind,
-    )
-    .expect("registered source presentation")));
+    source_icon.set_icon_name(Some(icon));
+    source_title.set_label(title);
     let weak = Rc::downgrade(shell);
     change_source.connect_clicked(move |_| {
         let Some(shell) = weak.upgrade() else { return };
@@ -992,27 +1062,48 @@ fn source_choice_selector(shell: &Rc<Shell>, context: &SetupViewContext) -> gtk:
     title.set_visible(!context.onboarding);
     // The bundled icon carries the stable name in every build.
     app_icon.set_icon_name(Some(app_identity::STABLE_APP_ID));
-    for &presentation in source_presentations() {
+    let add_tile = |icon_name: &str, title: &str| {
         let resource = "preferences/source/choice.ui";
         let builder = crate::ui_resource::builder(resource);
         crate::objects!(builder, resource, {
             tile: gtk::FlowBoxChild, icon: gtk::Image, label: gtk::Label,
         });
-        label.set_label(&tr(rufin_core::runtime::source::source_kind_title(
-            presentation.kind,
-        )
-        .expect("registered source presentation")));
-        icon.set_icon_name(Some(
-            rufin_core::runtime::source::source_kind_icon_name(presentation.kind)
-                .expect("registered source presentation"),
-        ));
+        label.set_label(title);
+        icon.set_icon_name(Some(icon_name));
         kinds.append(&tile);
+        tile
+    };
+    for &presentation in source_presentations() {
+        add_tile(presentation.icon(), &presentation.title());
+    }
+    // The drives and music services plugins add follow Rufin's own kinds.
+    let drives = shell.products.plugins.source_rows();
+    for drive in &drives {
+        let tile = add_tile(drive_icon(), &drive.title);
+        if !drive.subtitle.is_empty() {
+            tile.set_tooltip_text(Some(&drive.subtitle));
+        }
     }
     let weak = Rc::downgrade(shell);
     kinds.connect_child_activated(move |_, tile| {
         let Some(shell) = weak.upgrade() else { return };
-        let presentation = source_presentations()[tile.index() as usize];
-        open_setup_flow(&shell, presentation, None);
+        let index = tile.index() as usize;
+        match source_presentations().get(index) {
+            Some(&presentation) => open_setup_flow(&shell, presentation, None),
+            None => {
+                let Some(drive) = drives.get(index - source_presentations().len()) else {
+                    return;
+                };
+                let Some(context) = shell.mounted_add_server_context() else {
+                    return;
+                };
+                *context.flow.borrow_mut() = Rc::new(DriveSetupFlow {
+                    drive: drive.clone(),
+                    name: Rc::new(RefCell::new(drive.title.clone())),
+                });
+                mount_setup_flow(&shell, &context);
+            }
+        }
     });
 
     let view = FoundView {
@@ -1151,15 +1242,10 @@ fn render_found(shell: &Rc<Shell>, view: &FoundView) {
         let Some(presentation) = source_presentation(&server.kind) else {
             continue;
         };
-        let kind = tr(
-            rufin_core::runtime::source::source_kind_title(presentation.kind)
-                .expect("registered source presentation"),
-        );
         let row = found_row(
             &server.name,
-            &format!("{kind}, {}", server.address),
-            rufin_core::runtime::source::source_kind_icon_name(presentation.kind)
-                .expect("registered source presentation"),
+            &format!("{}, {}", presentation.title(), server.address),
+            presentation.icon(),
         );
         row.add_suffix(&gtk::Image::from_icon_name("rufin-go-next-symbolic"));
         row.set_activatable(true);

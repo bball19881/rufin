@@ -29,6 +29,7 @@
     {% include "server_smart_playlist.html" %}
     {% include "saved.html" %}
     {% include "stations.html" %}
+    {% include "plugins.html" %}
     <dialog id="login-dialog" aria-labelledby="login-title" {% if !page.connected %}open{% endif %}>
       <div class="login-heading">
         <img class="rufin-icon" src="/icons/rufin.svg" alt="" />
@@ -977,7 +978,8 @@
         </div>
         <p id="source-error" class="error" role="alert"></p>
         <div class="dialog-actions">
-          <button type="button" data-close="source-dialog">{{ localization::tr("Cancel") }}</button
+          <button type="button" id="source-remove" class="destructive" hidden>{{ localization::tr("Remove") }}</button
+          ><button type="button" data-close="source-dialog">{{ localization::tr("Cancel") }}</button
           ><button id="source-submit" type="submit" class="primary">{{ localization::tr("Add Source") }}</button>
         </div>
       </form>
@@ -1016,7 +1018,7 @@
             <p class="pref-note">{{ localization::tr("Rufin asks these services about the music you play. All of this can be changed later in Preferences.") }}</p>
             <div class="pref-group">
               {% call m::switch("/external_metadata_enabled", localization::tr("External metadata lookup"), localization::tr("Artist pictures, covers and tags from MusicBrainz, Last.fm and Wikidata")) %}{% endcall %}
-              {% call m::switch("/external_lyrics_enabled", localization::tr("External lyrics lookup"), localization::tr("Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none")) %}{% endcall %}
+              {% call m::switch("/external_lyrics_enabled", localization::tr("External lyrics lookup"), localization::tr("Lyrics from LRCLIB when a track has none")) %}{% endcall %}
               {% call m::switch("/karaoke_mode", localization::tr("Karaoke mode"), localization::tr("Uses available karaoke lyrics or fetches them from the internet")) %}{% endcall %}
               {% call m::update_interval(localization::tr(release_check_subtitle.as_str())) %}{% endcall %}
               {% call m::switch("/discord_presence_enabled", localization::tr("Discord Rich Presence"), localization::tr("Shows what you are playing on your Discord profile")) %}{% endcall %}

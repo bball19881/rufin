@@ -167,6 +167,34 @@ impl Catalog {
             })
     }
 
+    /// Where a source that says what changed was followed to; none before it was followed.
+    pub async fn changes_cursor(&self, source_id: &str) -> LibraryResult<Option<String>> {
+        let mut connection = self.acquire_cancellable(&ReadCancellation::new()).await?;
+        Ok(
+            sqlx::query_scalar("SELECT changes_cursor FROM sources WHERE object_id=?1")
+                .bind(source_id)
+                .fetch_optional(&mut *connection)
+                .await?
+                .flatten(),
+        )
+    }
+
+    /// Keeps where a source was followed to, once its listing holds every change before it.
+    pub async fn set_changes_cursor(
+        &self,
+        source_id: &str,
+        cursor: Option<&str>,
+    ) -> LibraryResult<()> {
+        let mut write = self.write().await?;
+        sqlx::query("UPDATE sources SET changes_cursor=?2 WHERE object_id=?1")
+            .bind(source_id)
+            .bind(cursor)
+            .execute(write.connection().await?)
+            .await?;
+        write.commit().await?;
+        Ok(())
+    }
+
     pub async fn accept_freshness(
         &self,
         source_id: &str,

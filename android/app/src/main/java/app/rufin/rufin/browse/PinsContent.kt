@@ -186,7 +186,7 @@ internal fun PinFacts(item: BrowseItem, model: RufinConnection) {
         SummaryFact("rufin-preferences-system-time-symbolic", "Duration", item.row.durationText)
         val pin = item.row.pin
         val source = (pin as? SidebarPin.Playlist)?.sourceId?.let { id -> model.sources?.sources?.find { it.id == id } }
-        if (source != null) SourceIcon(source.kind, Modifier.size(14.dp))
+        if (source != null) SourceIcon(source, Modifier.size(14.dp))
         else if (pin is SidebarPin.Playlist || pin is SidebarPin.SmartPlaylist) Image(painterResource(R.drawable.app_icon), "Rufin", Modifier.size(14.dp))
     }
 }

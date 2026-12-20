@@ -1,6 +1,7 @@
 package app.rufin.rufin.app
 
 import app.rufin.rufin.shared.library.QueuePlacement
+import app.rufin.rufin.shared.rufin_core.PluginAnswer
 import app.rufin.rufin.shared.rufin_core.Route
 import app.rufin.rufin.shared.rufin_core.Changed
 import app.rufin.rufin.shared.library.sourceIdForUri
@@ -235,6 +236,7 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
                 val catalog = owner.changes()
                 val settings = core.settings()
                 val preferenceChanges = settings.subscribePreferences()
+                val pluginNotices = core.plugins().use { it.notices() }
                 debugLogging = core.debugLogging()
                 buildVersion = core.buildVersion()
                 try {
@@ -255,6 +257,10 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
                         }
                         launch {
                             while (isActive) preferences = withContext(Dispatchers.Default) { preferenceChanges.next() }
+                        }
+                        // What a plugin says outside an action, until Rufin closes.
+                        launch {
+                            while (isActive) showFeedback(withContext(Dispatchers.Default) { pluginNotices.next() } ?: break)
                         }
                         launch {
                             while (isActive) {
@@ -278,6 +284,7 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
                     sourceOperation = SourceOperation.Idle
                     sources = null
                     preferences = null
+                    pluginNotices.destroy()
                     preferenceChanges.destroy()
                     settings.destroy()
                     operations.destroy()
@@ -409,6 +416,21 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
     suspend fun systemInformation(): String {
         val core = connectedService().runtime.value!!.getOrThrow()
         return withContext(Dispatchers.IO) { core.systemInformation() }
+    }
+
+    /** Does what a plugin's action answered on this device: its words as a toast, an address opened, text copied. */
+    internal fun showAnswer(answer: PluginAnswer) {
+        answer.notice?.let { showFeedback(it) }
+        answer.copy?.let {
+            getApplication<Application>().getSystemService(ClipboardManager::class.java)
+                .setPrimaryClip(ClipData.newPlainText("Rufin", it))
+        }
+        answer.open?.let {
+            try {
+                getApplication<Application>().startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(it)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (error: Exception) { showFeedback(error.message ?: translate("Could not open browser")) }
+        }
     }
 
     fun copyDiagnosticLog() = runAction {

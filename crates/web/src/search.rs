@@ -89,6 +89,26 @@ async fn forget(
     Ok(json_response(StatusCode::OK, json!({"changed":changed})))
 }
 
+/// A result a plugin found, as Search lists it: `from` is the plugin's name, and each of
+/// `actions` runs with POST /api/plugins {operation: "found", plugin, function, row}, `row`
+/// being the result's own, handed back as it is.
+pub(super) fn found_json(
+    products: &ProductHandles,
+    found: &rufin_core::plugins::PluginFound,
+) -> Value {
+    // Its length as a track's is written.
+    let duration = found
+        .duration_millis
+        .map(|millis| rufin_core::settings::presentation::format_duration((millis / 1000) as u32));
+    json!({
+        "from":found.from,"title":found.title,"subtitle":found.subtitle,
+        "duration_ms":found.duration_millis,"duration":duration,
+        "picture":found.artwork_binding.as_deref().map(media::picture),
+        "artwork_previews":artwork_previews(products, found.artwork_binding.iter()),
+        "actions":found.actions,"row":found.row,
+    })
+}
+
 /// The first results `q` finds of each section Search shows, in their order, by title or, with
 /// `mode=lyrics`, tracks by their lyrics; each row as a page lists it, a track with the lyrics
 /// that matched, and each station as the Radio page lists it. `page` is the Search page of the
@@ -127,6 +147,13 @@ async fn find(
             sections.push(
                 json!({"section":section,"title":title,"stations":stations.collect::<Vec<_>>()}),
             );
+            continue;
+        }
+        if section == SearchSection::Plugins {
+            let found = opened.view.search_found(0..SHOWN);
+            let found = found.iter().map(|found| found_json(&products, found));
+            sections
+                .push(json!({"section":section,"title":title,"found":found.collect::<Vec<_>>()}));
             continue;
         }
         let rows = opened

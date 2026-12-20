@@ -6,7 +6,7 @@ use crate::widgets::media_drag::MediaDragSource;
 use adw::prelude::*;
 use gtk::glib;
 use library::{FavoriteTarget, PlaylistListRow, RadioSeed, Row, TrackRow};
-use rufin_core::menu::{GoTo, Menu};
+use rufin_core::menu::{GoTo, Menu, PluginAction};
 use rufin_core::playback::{
     PlaybackOwner, QueuePlacement, QueueReorderTarget, QueueSelection, RadioPlayRequest,
 };
@@ -21,6 +21,7 @@ use crate::widgets::interactions::{
 use localization::msgid;
 use rufin_core::metadata::MetadataItemId;
 use rufin_core::playlists::{QueuedPlaylistEntry, SmartPlaylistChange};
+use rufin_core::plugins::PluginFound;
 use rufin_core::settings::ContextMenuItem;
 use rufin_core::settings::SidebarPin;
 use rufin_core::sharing::{Share, ShareDialog, ShareExpiry, ShareOptions, ShareTarget};
@@ -122,6 +123,109 @@ pub(crate) fn play_when_read(
             Err(error) => feedback.show_feedback_toast(error.to_string()),
         }
     });
+}
+
+/// Runs what a plugin offers off the main thread, then does what it answers: its words show
+/// in a toast, as does why it failed.
+pub(crate) fn show_plugin_answer(
+    shell: &Shell,
+    run: impl std::future::Future<Output = Result<rufin_core::plugins::PluginAnswer, String>>
+    + Send
+    + 'static,
+) {
+    let task = shell.products.runtime.spawn(run);
+    let (feedback, window) = (
+        Rc::clone(&shell.control_feedback),
+        shell.chrome.window.downgrade(),
+    );
+    glib::spawn_future_local(async move {
+        let answered = task
+            .await
+            .map_err(|error| error.to_string())
+            .and_then(|answered| answered);
+        match answered {
+            Ok(answer) => {
+                if let Some(window) = window.upgrade() {
+                    do_plugin_answer(&window, &answer);
+                }
+                if let Some(words) = answer.notice {
+                    feedback.show_feedback_toast(words);
+                }
+            }
+            Err(words) => feedback.show_feedback_toast(words),
+        }
+    });
+}
+
+/// Opens the address and copies the text a plugin's action answered, on this window.
+pub(crate) fn do_plugin_answer(
+    window: &impl IsA<gtk::Window>,
+    answer: &rufin_core::plugins::PluginAnswer,
+) {
+    if let Some(address) = &answer.open {
+        gtk::UriLauncher::new(address).launch(Some(window), None::<&gtk::gio::Cancellable>, |_| {});
+    }
+    if let Some(text) = &answer.copy {
+        window.as_ref().clipboard().set_text(text);
+    }
+}
+
+/// Runs `action` of `found`, a result a plugin found for a search.
+pub(crate) fn run_found(shell: &Shell, found: &PluginFound, action: &PluginAction) {
+    let plugins = Arc::clone(&shell.products.plugins);
+    let (action, row) = (action.clone(), found.row.clone());
+    show_plugin_answer(shell, async move {
+        plugins
+            .run_found(&action.plugin, &action.function, &row)
+            .await
+    });
+}
+
+/// The menu of a result a plugin found: each of its actions by its title. One that offers
+/// nothing has no menu.
+fn found_surface(
+    target: &gtk::Widget,
+    shell: &Rc<Shell>,
+    found: &PluginFound,
+    position: Option<(f64, f64)>,
+) -> Option<ContextMenuSurface> {
+    if found.actions.is_empty() {
+        return None;
+    }
+    let surface = ContextMenuSurface::new(target, "found", position);
+    let found = Arc::new(found.clone());
+    for action in &found.actions {
+        let (shell, found, action) = (Rc::clone(shell), Arc::clone(&found), action.clone());
+        surface.append_fixed_action(
+            &action.title.clone(),
+            "rufin-insert-object-symbolic",
+            move || run_found(&shell, &found, &action),
+        );
+    }
+    Some(surface)
+}
+
+pub(crate) fn present_found_menu(
+    target: &gtk::Widget,
+    shell: &Rc<Shell>,
+    found: &PluginFound,
+    position: Option<(f64, f64)>,
+) {
+    if let Some(surface) = found_surface(target, shell, found, position) {
+        surface.popup();
+    }
+}
+
+/// What the menu of a result a plugin found offers, as rows for a surface that lists them
+/// itself.
+pub(crate) fn found_actions(
+    target: &gtk::Widget,
+    shell: &Rc<Shell>,
+    found: &PluginFound,
+) -> Vec<(String, Option<gtk::gio::Icon>, Rc<dyn Fn()>)> {
+    found_surface(target, shell, found, None)
+        .map(ContextMenuSurface::into_rows)
+        .unwrap_or_default()
 }
 
 /// Downloads the tracks of `payload`, or removes their downloads.
@@ -285,7 +389,7 @@ pub(crate) fn row_actions(
     target: &gtk::Widget,
     shell: &Rc<Shell>,
     row: &Row,
-) -> Vec<(String, Option<String>, Rc<dyn Fn()>)> {
+) -> Vec<(String, Option<gtk::gio::Icon>, Rc<dyn Fn()>)> {
     let menu = row_menu(shell, row);
     let playback = PlayTarget::of_row(row);
     row_surface(target, shell, row, playback, &menu, None, None, Place::List)
@@ -422,6 +526,21 @@ fn row_surface(
     }
     if let Some(share) = &menu.share {
         append_share(&surface, shell, share.clone());
+    }
+    // What plugins add, each run on this row.
+    for action in &menu.actions {
+        let (shell, row, action) = (Rc::clone(shell), row.clone(), action.clone());
+        surface.append_fixed_action(
+            &action.title.clone(),
+            "rufin-insert-object-symbolic",
+            move || {
+                let (source, row, action) =
+                    (shell.products.source.clone(), row.clone(), action.clone());
+                show_plugin_answer(&shell, async move {
+                    rufin_core::menu::run_action(&source, &row, &action).await
+                });
+            },
+        );
     }
     match row {
         Row::Playlist(PlaylistListRow::Playlist(playlist)) => {
@@ -598,7 +717,7 @@ pub fn place_queue_selection(
 pub(crate) fn go_to_entries(
     shell: &Rc<Shell>,
     row: &Row,
-) -> Vec<(String, &'static str, Rc<dyn Fn()>)> {
+) -> Vec<(String, gtk::gio::Icon, Rc<dyn Fn()>)> {
     rufin_core::menu::go_to(&shell.products.source, row)
         .into_iter()
         .map(|target| match target {
@@ -607,14 +726,18 @@ pub(crate) fn go_to_entries(
                 let open: Rc<dyn Fn()> = Rc::new(move || shell.open_route(route.clone()));
                 (
                     localization::tr_with("Go to {artist}", &[("artist", &name)]),
-                    ARTIST_ICON,
+                    gtk::gio::ThemedIcon::new(ARTIST_ICON).upcast(),
                     open,
                 )
             }
             GoTo::Album(route) => {
                 let shell = Rc::clone(shell);
                 let open: Rc<dyn Fn()> = Rc::new(move || shell.open_route(route.clone()));
-                (localization::tr(msgid("Go to Album")), ALBUM_ICON, open)
+                (
+                    localization::tr(msgid("Go to Album")),
+                    gtk::gio::ThemedIcon::new(ALBUM_ICON).upcast(),
+                    open,
+                )
             }
             GoTo::Source(link) => source_entry(shell, row, link),
         })
@@ -624,7 +747,7 @@ pub(crate) fn go_to_entries(
 fn append_go_to(surface: &ContextMenuSurface, shell: &Rc<Shell>, row: &Row) {
     let submenu = gtk::gio::Menu::new();
     for (label, icon, open) in go_to_entries(shell, row) {
-        submenu.append_item(&surface.item(&label, icon, move || open()));
+        submenu.append_item(&surface.item(&label, &icon, move || open()));
     }
     surface.append_configurable_submenu(
         ContextMenuItem::GoTo,
@@ -724,7 +847,7 @@ fn source_entry(
     shell: &Rc<Shell>,
     row: &Row,
     link: rufin_core::detail_links::DetailLink,
-) -> (String, &'static str, Rc<dyn Fn()>) {
+) -> (String, gtk::gio::Icon, Rc<dyn Fn()>) {
     let (media_uri, album_artist) = match row {
         Row::Track(track) | Row::AlbumTrack { track, .. } => (&track.media_uri, false),
         Row::Album(album) | Row::AlbumHeading(album) => (&album.media_uri, false),
@@ -733,7 +856,8 @@ fn source_entry(
     };
     let shell = Rc::clone(shell);
     let media_uri = media_uri.clone();
-    let (title, icon_name) = (localization::tr(link.title), link.icon_name);
+    let title = localization::tr(&link.title);
+    let icon: gtk::gio::Icon = gtk::gio::ThemedIcon::new(&link.icon_name).upcast();
     let open: Rc<dyn Fn()> = Rc::new(move || {
         let window = shell.chrome.window.clone();
         let source = shell.products.source.clone();
@@ -762,7 +886,7 @@ fn source_entry(
             }
         });
     });
-    (title, icon_name, open)
+    (title, icon, open)
 }
 
 /// A playlist's Export, Edit, Add current, folder, Remove unavailable tracks and Delete

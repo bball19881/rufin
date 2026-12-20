@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20"/>
+
+  <!-- A section of the Radio page after the added stations, Suggested or a plugin's list: its
+       heading, then its stations' cards. It shows once it has cards the search leaves. -->
+  <template class="RufinRadioSectionView" parent="GtkBox">
+    <property name="visible">false</property>
+    <property name="orientation">vertical</property>
+    <property name="spacing">14</property>
+    <child>
+      <object class="GtkLabel" id="heading">
+        <property name="xalign">0</property>
+        <property name="margin-top">4</property>
+        <style><class name="section-heading"/></style>
+      </object>
+    </child>
+    <child>
+      <object class="GtkFlowBox" id="grid">
+        <property name="homogeneous">false</property>
+        <property name="selection-mode">none</property>
+        <property name="activate-on-single-click">true</property>
+        <property name="column-spacing">10</property>
+        <property name="row-spacing">10</property>
+        <property name="valign">start</property>
+        <style><class name="station-grid"/></style>
+        <accessibility><relation name="labelled-by">heading</relation></accessibility>
+      </object>
+    </child>
+  </template>
+</interface>

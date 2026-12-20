@@ -236,7 +236,7 @@ impl SelectedFeedChange {
         matches!(
             self,
             Self::Remote(RemoteItemChange::BoundaryLost)
-                | Self::Files(crate::file::remote::changes::FileChange::FullRefresh)
+                | Self::Files(crate::file::remote::changes::FileChange::FullRefresh { .. })
                 | Self::Local(LocalLiveChange::Rescan)
         )
     }
@@ -292,6 +292,16 @@ impl SelectedFeed {
             .is_some_and(SelectedFeedChange::lists)
     }
 
+    /// Keeps where a drive was followed to, now that its listing holds every change before it.
+    async fn followed_to(&self, catalog: &Catalog, cursor: Option<&str>) -> SourceResult<()> {
+        if let Some(cursor) = cursor {
+            (catalog
+                .set_changes_cursor(self.source.source_id.as_str(), Some(cursor))
+                .await)?;
+        }
+        Ok(())
+    }
+
     /// Applies the pending change. A change that lists the whole source runs through `list`,
     /// which says whether the listing ran; one that did not stays pending for the next check.
     pub async fn apply_pending(
@@ -324,12 +334,14 @@ impl SelectedFeed {
             SelectedFeedChange::Files(crate::file::remote::changes::FileChange::Paths {
                 paths,
                 renames,
+                cursor,
             }) => {
                 self.source
                     .apply_file_paths(catalog, &paths, &renames, &|| {
                         self.cancelled.load(Ordering::Acquire)
                     })
-                    .await
+                    .await?;
+                self.followed_to(catalog, cursor.as_deref()).await
             }
             SelectedFeedChange::Local(LocalLiveChange::Paths { paths, renames }) => {
                 let (paths, renames) = LocalLiveChange::path_strings(paths, renames);
@@ -346,10 +358,15 @@ impl SelectedFeed {
                     SelectedFeedChange::Remote(_) => Refresh::Check,
                     _ => Refresh::Changed,
                 };
+                let cursor = match &listing {
+                    SelectedFeedChange::Files(change) => change.cursor().map(str::to_owned),
+                    _ => None,
+                };
                 if !list(refresh).await {
                     self.keep(listing);
+                    return Ok(());
                 }
-                Ok(())
+                self.followed_to(catalog, cursor.as_deref()).await
             }
         }
     }
@@ -826,6 +843,20 @@ impl ConnectedSource {
         }
     }
 
+    pub(crate) fn service(
+        configuration: SourceConfiguration,
+        source: crate::service::ServiceSource,
+    ) -> Self {
+        Self {
+            source: Source::new(
+                configuration.source_id.clone(),
+                Implementation::Service(source),
+            ),
+            configuration,
+            credential: None,
+        }
+    }
+
     pub(crate) fn subsonic(
         configuration: SourceConfiguration,
         source: crate::subsonic::SubsonicSource,
@@ -855,6 +886,7 @@ pub(crate) enum Implementation {
     JellyfinEmby(crate::jellyfin_emby::JellyfinEmbySource),
     OpenSubsonic(crate::subsonic::SubsonicSource),
     Peer(crate::peer::PeerSource),
+    Service(crate::service::ServiceSource),
 }
 
 pub struct Source {
@@ -863,6 +895,10 @@ pub struct Source {
     /// The albums and artists, by URI, that a live search admitted while the Catalog held
     /// none of them: it holds only what the search found of them until they are fetched whole.
     partial: Mutex<HashSet<String>>,
+    /// The albums and artists, by URI, a music service was asked for whole since Rufin
+    /// started: its library holds only what the person keeps, so one is fetched when it first
+    /// opens.
+    fetched: Mutex<HashSet<String>>,
     /// When the server last failed to connect, while that stands. Its watchers hear it become
     /// unreachable and answer again.
     unreachable: tokio::sync::watch::Sender<Option<std::time::Instant>>,
@@ -1001,6 +1037,7 @@ impl Source {
             source_id,
             retired: AtomicBool::new(false),
             partial: Mutex::default(),
+            fetched: Mutex::default(),
             unreachable: tokio::sync::watch::Sender::default(),
             told_unreachable: AtomicBool::new(false),
             chosen: AtomicU64::new(0),
@@ -1101,12 +1138,22 @@ impl Source {
         }
     }
 
+    /// Connects a new source. A plugin's drive or music service is reached through `plugins`.
     pub async fn connect(
         source_id: SourceId,
         input: SourceSetup,
         jellyfin_device_id: &str,
+        plugins: Option<Arc<dyn crate::PluginSources>>,
     ) -> SourceResult<ConnectedSource> {
         match input {
+            // A plugin adds one kind of source: a music service, or else a drive.
+            SourceSetup::Plugin { plugin, name } => {
+                if plugins.as_ref().is_some_and(|p| p.service(&plugin).is_ok()) {
+                    crate::service::connect(source_id, &plugin, name, plugins)
+                } else {
+                    crate::file::remote::connect_drive(source_id, &plugin, name, plugins).await
+                }
+            }
             SourceSetup::EmbyConnect {
                 server,
                 source_name,
@@ -1249,7 +1296,7 @@ impl Source {
                 crate::subsonic::edit(current, current_credential, authentication, credentials)
                     .await
             }
-            SourceSettingsChange::Peer { name, .. } => {
+            SourceSettingsChange::Name { name, .. } => {
                 let name = name.trim();
                 if name.is_empty() {
                     return Err(SourceError::InvalidConfig("A source needs a name".into()));
@@ -1267,19 +1314,20 @@ impl Source {
     }
 
     /// Opens a configured source. A peer source reaches its device through `peer`, Rufin
-    /// Connect's link.
+    /// Connect's link, and a plugin's drive or music service through `plugins`.
     pub fn open(
         configuration: SourceConfiguration,
         credential: Option<String>,
         jellyfin_device_id: Option<String>,
         peer: Option<Arc<dyn crate::PeerLink>>,
+        plugins: Option<Arc<dyn crate::PluginSources>>,
     ) -> SourceResult<Self> {
         let implementation = match configuration.kind.as_str() {
             "plex" => Implementation::Plex(crate::plex::open(&configuration, credential)?),
-            "smb" | "webdav" => Implementation::Files(crate::file::remote::FileSource::open(
-                &configuration,
-                credential,
-            )?),
+            "smb" | "webdav" | "plugin" => Implementation::Files(
+                crate::file::remote::FileSource::open(&configuration, credential)?
+                    .with_drives(plugins),
+            ),
             crate::file::local::LOCAL_SOURCE_ID => Implementation::Local(
                 crate::file::local::LocalSource::from_configuration(&configuration)?,
             ),
@@ -1292,6 +1340,10 @@ impl Source {
                 Implementation::OpenSubsonic(crate::subsonic::open(&configuration, credential)?)
             }
             "peer" => Implementation::Peer(crate::peer::PeerSource::open(&configuration, peer)?),
+            "service" => Implementation::Service(crate::service::ServiceSource::open(
+                &configuration,
+                plugins,
+            )?),
             kind => {
                 return Err(SourceError::InvalidConfig(format!(
                     "unknown source kind {kind}"
@@ -1308,7 +1360,10 @@ impl Source {
             Implementation::JellyfinEmby(source) => source.select_address().await,
             Implementation::OpenSubsonic(source) => source.select_address().await,
             Implementation::Plex(source) => source.select_address().await,
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => false,
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Service(_) => false,
         };
         if moved {
             self.set_unreachable(None);
@@ -1432,8 +1487,11 @@ impl Source {
                     (Implementation::OpenSubsonic(_), marker) => {
                         daily || marker.is_some() && !accepted
                     }
+                    // A music service says nothing of when its library changed.
+                    (Implementation::Service(_), _) => daily,
                     (Implementation::Files(files), marker) => {
-                        files.rescan_due() || marker.is_some() && !accepted
+                        let followed = catalog.changes_cursor(source_id).await?;
+                        files.rescan_due(followed.as_deref()) || marker.is_some() && !accepted
                     }
                     (_, marker) => marker.is_some() && !accepted,
                 };
@@ -1508,6 +1566,11 @@ impl Source {
                         .acquire_catalog(changes, &report, &cancelled_fn)
                         .await?
                 }
+                Implementation::Service(source) => {
+                    source
+                        .acquire_catalog(changes, &report, &cancelled_fn)
+                        .await?
+                }
                 // The sync time is the owner's clock, which its file times are compared with.
                 Implementation::Peer(source) => {
                     started = source
@@ -1537,7 +1600,9 @@ impl Source {
 
     async fn freshness(&self) -> SourceResult<Option<Freshness>> {
         match &self.implementation {
-            Implementation::Plex(_) | Implementation::JellyfinEmby(_) => Ok(None),
+            Implementation::Plex(_)
+            | Implementation::JellyfinEmby(_)
+            | Implementation::Service(_) => Ok(None),
             Implementation::Local(source) => source.freshness().await,
             Implementation::Files(source) => source.freshness().await,
             Implementation::OpenSubsonic(source) => source.freshness().await,
@@ -1553,7 +1618,9 @@ impl Source {
             Implementation::JellyfinEmby(source) => source.on_local_address(),
             Implementation::OpenSubsonic(source) => source.on_local_address(),
             Implementation::Files(source) => source.on_local_network().await,
-            Implementation::Local(_) | Implementation::Peer(_) => false,
+            Implementation::Local(_) | Implementation::Peer(_) | Implementation::Service(_) => {
+                false
+            }
         }
     }
 
@@ -1600,6 +1667,14 @@ impl Source {
                         .await
                 }
                 Implementation::Peer(source) => source.audio_stream(playable, encoding).await,
+                Implementation::Service(source) => {
+                    source
+                        .resolve_stream(
+                            &self.track_object_id(&playable.media_uri)?,
+                            &playable.media_uri,
+                        )
+                        .await
+                }
             }
         })
         .await
@@ -1640,13 +1715,14 @@ impl Source {
                     )
                     .await
             }
-            Implementation::Files(_) | Implementation::Local(_) => self
-                .stream(
+            Implementation::Files(_) | Implementation::Local(_) | Implementation::Service(_) => {
+                self.stream(
                     playable,
                     StreamRequest::original(playable.media_uri.clone()),
                 )
                 .await
-                .map(|stream| ResolvedDownload::encode(stream, quality)),
+                .map(|stream| ResolvedDownload::encode(stream, quality))
+            }
             Implementation::Peer(source) => source.download(playable, quality).await,
             Implementation::JellyfinEmby(source) => {
                 source
@@ -1690,6 +1766,13 @@ impl Source {
                     SourceImageRequest::Native { image_ref, size } => {
                         source.image(&image_ref, size).await
                     }
+                    SourceImageRequest::Local(_) => Err(SourceError::NotFound),
+                },
+                Implementation::Service(source) => match request {
+                    SourceImageRequest::Native { image_ref, .. } => Ok(ImageBytes {
+                        bytes: source.image(&image_ref.item_id).await?,
+                        content_type: None,
+                    }),
                     SourceImageRequest::Local(_) => Err(SourceError::NotFound),
                 },
             }
@@ -1737,6 +1820,9 @@ impl Source {
                         source
                             .live_search(source_id, query, offsets, folder_id)
                             .await?
+                    }
+                    Implementation::Service(source) => {
+                        source.live_search(source_id, query, offsets).await?
                     }
                     Implementation::Local(_)
                     | Implementation::Files(_)
@@ -1789,6 +1875,7 @@ impl Source {
         match &self.implementation {
             Implementation::Plex(_) => Ok(()),
             Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => Ok(()),
+            Implementation::Service(source) => source.set_favorite(object_id, favorite).await,
             Implementation::JellyfinEmby(source) => source.set_favorite(object_id, favorite).await,
             Implementation::OpenSubsonic(source) => {
                 source.set_favorite(kind, object_id, favorite).await
@@ -1802,7 +1889,10 @@ impl Source {
         }
         match &self.implementation {
             Implementation::Plex(source) => source.set_rating(object_id, rating).await,
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => Ok(()),
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Service(_) => Ok(()),
             Implementation::JellyfinEmby(source) => source.set_rating(object_id, rating).await,
             Implementation::OpenSubsonic(source) => source.set_rating(object_id, rating).await,
         }
@@ -1887,7 +1977,10 @@ impl Source {
         match &self.implementation {
             Implementation::JellyfinEmby(_) | Implementation::Plex(_) => true,
             Implementation::OpenSubsonic(provider) => provider.has_navidrome_api(),
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => false,
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Service(_) => false,
         }
     }
 
@@ -2007,6 +2100,9 @@ impl Source {
             Implementation::OpenSubsonic(source) => {
                 source.lyrics(&self.track_object_id(media_uri)?).await
             }
+            Implementation::Service(source) => {
+                source.lyrics(&self.track_object_id(media_uri)?).await
+            }
             // The owner's source lyrics arrive with its observations.
             Implementation::Peer(_) => Err(SourceError::NotFound),
         }
@@ -2092,8 +2188,9 @@ impl Source {
                         .browse_folder(folder_object_id, music_folder_object_id)
                         .await
                 }
-                // A paired device's tracks carry no folders; its cached scope lists them.
-                Implementation::Peer(_) => Err(SourceError::NotFound),
+                // A paired device's tracks carry no folders; its cached scope lists them. A
+                // music service has none.
+                Implementation::Peer(_) | Implementation::Service(_) => Err(SourceError::NotFound),
             }
         })
         .await
@@ -2106,9 +2203,10 @@ impl Source {
     ) -> SourceResult<Vec<String>> {
         match &self.implementation {
             Implementation::Plex(source) => source.generated_track_object_ids(seed, limit).await,
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                Ok(Vec::new())
-            }
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Service(_) => Ok(Vec::new()),
             Implementation::JellyfinEmby(source) => {
                 source.generated_track_object_ids(seed, limit).await
             }
@@ -2374,7 +2472,10 @@ impl Source {
                 first.len(),
                 false,
             ),
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Service(_) => {
                 return Err(NO_SERVER_PLAYLISTS);
             }
         };
@@ -2412,9 +2513,10 @@ impl Source {
             Implementation::OpenSubsonic(provider) => {
                 provider.update_playlist(playlist, name, public).await
             }
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                Err(NO_SERVER_PLAYLISTS)
-            }
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Service(_) => Err(NO_SERVER_PLAYLISTS),
         }
     }
 
@@ -2488,9 +2590,10 @@ impl Source {
             Implementation::OpenSubsonic(provider) => {
                 provider.change_playlist_artwork(playlist, change).await
             }
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                Err(NO_SERVER_PLAYLISTS)
-            }
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Service(_) => Err(NO_SERVER_PLAYLISTS),
         }
     }
 
@@ -2524,9 +2627,10 @@ impl Source {
             Implementation::Plex(provider) => provider.delete_playlist(playlist).await,
             Implementation::JellyfinEmby(provider) => provider.delete_item(playlist).await,
             Implementation::OpenSubsonic(provider) => provider.delete_playlist(playlist).await,
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                Err(NO_SERVER_PLAYLISTS)
-            }
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Service(_) => Err(NO_SERVER_PLAYLISTS),
         }
     }
 
@@ -2575,9 +2679,10 @@ impl Source {
                 Implementation::OpenSubsonic(provider) => {
                     provider.edit_playlist_entries(playlist, &[], chunk).await
                 }
-                Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                    Err(NO_SERVER_PLAYLISTS)
-                }
+                Implementation::Local(_)
+                | Implementation::Files(_)
+                | Implementation::Peer(_)
+                | Implementation::Service(_) => Err(NO_SERVER_PLAYLISTS),
             }
             .map_err(|error| (index * 256, error))?;
         }
@@ -2617,9 +2722,10 @@ impl Source {
             Implementation::JellyfinEmby(provider) => {
                 provider.remove_playlist_entries(object, &ids()).await
             }
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                Err(NO_SERVER_PLAYLISTS)
-            }
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Service(_) => Err(NO_SERVER_PLAYLISTS),
         }
     }
 
@@ -2663,9 +2769,10 @@ impl Source {
                     .edit_playlist_entries(object, &remove, &plan.tail_tracks)
                     .await
             }
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                Err(NO_SERVER_PLAYLISTS)
-            }
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Service(_) => Err(NO_SERVER_PLAYLISTS),
         }
     }
 
@@ -3099,14 +3206,17 @@ impl Source {
     }
 
     /// Fetches the album or artist `media_uri` whole when a live search admitted only part of
-    /// it; anything else the Catalog already holds whole.
+    /// it; anything else a server's Catalog already holds whole. A music service's are fetched
+    /// when they first open.
     pub async fn complete_collection(
         &self,
         catalog: &Catalog,
         media_uri: &str,
     ) -> SourceResult<()> {
         self.reach(async {
-            if !self.partial.lock().contains(media_uri) {
+            let unfetched = matches!(self.implementation, Implementation::Service(_))
+                && !self.fetched.lock().contains(media_uri);
+            if !unfetched && !self.partial.lock().contains(media_uri) {
                 return Ok(());
             }
             let Some((_, kind, object_id)) = library::source_entity_parts(media_uri) else {
@@ -3138,6 +3248,11 @@ impl Source {
                             .acquire_collection(changes, &collection, false, &|| self.is_retired())
                             .await?
                     }
+                    Implementation::Service(source) => {
+                        source
+                            .acquire_collection(changes, &collection, &|| self.is_retired())
+                            .await?
+                    }
                     Implementation::Local(_)
                     | Implementation::Files(_)
                     | Implementation::Peer(_) => {}
@@ -3146,6 +3261,9 @@ impl Source {
             })
             .await?;
             self.partial.lock().remove(media_uri);
+            if matches!(self.implementation, Implementation::Service(_)) {
+                self.fetched.lock().insert(media_uri.to_owned());
+            }
             Ok(())
         })
         .await
@@ -3181,15 +3299,19 @@ impl Source {
             Implementation::Plex(_)
             | Implementation::Local(_)
             | Implementation::Files(_)
-            | Implementation::Peer(_) => Ok(Vec::new()),
+            | Implementation::Peer(_)
+            | Implementation::Service(_) => Ok(Vec::new()),
             Implementation::JellyfinEmby(source) => source.home_section(section).await,
             Implementation::OpenSubsonic(source) => source.home_section(section).await,
         }
     }
 
+    /// Starts following what changes on the source. A source that says what changed goes on
+    /// from where `catalog` says it was followed to.
     pub fn start_selected_feed(
         self: &Arc<Self>,
         runtime: &tokio::runtime::Handle,
+        catalog: Arc<Catalog>,
         mut initial_scan_pending: bool,
         controls: Sender<(SourceId, ServerControl)>,
     ) -> Arc<SelectedFeed> {
@@ -3282,8 +3404,12 @@ impl Source {
                 let producer = Arc::clone(&feed);
                 let task = runtime.spawn(async move {
                     if let Implementation::Files(files) = &producer.source.implementation {
+                        let source = producer.source.source_id.as_str();
+                        let kept = catalog.changes_cursor(source).await.ok().flatten();
                         files
-                            .watch(|change| producer.submit(SelectedFeedChange::Files(change)))
+                            .watch(kept, |change| {
+                                producer.submit(SelectedFeedChange::Files(change))
+                            })
                             .await;
                     }
                 });
@@ -3325,7 +3451,9 @@ impl Source {
             }
             // No feed: the first check runs now unless a listing does, the next ones on the
             // owner's interval.
-            Implementation::OpenSubsonic(_) | Implementation::Files(_) => {
+            Implementation::OpenSubsonic(_)
+            | Implementation::Files(_)
+            | Implementation::Service(_) => {
                 if !initial_scan_pending {
                     feed.submit(SelectedFeedChange::Remote(RemoteItemChange::BoundaryLost));
                 }
@@ -3340,9 +3468,10 @@ impl Source {
             let object_id = self.track_object_id(&report.media_uri)?;
             match &self.implementation {
                 Implementation::Plex(source) => source.report_playback(&object_id, report).await,
-                Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                    Ok(())
-                }
+                Implementation::Local(_)
+                | Implementation::Files(_)
+                | Implementation::Peer(_)
+                | Implementation::Service(_) => Ok(()),
                 Implementation::JellyfinEmby(source) => {
                     source.report_playback(&object_id, report).await
                 }
@@ -3366,9 +3495,10 @@ impl Source {
                 Implementation::OpenSubsonic(source) => {
                     source.record_play(&object_id, started_at).await
                 }
-                Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                    Ok(())
-                }
+                Implementation::Local(_)
+                | Implementation::Files(_)
+                | Implementation::Peer(_)
+                | Implementation::Service(_) => Ok(()),
             }
         })
         .await
@@ -3766,10 +3896,17 @@ mod refresh_laws {
         let source = Arc::new(Source::open(SourceConfiguration {
             source_id: SourceId::new("retired-jellyfin"), kind:"jellyfin".into(), name:"Music".into(),
             provider_payload:serde_json::json!({"version":1,"base_url":format!("http://{address}"),"server_id":"server","user_id":"user","username":"listener","trust_invalid_cert":false}).to_string(),
-        }, Some("token".into()), Some("device".into()), None).unwrap());
+        }, Some("token".into()), Some("device".into()), None, None).unwrap());
         let weak = Arc::downgrade(&source);
+        let directory = tempfile::tempdir().unwrap();
+        let catalog = Arc::new(
+            Catalog::open(directory.path().join("library.sqlite"))
+                .await
+                .unwrap(),
+        );
         let feed = source.start_selected_feed(
             &tokio::runtime::Handle::current(),
+            catalog,
             false,
             async_channel::unbounded().0,
         );

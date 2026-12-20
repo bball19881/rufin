@@ -39,14 +39,15 @@ function markSource() {
   button.title = unreachable ? tr("Server is unreachable") : tr("Select Source");
 }
 
+// A source's icon: its kind's.
 function sourceIcon(kind) {
   if (kind === "local") {
     const node = icon("rufin-symbolic");
     node.classList.add("source-icon");
     return node;
   }
-  if (kind === "peer") {
-    const node = icon("rufin-phonelink-symbolic");
+  if (kind === "peer" || kind === "plugin" || kind === "service") {
+    const node = icon(kind === "peer" ? "rufin-phonelink-symbolic" : "rufin-insert-object-symbolic");
     node.classList.add("source-icon");
     return node;
   }
@@ -128,6 +129,8 @@ let editingSource = null;
 // The first run's pending add, settled by the source form's response.
 let firstSource = null;
 let integrationSaved = null;
+// What follows the removal of the connection being edited.
+let integrationRemoved = null;
 
 // The first run: the source list with what the Rufin machine found, then, while the first
 // library loads, pages of what to set up over the library's progress. It follows GTK's
@@ -175,13 +178,17 @@ async function findSources() {
 function openWelcome() {
   $("welcome-choices").hidden = false;
   $("welcome-setup").hidden = true;
-  $("welcome-kinds").replaceChildren(...sourceKinds.map(([kind, title]) => {
+  const tile = (image, title, first) => {
     const tile = el("button", "welcome-kind");
     tile.type = "button";
-    tile.append(kindIcon(kind), el("span", "", tr(title)));
-    tile.addEventListener("click", () => run(() => openSource(null, null, { kind })));
+    tile.append(image, el("span", "", title));
+    tile.addEventListener("click", () => run(() => openSource(null, null, first)));
     return tile;
-  }));
+  };
+  $("welcome-kinds").replaceChildren(...sourceKinds.map(([kind, title]) => tile(kindIcon(kind), tr(title), { kind })));
+  // The drives and music services plugins add follow Rufin's own kinds.
+  run(async () => $("welcome-kinds").append(...(await api("/sources/plugins")).map((drive) =>
+    tile(icon("rufin-insert-object-symbolic"), drive.title, { kind: `plugin:${drive.plugin}`, name: drive.title }))));
   if (!$("welcome-dialog").open) $("welcome-dialog").showModal();
   run(findSources);
 }
@@ -241,6 +248,7 @@ async function addFirstSource(add) {
 
 async function openSource(item = null, integration = null, first = null) {
   integrationSaved = integration?.saved || null;
+  integrationRemoved = integration?.removed || null;
   if (item && integration) {
     const preset = await api(`/integrations/files/edit?${new URLSearchParams({ id: item.id })}`);
     editingSource = { id: item.id, kind: item.kind, preset };
@@ -252,14 +260,24 @@ async function openSource(item = null, integration = null, first = null) {
   $("source-title").textContent = integration ? tr("File connection") : item ? tr("Edit Source") : tr("Add Source");
   $("source-submit").textContent = item ? tr("Save") : integration ? tr("Connect") : tr("Add Source");
   $("source-label").placeholder = integration ? tr("Connection name") : tr("My music");
-  for (const [kind, title] of [["plex", tr("Plex")], ["peer", tr("Rufin Connect")]]) {
+  for (const [kind, title] of [["plex", tr("Plex")], ["peer", tr("Rufin Connect")], ["plugin", tr("Plugin")]]) {
     $("source-kind").querySelector(`[value="${kind}"]`)?.remove();
     if (editingSource?.kind === kind) $("source-kind").append(new Option(title, kind));
   }
+  // The drives and music services plugins add, after Rufin's own kinds; one takes only a
+  // name. A connection made for the sync folder can be a drive too, of the plugin chosen.
+  for (const option of $("source-kind").querySelectorAll('[value^="plugin:"]')) option.remove();
+  if (!item && (!integration || integration.kind.startsWith("plugin:")))
+    for (const drive of await api(integration ? "/sources/drives" : "/sources/plugins"))
+      $("source-kind").append(Object.assign(new Option(drive.title, `plugin:${drive.plugin}`), { title: drive.subtitle }));
   $("source-kind").value = editingSource
     ? { webdav: "web_dav", subsonic: "open_subsonic" }[editingSource.kind] ||
       editingSource.kind
-    : integration ? (integration.kind === "webdav" ? "web_dav" : "smb") : "local";
+    : integration
+      ? (integration.kind.startsWith("plugin:") ? integration.kind : integration.kind === "webdav" ? "web_dav" : "smb")
+      : "local";
+  // A connection that is not a music source is removed here; a music source is forgotten.
+  $("source-remove").hidden = !(item && integration && !item.music_source);
   $("source-kind").disabled = !!editingSource || !!integration;
   $("source-kind").hidden = !!integration;
   document.querySelector('label[for="source-kind"]').hidden = !!integration;
@@ -292,8 +310,11 @@ async function openSource(item = null, integration = null, first = null) {
   $("source-dialog").showModal();
 }
 
+// A connection's kind as the sync folder's storage names it: a drive's is `plugin:<its plugin>`.
+export const connectionKind = (item) => (item.kind === "plugin" ? `plugin:${item.plugin}` : item.kind);
+
 export async function chooseFileIntegration(kind, saved) {
-  const connections = (await api("/integrations/files")).filter((item) => item.kind === kind);
+  const connections = (await api("/integrations/files")).filter((item) => connectionKind(item) === kind);
   if (!connections.length) return openSource(null, {kind, saved});
   const dialog = $("integration-reuse-dialog");
   const choices = $("integration-reuse");
@@ -343,7 +364,8 @@ function excludedFolders() {
 function sourceFields() {
   const kind = $("source-kind").value;
   const local = kind === "local";
-  const peer = kind === "peer";
+  // A Connect source and a plugin's drive take only a name.
+  const peer = kind === "peer" || kind === "plugin" || kind.startsWith("plugin:");
   $("local-fields").hidden = !local;
   $("remote-fields").hidden = local || peer;
   $("source-paths").required = local && !editingSource?.device_folders?.length;
@@ -385,7 +407,8 @@ function sourceFields() {
 let browsing = null;
 
 async function showFolder(path) {
-  const listing = await api(`/sources/local/browse${path ? `?${new URLSearchParams({ path })}` : ""}`);
+  const asked = new URLSearchParams({ ...(path ? { path } : {}), ...(browsing.files ? { files: "true" } : {}) });
+  const listing = await api(`/sources/local/browse${asked.size ? `?${asked}` : ""}`);
   browsing.path = listing.path;
   browsing.parent = listing.parent;
   $("folder-path").textContent = listing.path;
@@ -402,15 +425,55 @@ async function showFolder(path) {
     row.addEventListener("click", () => run(() => showFolder(folder.path)));
     return row;
   });
+  // A file to pick: a click on one picks it.
+  for (const file of listing.files || []) {
+    const row = el("button", "pref-row folder-row");
+    row.type = "button";
+    const label = el("span", "pref-label");
+    label.append(el("span", "", file.name));
+    row.append(icon("rufin-document-open-symbolic"), label);
+    row.addEventListener("click", () => {
+      browsing.path = file.path;
+      $("folder-dialog").close("choose");
+    });
+    rows.push(row);
+  }
   if (!listing.readable) rows.push(el("p", "folder-empty", tr("Rufin can't read this folder")));
   else if (!rows.length) rows.push(el("p", "folder-empty", tr("No folders here")));
   $("folder-list").replaceChildren(...rows);
+}
+
+// Picks one folder on the Rufin machine, starting at `start` when that is an absolute path,
+// and hands its path to `then`.
+function chooseFolder(start, then) {
+  browsing = { target: null, path: null, parent: null, then };
+  $("folder-dialog-title").textContent = tr("Choose a Folder");
+  $("folder-choose").hidden = false;
+  $("folder-choose").textContent = tr("Choose");
+  $("folder-list").replaceChildren();
+  $("folder-dialog").showModal();
+  run(() => showFolder(/^(\/|[A-Za-z]:[\\/])/.test(start || "") ? start : null));
+}
+
+// Picks one file on the Rufin machine, starting in the folder of `start` when that is an
+// absolute path, and hands its path to `then`.
+function chooseFile(start, then) {
+  browsing = { target: null, path: null, parent: null, then, files: true };
+  $("folder-dialog-title").textContent = tr("Choose a File");
+  $("folder-choose").hidden = true;
+  $("folder-list").replaceChildren();
+  $("folder-dialog").showModal();
+  const folder = /^(\/|[A-Za-z]:[\\/])/.test(start || "") ? start.replace(/[\\/][^\\/]*$/, "") || "/" : null;
+  run(() => showFolder(folder));
 }
 
 function browseFolders(target) {
   const lines = target.value.split("\n").map((line) => line.trim()).filter(Boolean);
   const last = lines.at(-1);
   browsing = { target, path: null, parent: null };
+  $("folder-dialog-title").textContent = tr("Choose a Folder");
+  $("folder-choose").hidden = false;
+  $("folder-choose").textContent = tr("Add This Folder");
   $("folder-list").replaceChildren();
   $("folder-dialog").showModal();
   // An absolute path given last opens there; a relative one is the music folder's.
@@ -425,6 +488,7 @@ function initFolders() {
   });
   $("folder-dialog").addEventListener("close", () => {
     if ($("folder-dialog").returnValue !== "choose" || !browsing?.path) return;
+    if (browsing.then) return browsing.then(browsing.path);
     const { target, path } = browsing;
     const lines = target.value.split("\n").map((line) => line.trim()).filter(Boolean);
     if (!lines.includes(path)) target.value = [...lines, path].join("\n");
@@ -512,6 +576,13 @@ function init() {
     }),
   );
   $("source-kind").addEventListener("change", sourceFields);
+  $("source-remove").addEventListener("click", () => run(async () => {
+    const name = editingSource.preset.credentials.source_name;
+    if (!confirm(tr("Rufin forgets {name} here and on your paired devices. Files on it stay where they are, and a sync folder on it turns off.", { name }))) return;
+    await api("/integrations/files", "DELETE", { id: editingSource.id });
+    $("source-dialog").close();
+    integrationRemoved?.();
+  }));
   // An API key stands in for the username.
   $("authentication").addEventListener("change", () => {
     const server = ["jellyfin", "emby", "navidrome", "open_subsonic"].includes($("source-kind").value);
@@ -610,6 +681,11 @@ function sourceInput() {
           .filter(Boolean),
       },
     };
+  else if (kind.startsWith("plugin:"))
+    input = {
+      type: "plugin",
+      data: { plugin: kind.slice("plugin:".length), name: name || $("source-kind").selectedOptions[0].text },
+    };
   else if (["web_dav", "smb"].includes(kind))
     input = {
       type: kind,
@@ -651,7 +727,7 @@ function sourceInput() {
   }
   if (editingSource) {
     const preset = editingSource.preset;
-    if (kind === "peer") input = { type: "peer", data: { name } };
+    if (kind === "peer" || kind === "plugin") input = { type: "name", data: { name } };
     else if (kind === "plex")
       input = {
         type: "plex",
@@ -693,6 +769,8 @@ function sourceInput() {
   return input;
 }
 export {
+  chooseFile,
+  chooseFolder,
   openSource,
   selectNextSource,
   selectSourceAt,

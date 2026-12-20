@@ -538,7 +538,7 @@ impl SidebarItems {
                         String::new()
                     },
                     icon: Some(descriptor.icon_name),
-                    visible: entry.visible,
+                    visible: Some(entry.visible),
                     visible_sensitive: true,
                     up_sensitive: true,
                     down_sensitive: true,

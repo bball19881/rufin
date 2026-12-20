@@ -30,6 +30,8 @@ internal class SourceForm {
     var certificate by mutableStateOf("")
     var encryptSmb by mutableStateOf(false)
     var replaceHeaders by mutableStateOf(true)
+    /** The plugin drive a new "plugin" source adds. */
+    var drive by mutableStateOf<ProviderRow?>(null)
 
     fun load(editable: EditableSource) {
         val saved = editable
@@ -76,7 +78,8 @@ internal class SourceForm {
     fun fileCredentialsEdit(editing: Boolean = true) = FileCredentialsEdit(
         secret.text.toString().takeUnless { editing && it.isEmpty() }, if (!editing || replaceHeaders) fileHeaders() else null)
 
-    suspend fun submit(setup: SourceOwner, sourceId: String?) {
+    /** Saves the form; what it answers is the id of a new file connection or drive, which a picker selects. */
+    suspend fun submit(setup: SourceOwner, sourceId: String?): String? {
         val credentials = CredentialInput(optional(name), url.trim(), optional(localUrl), username.trim(), secret.text.toString(), trustInvalidCertificate)
         when (kind) {
             "jellyfin", "emby" -> setup.saveJellyfinEmby(sourceId,
@@ -85,12 +88,15 @@ internal class SourceForm {
             "navidrome", "subsonic" -> setup.saveSubsonic(sourceId,
                 if (kind == "navidrome") SubsonicFlavor.NAVIDROME else SubsonicFlavor.SUBSONIC,
                 SubsonicAuthentication.valueOf(subsonicAuth.uppercase()), credentials)
-            "webdav", "smb" -> setup.saveFiles(sourceId, kind == "smb", integration, name.trim(),
+            "webdav", "smb" -> return setup.saveFiles(sourceId, kind == "smb", integration, name.trim(),
                 fileSettings(), fileCredentialsEdit(sourceId != null))
             "plex" -> setup.savePlex(sourceId ?: error(translate("Sign in to Plex first")),
                 PlexSettingsInput(name.trim(), optional(url), trustInvalidCertificate))
-            "peer" -> setup.savePeer(sourceId ?: error(translate("Select Source")), name.trim())
+            // A Connect source and a plugin's drive keep only a name; a new drive left unnamed takes the drive's.
+            "peer", "plugin" -> if (sourceId != null) setup.renameSource(sourceId, name.trim())
+                else return setup.savePluginSource(drive?.id ?: error(translate("Select Source")), name.trim(), integration)
             else -> error(translate("Select Source"))
         }
+        return null
     }
 }

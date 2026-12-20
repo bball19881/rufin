@@ -58,7 +58,7 @@ private fun SheetNote(text: String) {
     Text(text, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** Add Station: a name searches radio-browser.info as it is typed, and a stream address is read for what
+/** Add Station: a name searches the station directories as it is typed, and a stream address is read for what
  *  the stream says of itself. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,17 +96,20 @@ internal fun AddStationSheet(model: RufinConnection, player: PlayerConnection, r
                     is Found.Stations -> {
                         if (shown.stations.isEmpty()) Text(translate("No results"), Modifier.padding(horizontal = 4.dp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        else SettingsGroup {
-                            shown.stations.forEach { station ->
-                                FoundRow(station, player, station.added || station.streamUrl in added) {
-                                    model.runAction {
-                                        radio.add(StationInput(station.name, station.streamUrl, station.homepage, station.logo))
-                                        added += station.streamUrl
+                        // Each directory's stations in a group of their own, with a line naming the directory.
+                        else shown.stations.groupBy { it.directory }.forEach { (directory, stations) ->
+                            SettingsGroup {
+                                stations.forEach { station ->
+                                    FoundRow(station, player, station.added || station.streamUrl in added) {
+                                        model.runAction {
+                                            radio.add(StationInput(station.name, station.streamUrl, station.homepage, station.logo))
+                                            added += station.streamUrl
+                                        }
                                     }
                                 }
                             }
+                            SheetNote(translate("Results from {directory}.").replace("{directory}", directory))
                         }
-                        SheetNote(translate("Results from radio-browser.info."))
                     }
                     is Found.Stream -> key(shown.probe) {
                         var name by remember { mutableStateOf(shown.probe.name) }

@@ -9,10 +9,12 @@
 {% endfor %}
 {% if !stations.is_empty() %}
   <div class="station-grid">{% for card in stations %}{% call m::station_card(card, form, add, compact, false) %}{% endcall %}{% endfor %}</div>
+{% else if !found.is_empty() %}
+  <div class="found-list" role="list">{% for row in found %}{% call m::found_row(row, form) %}{% endcall %}{% endfor %}</div>
 {% else if !cards %}
 {% call m::tracks(rows, columns, album_tracks) %}{% endcall %}
 {% else %}
   <div class="album-grid">{% for row in rows %}{% if let Some(heading) = row.heading %}<h2>{{ heading }}</h2>{% endif %}{% call m::card(row) %}{% endcall %}{% endfor %}</div>
 {% endif %}
-{% if rows.is_empty() && sections.is_empty() && stations.is_empty() %}<p class="empty-note">{{ empty }}</p>{% endif %}
+{% if rows.is_empty() && sections.is_empty() && stations.is_empty() && found.is_empty() %}<p class="empty-note">{{ empty }}</p>{% endif %}
 </div>

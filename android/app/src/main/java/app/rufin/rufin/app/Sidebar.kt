@@ -142,7 +142,7 @@ private fun SourceTitle(source: SourceSummary?, library: String?, open: Boolean,
     Row(Modifier.fillMaxWidth().height(64.dp).padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = toggle)
             .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (source != null) SourceIcon(source.kind, Modifier.size(32.dp))
+            if (source != null) SourceIcon(source, Modifier.size(32.dp))
             else RufinIcon(AppIcon, null, Modifier.size(32.dp), scheme.primary)
             Column(Modifier.weight(1f, fill = false).padding(start = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -183,7 +183,7 @@ private fun SourceSwitcher(open: Boolean, sources: List<SourceSummary>, selected
             sources.forEach { source ->
                 val selected = source.id == selectedId
                 Segment(selected, Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) { if (!selected) pickSource(source.id) }) {
-                    SourceIcon(source.kind, Modifier.size(22.dp))
+                    SourceIcon(source, Modifier.size(22.dp))
                     Text(source.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = label)
                     if (selected) RufinIcon("rufin-object-select-symbolic", null, Modifier.size(18.dp), scheme.primary)
                 }

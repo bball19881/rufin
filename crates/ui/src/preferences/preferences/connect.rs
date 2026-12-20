@@ -1,3 +1,4 @@
+use super::source::login::IntegrationKind;
 use crate::shell::shell::Shell;
 use crate::widgets::artwork::ArtworkTile;
 use crate::widgets::feedback::Notice;
@@ -585,6 +586,7 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
         no_nearby_devices: adw::ActionRow,
         peer: adw::EntryRow, nearby: adw::SwitchRow,
         sync_folder: adw::PreferencesGroup, storage: adw::ComboRow,
+        storage_options: gtk::StringList,
         choose_connection: gtk::Button,
         folder: adw::EntryRow,
         create: gtk::Button, copy_invitation: gtk::Button, join: gtk::Button,
@@ -613,9 +615,11 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
     let storage_draft = Rc::new(RefCell::new(StorageDraft::default()));
     show_folder(
         &storage,
+        &storage_options,
         &folder,
         &storage_draft,
         &accounts.borrow(),
+        &shell.products.plugins.drive_rows(),
         initial.settings.folder.as_ref(),
     );
     let update_view: Rc<dyn Fn()> = {
@@ -720,7 +724,8 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
         }
     });
     update_view();
-    browse_folder.set_visible(storage.selected() == 0);
+    let shown = storage_draft.borrow().storage.clone();
+    browse_folder.set_visible(shown == Some(Storage::Device));
     let browse = browse_folder.downgrade();
     let folder_weak = folder.downgrade();
     let weak = Rc::downgrade(shell);
@@ -728,35 +733,44 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
     let draft = storage_draft.clone();
     let parent = connect_dialog.downgrade();
     let choose = choose_connection.downgrade();
-    choose_connection.set_visible(storage.selected() > 0);
+    choose_connection.set_visible(matches!(shown, Some(Storage::Connection(_))));
     let select_connection: Rc<dyn Fn(&adw::ComboRow, bool)> = Rc::new(move |row, choose_again| {
+        let chosen = draft.borrow().entries.get(row.selected() as usize).cloned();
         if let Some(browse) = browse.upgrade() {
-            browse.set_visible(row.selected() == 0);
+            browse.set_visible(chosen == Some(Storage::Device));
         }
         if let Some(choose) = choose.upgrade() {
-            choose.set_visible(row.selected() > 0);
+            choose.set_visible(matches!(chosen, Some(Storage::Connection(_))));
         }
-        if draft.borrow().updating || (!choose_again && row.selected() == draft.borrow().selected) {
+        if draft.borrow().updating || (!choose_again && chosen == draft.borrow().storage) {
             return;
         }
-        let selected = row.selected();
-        let (Some(folder), Some(shell), Some(parent)) =
-            (folder_weak.upgrade(), weak.upgrade(), parent.upgrade())
-        else {
+        let (Some(chosen), Some(folder), Some(shell), Some(parent)) = (
+            chosen,
+            folder_weak.upgrade(),
+            weak.upgrade(),
+            parent.upgrade(),
+        ) else {
             return;
         };
-        if selected == 0 {
-            draft.borrow_mut().source = None;
-            draft.borrow_mut().selected = 0;
-            row.set_subtitle("");
-            folder.set_text("");
-            return;
-        }
-        let previous = draft.borrow().selected;
+        let kind = match chosen {
+            Storage::Device => {
+                {
+                    let mut draft = draft.borrow_mut();
+                    draft.source = None;
+                    draft.storage = Some(Storage::Device);
+                }
+                row.set_subtitle("");
+                folder.set_text("");
+                return;
+            }
+            Storage::Connection(kind) => kind,
+        };
+        // The storage stays as it was until a connection is chosen.
+        let previous = draft.borrow().position();
         draft.borrow_mut().updating = true;
         row.set_selected(previous);
         draft.borrow_mut().updating = false;
-        let kind = if selected == 2 { "smb" } else { "webdav" };
         let draft = draft.clone();
         let accounts = storage_accounts.clone();
         let folder = folder.downgrade();
@@ -765,7 +779,7 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
         super::source::login::choose_integration(
             &shell,
             &parent,
-            kind,
+            kind.clone(),
             Rc::new(move |id| {
                 let (Some(shell), Some(folder), Some(row)) =
                     (weak.upgrade(), folder.upgrade(), row.upgrade())
@@ -773,13 +787,14 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
                     return;
                 };
                 *accounts.borrow_mut() = shell.products.source.file_integrations();
-                {
+                let position = {
                     let mut draft = draft.borrow_mut();
                     draft.source = Some(id.clone());
-                    draft.selected = selected;
+                    draft.storage = Some(Storage::Connection(kind.clone()));
                     draft.updating = true;
-                }
-                row.set_selected(selected);
+                    draft.position()
+                };
+                row.set_selected(position);
                 draft.borrow_mut().updating = false;
                 row.set_subtitle(
                     accounts
@@ -951,7 +966,15 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
         let update_view = update_view.clone();
         let updating_network = updating_network.clone();
         let nearby = nearby.clone();
+        // The drives plugins add may have changed since the page was last shown.
+        show_storage(
+            &storage,
+            &storage_options,
+            &storage_draft,
+            shell.products.plugins.drive_rows(),
+        );
         let storage = storage.clone();
+        let storage_options = storage_options.clone();
         let folder = folder.clone();
         let accounts = accounts.clone();
         let storage_draft = storage_draft.clone();
@@ -991,9 +1014,11 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
                 if previous_folder != state.settings.folder {
                     show_folder(
                         &storage,
+                        &storage_options,
                         &folder,
                         &storage_draft,
                         &accounts.borrow(),
+                        &shell.products.plugins.drive_rows(),
                         state.settings.folder.as_ref(),
                     );
                     previous_folder = state.settings.folder.clone();
@@ -1121,18 +1146,77 @@ fn collection_progress_text(progress: &CollectionProgress) -> String {
     }
 }
 
+/// Where the sync folder is kept: one per storage entry.
+#[derive(Clone, PartialEq)]
+enum Storage {
+    Device,
+    Connection(IntegrationKind),
+}
+
+/// The entries `connect.ui` lists before the drives plugins add, in its order.
+fn built_in_storage() -> [Storage; 3] {
+    [
+        Storage::Device,
+        Storage::Connection(IntegrationKind::Files("webdav")),
+        Storage::Connection(IntegrationKind::Files("smb")),
+    ]
+}
+
 #[derive(Default)]
 struct StorageDraft {
     source: Option<sources::SourceId>,
-    selected: u32,
+    /// None for a connection whose drive no plugin adds now.
+    storage: Option<Storage>,
+    entries: Vec<Storage>,
     updating: bool,
+}
+
+impl StorageDraft {
+    fn position(&self) -> u32 {
+        (self.entries.iter())
+            .position(|entry| Some(entry) == self.storage.as_ref())
+            .map_or(gtk::INVALID_LIST_POSITION, |position| position as u32)
+    }
+}
+
+/// Lists Rufin's own storages, then one per drive a plugin adds, and selects the draft's.
+fn show_storage(
+    storage: &adw::ComboRow,
+    options: &gtk::StringList,
+    draft: &RefCell<StorageDraft>,
+    drives: Vec<rufin_core::plugins::ProviderRow>,
+) {
+    let built_in = built_in_storage();
+    let titles = drives
+        .iter()
+        .map(|drive| drive.title.as_str())
+        .collect::<Vec<_>>();
+    let position = {
+        let mut draft = draft.borrow_mut();
+        draft.updating = true;
+        draft.entries = (built_in.iter().cloned())
+            .chain(
+                drives
+                    .iter()
+                    .cloned()
+                    .map(|drive| Storage::Connection(IntegrationKind::Drive(drive))),
+            )
+            .collect();
+        draft.position()
+    };
+    let shown = built_in.len() as u32;
+    options.splice(shown, options.n_items() - shown, &titles);
+    storage.set_selected(position);
+    draft.borrow_mut().updating = false;
 }
 
 fn show_folder(
     storage: &adw::ComboRow,
+    options: &gtk::StringList,
     row: &adw::EntryRow,
     draft: &RefCell<StorageDraft>,
     accounts: &[rufin_core::source::FileIntegration],
+    drives: &[rufin_core::plugins::ProviderRow],
     folder: Option<&SyncFolder>,
 ) {
     let (source, path) = match folder {
@@ -1141,19 +1225,15 @@ fn show_folder(
         Some(SyncFolder::Document { .. }) | None => (None, String::new()),
     };
     let account = source.and_then(|id| accounts.iter().find(|account| &account.id == id));
-    let selected = match account.map(|account| account.kind.as_str()) {
-        Some("smb") => 2,
-        Some(_) => 1,
-        None => 0,
-    };
     {
         let mut draft = draft.borrow_mut();
         draft.source = source.cloned();
-        draft.selected = selected;
-        draft.updating = true;
+        draft.storage = match account {
+            Some(account) => IntegrationKind::of(account, drives).map(Storage::Connection),
+            None => Some(Storage::Device),
+        };
     }
-    storage.set_selected(selected);
-    draft.borrow_mut().updating = false;
+    show_storage(storage, options, draft, drives.to_vec());
     storage.set_subtitle(account.map_or("", |account| account.name.as_str()));
     row.set_text(&path);
 }

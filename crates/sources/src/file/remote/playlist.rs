@@ -236,6 +236,7 @@ impl FileSource {
                     .await
                     .map_err(error)?
             }
+            FileInput::Drive(drive) => drive.rename(from, to).await,
             FileInput::Smb(client) => client.rename(from, to, false).await,
             FileInput::WebDav(client) => {
                 let from = url::Url::parse(&self.input_path(input.input(), from)?)
@@ -272,6 +273,7 @@ impl FileSource {
                     .await
                     .map_err(error)?
             }
+            FileInput::Drive(drive) => drive.remove(path).await,
             FileInput::Smb(client) => client.remove(path).await,
             FileInput::WebDav(client) => {
                 let url = url::Url::parse(&self.input_path(input.input(), path)?)

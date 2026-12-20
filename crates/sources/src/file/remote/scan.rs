@@ -63,6 +63,10 @@ impl FileSource {
                     ..Entry::default()
                 }
             }
+            FileInput::Drive(drive) => Entry {
+                name: name(relative),
+                ..drive.describe(relative).await?.into()
+            },
             FileInput::Smb(client) => {
                 let entry = client.stat(relative).await?;
                 Entry {
@@ -400,6 +404,12 @@ impl walk::FileSource for FileSource {
                         None => break,
                     }
                 }
+            }
+            FileInput::Drive(drive) => {
+                entries = (drive.list(relative).await?.into_iter())
+                    .filter(|entry| !entry.name.is_empty() && !entry.name.contains('/'))
+                    .map(Entry::from)
+                    .collect();
             }
             FileInput::Smb(client) => {
                 let found = parking_lot::Mutex::new(Vec::new());

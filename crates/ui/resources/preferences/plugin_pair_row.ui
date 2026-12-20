@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <!-- A name and its value of a plugin's settings, and the way to take the pair out. -->
+  <object class="AdwPreferencesRow" id="row">
+    <property name="activatable">false</property>
+    <property name="child">
+      <object class="GtkBox">
+        <property name="accessible-role">generic</property>
+        <property name="spacing">6</property>
+        <property name="margin-top">6</property>
+        <property name="margin-bottom">6</property>
+        <property name="margin-start">12</property>
+        <property name="margin-end">12</property>
+        <child>
+          <object class="GtkEntry" id="name">
+            <property name="hexpand">true</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkEntry" id="value">
+            <property name="hexpand">true</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton" id="remove">
+            <property name="icon-name">rufin-user-trash-symbolic</property>
+            <property name="tooltip-text" translatable="yes">Remove</property>
+            <property name="valign">center</property>
+            <style><class name="flat" /></style>
+          </object>
+        </child>
+      </object>
+    </property>
+  </object>
+</interface>

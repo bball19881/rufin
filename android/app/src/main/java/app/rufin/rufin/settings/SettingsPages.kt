@@ -75,11 +75,12 @@ internal fun SettingsSwitch(title: String, checked: Boolean, summary: String? = 
 }
 
 @Composable
-internal fun SettingsNumber(title: String, value: Double, range: ClosedFloatingPointRange<Double>, integer: Boolean = true, enabled: Boolean = true, save: (Any) -> Unit) {
+internal fun SettingsNumber(title: String, value: Double, range: ClosedFloatingPointRange<Double>, integer: Boolean = true, enabled: Boolean = true,
+    summary: String? = null, save: (Any) -> Unit) {
     var edit by remember { mutableStateOf(false) }
     var text by remember(value) { mutableStateOf(if (integer) value.toLong().toString() else value.toString()) }
     // The row shows the number at its end, in the accent, and opens the dialog that changes it.
-    SettingsRow(title, modifier = Modifier.alpha(if (enabled) 1f else .38f).clickable(enabled = enabled) { edit = true }, trailing = {
+    SettingsRow(title, summary = summary, modifier = Modifier.alpha(if (enabled) 1f else .38f).clickable(enabled = enabled) { edit = true }, trailing = {
         Text(if (integer) value.toLong().toString() else value.toString(), color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
     })

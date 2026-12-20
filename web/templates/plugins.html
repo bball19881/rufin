@@ -1,0 +1,68 @@
+<dialog id="plugins-allow-dialog" class="pref-dialog plugins-dialog" aria-labelledby="plugins-allow-title">
+  <form method="dialog" id="plugins-allow-form">
+    <h3 id="plugins-allow-title"></h3>
+    <div id="plugins-allow-text"></div>
+    <label class="plugins-understood"><input type="checkbox" id="plugins-understood" /><span id="plugins-understood-label"></span></label>
+    <div class="dialog-actions"><button type="button" data-close="plugins-allow-dialog">{{ localization::tr("Cancel") }}</button><button type="submit" class="primary" id="plugins-allow-confirm" disabled>{{ localization::tr("Allow") }}</button></div>
+  </form>
+</dialog>
+<dialog id="plugins-source-dialog" class="pref-dialog plugins-dialog" aria-labelledby="plugins-source-title">
+  <form method="dialog" id="plugins-source-form">
+    <h3 id="plugins-source-title">{{ localization::tr("Add Source") }}</h3>
+    <p>{{ localization::tr("A source lists plugins.") }}</p>
+    <div class="plugins-source-field">
+      <input id="plugins-source-address" placeholder="{{ localization::tr("Catalog address or folder") }}" aria-label="{{ localization::tr("Catalog address or folder") }}" autocomplete="off" required />
+      <button type="button" id="plugins-source-folder" title="{{ localization::tr("Choose Folder") }}" aria-label="{{ localization::tr("Choose Folder") }}"></button>
+    </div>
+    <div class="dialog-actions"><button type="button" data-close="plugins-source-dialog">{{ localization::tr("Cancel") }}</button><button type="submit" class="primary">{{ localization::tr("Add") }}</button></div>
+  </form>
+</dialog>
+<dialog id="plugins-ask-dialog" class="pref-dialog plugins-dialog" aria-labelledby="plugins-ask-title">
+  <form method="dialog" id="plugins-ask-form">
+    <h3 id="plugins-ask-title"></h3>
+    <p id="plugins-ask-text"></p>
+    <div class="pref-group" id="plugins-ask-lines"></div>
+    <div class="dialog-actions"><button type="button" data-close="plugins-ask-dialog" id="plugins-ask-cancel"></button><button type="submit" class="primary" id="plugins-ask-confirm"></button></div>
+  </form>
+</dialog>
+<dialog id="plugins-submit-dialog" class="pref-dialog plugins-dialog" aria-labelledby="plugins-submit-title">
+  <form method="dialog" id="plugins-submit-form">
+    <h3 id="plugins-submit-title"></h3>
+    <div id="plugins-submit-text"></div>
+    <pre class="plugins-submit-entry" id="plugins-submit-entry" hidden></pre>
+    <div class="dialog-actions"><button type="button" id="plugins-submit-copy" hidden>{{ localization::tr("Copy") }}</button><button type="button" data-close="plugins-submit-dialog">{{ localization::tr("Close") }}</button><button type="submit" class="primary" id="plugins-submit-open">{{ localization::tr("Open") }}</button></div>
+  </form>
+</dialog>
+<dialog id="plugins-offer-dialog" class="pref-dialog plugins-dialog plugins-offer" aria-labelledby="plugins-offer-name">
+  <form method="dialog" id="plugins-offer-form">
+    <h3 id="plugins-offer-name"></h3>
+    <p class="plugin-title"><span class="plugin-tag" id="plugins-offer-tag"></span><small class="plugin-version" id="plugins-offer-version"></small></p>
+    <small id="plugins-offer-from"></small>
+    <p id="plugins-offer-summary"></p>
+    <p class="plugin-tag-chips" id="plugins-offer-tags"></p>
+    <p class="plugin-attention" id="plugins-offer-needs" hidden></p>
+    <p class="plugins-offer-description" id="plugins-offer-description"></p>
+    <div id="plugins-offer-adds"><h4>{{ localization::tr("What it adds") }}</h4><div class="pref-group" id="plugins-offer-adds-rows"></div></div>
+    <div id="plugins-offer-reach"><h4>{{ localization::tr("What it may reach") }}</h4><div class="pref-group" id="plugins-offer-access-rows"></div></div>
+    <div class="pref-group" id="plugins-offer-links">
+      <a class="pref-row pref-link" id="plugins-offer-homepage" target="_blank" rel="noopener noreferrer"><span class="pref-label"><span>{{ localization::tr("Web page") }}</span><small id="plugins-offer-homepage-address"></small></span></a>
+      <a class="pref-row pref-link" id="plugins-offer-repository" target="_blank" rel="noopener noreferrer"><span class="pref-label"><span>{{ localization::tr("Source code") }}</span><small id="plugins-offer-repository-address"></small></span></a>
+    </div>
+    <div class="dialog-actions"><button type="button" data-close="plugins-offer-dialog">{{ localization::tr("Close") }}</button><button type="submit" class="primary" id="plugins-offer-install">{{ localization::tr("Install") }}</button></div>
+  </form>
+</dialog>
+<dialog id="plugin-sign-in-dialog" class="pref-dialog plugins-dialog" aria-labelledby="plugin-sign-in-title">
+  <form method="dialog" id="plugin-sign-in-form">
+    <h3 id="plugin-sign-in-title"></h3>
+    <p id="plugin-sign-in-text"></p>
+    <output id="plugin-sign-in-code" class="plugin-code" hidden></output>
+    <div class="pref-group" id="plugin-sign-in-fields" hidden></div>
+    <progress id="plugin-sign-in-busy" aria-labelledby="plugin-sign-in-title"></progress>
+    <div class="dialog-actions">
+      <button type="button" id="plugin-sign-in-cancel">{{ localization::tr("Cancel") }}</button>
+      <button type="button" id="plugin-sign-in-copy" hidden>{{ localization::tr("Copy") }}</button>
+      <button type="button" id="plugin-sign-in-open" hidden>{{ localization::tr("Open") }}</button>
+      <button type="submit" class="primary" id="plugin-sign-in-continue" hidden>{{ localization::tr("Continue") }}</button>
+    </div>
+  </form>
+</dialog>

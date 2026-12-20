@@ -46,6 +46,8 @@ pub struct Changed {
     pub lyrics: bool,
     /// Radio stations were added, changed or removed.
     pub stations: bool,
+    /// A plugin answered the search that is open.
+    pub found: bool,
 }
 
 impl Changed {
@@ -63,6 +65,7 @@ impl Changed {
         self.pins |= later.pins;
         self.lyrics |= later.lyrics;
         self.stations |= later.stations;
+        self.found |= later.found;
     }
 }
 
@@ -122,6 +125,10 @@ pub(crate) enum Notice {
     Pins,
     /// A source's lyrics were downloaded.
     Lyrics,
+    /// A plugin answered the search that is open.
+    Found,
+    /// A plugin's list of stations, which the Radio page shows, arrived.
+    Stations,
 }
 
 pub(crate) struct Feed {
@@ -254,6 +261,8 @@ impl Pending {
             Notice::Scope => self.changed.scope = true,
             Notice::Pins => self.changed.pins = true,
             Notice::Lyrics => self.changed.lyrics = true,
+            Notice::Found => self.changed.found = true,
+            Notice::Stations => self.changed.stations = true,
         }
     }
 

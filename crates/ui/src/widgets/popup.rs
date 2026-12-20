@@ -30,8 +30,12 @@ pub fn hide_popover_while_open(dialog: &impl IsA<adw::Dialog>, parent: &impl IsA
     });
 }
 
-/// Presents a page's Customize display dialog as tall as its rows, up to the large popup height.
-pub fn present_settings_dialog(dialog: &adw::PreferencesDialog, window: &impl IsA<gtk::Widget>) {
+/// Presents a dialog at the large popup width and as tall as its content, up to the large popup
+/// height: a page's Customize display, a plugin's page.
+pub fn present_settings_dialog<D>(dialog: &D, window: &impl IsA<gtk::Widget>)
+where
+    D: IsA<adw::Dialog> + Clone + 'static,
+{
     let width = crate::widgets::layout::large_popup_content_width(560);
     let natural_height = dialog
         .child()

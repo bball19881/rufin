@@ -24,6 +24,7 @@ pub(super) fn items(shell: &Shell) -> Vec<PreferencesSearchItem> {
         (Page::Customization, "preferences/appearance.ui"),
         (Page::Theme, "preferences/theme.ui"),
         (Page::Integrations, "preferences/integrations.ui"),
+        (Page::Plugins, "preferences/plugins.ui"),
         (Page::Playback, "preferences/playback.ui"),
         (Page::Equalizer, "player/equalizer.ui"),
         (Page::Library, "preferences/library.ui"),

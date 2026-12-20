@@ -15,12 +15,12 @@ use crate::runtime::{
     ScrobblingServerPreferences, ScrobblingServerRequest,
 };
 use async_channel::{Receiver, bounded};
-use library::{Change, Scope};
 mod retry;
 mod services;
 mod settings;
 
 pub use retry::Scrobbler;
+pub(crate) use retry::{DeliveryError, DeliveryTarget, Endpoint, Submission, SubmissionTrack};
 use secrets::{SecretStore, SwitchableSecretStore};
 pub use services::audioscrobbler::{AudioscrobblerAuthorization, AudioscrobblerSession};
 use services::{audioscrobbler, listenbrainz};
@@ -50,26 +50,6 @@ async fn wait_for_authorization(
         .join()
         .map_err(|_| AUTHORIZATION_TASK_FAILED.to_string())?;
     session.map_err(|_| AUTHORIZATION_TASK_FAILED.to_string())?
-}
-
-/// Recorded listens are sent as they are heard while an account is signed in.
-pub(crate) struct Listens(pub(crate) std::sync::Weak<Scrobbler>);
-
-impl crate::features::Feature for Listens {
-    fn wanted(&self, settings: &crate::settings::StoredSettings, _: &library::Catalog) -> bool {
-        settings.scrobbling_secrets_present || !settings.scrobbling_credentials.is_empty()
-    }
-
-    fn hears(&self, scope: &Scope) -> bool {
-        matches!(scope, Scope::Listened { .. })
-    }
-
-    fn apply(self: Arc<Self>, _: Option<Vec<Arc<Change>>>) -> crate::features::Pass {
-        if let Some(scrobbler) = self.0.upgrade() {
-            scrobbler.wake();
-        }
-        Box::pin(std::future::ready(()))
-    }
 }
 
 #[derive(Clone)]

@@ -1,3 +1,4 @@
+import { showAnswer } from "./plugins.js";
 import { openMetadata } from "./metadata.js";
 import { trackClick } from "./shortcuts.js";
 import { openSmartPlaylist } from "./smart-playlists.js";
@@ -213,6 +214,7 @@ async function loadLibrary(token, extra, signal, initialPage, at) {
       if (data.dataset.missed) showChanged(JSON.parse(data.dataset.missed));
       if (table) bindTracks(node, lifetime.signal);
       else if (node.querySelector(".station-card")) bindStations(node, lifetime.signal);
+      else if (node.querySelector(".found-row")) bindFound(node, lifetime.signal);
       else {
         bindCards(node);
         loadCardCovers(node, lifetime.signal);
@@ -1040,6 +1042,32 @@ function bindPlaylistDrop(card, kind, row) {
   });
 }
 
+// What plugins found: a click on a result or on one of its buttons runs that action, and what
+// it answers shows as a notice.
+function bindFound(host, signal) {
+  for (const row of host.querySelectorAll(".found-row[data-picture]:not([data-picture=''])"))
+    run(() => cover(row.querySelector(".cover"), { picture: row.dataset.picture }, signal, row.querySelector(".cover img")?.getAttribute("src")));
+  host.addEventListener(
+    "click",
+    (event) => {
+      const button = event.target.closest('[data-action="found"], [data-action="found-menu"]');
+      if (!button) return;
+      event.preventDefault();
+      const send = (post) =>
+        run(async () => {
+          const answer = await api("/plugins", "POST", JSON.parse(post));
+          showAnswer(answer);
+        });
+      if (button.dataset.action === "found") return send(button.value);
+      const menu = sections();
+      for (const [title, post] of JSON.parse(button.dataset.actions))
+        menu.add("details", [title, () => send(post), "rufin-insert-object-symbolic"]);
+      showMenu(menu.items, button, event);
+    },
+    { signal },
+  );
+}
+
 // The menu of a row, as GTK's: core's Menu offers its entries, and `media` is what it adds,
 // downloads and deletes. `play(mode, shuffled)` plays it; `place` adds what a queue entry
 // (`queue`, its removal) or a playlist entry (`entry`, its removal) offers.
@@ -1065,6 +1093,16 @@ function rowMenu(row, kind, media, play, place = {}) {
   if (options.video) menu.add("details", videoAction(row.uri, options.video));
   if (options.go_to) menu.add("details", goToMenu(row));
   if (options.share) menu.add("details", shareAction(options.share));
+  // What plugins add, each run on this row; what one answers shows as a notice.
+  for (const action of options.actions || [])
+    menu.add("details", [
+      action.title,
+      () => run(async () => {
+        const answer = await api("/plugins", "POST", { operation: "action", plugin: action.plugin, function: action.function, row: JSON.parse(options.plugin_row) });
+        showAnswer(answer);
+      }),
+      "rufin-insert-object-symbolic",
+    ]);
   for (const entry of playlistActions(row, kind, options)) menu.add("fixed", entry);
   if (options.download) menu.add("downloads", [tr("Download"), () => api("/downloads", "POST", media), "rufin-download-symbolic"]);
   if (options.remove_download)

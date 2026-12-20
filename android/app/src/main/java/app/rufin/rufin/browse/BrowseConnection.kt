@@ -4,6 +4,8 @@ import app.rufin.rufin.shared.library.QueuePlacement
 import app.rufin.rufin.shared.library.SidebarPin
 import app.rufin.rufin.shared.rufin_core.ArtistTrackSection
 import app.rufin.rufin.shared.rufin_core.Changed
+import app.rufin.rufin.shared.rufin_core.PluginAction
+import app.rufin.rufin.shared.rufin_core.PluginFound
 import app.rufin.rufin.shared.rufin_core.Refresh
 import app.rufin.rufin.shared.rufin_core.Route
 import app.rufin.rufin.shared.rufin_core.TrackClick
@@ -73,7 +75,7 @@ internal data class BrowseItem(val row: AndroidBrowseRow, val index: ULong, val 
     /** A Quick mix entry's menu, which its menu offers instead of the row's. */
     val quickMix: QuickMixMenu? = null)
 /** What a search found of one section: its title, its first rows, how many it found so far, and whether its
- *  server may hold more, which rows past them ask for. */
+ *  server may hold more, which rows past them ask for. A row of what plugins found carries what the plugin found. */
 internal class SearchKind(val section: SearchSection, val title: String, val view: AndroidView, val text: String,
     val rows: List<BrowseItem>, val count: Int, val more: Boolean)
 /** A remembered search result as saved, and its library row while the library holds it. */
@@ -382,12 +384,20 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     fun act(action: suspend () -> Unit) = connection.runAction(action)
     fun open(item: BrowseItem) {
         item.row.saved?.let { return openSaved(it.list) }
+        // What a plugin found is the plugin's: a tap runs the first action it offers, and one without does nothing.
+        item.row.found?.let { found -> found.actions.firstOrNull()?.let { runFound(found, it) }; return }
         openedFrom = item.tile()
         val route = item.row.route ?: return click(item, connection.preferences?.shortcuts?.trackActivation ?: TrackClick.PLAY)
         arrival = app.rufin.rufin.ui.CoverPlaces.of(item.tile())?.takeIf { section != AppSection.Browse }
             ?.let { app.rufin.rufin.ui.CoverArrival(route, it, item.row.artworkIdentity) }
         openRoute(route, item.row.title, from = item.row)
         rememberSearchResult(item)
+    }
+
+    /** Runs `action` of the search result `found`, on the row as its plugin answered it. What it answers shows as a
+     *  toast, as a failure does. */
+    fun runFound(found: PluginFound, action: PluginAction) = connection.runAction {
+        library?.runFound(found.row, action)?.let { connection.showAnswer(it) }
     }
 
     /** Opens a remembered result, or plays its track, and remembers it again. */

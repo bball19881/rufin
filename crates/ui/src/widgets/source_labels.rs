@@ -7,21 +7,25 @@ use rufin_core::runtime::source::{source_kind_icon_name, source_kind_title};
 use sources::SourceId;
 use std::rc::Rc;
 
-pub fn source_icon_pixel_size(icon: &str, size: i32) -> i32 {
-    if icon == STABLE_APP_ID {
+pub fn source_icon_pixel_size(icon: &gio::Icon, size: i32) -> i32 {
+    if icon.equal(Some(&app_icon())) {
         size + 4
     } else {
         size
     }
 }
 
-pub fn source_display_label(source: Option<&SourceSummary>) -> (&'static str, String) {
+fn app_icon() -> gio::Icon {
+    gio::ThemedIcon::new(STABLE_APP_ID).upcast()
+}
+
+pub fn source_display_label(source: Option<&SourceSummary>) -> (gio::Icon, String) {
     match source {
         Some(source) => (
-            configured_source_icon_name(source),
+            configured_source_icon(source),
             configured_source_display_name(source),
         ),
-        None => (STABLE_APP_ID, DISPLAY_NAME.to_string()),
+        None => (app_icon(), DISPLAY_NAME.to_string()),
     }
 }
 
@@ -33,20 +37,28 @@ pub fn configured_source_display_name(source: &SourceSummary) -> String {
         name.to_string()
     }
 }
-pub fn configured_source_icon_name(source: &SourceSummary) -> &'static str {
-    source_kind_icon_name(&source.kind).unwrap_or("rufin-network-server-symbolic")
+/// Its kind's icon.
+pub fn configured_source_icon(source: &SourceSummary) -> gio::Icon {
+    gio::ThemedIcon::new(
+        source_kind_icon_name(&source.kind).unwrap_or("rufin-network-server-symbolic"),
+    )
+    .upcast()
 }
 pub fn configure_ownership_toggle(
     button: &gtk::ToggleButton,
     source: &SourceSummary,
     belongs_to_source: bool,
 ) {
-    let source_icon = configured_source_icon_name(source);
+    let source_icon = configured_source_icon(source);
+    let app_icon = app_icon();
     let source_name = configured_source_display_name(source);
+    let image = gtk::Image::new();
+    button.set_child(Some(&image));
+    button.add_css_class("image-button");
     button.set_active(belongs_to_source);
     let update = move |button: &gtk::ToggleButton| {
         let current = button.is_active();
-        button.set_icon_name(if current { source_icon } else { STABLE_APP_ID });
+        crate::widgets::controls::show_icon(&image, if current { &source_icon } else { &app_icon });
         if current {
             button.remove_css_class("rufin-ownership-icon");
         } else {
@@ -68,9 +80,9 @@ pub fn configure_ownership_toggle(
     button.connect_toggled(update);
 }
 
-pub fn source_menu_item(label: &str, action: &str, icon_name: &str) -> gio::MenuItem {
+pub fn source_menu_item(label: &str, action: &str, icon: &impl IsA<gio::Icon>) -> gio::MenuItem {
     let item = gio::MenuItem::new(Some(label), Some(action));
-    item.set_icon(&gio::ThemedIcon::new(icon_name));
+    item.set_icon(icon);
     item
 }
 
@@ -107,14 +119,14 @@ pub fn bind_source_picker(
 ) -> gtk::SingleSelection {
     let all = include_all.then(|| PickerItem {
         title: tr("All"),
-        icon: "rufin-library-symbolic",
+        icon: gio::ThemedIcon::new("rufin-library-symbolic").upcast(),
         heading: None,
     });
     let items = all
         .into_iter()
         .chain(sources.iter().map(|source| PickerItem {
             title: configured_source_display_name(source),
-            icon: configured_source_icon_name(source),
+            icon: configured_source_icon(source),
             heading: None,
         }))
         .collect::<Vec<_>>();
@@ -126,7 +138,7 @@ pub fn bind_source_picker(
 /// One entry of a picker: its name, its icon, and the heading of the section it begins.
 pub struct PickerItem {
     pub title: String,
-    pub icon: &'static str,
+    pub icon: gio::Icon,
     pub heading: Option<String>,
 }
 
@@ -157,8 +169,8 @@ pub fn bind_icon_picker(
                 return;
             };
             if let Some(item) = items.get(selection.selected() as usize) {
-                icon.set_icon_name(Some(item.icon));
-                icon.set_pixel_size(source_icon_pixel_size(item.icon, 20));
+                crate::widgets::controls::show_icon(&icon, &item.icon);
+                icon.set_pixel_size(source_icon_pixel_size(&item.icon, 20));
                 label.set_label(&item.title);
             }
         }
@@ -195,7 +207,7 @@ pub fn bind_icon_picker(
                 section.append_item(&source_menu_item(
                     &item.title,
                     &format!("picker.{name}"),
-                    item.icon,
+                    &item.icon,
                 ));
             }
             menu.append_section(items[start].heading.as_deref(), &section);

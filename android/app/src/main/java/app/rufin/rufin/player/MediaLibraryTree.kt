@@ -28,6 +28,7 @@ import app.rufin.rufin.core.routeMediaId
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.shared.library.QueuePlacement
 import app.rufin.rufin.shared.library.SearchMode
+import app.rufin.rufin.shared.library.SearchSection
 import app.rufin.rufin.shared.rufin_core.CollectionCategory
 import app.rufin.rufin.shared.rufin_core.Route
 import app.rufin.rufin.shared.rufin_core.Station
@@ -114,7 +115,8 @@ internal class MediaLibraryTree(private val service: RufinService, private val c
 
     private suspend fun stations(): List<MediaItem> {
         val page = radio.page()
-        return page.stations.map { stationItem(it, null) } + page.suggested.map { stationItem(it, translate("Suggested")) }
+        return page.stations.map { stationItem(it, null) } + page.suggested.map { stationItem(it, translate("Suggested")) } +
+            page.sections.flatMap { section -> section.stations.map { stationItem(it, section.title) } }
     }
 
     /** A station as the Radio page lists it: it plays. */
@@ -157,9 +159,10 @@ internal class MediaLibraryTree(private val service: RufinService, private val c
     suspend fun search(query: String, again: Boolean = false): List<MediaItem> = withContext(Dispatchers.IO) {
         searched?.takeIf { !again && it.first == query }?.let { return@withContext it.third }
         val found = library.search(query, SearchMode.TITLE)
-        // Each section Search shows, in its order under its title; a station is the Radio page's item.
+        // Each section Search shows, in its order under its title; a station is the Radio page's item. What plugins
+        // found is left out: an item here plays or opens a page, and Rufin does neither with one of those.
         found.kinds.flatMapIndexed { kind, results ->
-            results.rows.mapIndexed { index, row ->
+            if (results.section == SearchSection.PLUGINS) emptyList() else results.rows.mapIndexed { index, row ->
                 row.station?.let { stationItem(it, results.title) } ?: rowItem(row, "$SEARCH$kind:$index:$query", results.title)
             }
         }.also { searched = Triple(query, found, it) }
@@ -186,7 +189,8 @@ internal class MediaLibraryTree(private val service: RufinService, private val c
             id.startsWith(ADDRESS) -> library.playUri(id.removePrefix(ADDRESS), null)
             id.isEmpty() && !query.isNullOrBlank() -> {
                 val found = library.search(query, SearchMode.TITLE)
-                val row = found.kinds.firstOrNull { it.rows.isNotEmpty() }?.rows?.first() ?: return@withContext false
+                val row = found.kinds.firstOrNull { it.section != SearchSection.PLUGINS && it.rows.isNotEmpty() }?.rows?.first()
+                    ?: return@withContext false
                 library.play(row, found.view, null, 0UL, placement, false, query)
             }
             id.startsWith(QUICK_MIX) -> if (library.playQuickMix(id.removePrefix(QUICK_MIX).toUInt(), placement))

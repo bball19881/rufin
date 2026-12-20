@@ -1,6 +1,7 @@
 // The command center: one panel for search, places, commands and settings, as on GTK. A click
 // on the header's field opens it over the field; Ctrl+K opens it a little above the window's
 // middle.
+import { showAnswer } from "./plugins.js";
 import { $, cover, el, icon, run, tr } from "./ui.js";
 import { api, state } from "./connection.js";
 import { bindMiddleClick, cardCover, navigate, playUris, rowMenu, setFavorite } from "./library.js";
@@ -301,6 +302,31 @@ function stationRow(station) {
   return node;
 }
 
+// A result a plugin found: Enter runs its first action, and what that answers shows as a
+// notice.
+function foundRow(found) {
+  const text = el("span", "command-title");
+  text.append(el("b", "", found.title));
+  text.append(el("span", "command-sub", [found.subtitle, found.from].filter(Boolean).join(" · ")));
+  const actions = found.actions.map((action) => ({
+    title: action.title,
+    icon: "rufin-insert-object-symbolic",
+    go: async () => {
+      const answer = await api("/plugins", "POST", { operation: "found", plugin: action.plugin, function: action.function, row: found.row });
+      showAnswer(answer);
+    },
+  }));
+  const query = found.picture && { picture: found.picture };
+  const node = row(picture("station", query, found.artwork_previews?.[0], "rufin-insert-object-symbolic"), text, {
+    hint: "Run",
+    go: actions[0]?.go || (() => {}),
+    actions: actions.length ? () => actions : undefined,
+  });
+  if (found.duration) node.append(el("span", "command-place", found.duration));
+  node.classList.add("command-result");
+  return node;
+}
+
 function recentRow(recent) {
   const text = el("span", "command-title");
   text.append(el("b", "", recent.title));
@@ -374,7 +400,7 @@ function render() {
       // The sections Search shows, in their order; one with nothing found has no heading.
       const sections = found?.query === text && found.lyrics === lyrics ? found.sections : [];
       for (const section of sections) {
-        const items = section.stations || section.rows;
+        const items = section.stations || section.found || section.rows;
         if (!items.length) continue;
         // View all opens the Search page on this section, as on GTK.
         const all = el("button", "command-link", tr("View all"));
@@ -384,7 +410,8 @@ function render() {
           run(() => navigate({ ...found.page, section: section.section }));
         });
         heading(section.title, all);
-        for (const item of items) nodes.push(section.stations ? stationRow(item) : resultRow(item.kind, item));
+        for (const item of items)
+          nodes.push(section.stations ? stationRow(item) : section.found ? foundRow(item) : resultRow(item.kind, item));
       }
     } else {
       nodes.push(...named(playing()));
@@ -468,6 +495,11 @@ function search() {
   }, 200);
 }
 
+// A plugin answered a search: what is listed for the query is read again.
+function showFound() {
+  if (open() && found?.query === query()) search();
+}
+
 function setMode(byLyrics) {
   lyrics = byLyrics;
   $("command-by-title").setAttribute("aria-pressed", String(!lyrics));
@@ -525,4 +557,4 @@ function init() {
 // Search everything's key opens it in the middle, as in GTK.
 const openCommandCenter = () => show("middle");
 
-export { init, openCommandCenter };
+export { init, openCommandCenter, showFound };

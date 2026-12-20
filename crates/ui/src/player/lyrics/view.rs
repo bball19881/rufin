@@ -310,7 +310,7 @@ impl LyricsPane {
                 media_id,
                 content,
                 origin,
-            } => (Some(media_id), content.as_ref(), *origin, false),
+            } => (Some(media_id), content.as_ref(), origin.clone(), false),
             CurrentLyrics::Loading { media_id } => (Some(media_id), None, None, true),
             CurrentLyrics::Cleared => (None, None, None, false),
         };

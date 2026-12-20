@@ -5,7 +5,8 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
-use time::{OffsetDateTime, PrimitiveDateTime, UtcOffset};
+#[cfg(test)]
+use time::{OffsetDateTime, UtcOffset};
 
 const METADATA_LIMIT: u64 = 16 * 1024 * 1024;
 fn invalid(message: impl Into<String>) -> BackupError {
@@ -390,57 +391,30 @@ impl BackupSchedule {
         }
         Ok(())
     }
-    pub fn due_at(&self, now: i64) -> Option<i64> {
-        self.due_at_in(now, |time| {
-            UtcOffset::from_whole_seconds(crate::local_time::offset_seconds(time.unix_timestamp()))
-                .unwrap_or(UtcOffset::UTC)
-        })
-    }
-    /// `offset_at` is the zone: the UTC offset its clocks show at an instant.
-    fn due_at_in(&self, now: i64, offset_at: impl Fn(OffsetDateTime) -> UtcOffset) -> Option<i64> {
+    /// When it runs on Rufin's clock; none while it is off or not valid.
+    pub(crate) fn when(&self) -> Option<crate::schedule::When> {
+        use crate::schedule::When;
         self.validate().ok()?;
-        if self.frequency == BackupFrequency::Off {
-            return None;
+        match self.frequency {
+            BackupFrequency::Off => None,
+            BackupFrequency::Daily => Some(When::Daily {
+                hour: self.hour,
+                minute: 0,
+            }),
+            BackupFrequency::Weekly => Some(When::Weekly {
+                weekday: self.weekday,
+                hour: self.hour,
+                minute: 0,
+            }),
         }
-        let now = OffsetDateTime::from_unix_timestamp(now).ok()?;
-        let today = now.to_offset(offset_at(now)).date();
-        for days in 0..=7 {
-            let date = today.checked_sub(time::Duration::days(days))?;
-            if self.frequency == BackupFrequency::Weekly
-                && date.weekday().number_days_from_monday() != self.weekday
-            {
-                continue;
-            }
-            let clock = date.with_hms(self.hour, 0, 0).ok()?;
-            // At a spring-forward gap, run at the first valid local minute after the chosen hour.
-            let due = (0..=180).find_map(|minutes| {
-                earliest_instant(clock + time::Duration::minutes(minutes), &offset_at)
-            })?;
-            if due > now {
-                continue;
-            }
-            let due = due.unix_timestamp();
-            return self
-                .last_successful_at
-                .is_none_or(|last| last < due)
-                .then_some(due);
-        }
-        None
     }
-}
-/// The earliest instant whose local clock reads `clock`; none inside a spring-forward gap. The
-/// offsets a day either side are those before and after any transition near it.
-fn earliest_instant(
-    clock: PrimitiveDateTime,
-    offset_at: impl Fn(OffsetDateTime) -> UtcOffset,
-) -> Option<OffsetDateTime> {
-    let around = clock.assume_utc();
-    [around - time::Duration::DAY, around + time::Duration::DAY]
-        .into_iter()
-        .map(&offset_at)
-        .map(|offset| clock.assume_offset(offset))
-        .filter(|instant| offset_at(*instant) == instant.offset())
-        .min()
+    pub fn due_at(&self, now: i64) -> Option<i64> {
+        self.when()?.due(self.last_successful_at, now)
+    }
+    #[cfg(test)]
+    fn due_at_in(&self, now: i64, offset_at: impl Fn(OffsetDateTime) -> UtcOffset) -> Option<i64> {
+        self.when()?.due_in(self.last_successful_at, now, offset_at)
+    }
 }
 fn schedule_prefix(schedule_id: &str) -> String {
     format!(

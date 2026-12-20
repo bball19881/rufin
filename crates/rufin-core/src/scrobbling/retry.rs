@@ -97,6 +97,20 @@ mod duration_tests {
         assert_eq!(external_scrobble_threshold_millis(180_000), Some(90_000));
         assert_eq!(external_scrobble_threshold_millis(900_000), Some(240_000));
     }
+
+    /// A play that counts in Rufin is heard long enough for the services too, whatever the
+    /// track's length: a recorded listen of a track they take is never short of their law.
+    #[test]
+    fn a_play_that_counts_is_heard_long_enough_to_scrobble() {
+        for duration in (30_001..=900_000).step_by(997) {
+            let counted = playback::qualified_play_threshold_millis(duration);
+            let law = external_scrobble_threshold_millis(duration).expect("over half a minute");
+            assert!(
+                counted >= law,
+                "{duration} ms: counted at {counted}, law {law}"
+            );
+        }
+    }
 }
 
 /// A listen as a service takes it.
@@ -144,56 +158,103 @@ impl std::fmt::Display for DeliveryError {
     }
 }
 
-/// Where an account's listens go, with the credentials they are sent with.
-#[derive(Clone)]
-enum Endpoint {
-    Audioscrobbler {
-        service: audioscrobbler::Service,
-        settings: AudioscrobblerSettings,
-    },
-    ListenBrainz {
-        service: listenbrainz::Service,
-        user_token: String,
-    },
+/// Where one account's listens go: one of the protocols Rufin speaks, or the scrobbler a
+/// plugin adds. The queue knows an account by this alone.
+pub(crate) trait Endpoint: Send + Sync {
+    /// Sends `submission`. On success, the positions of the scrobbles the service put off,
+    /// to be sent again later.
+    fn submit(&self, client: &Client, submission: &Submission)
+    -> Result<Vec<usize>, DeliveryError>;
+
+    /// Whether it has what it needs to send.
+    fn signed_in(&self) -> bool;
+
+    /// What it sends with, which may change while the account stays the same: an account held
+    /// for its sign-in is tried again once this differs.
+    fn credentials(&self) -> Vec<String>;
 }
 
-/// One account listens are delivered to: a fixed service or a server the user added. Its
-/// scrobbles wait in the Store under `service` and `account_id`.
+struct Audioscrobbler {
+    service: audioscrobbler::Service,
+    settings: AudioscrobblerSettings,
+}
+
+impl Endpoint for Audioscrobbler {
+    fn submit(
+        &self,
+        client: &Client,
+        submission: &Submission,
+    ) -> Result<Vec<usize>, DeliveryError> {
+        audioscrobbler::submit(client, &self.service, &self.settings, submission)
+    }
+
+    fn signed_in(&self) -> bool {
+        !self.settings.api_key.is_empty()
+            && !self.settings.api_secret.is_empty()
+            && !self.settings.session_key.is_empty()
+    }
+
+    fn credentials(&self) -> Vec<String> {
+        vec![
+            self.settings.api_key.clone(),
+            self.settings.api_secret.clone(),
+            self.settings.session_key.clone(),
+        ]
+    }
+}
+
+struct ListenBrainz {
+    service: listenbrainz::Service,
+    user_token: String,
+}
+
+impl Endpoint for ListenBrainz {
+    fn submit(
+        &self,
+        client: &Client,
+        submission: &Submission,
+    ) -> Result<Vec<usize>, DeliveryError> {
+        listenbrainz::submit(client, &self.service, &self.user_token, submission)
+    }
+
+    fn signed_in(&self) -> bool {
+        !self.user_token.is_empty()
+    }
+
+    fn credentials(&self) -> Vec<String> {
+        vec![self.user_token.clone()]
+    }
+}
+
+/// One account listens are delivered to: a fixed service, a server the user added, or a
+/// plugin's scrobbler. Its scrobbles wait in the Store under `service` and `account_id`.
 #[derive(Clone)]
-struct DeliveryTarget {
+pub(crate) struct DeliveryTarget {
     service: String,
     account_id: String,
     enabled: bool,
     now_playing_enabled: bool,
-    endpoint: Endpoint,
+    endpoint: Arc<dyn Endpoint>,
 }
 
 impl DeliveryTarget {
+    /// The one account of a scrobbler a plugin adds, by the plugin's id.
+    pub(crate) fn added(plugin: &str, enabled: bool, endpoint: Arc<dyn Endpoint>) -> Self {
+        Self {
+            service: plugin.to_owned(),
+            account_id: plugin.to_owned(),
+            enabled,
+            now_playing_enabled: true,
+            endpoint,
+        }
+    }
+
     fn sends(&self, now_playing: bool) -> bool {
-        self.enabled && (!now_playing || self.now_playing_enabled) && self.signed_in()
+        self.enabled && (!now_playing || self.now_playing_enabled) && self.endpoint.signed_in()
     }
 
-    fn signed_in(&self) -> bool {
-        match &self.endpoint {
-            Endpoint::Audioscrobbler { settings, .. } => {
-                !settings.api_key.is_empty()
-                    && !settings.api_secret.is_empty()
-                    && !settings.session_key.is_empty()
-            }
-            Endpoint::ListenBrainz { user_token, .. } => !user_token.is_empty(),
-        }
-    }
-
-    /// The credentials, which may change while the account stays the same.
-    fn credentials(&self) -> Vec<&str> {
-        match &self.endpoint {
-            Endpoint::Audioscrobbler { settings, .. } => vec![
-                &settings.api_key,
-                &settings.api_secret,
-                &settings.session_key,
-            ],
-            Endpoint::ListenBrainz { user_token, .. } => vec![user_token],
-        }
+    fn account(&self) -> (String, String) {
+        (self.service.clone(), self.account_id.clone())
     }
 }
 
@@ -210,6 +271,8 @@ struct DeliveryState {
     accounts: Mutex<Accounts>,
     /// The accounts, as service and account id, whose scrobbles wait for a new sign-in.
     held: Mutex<HashSet<(String, String)>>,
+    /// The accounts plugins add, switched off ones included.
+    added: Mutex<Vec<DeliveryTarget>>,
 }
 
 impl DeliveryState {
@@ -239,6 +302,21 @@ impl DeliveryState {
     fn sending(&self) -> Option<Settings> {
         let stored = self.settings.load();
         (!stored.ui.private()).then(|| self.current(&stored))
+    }
+
+    /// Every account there is: the ones `settings` names, then the ones plugins add.
+    fn accounts_of(&self, settings: &Settings) -> Vec<DeliveryTarget> {
+        let mut all = accounts(settings);
+        all.extend(self.added.lock().iter().cloned());
+        all
+    }
+
+    /// The accounts that take scrobbles now, or now-playing updates.
+    fn targets(&self, settings: &Settings, now_playing: bool) -> Vec<DeliveryTarget> {
+        self.accounts_of(settings)
+            .into_iter()
+            .filter(|target| target.sends(now_playing))
+            .collect()
     }
 }
 
@@ -410,6 +488,7 @@ impl Scrobbler {
                     read_from: None,
                 }),
                 held: Mutex::new(HashSet::new()),
+                added: Mutex::default(),
             }),
             worker: Mutex::new(None),
         }
@@ -439,17 +518,18 @@ impl Scrobbler {
     ) -> Result<(), String> {
         settings.sanitize();
         let (previous, current, reauthorized) = {
-            let mut accounts = self.state.accounts();
-            let previous = known_accounts(&accounts.credentials);
+            let mut installed = self.state.accounts();
+            let previous = known_accounts(&installed.credentials);
             let current = known_accounts(&settings);
-            let reauthorized = reauthorized_accounts(&accounts.credentials, &settings);
-            *accounts = Accounts {
+            let reauthorized =
+                reauthorized(&accounts(&installed.credentials), &accounts(&settings));
+            *installed = Accounts {
                 credentials: settings,
                 read_from: Some(read_from),
             };
             (previous, current, reauthorized)
         };
-        self.follow_accounts(!current.is_empty())?;
+        self.follow_accounts(!current.is_empty() || !self.state.added.lock().is_empty())?;
         for (service, account_id) in previous {
             if !current
                 .iter()
@@ -478,6 +558,47 @@ impl Scrobbler {
         Ok(())
     }
 
+    /// Takes the accounts plugins add as they are now. Scrobbles waiting for one that is gone
+    /// are dropped, and those held for one whose settings changed are sent.
+    pub(crate) async fn set_added(&self, added: Vec<DeliveryTarget>) -> Result<(), String> {
+        let previous = std::mem::replace(&mut *self.state.added.lock(), added.clone());
+        let own = !known_accounts(&self.state.accounts().credentials).is_empty();
+        self.follow_accounts(own || !added.is_empty())?;
+        for gone in previous
+            .iter()
+            .filter(|previous| !added.iter().any(|now| now.account() == previous.account()))
+        {
+            self.catalog
+                .remove_listen_deliveries(&gone.service, &gone.account_id)
+                .await
+                .map_err(|error| error.to_string())?;
+        }
+        let now = unix_seconds();
+        for (service, account_id) in reauthorized(&previous, &added) {
+            self.catalog
+                .wake_listen_deliveries(&service, &account_id, now)
+                .await
+                .map_err(|error| error.to_string())?;
+        }
+        let held = self
+            .catalog
+            .held_listen_accounts()
+            .await
+            .map_err(|error| error.to_string())?;
+        *self.state.held.lock() = held.into_iter().collect();
+        self.wake();
+        Ok(())
+    }
+
+    /// Whether an account of `service` waits for a new sign-in.
+    pub(crate) fn waits_for_sign_in(&self, service: &str) -> bool {
+        self.state
+            .held
+            .lock()
+            .iter()
+            .any(|(held, _)| held == service)
+    }
+
     /// The accounts of `settings`, by name, whose session stopped working: their scrobbles
     /// wait until they sign in again.
     pub(crate) fn signed_out(&self, settings: &Settings) -> Vec<String> {
@@ -487,16 +608,6 @@ impl Scrobbler {
             .filter(|target| held.contains(&(target.service.clone(), target.account_id.clone())))
             .map(|target| target.service)
             .collect()
-    }
-
-    pub fn now_playing(&self, track: Option<&TrackMetadata>) {
-        let enabled = self
-            .state
-            .sending()
-            .is_some_and(|settings| !targets(&settings, true).is_empty());
-        if let Some(worker) = &*self.worker.lock() {
-            worker.now_playing(track.filter(|_| enabled).and_then(SubmissionTrack::capture));
-        }
     }
 
     pub fn listen_delivery_targets(
@@ -511,7 +622,8 @@ impl Scrobbler {
         {
             return Vec::new();
         }
-        targets(&settings, false)
+        self.state
+            .targets(&settings, false)
             .into_iter()
             .map(|target| ListenDeliveryTarget {
                 service: target.service,
@@ -519,6 +631,20 @@ impl Scrobbler {
                 next_attempt_at: Some(unix_seconds()),
             })
             .collect()
+    }
+}
+
+/// The scrobbler hears what plays as every listener does. Its listens are not sent from
+/// here: each waits in the Store with the accounts it is owed to.
+impl crate::playback::PlayListener for Scrobbler {
+    fn now_playing(&self, track: Option<&TrackMetadata>) {
+        let enabled = self
+            .state
+            .sending()
+            .is_some_and(|settings| !self.state.targets(&settings, true).is_empty());
+        if let Some(worker) = &*self.worker.lock() {
+            worker.now_playing(track.filter(|_| enabled).and_then(SubmissionTrack::capture));
+        }
     }
 }
 
@@ -611,14 +737,14 @@ fn deliver_now_playing(
 ) {
     let targets = state
         .sending()
-        .map(|settings| targets(&settings, true))
+        .map(|settings| state.targets(&settings, true))
         .unwrap_or_default();
     let submission = Submission::NowPlaying(track);
     for target in targets {
         if pending.lock().closed {
             return;
         }
-        if let Err(error) = submit(client, &target, &submission) {
+        if let Err(error) = target.endpoint.submit(client, &submission) {
             warn!(%error, service = target.service, "now-playing update failed");
         }
     }
@@ -666,7 +792,8 @@ fn deliver_due(
         let Some(current) = current_target(state, &batch[0].service, &batch[0].account_id) else {
             // Scrobbles for a service no account names any more, such as a removed server.
             if state.sending().is_some_and(|settings| {
-                !accounts(&settings)
+                !state
+                    .accounts_of(&settings)
                     .iter()
                     .any(|account| account.service == batch[0].service)
             }) {
@@ -716,7 +843,10 @@ fn deliver_batch(
             warn!(%store_error, "could not defer external scrobbling work");
         }
     };
-    match submit(client, target, &Submission::Scrobbles(scrobbles)) {
+    match target
+        .endpoint
+        .submit(client, &Submission::Scrobbles(scrobbles))
+    {
         Ok(put_off) => {
             for (index, pending) in batch.iter().enumerate() {
                 if put_off.contains(&index) {
@@ -770,28 +900,11 @@ fn current_target(
     account_id: &str,
 ) -> Option<DeliveryTarget> {
     state.sending().and_then(|settings| {
-        targets(&settings, false)
+        state
+            .targets(&settings, false)
             .into_iter()
             .find(|target| target.service == service && target.account_id == account_id)
     })
-}
-
-/// Sends `submission` to `target`. On success, the positions of the scrobbles the service put
-/// off, to be sent again later.
-fn submit(
-    client: &Client,
-    target: &DeliveryTarget,
-    submission: &Submission,
-) -> Result<Vec<usize>, DeliveryError> {
-    match &target.endpoint {
-        Endpoint::Audioscrobbler { service, settings } => {
-            audioscrobbler::submit(client, service, settings, submission)
-        }
-        Endpoint::ListenBrainz {
-            service,
-            user_token,
-        } => listenbrainz::submit(client, service, user_token, submission),
-    }
 }
 
 /// Every account `settings` names, signed in or not.
@@ -804,10 +917,10 @@ fn accounts(settings: &Settings) -> Vec<DeliveryTarget> {
             account_id: audioscrobbler_account_id(service, &account.username, &account.session_key),
             enabled: account.enabled,
             now_playing_enabled: account.now_playing_enabled,
-            endpoint: Endpoint::Audioscrobbler {
+            endpoint: Arc::new(Audioscrobbler {
                 service: endpoint,
                 settings: account.clone(),
-            },
+            }),
         }
     };
     let mut accounts = vec![
@@ -822,25 +935,25 @@ fn accounts(settings: &Settings) -> Vec<DeliveryTarget> {
             account_id: opaque_account_id(LISTENBRAINZ, &settings.listenbrainz.user_token),
             enabled: settings.listenbrainz.enabled,
             now_playing_enabled: settings.listenbrainz.now_playing_enabled,
-            endpoint: Endpoint::ListenBrainz {
+            endpoint: Arc::new(ListenBrainz {
                 service: listenbrainz::Service::listenbrainz(),
                 user_token: settings.listenbrainz.user_token.clone(),
-            },
+            }),
         },
     ];
     for server in &settings.servers {
         let service = server_account(&server.id);
-        let (account_id, endpoint) = match server.protocol {
+        let (account_id, endpoint): (_, Arc<dyn Endpoint>) = match server.protocol {
             ScrobblingProtocol::ListenBrainz => (
                 opaque_account_id(&service, &server.secret),
-                Endpoint::ListenBrainz {
+                Arc::new(ListenBrainz {
                     service: listenbrainz::Service::server(&server.name, &server.url),
                     user_token: server.secret.clone(),
-                },
+                }),
             ),
             ScrobblingProtocol::Audioscrobbler => (
                 audioscrobbler_account_id(&service, &server.username, &server.secret),
-                Endpoint::Audioscrobbler {
+                Arc::new(Audioscrobbler {
                     service: audioscrobbler::Service::server(&server.name, &server.url),
                     settings: AudioscrobblerSettings {
                         enabled: server.enabled,
@@ -850,7 +963,7 @@ fn accounts(settings: &Settings) -> Vec<DeliveryTarget> {
                         session_key: server.secret.clone(),
                         now_playing_enabled: server.now_playing_enabled,
                     },
-                },
+                }),
             ),
         };
         accounts.push(DeliveryTarget {
@@ -864,36 +977,27 @@ fn accounts(settings: &Settings) -> Vec<DeliveryTarget> {
     accounts
 }
 
-fn targets(settings: &Settings, now_playing: bool) -> Vec<DeliveryTarget> {
-    accounts(settings)
-        .into_iter()
-        .filter(|target| target.sends(now_playing))
-        .collect()
-}
-
 fn known_accounts(settings: &Settings) -> Vec<(String, String)> {
     accounts(settings)
         .into_iter()
-        .filter(DeliveryTarget::signed_in)
+        .filter(|target| target.endpoint.signed_in())
         .map(|target| (target.service, target.account_id))
         .collect()
 }
 
 /// Accounts signed in again with other credentials, whose held scrobbles can be sent now.
-fn reauthorized_accounts(previous: &Settings, current: &Settings) -> Vec<(String, String)> {
-    let previous = accounts(previous);
-    accounts(current)
-        .into_iter()
+fn reauthorized(previous: &[DeliveryTarget], current: &[DeliveryTarget]) -> Vec<(String, String)> {
+    current
+        .iter()
         .filter(|current| {
-            current.signed_in()
+            current.endpoint.signed_in()
                 && previous.iter().any(|previous| {
-                    previous.signed_in()
-                        && previous.service == current.service
-                        && previous.account_id == current.account_id
-                        && previous.credentials() != current.credentials()
+                    previous.endpoint.signed_in()
+                        && previous.account() == current.account()
+                        && previous.endpoint.credentials() != current.endpoint.credentials()
                 })
         })
-        .map(|target| (target.service, target.account_id))
+        .map(DeliveryTarget::account)
         .collect()
 }
 

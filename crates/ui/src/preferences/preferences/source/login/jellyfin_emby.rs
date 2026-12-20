@@ -63,7 +63,8 @@ impl SourceSetupFlow for Flow {
     }
 
     fn view(&self, shell: &Rc<Shell>, context: &SetupViewContext) -> gtk::Widget {
-        let (scroller, content, _, _) = setup_scaffold(shell, context, self.presentation);
+        let (scroller, content, _, _) =
+            setup_scaffold(shell, self.presentation.icon(), &self.presentation.title());
         content.append(&self.form(shell, Some(context), None));
         scroller.upcast()
     }

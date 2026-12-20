@@ -66,6 +66,7 @@ pub(crate) fn run(control: Control) -> Result<(), Failure> {
         Control::Equalizer(choice) => equalizer(choice),
         Control::Output(choice) => output(choice),
         Control::Lyrics => lyrics(),
+        Control::Plugin(press) => plugin(press),
         Control::Find { search, kind } => {
             let found = find(&search)?;
             // An artist is looked for among the artists, then the album artists.
@@ -272,6 +273,46 @@ fn output(choice: Option<String>) -> Result<(), Failure> {
             choose(device["id"].clone())
         }
     }
+}
+
+/// Lists the buttons installed plugins have, each as the plugin's id and the button's key, or
+/// presses one and prints what its function answers.
+fn plugin(press: Option<(String, String)>) -> Result<(), Failure> {
+    if let Some((id, key)) = press {
+        let body = json!({ "operation": "press", "id": id, "key": key });
+        let answered = send("POST", "/api/plugins", Some(body))?;
+        // What it would open or copy in a window is printed here.
+        for said in ["notice", "open", "copy"] {
+            if let Some(said) = answered[said].as_str() {
+                say(said);
+            }
+        }
+        return Ok(());
+    }
+    let page = get("/api/plugins")?;
+    let plugins = page["plugins"].as_array().map(Vec::as_slice);
+    for plugin in plugins.unwrap_or_default() {
+        let groups = plugin["settings"].as_array().map(Vec::as_slice);
+        for field in groups
+            .unwrap_or_default()
+            .iter()
+            .flat_map(|group| {
+                group["fields"]
+                    .as_array()
+                    .map(Vec::as_slice)
+                    .unwrap_or_default()
+            })
+            .filter(|field| field["kind"] == "button")
+        {
+            say(format_args!(
+                "{} {}  {}",
+                plugin["id"].as_str().unwrap_or_default(),
+                field["key"].as_str().unwrap_or_default(),
+                field["label"].as_str().unwrap_or_default()
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn lyrics() -> Result<(), Failure> {

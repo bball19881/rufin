@@ -38,6 +38,9 @@ Rufin takes a pragmatic approach to the guarantees it wants, and moves between h
 - Paired devices keep syncing across releases. Connect sends records as JSON
   (`rufin-core/src/connect/records.rs`) to peers that may run an older Rufin: a new field gets
   `#[serde(default)]`, and an existing one keeps its name and meaning.
+- A plugin reaches only what its manifest declares, and the person sees that before installing
+  it. Plugins run as sandboxed Luau; a plugin API level only adds calls, never changes or removes
+  one, so a plugin written for an older Rufin keeps working.
 - Every package plays the same things. A non-Rust dependency goes to every
   package under `packaging/` and Android (GitHub and F-Droid).
 
@@ -62,6 +65,9 @@ what a route does updates its entry in the same pull request.
 - Clients and hosts: `ui` (GTK), `rufin-android` (UniFFI exports to Kotlin in `android/app`),
   `rufin-controller` (headless), `web` with `web/` (browser controller and HTTP API; every
   route is in `crates/web/src/help.json`), `desktop-integration`.
+- Plugins: `plugins` (the manifest, the sandboxed Luau host, the tags), `rufin-core/src/plugins`
+  (installed plugins, the places they add to, their sources and installing). `rufin.d.luau` at
+  the root declares every call for plugin authors' editors; a test fails when one is missing.
 - Tooling: `xtask` behind the `just` recipes; `localization` for translation. Translators own
   `locales/*.po`.
 
@@ -85,6 +91,8 @@ out, so it never reaches the desktop, a Rufin already running or your accounts.
 - Android: `scripts/emu.py install` builds Rufin and opens it on an emulator without a window,
   then `tree`, `tap`, `type`, `key`, `shot` and `log`. `scripts/emu.py controller` lets
   `scripts/check.py --run emulator api ...` drive it. Sometimes you can produce weird behavior on emulator that is not possible on real devices, since emulator is slow, and you drive it fast; so a delay/crash might not represent a real issue.
+- Plugins: add the plugin's folder as a source (Plugins → Add Source, or `POST /api/plugins
+  {operation: add_source}`); Rufin reloads it as its files change.
 - Bit-perfect output: `scripts/loopback-capture.py FILE` compares what a run plays to the kernel's
   loopback card with the file.
 

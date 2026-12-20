@@ -33,9 +33,13 @@ endif()
 
 set(RUFIN_CARGO_EXECUTABLE
   "${RUFIN_CARGO_TARGET_DIR}/${RUFIN_RESOLVED_CARGO_PROFILE}/rufin${CMAKE_EXECUTABLE_SUFFIX}")
+# A packaged build may replace .cargo/config.toml, which sets LUAU_CXXFLAGS for a build from
+# the checkout: Luau reports script errors with setjmp/longjmp, because its C++ exceptions end a
+# process that aborts on panic. crates/plugins/build.rs fails a build without it.
 set(RUFIN_CARGO_ENVIRONMENT
   "CARGO_TARGET_DIR=${RUFIN_CARGO_TARGET_DIR}"
   "CMAKE_GENERATOR=${CMAKE_GENERATOR}"
+  "LUAU_CXXFLAGS=-DLUA_USE_LONGJMP=1"
   "RUFIN_PACKAGE=${RUFIN_PACKAGE}"
 )
 if(NOT RUFIN_COMMIT STREQUAL "")

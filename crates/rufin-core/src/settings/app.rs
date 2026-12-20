@@ -6,7 +6,6 @@ use crate::presence::Settings as RichPresenceSettings;
 use library::MixKind;
 use localization::{default_language_preference, sanitize_language_preference};
 use lyrics::Settings as LyricsSettings;
-pub use metadata_lookup::{ArtistImageProvider, CoverProvider};
 use playback::{
     DEFAULT_AUTO_DJ_REFILL_COUNT, DEFAULT_AUTO_DJ_REFILL_THRESHOLD, MAX_AUTO_DJ_REFILL_COUNT,
     MAX_AUTO_DJ_REFILL_THRESHOLD, MIN_AUTO_DJ_REFILL_COUNT, MIN_AUTO_DJ_REFILL_THRESHOLD,
@@ -308,12 +307,13 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     /// services. Off keeps to what the sources and files give.
     #[serde(default = "default_true")]
     external_metadata_enabled: bool = true => set_external_metadata_enabled;
-    /// The album cover providers asked, in order; those left out are off.
+    /// The album cover providers asked, by id, in order; those left out are off. Rufin's own
+    /// and plugins' alike.
     #[serde(default = "default_cover_providers")]
-    cover_providers: Vec<metadata_lookup::CoverProvider> = default_cover_providers() => set_cover_providers;
-    /// The artist image providers asked, in order; those left out are off.
+    cover_providers: Vec<String> = default_cover_providers() => set_cover_providers;
+    /// The artist image providers asked, by id, in order; those left out are off.
     #[serde(default = "default_artist_image_providers")]
-    artist_image_providers: Vec<metadata_lookup::ArtistImageProvider> = default_artist_image_providers() => set_artist_image_providers;
+    artist_image_providers: Vec<String> = default_artist_image_providers() => set_artist_image_providers;
     /// The user's own fanart.tv key, sent beside Rufin's.
     #[serde(default)]
     fanart_api_key: String = String::new() => set_fanart_api_key;
@@ -966,20 +966,24 @@ fn default_mobile_data_stream_cache_ahead() -> u32 {
     1
 }
 
-fn default_cover_providers() -> Vec<metadata_lookup::CoverProvider> {
-    metadata_lookup::CoverProvider::all().into()
+fn default_cover_providers() -> Vec<String> {
+    (metadata_lookup::own_cover_providers().iter())
+        .map(|provider| provider.id().to_owned())
+        .collect()
 }
 
-fn default_artist_image_providers() -> Vec<metadata_lookup::ArtistImageProvider> {
-    metadata_lookup::ArtistImageProvider::all().into()
+fn default_artist_image_providers() -> Vec<String> {
+    (metadata_lookup::own_artist_image_providers().iter())
+        .map(|provider| provider.id().to_owned())
+        .collect()
 }
 
 /// Keeps the first of each provider.
-fn dedupe<T: PartialEq + Copy>(providers: &mut Vec<T>) {
+fn dedupe<T: PartialEq + Clone>(providers: &mut Vec<T>) {
     let mut seen = Vec::with_capacity(providers.len());
     providers.retain(|provider| {
         let first = !seen.contains(provider);
-        seen.push(*provider);
+        seen.push(provider.clone());
         first
     });
 }

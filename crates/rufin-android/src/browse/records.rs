@@ -375,6 +375,8 @@ pub struct AndroidBrowseRow {
     pub station: Option<rufin_core::stations::Station>,
     /// The saved filter a Saved entry pins. Its `row` only names it: it opens its list.
     pub saved: Option<rufin_core::saved::SavedView>,
+    /// What a plugin found for a search. Its `row` only names it: a tap runs its first action.
+    pub found: Option<rufin_core::plugins::PluginFound>,
 }
 
 impl AndroidBrowseRow {
@@ -418,6 +420,7 @@ impl AndroidBrowseRow {
             downloaded: false,
             station: None,
             saved: None,
+            found: None,
         }
     }
 
@@ -430,28 +433,59 @@ impl AndroidBrowseRow {
         }
     }
 
-    pub(crate) fn saved(view: rufin_core::saved::SavedView) -> Self {
-        let row = Row::Track(
+    /// A row that only names what it carries, no track of the library: its title, its length
+    /// and its picture, under an address of its own.
+    fn naming(
+        media_uri: String,
+        title: String,
+        duration_millis: i64,
+        artwork_binding: Option<Vec<u8>>,
+    ) -> Self {
+        Self::new(Row::Track(
             library::TrackView {
                 track_key: library::TrackKey::from_raw(0),
                 source_key: None,
                 source_id: None,
                 object_id: None,
-                media_uri: format!("rufin:saved:{}", view.id),
+                media_uri,
                 metadata: library::TrackMetadata {
-                    title: view.name.clone(),
+                    title,
+                    duration_millis,
                     ..Default::default()
                 },
                 state: Default::default(),
                 access: Default::default(),
                 links: Default::default(),
-                artwork_binding: None,
+                artwork_binding,
             }
             .into(),
+        ))
+    }
+
+    pub(crate) fn saved(view: rufin_core::saved::SavedView) -> Self {
+        let row = Self::naming(
+            format!("rufin:saved:{}", view.id),
+            view.name.clone(),
+            0,
+            None,
         );
         Self {
             saved: Some(view),
-            ..Self::new(row)
+            ..row
+        }
+    }
+
+    /// The search result `index` of those plugins found.
+    pub(crate) fn found(found: rufin_core::plugins::PluginFound, index: usize) -> Self {
+        let row = Self::naming(
+            format!("rufin:found:{index}"),
+            found.title.clone(),
+            found.duration_millis.unwrap_or(0).min(i64::MAX as u64) as i64,
+            found.artwork_binding.clone(),
+        );
+        Self {
+            found: Some(found),
+            ..row
         }
     }
 

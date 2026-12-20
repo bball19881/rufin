@@ -33,6 +33,7 @@ async fn unavailable_local_root_preserves_catalog_and_can_retry() {
             roots: vec![root.clone(), removed.clone()],
         },
         "",
+        None,
     )
     .await
     .unwrap()
@@ -77,6 +78,7 @@ async fn unavailable_local_root_preserves_catalog_and_can_retry() {
             roots: vec![root.clone()],
         },
         "",
+        None,
     )
     .await
     .unwrap()
@@ -136,6 +138,7 @@ async fn one_local_path_republishes_only_its_component() {
             roots: vec![root.path().to_path_buf()],
         },
         "",
+        None,
     )
     .await
     .expect("Local");
@@ -203,6 +206,7 @@ async fn local_image_change_updates_artwork_without_changing_metadata() {
             roots: vec![root.path().to_path_buf()],
         },
         "",
+        None,
     )
     .await
     .expect("Local");
@@ -313,6 +317,7 @@ async fn restart_catch_up_detects_an_in_place_file_edit() {
             roots: vec![root.path().to_path_buf()],
         },
         "",
+        None,
     )
     .await
     .expect("Local");
@@ -539,6 +544,7 @@ async fn restart_catch_up_publishes_folder_changes_without_reparsing_tracks() {
             roots: vec![root.path().to_path_buf()],
         },
         "",
+        None,
     )
     .await
     .expect("Local");
@@ -684,6 +690,7 @@ async fn cue_catch_up_advances_a_shared_backing_media_observation() {
             roots: vec![root.path().to_path_buf()],
         },
         "",
+        None,
     )
     .await
     .expect("Local");
@@ -808,6 +815,7 @@ async fn encoded_local_paths_publish_folder_art_and_watcher_replacements() {
         SourceId::new("local-art"),
         SourceSetup::Local { roots: vec![root] },
         "",
+        None,
     )
     .await
     .unwrap();
@@ -923,6 +931,7 @@ async fn local_default_cover_reaches_later_track_and_distinct_rescan_preserves_g
             roots: vec![root.path().to_path_buf()],
         },
         "",
+        None,
     )
     .await
     .unwrap();
@@ -1046,6 +1055,7 @@ async fn local_artist_cover_keeps_album_order_across_point_updates() {
             roots: vec![root.path().to_path_buf()],
         },
         "",
+        None,
     )
     .await
     .unwrap();
@@ -1145,6 +1155,7 @@ async fn stored_tracks_regroup_from_their_tags_when_the_grouping_changes() {
             roots: vec![root.path().to_path_buf()],
         },
         "",
+        None,
     )
     .await
     .unwrap();
@@ -1240,6 +1251,7 @@ async fn local_refresh_after_a_deleted_album_track_removes_it() {
             roots: vec![root.path().to_path_buf()],
         },
         "",
+        None,
     )
     .await
     .unwrap();
@@ -1303,6 +1315,7 @@ async fn a_folder_edit_walks_only_the_folder_it_changed() {
             roots: vec![kept.path().to_path_buf(), edited.path().to_path_buf()],
         },
         "",
+        None,
     )
     .await
     .unwrap();
@@ -1452,6 +1465,7 @@ async fn a_walk_follows_links_out_of_the_folder_once_and_skips_what_it_cannot_us
             roots: vec![root.clone()],
         },
         "",
+        None,
     )
     .await
     .unwrap();
@@ -1569,6 +1583,7 @@ async fn a_moved_folder_larger_than_a_write_keeps_every_track_identity() {
             roots: vec![root.path().to_path_buf()],
         },
         "",
+        None,
     )
     .await
     .unwrap()
@@ -1639,6 +1654,7 @@ async fn local_borrowed_album_cover_follows_replacement_and_removal() {
             roots: vec![root.path().to_path_buf()],
         },
         "",
+        None,
     )
     .await
     .unwrap();
@@ -1770,6 +1786,7 @@ async fn local_metadata_save_publishes_album_identity_changes() {
             roots: vec![root.path().to_path_buf()],
         },
         "",
+        None,
     )
     .await
     .unwrap();
@@ -2051,6 +2068,7 @@ async fn transient_cue_read_failure_retains_tracks_but_rejected_content_removes_
             roots: vec![root.path().to_path_buf()],
         },
         "",
+        None,
     )
     .await
     .expect("Local");
@@ -2113,6 +2131,7 @@ async fn exact_track_change_rebuilds_relations_from_the_complete_album() {
             roots: vec![root.path().to_path_buf()],
         },
         "",
+        None,
     )
     .await
     .expect("Local");
@@ -2210,6 +2229,7 @@ async fn explicit_rename_preserves_track_identity_without_native_file_identity()
             roots: vec![root.path().to_path_buf()],
         },
         "",
+        None,
     )
     .await
     .expect("Local");
@@ -2339,6 +2359,7 @@ async fn initial_local_walk_reports_real_total_free_file_progress() {
                 roots: vec![root.path().to_path_buf(), other.path().to_path_buf()],
             },
             "",
+            None,
         )
         .await
         .unwrap()
@@ -2578,6 +2599,7 @@ async fn cue_folder_rename_keeps_favorites() {
             roots: vec![root.path().to_path_buf()],
         },
         "",
+        None,
     )
     .await
     .unwrap()

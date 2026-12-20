@@ -6,11 +6,40 @@ pub struct FileIntegration {
     pub id: SourceId,
     pub name: String,
     pub kind: String,
+    /// The plugin whose drive it is, for kind `plugin`.
+    pub plugin: Option<String>,
     pub music_source: bool,
 }
 
 #[cfg_attr(feature = "bindings", uniffi::export)]
 impl SourceOwner {
+    /// Adds a plugin's drive or music service as a music source, or a drive with
+    /// `integration` as a connection only, such as Connect's sync folder. An empty name is the
+    /// plugin's own.
+    pub async fn save_plugin_source(
+        &self,
+        plugin: String,
+        name: String,
+        integration: bool,
+    ) -> sources::SourceResult<SourceId> {
+        let name = match name.trim() {
+            "" => (self.shared.plugins.source_rows().into_iter())
+                .find(|row| row.id == plugin)
+                .map_or_else(|| plugin.clone(), |row| row.title),
+            name => name.to_owned(),
+        };
+        let input = SourceSetup::Plugin { plugin, name };
+        let added = if integration {
+            self.configure_file_integration(input).recv().await
+        } else {
+            (self.configure_source(input).recv().await)
+                .map(|selected| selected.map(|selected| selected.source_id))
+        };
+        added
+            .map_err(|error| SourceError::Other(error.to_string()))?
+            .map_err(SourceError::Other)
+    }
+
     pub async fn save_files(
         &self,
         source_id: Option<SourceId>,
@@ -74,6 +103,34 @@ impl SourceOwner {
 
 #[cfg_attr(feature = "bindings", uniffi::export)]
 impl SourceOwner {
+    /// Removes a connection that is not a music source, here and on the paired devices. The
+    /// files on it stay; a sync folder on it turns off. A music source is forgotten instead.
+    pub async fn remove_file_integration(&self, source_id: SourceId) -> sources::SourceResult<()> {
+        let mut removed = None;
+        self.shared
+            .settings
+            .update(|stored| {
+                let integrations = &mut stored.sources.integrations;
+                if let Some(index) = integrations
+                    .iter()
+                    .position(|item| item.configuration.source_id == source_id)
+                {
+                    removed = Some(integrations.remove(index));
+                }
+                Ok(())
+            })
+            .map_err(SourceError::Other)?;
+        let removed = removed.ok_or_else(|| {
+            SourceError::Other(localization::tr("The connection no longer exists"))
+        })?;
+        self.remove_source_resources(&source_id, removed.credential)
+            .await;
+        if let Some(connect) = self.connect() {
+            connect.connection_gone(&source_id);
+        }
+        Ok(())
+    }
+
     pub fn file_integrations(&self) -> Vec<FileIntegration> {
         let stored = self.shared.settings.load();
         stored
@@ -90,6 +147,7 @@ impl SourceOwner {
                 id: s.configuration.source_id.clone(),
                 name: s.configuration.name.clone(),
                 kind: s.configuration.kind.clone(),
+                plugin: s.configuration.drive_plugin(),
                 music_source,
             })
             .collect()
@@ -106,10 +164,16 @@ impl SourceOwner {
         let owner = self.clone();
         self.shared.runtime.spawn(async move {
             let result = async {
-                if !matches!(input, SourceSetup::WebDav { .. } | SourceSetup::Smb { .. }) {
-                    return Err("Choose WebDAV or SMB / Samba".into());
+                if !matches!(
+                    input,
+                    SourceSetup::WebDav { .. }
+                        | SourceSetup::Smb { .. }
+                        | SourceSetup::Plugin { .. }
+                ) {
+                    return Err("Choose WebDAV, SMB / Samba or a plugin's drive".into());
                 }
-                let connected = Source::connect(fresh_source_id()?, input, "")
+                let drives = Some(owner.drives());
+                let connected = Source::connect(fresh_source_id()?, input, "", drives)
                     .await
                     .map_err(string_error)?;
                 let (configuration, _, credential) = connected.into_parts();

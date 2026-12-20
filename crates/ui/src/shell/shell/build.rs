@@ -202,6 +202,7 @@ pub async fn build(
     let preferences = PreferencesState {
         source_choice: RefCell::new(None),
         integration: RefCell::new(None),
+        plugin: RefCell::new(None),
         connect_dialog: gtk::glib::WeakRef::new(),
         secret_storage_row: gtk::glib::WeakRef::new(),
         dialog: gtk::glib::WeakRef::new(),

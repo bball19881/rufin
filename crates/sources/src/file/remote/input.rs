@@ -26,6 +26,7 @@ pub(crate) enum FileInput {
         peer: crate::peer::PeerSource,
         encoding: Option<library::AudioEncoding>,
     },
+    Drive(Arc<dyn crate::file::remote::drive::Drive>),
 }
 
 pub(crate) struct FileInputServer {
@@ -33,7 +34,12 @@ pub(crate) struct FileInputServer {
     task: AbortHandle,
     input: Arc<FileInput>,
     spooled: Mutex<HashMap<(String, String), Weak<tempfile::TempPath>>>,
+    /// Why the last request for a path failed, until one for it is answered: the player reading
+    /// it learns only the status it was given.
+    failures: Failures,
 }
+
+type Failures = Arc<Mutex<HashMap<String, String>>>;
 
 type Body = UnsyncBoxBody<Bytes, io::Error>;
 
@@ -56,6 +62,8 @@ impl FileInputServer {
         .map_err(|e| SourceError::Other(e.to_string()))?;
         let input = Arc::new(input);
         let serving_input = Arc::clone(&input);
+        let failures = Failures::default();
+        let serving_failures = Arc::clone(&failures);
         let task = tokio::spawn(async move {
             let mut connections = JoinSet::new();
             loop {
@@ -63,12 +71,16 @@ impl FileInputServer {
                     accepted = listener.accept() => {
                         let Ok((socket, _)) = accepted else { break; };
                         let input = Arc::clone(&serving_input);
+                        let failures = Arc::clone(&serving_failures);
                         let prefix = prefix.clone();
                         connections.spawn(async move {
                             let service = hyper::service::service_fn(move |request| {
                                 let input = Arc::clone(&input);
+                                let failures = Arc::clone(&failures);
                                 let prefix = prefix.clone();
-                                async move { Ok::<_, Infallible>(serve(&input, &prefix, request).await) }
+                                async move {
+                                    Ok::<_, Infallible>(serve(&input, &failures, &prefix, request).await)
+                                }
                             });
                             let _ = hyper::server::conn::http1::Builder::new()
                                 .keep_alive(false)
@@ -84,6 +96,7 @@ impl FileInputServer {
             task,
             input,
             spooled: Mutex::new(HashMap::new()),
+            failures,
         }))
     }
 
@@ -97,8 +110,10 @@ impl FileInputServer {
             .expect("HTTP URL")
             .pop_if_empty()
             .push(path);
+        let (failures, path) = (Arc::clone(&self.failures), path.to_owned());
         let mut stream = audio_processing::ResolvedStream::with_redacted(url.as_str(), media_uri)
-            .with_resource(Arc::clone(self) as Arc<dyn Send + Sync>);
+            .with_resource(Arc::clone(self) as Arc<dyn Send + Sync>)
+            .with_failure(Arc::new(move || failures.lock().get(&path).cloned()));
         stream.local_input = matches!(&*self.input, FileInput::Documents(_));
         stream
     }
@@ -188,6 +203,7 @@ impl Drop for FileInputServer {
 
 async fn serve(
     input: &FileInput,
+    failures: &Failures,
     prefix: &str,
     request: Request<hyper::body::Incoming>,
 ) -> Response<Body> {
@@ -205,6 +221,17 @@ async fn serve(
         FileInput::WebDav(client) => dav_response(client, &path, &request).await,
         FileInput::Documents(access) => document_response(access, &path, &request).await,
         FileInput::Link { peer, encoding } => link_response(peer, *encoding, &path, &request).await,
+        FileInput::Drive(drive) => drive_response(drive.as_ref(), &path, &request).await,
+    };
+    let result = match result {
+        Ok(response) => {
+            failures.lock().remove(path.as_ref());
+            Ok(response)
+        }
+        Err(error) => {
+            failures.lock().insert(path.to_string(), error.to_string());
+            Err(error)
+        }
     };
     result.unwrap_or_else(|error| {
         tracing::warn!(%error, "file input request failed");
@@ -558,6 +585,85 @@ async fn dav_response(
 }
 
 /// One byte range, with an exclusive end. Multiple ranges are not used by our consumers.
+/// A drive's file, in the range the request asks, as a share's is.
+async fn drive_response(
+    drive: &dyn crate::file::remote::drive::Drive,
+    path: &str,
+    request: &Request<hyper::body::Incoming>,
+) -> SourceResult<Response<Body>> {
+    let entry = drive.describe(path).await?;
+    if entry.folder {
+        return Err(SourceError::NotFound);
+    }
+    let size = entry.size.ok_or(SourceError::InvalidRequest(
+        "The plugin does not say how big the file is",
+    ))?;
+    let etag = format!(
+        "\"{}\"",
+        blake3::hash(
+            format!(
+                "{}:{}",
+                entry.id.as_deref().unwrap_or_default(),
+                entry.revision.as_deref().unwrap_or_default()
+            )
+            .as_bytes()
+        )
+        .to_hex()
+    );
+    let range = request.headers().get(header::RANGE).filter(|_| {
+        request
+            .headers()
+            .get(header::IF_RANGE)
+            .is_none_or(|value| value == etag.as_str())
+    });
+    let (start, end, partial) = match range {
+        Some(value) => match value
+            .to_str()
+            .ok()
+            .and_then(|value| byte_range(value, size))
+        {
+            Some((start, end)) => (start, end, true),
+            None => {
+                let mut response = empty(StatusCode::RANGE_NOT_SATISFIABLE);
+                response.headers_mut().insert(
+                    header::CONTENT_RANGE,
+                    format!("bytes */{size}").parse().unwrap(),
+                );
+                return Ok(response);
+            }
+        },
+        None => (0, size, false),
+    };
+    let body = if request.method() == Method::HEAD || end == start {
+        None
+    } else {
+        Some(drive.read(path, start, end).await?)
+    };
+    let mut response = match body {
+        Some(body) => Response::new(StreamBody::new(body.map_ok(Frame::data)).boxed_unsync()),
+        None => empty(StatusCode::OK),
+    };
+    *response.status_mut() = if partial {
+        StatusCode::PARTIAL_CONTENT
+    } else {
+        StatusCode::OK
+    };
+    let headers = response.headers_mut();
+    headers.insert(header::CONTENT_LENGTH, (end - start).into());
+    headers.insert(
+        header::ACCEPT_RANGES,
+        header::HeaderValue::from_static("bytes"),
+    );
+    headers.insert(header::ETAG, etag.parse().unwrap());
+    if partial {
+        headers.insert(
+            header::CONTENT_RANGE,
+            format!("bytes {start}-{}/{size}", end - 1).parse().unwrap(),
+        );
+    }
+    Ok(response)
+}
+
 fn byte_range(value: &str, length: u64) -> Option<(u64, u64)> {
     let (start, end) = value.strip_prefix("bytes=")?.split_once('-')?;
     if start.is_empty() {

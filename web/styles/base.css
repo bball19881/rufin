@@ -110,6 +110,13 @@ button[aria-pressed="true"] {
   mask-size: contain;
   mask-image: var(--icon);
 }
+/* A plugin's own picture keeps its colors. */
+.icon.picture {
+  background: none;
+  mask-image: none;
+  object-fit: contain;
+  border-radius: 4px;
+}
 
 input:not([type="range"], [type="checkbox"]),
 select,

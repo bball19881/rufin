@@ -13,7 +13,7 @@ pub(crate) async fn pragma(
             .await?,
     )
 }
-pub const STORE_VERSION: i64 = 78;
+pub const STORE_VERSION: i64 = 79;
 
 /// Bits of the `flags` column of tracks, albums, artists, tags and folders, copied from the
 /// artwork binding and the details row so the Catalog load reads neither.
@@ -35,7 +35,7 @@ pub(crate) const LINK_GENRE: i64 = 2;
 pub(crate) const LINK_MOOD: i64 = 3;
 pub(crate) const LINK_FOLDER: i64 = 4;
 
-pub(crate) const STORE_SCHEMA: &str = r#"PRAGMA user_version = 78;
+pub(crate) const STORE_SCHEMA: &str = r#"PRAGMA user_version = 79;
 
 CREATE TABLE sources (
     source_key INTEGER PRIMARY KEY,
@@ -45,7 +45,10 @@ CREATE TABLE sources (
     freshness BLOB,
     catalog_complete INTEGER NOT NULL DEFAULT 0 CHECK (catalog_complete IN (0,1)),
     -- Server time (unix seconds) at the start of the last completed listing or catch-up.
-    synced_at INTEGER
+    synced_at INTEGER,
+    -- Where a source that says what changed was followed to: its listing holds every change
+    -- before it. Kept beside the record, which neither reads nor writes it.
+    changes_cursor TEXT
 ) STRICT;
 
 CREATE TABLE albums (

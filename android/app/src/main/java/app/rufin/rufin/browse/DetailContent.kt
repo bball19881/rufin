@@ -616,7 +616,7 @@ internal fun DetailLinks(route: Route, summary: AndroidDetailSummary, player: Pl
             if (source != null) {
                 val link = summary.links.firstOrNull()
                 IconButton({ link?.let(onLink) }, enabled = link?.url != null) {
-                    SourceIcon(source.kind, icon.semantics { contentDescription = source.name })
+                    SourceIcon(source, icon.semantics { contentDescription = source.name })
                 }
             } else summary.links.forEach { link ->
                 IconButton({ onLink(link) }, Modifier.semantics { contentDescription = translate(link.title) }) {

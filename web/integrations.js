@@ -1,8 +1,9 @@
 // Integrations, as GTK's page: the list of services beside the open one's page on wide
 // windows; narrow windows open each page from the list, with Back.
 import { api, browserHeaders } from "./connection.js";
+import { openPluginPage } from "./plugins.js";
 import { listRows, openPreferences, set } from "./preferences.js";
-import { openSource } from "./sources.js";
+import { connectionKind, openSource } from "./sources.js";
 import { $, el, run, tr } from "./ui.js";
 
 let values = {};
@@ -10,6 +11,8 @@ let providers = {};
 let scrobbling = null;
 let folders = [];
 let folderStatus = {};
+// The drive plugins, which get Remote folders pages beside WebDAV and SMB.
+let drives = [];
 let savedRelay = null;
 let selected = "lastfm";
 // The server whose page is open.
@@ -86,6 +89,7 @@ function showStatus() {
       page(id).querySelector("[data-disconnect]").hidden = !account.saved;
     }
     showServers();
+    showPluginScrobblers();
   }
   showRow("add_server", tr("ListenBrainz or Audioscrobbler API"), false);
   const metadata = values["/external_metadata_enabled"] !== false;
@@ -102,7 +106,29 @@ function showStatus() {
     .filter(([path]) => values[path]).map(([, name]) => name);
   showRow("links", links ? services.join(", ") : tr("Off"), links);
   for (const kind of ["webdav", "smb"])
-    showRow(kind, folderStatus[kind] || "", folders.some((item) => (item.kind === "smb") === (kind === "smb")));
+    showRow(kind, folderStatus[kind] || "", folders.some((item) => item.kind === kind));
+  for (const entry of driveKinds())
+    showRow(entry.kind, folderStatus.drives?.[entry.plugin] || "", folders.some((item) => connectionKind(item) === entry.kind));
+}
+
+// One row per scrobbler a plugin adds, before Add server. It opens the plugin's own page,
+// where its settings and its switch are.
+function showPluginScrobblers() {
+  const list = $("integrations-scrobbling");
+  const plugins = scrobbling.plugins;
+  for (const row of list.querySelectorAll("[data-plugin]")) if (!plugins.some((item) => item.id === row.dataset.integration)) row.remove();
+  for (const item of plugins) {
+    let row = rowOf(item.id);
+    if (!row) {
+      row = rowOf("add_server").cloneNode(true);
+      row.dataset.integration = item.id;
+      row.dataset.plugin = "";
+      row.addEventListener("click", () => run(() => openPluginPage(item.id)));
+      list.insertBefore(row, rowOf("add_server"));
+    }
+    row.querySelector(".pref-label > span").textContent = item.name;
+    showRow(item.id, item.status, item.sending);
+  }
 }
 
 // One row per added server, before Add server.
@@ -182,23 +208,74 @@ function showProviders() {
   }
 }
 
+// The drive kinds: each drive plugin, and the plugin of a saved drive connection that is
+// no longer installed, named by its id.
+function driveKinds() {
+  const kinds = drives.map((drive) => ({ kind: `plugin:${drive.plugin}`, plugin: drive.plugin, title: drive.title, installed: true }));
+  for (const item of folders)
+    if (item.kind === "plugin" && !kinds.some((entry) => entry.plugin === item.plugin))
+      kinds.push({ kind: connectionKind(item), plugin: item.plugin, title: item.plugin, installed: false });
+  return kinds;
+}
+
+// A row and a page for each drive kind, after SMB's, made as SMB's are.
+function showDrives() {
+  const kinds = driveKinds();
+  for (const row of document.querySelectorAll(".integration-row[data-drive]"))
+    if (!kinds.some((entry) => entry.kind === row.dataset.integration)) {
+      page(row.dataset.integration)?.remove();
+      row.remove();
+      if (selected === row.dataset.integration) open("lastfm");
+    }
+  let after = [rowOf("smb"), page("smb")];
+  for (const entry of kinds) {
+    let row = rowOf(entry.kind);
+    if (!row) {
+      row = rowOf("smb").cloneNode(true);
+      row.dataset.integration = entry.kind;
+      row.dataset.drive = "";
+      row.setAttribute("aria-current", "false");
+      row.addEventListener("click", () => open(entry.kind));
+      const shown = page("smb").cloneNode(true);
+      shown.dataset.integrationPage = entry.kind;
+      shown.hidden = true;
+      shown.querySelector("[data-folders]").dataset.folders = entry.kind;
+      const add = shown.querySelector("[data-file-connection]");
+      add.dataset.fileConnection = entry.kind;
+      add.addEventListener("click", () => openSource(null, { kind: entry.kind, saved: () => run(loadFolders) }));
+      after[1].after(shown);
+    }
+    after[0].after(row);
+    after = [row, page(entry.kind)];
+    row.querySelector(".pref-label > span").textContent = entry.title;
+    const shown = page(entry.kind);
+    shown.querySelector("[data-hero-name]").textContent = entry.title;
+    shown.querySelector("[data-hero-status]").textContent = tr("Remote folders on {name}", { name: entry.title });
+    const add = shown.querySelector("[data-file-connection]");
+    add.hidden = !entry.installed;
+    add.querySelector(".pref-label > span").textContent = tr("Add {name} folder", { name: entry.title });
+  }
+}
+
 function showFolders() {
   for (const host of document.querySelectorAll("[data-folders]")) {
     const kind = host.dataset.folders;
-    host.replaceChildren(...folders.filter((item) => (item.kind === "smb") === (kind === "smb")).map((item) => {
+    host.replaceChildren(...folders.filter((item) => connectionKind(item) === kind).map((item) => {
       const row = el("button", "pref-row pref-link");
       row.type = "button";
       const label = el("span", "pref-label");
       label.append(el("span", "", item.name));
       row.append(label);
-      row.addEventListener("click", () => openSource(item, { kind: item.kind, saved: () => run(loadFolders) }));
+      const reload = () => run(loadFolders);
+      row.addEventListener("click", () => openSource(item, { kind: item.kind, saved: reload, removed: reload }));
       return row;
     }));
   }
 }
 
 async function loadFolders() {
-  [folders, folderStatus] = await Promise.all([api("/integrations/files"), api("/integrations/files/status")]);
+  [folders, folderStatus, drives] = await Promise.all([api("/integrations/files"), api("/integrations/files/status"), api("/sources/drives")]);
+  showDrives();
   showFolders();
   showStatus();
 }

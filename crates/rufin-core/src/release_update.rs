@@ -145,12 +145,15 @@ pub struct ReleaseUpdateOwner {
     refresh: Arc<Mutex<Option<ReleaseCheckRequest>>>,
     update_in_flight: Arc<AtomicBool>,
     previous_update_result: Mutex<Option<install::PreviousUpdateResult>>,
+    /// Rufin's clock, which the periodic checks run on.
+    scheduler: Arc<crate::schedule::Scheduler>,
 }
 
 impl ReleaseUpdateOwner {
     pub(crate) fn new(
         settings: SettingsFile,
         runtime: tokio::runtime::Handle,
+        scheduler: Arc<crate::schedule::Scheduler>,
         events: Sender<ReleaseUpdate>,
         cache_path: PathBuf,
         installed_version: &str,
@@ -187,6 +190,7 @@ impl ReleaseUpdateOwner {
             effective_installed_version: Arc::new(Mutex::new(installed_version)),
             installer,
             automatic_update_blocked_version,
+            scheduler,
             refresh: Arc::new(Mutex::new(None)),
             update_in_flight: Arc::new(AtomicBool::new(false)),
             previous_update_result: Mutex::new(previous_update_result),
@@ -1228,11 +1232,47 @@ mod tests {
 
 /// Keeps periodic release checks running until it is dropped.
 #[cfg_attr(feature = "bindings", derive(uniffi::Object))]
-pub struct PeriodicReleaseChecks(tokio::task::AbortHandle);
+pub struct PeriodicReleaseChecks {
+    watching: tokio::task::AbortHandle,
+    checks: Arc<PeriodicChecks>,
+}
 
 impl Drop for PeriodicReleaseChecks {
     fn drop(&mut self) {
-        self.0.abort();
+        self.watching.abort();
+        let gone = Arc::as_ptr(&self.checks).cast::<()>();
+        self.checks
+            .owner
+            .scheduler
+            .replace(|entry| Arc::as_ptr(entry).cast::<()>() != gone, Vec::new());
+    }
+}
+
+/// The periodic check as an entry of Rufin's clock: once per configured interval, counted
+/// from when the checks began or the interval last changed, never while it is "Off".
+struct PeriodicChecks {
+    owner: Arc<ReleaseUpdateOwner>,
+    /// When the wait began, in unix seconds.
+    since: std::sync::atomic::AtomicI64,
+}
+
+impl crate::schedule::Scheduled for PeriodicChecks {
+    fn schedule(&self) -> Option<(crate::schedule::When, Option<i64>)> {
+        let hours = (self.owner.settings.load().ui.application).release_check_interval_hours;
+        let period = Duration::from_secs(u64::from(hours) * 60 * 60);
+        (!period.is_zero()).then(|| {
+            (
+                crate::schedule::When::Every(period),
+                Some(self.since.load(Ordering::Relaxed)),
+            )
+        })
+    }
+
+    fn run(self: Arc<Self>, due: i64) -> futures_util::future::BoxFuture<'static, ()> {
+        Box::pin(async move {
+            self.since.store(due, Ordering::Relaxed);
+            self.owner.check();
+        })
     }
 }
 
@@ -1245,44 +1285,37 @@ impl ReleaseUpdateOwner {
     /// Checks once per configured interval, never while it is "Off". Changing the interval
     /// starts a new wait.
     pub fn check_periodically(self: Arc<Self>) -> Arc<PeriodicReleaseChecks> {
-        fn interval(settings: &crate::settings::Settings) -> Duration {
-            Duration::from_secs(
-                u64::from(settings.application.release_check_interval_hours) * 60 * 60,
-            )
-        }
+        let interval = |settings: &crate::settings::Settings| {
+            settings.application.release_check_interval_hours
+        };
+        let checks = Arc::new(PeriodicChecks {
+            owner: Arc::clone(&self),
+            since: std::sync::atomic::AtomicI64::new(crate::schedule::now()),
+        });
+        self.scheduler.add(Arc::clone(&checks) as _);
         let mut changes = self.settings.changes();
+        let waiting = Arc::clone(&checks);
         let task = self.runtime.clone().spawn(async move {
             let mut setup_pending = changes.borrow().ui.setup_pending;
             let mut period = interval(&changes.borrow_and_update().ui);
-            let wait = tokio::time::sleep(period);
-            tokio::pin!(wait);
-            loop {
-                tokio::select! {
-                    () = &mut wait, if !period.is_zero() => {
-                        self.check();
-                        wait.as_mut().reset(tokio::time::Instant::now() + period);
-                    }
-                    changed = changes.changed() => {
-                        if changed.is_err() {
-                            return;
-                        }
-                        let (next, pending) = {
-                            let settings = changes.borrow_and_update();
-                            (interval(&settings.ui), settings.ui.setup_pending)
-                        };
-                        // The first run's setup held the startup check back.
-                        if std::mem::replace(&mut setup_pending, pending) && !pending {
-                            self.check_and_update();
-                        }
-                        if next != period {
-                            period = next;
-                            wait.as_mut().reset(tokio::time::Instant::now() + period);
-                        }
-                    }
+            while changes.changed().await.is_ok() {
+                let (next, pending) = {
+                    let settings = changes.borrow_and_update();
+                    (interval(&settings.ui), settings.ui.setup_pending)
+                };
+                // The first run's setup held the startup check back.
+                if std::mem::replace(&mut setup_pending, pending) && !pending {
+                    self.check_and_update();
+                }
+                if std::mem::replace(&mut period, next) != next {
+                    (waiting.since).store(crate::schedule::now(), Ordering::Relaxed);
                 }
             }
         });
-        Arc::new(PeriodicReleaseChecks(task.abort_handle()))
+        Arc::new(PeriodicReleaseChecks {
+            watching: task.abort_handle(),
+            checks,
+        })
     }
 
     pub async fn check_now(&self) -> bool {

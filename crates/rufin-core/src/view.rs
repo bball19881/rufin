@@ -1684,6 +1684,16 @@ impl View {
         crate::stations::found(&self.owner, &keys).await
     }
 
+    /// What plugins found among search results `range`, in the order they are listed.
+    pub fn search_found(&self, range: Range<usize>) -> Vec<crate::plugins::PluginFound> {
+        let Body::Search(search) = &self.body else {
+            return Vec::new();
+        };
+        let results = search.results();
+        let end = range.end.min(results.plugins.len());
+        results.plugins[range.start.min(end)..end].to_vec()
+    }
+
     /// How many child folders come before a folder's tracks.
     pub fn folder_len(&self) -> Option<usize> {
         match &self.body {
@@ -2699,6 +2709,7 @@ fn changes(
         let shows = |section| search.search_sections.contains(&section);
         let playlists = changed.playlist_lists || !changed.playlists.is_empty();
         if changed.stations && shows(library::SearchSection::Stations)
+            || changed.found && shows(library::SearchSection::Plugins)
             || playlists
                 && (shows(library::SearchSection::Playlists)
                     || shows(library::SearchSection::SmartPlaylists))
@@ -2770,7 +2781,7 @@ pub fn pins_refresh(owner: &SourceOwner, changed: &Changed) -> bool {
 }
 
 /// The list whose fields and layout a Search section's rows show; none for stations, which
-/// show as the Radio page shows them.
+/// show as the Radio page shows them, and for what plugins found.
 pub fn search_list_key(section: library::SearchSection) -> Option<LibraryListKey> {
     use library::SearchSection;
     Some(match section {
@@ -2782,7 +2793,7 @@ pub fn search_list_key(section: library::SearchSection) -> Option<LibraryListKey
         SearchSection::Moods => LibraryListKey::Moods,
         SearchSection::Playlists => LibraryListKey::Playlists,
         SearchSection::SmartPlaylists => LibraryListKey::SmartPlaylists,
-        SearchSection::Stations => return None,
+        SearchSection::Stations | SearchSection::Plugins => return None,
     })
 }
 

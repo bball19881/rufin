@@ -10,6 +10,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -94,7 +95,8 @@ internal class RadioState {
 }
 
 /** The Radio page, the tuner: the station on air, the selected source's stations, then the ones Rufin
- *  suggests. `filter` is the bar's search, which narrows the cards of both sections by name. */
+ *  suggests and the lists plugins add. `filter` is the bar's search, which narrows the cards of every section by
+ *  name. */
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -167,6 +169,9 @@ internal fun RadioContent(model: RufinConnection, player: PlayerConnection, stat
     val query = filter.trim()
     val stations = remember(page.stations, query) { page.stations.filter { it.name.contains(query, ignoreCase = true) } }
     val suggested = remember(page.suggested, query) { page.suggested.filter { it.name.contains(query, ignoreCase = true) } }
+    val sections = remember(page.sections, query) {
+        page.sections.map { section -> section.copy(stations = section.stations.filter { it.name.contains(query, ignoreCase = true) }) }
+    }
     val context = LocalContext.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val edge = if (maxWidth < 600.dp) 12.dp else 16.dp
@@ -226,6 +231,12 @@ internal fun RadioContent(model: RufinConnection, player: PlayerConnection, stat
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        // A section of stations that are not added: Suggested, or a plugin's list under its name.
+        fun LazyListScope.listed(key: String, title: String, listed: List<Station>) {
+            if (listed.isEmpty()) return
+            item(key = key) { SectionHeading(title, edge) }
+            items(listed.chunked(columns), key = { "listed:${it.first().listed}" }) { cards(it) }
+        }
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap),
             contentPadding = PaddingValues(bottom = 12.dp + LocalPlayerBottomPadding.current)) {
             // The station that plays, or the page's first one ready to play: always there, so a station
@@ -238,13 +249,11 @@ internal fun RadioContent(model: RufinConnection, player: PlayerConnection, stat
                         onPin = { pin, pinned -> model.browse.pin(pin, pinned) }, onEdit = { editing = onAir.station })
                 }
             }
-            if (query.isEmpty() || stations.isNotEmpty()) item(key = "stations") { SectionHeading("Stations", edge) }
+            if (query.isEmpty() || stations.isNotEmpty()) item(key = "stations") { SectionHeading(translate("Stations"), edge) }
             items(stations.chunked(columns), key = { "station:${it.first().key}" }) { cards(it) }
-            if (suggested.isNotEmpty()) {
-                item(key = "suggested") { SectionHeading("Suggested", edge) }
-                items(suggested.chunked(columns), key = { "listed:${it.first().listed}" }) { cards(it) }
-            }
-            if (query.isNotEmpty() && stations.isEmpty() && suggested.isEmpty()) item(key = "nothing") {
+            listed("suggested", translate("Suggested"), suggested)
+            sections.forEachIndexed { index, section -> listed("section:$index", section.title, section.stations) }
+            if (query.isNotEmpty() && stations.isEmpty() && suggested.isEmpty() && sections.all { it.stations.isEmpty() }) item(key = "nothing") {
                 BrowseEmptyState(filtered = true, icon = "rufin-radio-station-symbolic", resetFilters = onClearFilter)
             }
         }
@@ -282,18 +291,19 @@ internal fun RadioContent(model: RufinConnection, player: PlayerConnection, stat
 
 @Composable
 private fun SectionHeading(title: String, edge: Dp) {
-    Text(translate(title), Modifier.padding(start = edge + 4.dp, end = edge, top = 6.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    Text(title, Modifier.padding(start = edge + 4.dp, end = edge, top = 6.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
 }
 
 /** A station's picture: a rounded square. One without shows the radio icon on a tile tinted apart from the
- *  card or row under it. */
+ *  card or row under it; what a plugin found shows `placeholder` there. */
 @Composable
-internal fun StationLogo(binding: ByteArray?, player: PlayerConnection, size: Dp, animated: Boolean = false) {
+internal fun StationLogo(binding: ByteArray?, player: PlayerConnection, size: Dp, animated: Boolean = false,
+    placeholder: String = "rufin-radio-station-symbolic") {
     val cover = rememberArtwork(binding, player, with(LocalDensity.current) { size.roundToPx() }, animated)
     if (cover.image == null && cover.missing) Box(Modifier.size(size).clip(CoverShape)
         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .11f)),
         contentAlignment = Alignment.Center) {
-        RufinIcon("rufin-radio-station-symbolic", null, Modifier.size(size / 2), MaterialTheme.colorScheme.onSurfaceVariant)
+        RufinIcon(placeholder, null, Modifier.size(size / 2), MaterialTheme.colorScheme.onSurfaceVariant)
     } else Artwork(cover, Modifier.size(size))
 }
 

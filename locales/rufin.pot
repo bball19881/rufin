@@ -3430,6 +3430,10 @@ msgstr ""
 msgid "Lyrics from LRCLIB when a track has none"
 msgstr ""
 
+#, rust-format
+msgid "Lyrics from {source}"
+msgstr ""
+
 msgid "Lyrics loaded"
 msgstr ""
 

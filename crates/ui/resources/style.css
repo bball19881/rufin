@@ -2846,6 +2846,12 @@ scale.volume-slider.vertical trough fill {
   opacity: 0.8;
 }
 
+/* Lines up with the lyrics rows' text, set apart from the last line. */
+.lyrics-credit {
+  margin-top: 22px;
+  padding: 0 8px;
+}
+
 .lyrics-row-active .lyrics-line {
   color: var(--window-fg-color);
   font-weight: 800;

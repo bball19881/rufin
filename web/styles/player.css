@@ -594,6 +594,13 @@ button.history-row:active {
   text-align: inherit;
   white-space: normal;
 }
+/* After the last line, as a caption that lines up with the lines' text. */
+.lyric-credit {
+  margin: 22px 0 0;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
 button.lyric-row:hover {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }

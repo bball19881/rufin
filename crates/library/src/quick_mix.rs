@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use sqlx::SqliteConnection;
 
+use crate::catalog::snapshot::TrackRec;
 use crate::catalog::views::{Context, Inputs, shuffled, smart_period};
 use crate::{
     Catalog, FolderKey, LibraryResult, ReadCancellation, SmartPlaylistDefinition,
@@ -21,25 +22,34 @@ impl Context<'_> {
     /// An entry's tracks in music folder `folder`, each with its place in seed `seed`'s
     /// shuffle, and how many of the shuffle a press takes. A limited entry in an order of its
     /// own is cut to its limit in that order first; a random one takes the first of the shuffle.
+    /// With `here`, only the tracks that play on this device, as its page keeps them.
     pub(crate) fn quick_mix_tracks(
         &self,
         definition: &SmartPlaylistDefinition,
         inputs: &Inputs,
         folder: Option<u32>,
+        here: bool,
         seed: i64,
     ) -> (Vec<(i64, u32)>, Option<usize>) {
+        let kept = |record: &TrackRec| !here || self.plays_here(record);
         if definition.limit.is_some() && definition.sort_field != SmartPlaylistSort::Random {
             let tracks = self
                 .evaluate(definition, inputs, folder)
                 .into_iter()
                 .filter_map(|slot| {
-                    Some((shuffled(self.snapshot.tracks.live(slot)?.key, seed), slot))
+                    let record = self
+                        .snapshot
+                        .tracks
+                        .live(slot)
+                        .filter(|record| kept(record))?;
+                    Some((shuffled(record.key, seed), slot))
                 })
                 .collect();
             return (tracks, None);
         }
         let tracks = self
             .matching(definition, inputs, folder)
+            .filter(|(_, record)| kept(record))
             .map(|(slot, record)| (shuffled(record.key, seed), slot))
             .collect();
         (tracks, definition.limit)
@@ -93,11 +103,13 @@ async fn inputs_of(
 
 impl Catalog {
     /// The first [`HOME_QUICK_MIX`] of `entries`, by place, that match a track in music folder
-    /// `folder` at `now`: the ones Home shows. An entry is read only up to its first match.
+    /// `folder` at `now`, with `here` one that plays on this device: the ones Home shows. An
+    /// entry is read only up to its first match.
     pub(crate) async fn quick_mix_filled(
         &self,
         connection: &mut SqliteConnection,
         folder: Option<FolderKey>,
+        here: bool,
         entries: &[SmartPlaylistDefinition],
         now: i64,
     ) -> LibraryResult<Vec<u32>> {
@@ -110,17 +122,23 @@ impl Catalog {
         Ok(entries
             .iter()
             .enumerate()
-            .filter(|(_, entry)| context.matching(entry, &inputs, folder).next().is_some())
+            .filter(|(_, entry)| {
+                context
+                    .matching(entry, &inputs, folder)
+                    .any(|(_, record)| !here || context.plays_here(record))
+            })
             .take(HOME_QUICK_MIX)
             .map(|(entry, _)| entry as u32)
             .collect())
     }
 
-    /// The tracks a press of `entry` plays in music folder `folder`, in seed `seed`'s shuffle
-    /// at `now`, and the albums they start with.
+    /// The tracks a press of `entry` plays in music folder `folder`, with `here` only those
+    /// that play on this device, in seed `seed`'s shuffle at `now`, and the albums they start
+    /// with.
     pub async fn quick_mix_press(
         &self,
         folder: Option<FolderKey>,
+        here: bool,
         entry: &SmartPlaylistDefinition,
         seed: i64,
         now: i64,
@@ -137,7 +155,7 @@ impl Catalog {
             let Some(folder) = context.folder_slot(folder, None) else {
                 return Ok(QuickMixPress::default());
             };
-            let (mut tracks, take) = context.quick_mix_tracks(entry, &inputs, folder, seed);
+            let (mut tracks, take) = context.quick_mix_tracks(entry, &inputs, folder, here, seed);
             tracks.sort_unstable();
             if let Some(take) = take {
                 tracks.truncate(take);

@@ -460,9 +460,35 @@ impl Catalog {
 }
 
 impl Catalog {
-    /// The saved folder mappings by source id; reads resolve tracks through them.
+    /// The saved folder mappings by source id; reads resolve tracks through them. A source
+    /// gaining or losing one changes what plays on this device, so the pages that show only
+    /// that read its collections again.
     pub fn set_local_access(&self, rules: HashMap<String, crate::LocalAccess>) {
+        let mapped = rules
+            .keys()
+            .cloned()
+            .collect::<std::collections::BTreeSet<_>>();
         *self.inner.local_access.write() = rules;
+        let mut snapshot = self.snapshot_mut();
+        if snapshot.mapped == mapped {
+            return;
+        }
+        let changed = (snapshot.sources.values())
+            .filter(|source| {
+                snapshot.mapped.contains(&source.object) != mapped.contains(&source.object)
+            })
+            .map(|source| crate::Scope::Collections { source: source.key })
+            .collect::<Vec<_>>();
+        snapshot.mapped = mapped;
+        // Orders that keep only what plays here depend on downloads.
+        let revision = snapshot.raise([false, false, false, true, false]);
+        drop(snapshot);
+        if *self.inner.loaded.borrow() && !changed.is_empty() {
+            self.publish(Arc::new(Change {
+                revision,
+                scopes: changed,
+            }));
+        }
     }
 
     /// Where a source's track would be under the source's mapping.

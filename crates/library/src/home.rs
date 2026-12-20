@@ -199,10 +199,13 @@ struct Chosen {
 type BlockRows = (Vec<(TrackKey, String)>, Vec<(AlbumKey, String)>);
 
 impl Catalog {
+    /// Home of `source` in music folder `folder`; with `here`, of only what plays on this
+    /// device.
     pub async fn home_page(
         &self,
         source: SourceKey,
         folder: Option<FolderKey>,
+        here: bool,
         showcase_position: i64,
         explore_variation: i64,
         blocks: &[HomeBlockKind],
@@ -252,7 +255,7 @@ impl Catalog {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |elapsed| elapsed.as_secs() as i64);
-            self.quick_mix_filled(&mut transaction, folder, quick_mix, now)
+            self.quick_mix_filled(&mut transaction, folder, here, quick_mix, now)
                 .await?
         } else {
             Vec::new()
@@ -271,33 +274,38 @@ impl Catalog {
                 None => None,
             };
             let derived = self.derived(&context, scope);
+            // With only what plays here, an album or artist counts by its downloads.
+            let downloaded = (context.narrows_here(Some(source), here))
+                .then(|| self.downloaded(&context, scope));
+            let counted = Counted {
+                derived: &derived,
+                downloaded: downloaded.as_deref(),
+            };
             // Newly added and Recently released sort the selected source's albums with tracks
             // in the music folder; the showcase and Explore walk the slots instead.
             let albums = || {
                 snapshot.albums.iter().filter_map(|(slot, album)| {
-                    (album.source == owner && derived.albums[slot as usize].tracks > 0)
-                        .then_some(album)
+                    (album.source == owner && counted.album(slot)).then_some(album)
                 })
             };
             let title = |album: &AlbumRec| snapshot.text(album.title).to_owned();
-            let visible_track = |key: i64| {
-                snapshot.tracks.get(key).is_some_and(|track| {
-                    track.indexed()
-                        && scope
-                            .is_none_or(|folder| snapshot.track_runs(track)[3].contains(&folder))
-                })
+            let in_scope = |track: &TrackRec| {
+                track.indexed()
+                    && scope.is_none_or(|folder| snapshot.track_runs(track)[3].contains(&folder))
+                    && (!here || context.plays_here(track))
             };
+            let visible_track = |key: i64| snapshot.tracks.get(key).is_some_and(in_scope);
             let visible_album = |key: i64| {
                 snapshot
                     .albums
                     .slot(key)
-                    .is_some_and(|slot| derived.albums[slot as usize].tracks > 0)
+                    .is_some_and(|slot| counted.album(slot))
             };
             // An artist counts as an album artist when it has album-artist tracks.
             let visible_artist = |key: i64| {
-                let slot = snapshot.artists.slot(key)? as usize;
-                let album_artist = derived.artists[1][slot].tracks > 0;
-                (album_artist || derived.artists[0][slot].tracks > 0).then_some(Item::Artist {
+                let slot = snapshot.artists.slot(key)?;
+                let album_artist = counted.artist(1, slot);
+                (album_artist || counted.artist(0, slot)).then_some(Item::Artist {
                     key: ArtistKey::from_raw(key),
                     album_artist,
                 })
@@ -326,7 +334,7 @@ impl Catalog {
                 })
                 .collect::<std::collections::BTreeMap<_, _>>();
             let mut chosen = Chosen::default();
-            let walk = AlbumWalk::new(&snapshot, owner, &derived);
+            let walk = AlbumWalk::new(&snapshot, owner, counted);
             if blocks.contains(&HomeBlockKind::Showcase) {
                 chosen.showcase = walk
                     .showcase(showcase_position)
@@ -359,11 +367,8 @@ impl Catalog {
             let played = || {
                 snapshot.stats.keys().filter_map(|slot| {
                     let track = snapshot.tracks.live(*slot)?;
-                    (track.source == owner
-                        && track.indexed()
-                        && scope
-                            .is_none_or(|folder| snapshot.track_runs(track)[3].contains(&folder)))
-                    .then(|| (context.played(*slot, track), track))
+                    (track.source == owner && in_scope(track))
+                        .then(|| (context.played(*slot, track), track))
                 })
             };
             let track_rows = |tracks: Vec<&TrackRec>| -> BlockRows {
@@ -468,6 +473,11 @@ impl Catalog {
             let read = crate::ListRead {
                 folder,
                 descending: true,
+                filters: crate::Filters {
+                    here,
+                    ..crate::Filters::default()
+                }
+                .into(),
                 ..crate::ListRead::new(
                     crate::ListKind::Genres,
                     Some(source),
@@ -632,6 +642,7 @@ impl Catalog {
         &self,
         source: SourceKey,
         folder: Option<FolderKey>,
+        here: bool,
         position: i64,
         forward: bool,
         cancellation: &ReadCancellation,
@@ -646,7 +657,13 @@ impl Catalog {
             match (owner, scope) {
                 (Some(owner), None | Some(Some(_))) => {
                     let derived = self.derived(&context, scope.flatten());
-                    let walk = AlbumWalk::new(&snapshot, owner, &derived);
+                    let downloaded = (context.narrows_here(Some(source), here))
+                        .then(|| self.downloaded(&context, scope.flatten()));
+                    let counted = Counted {
+                        derived: &derived,
+                        downloaded: downloaded.as_deref(),
+                    };
+                    let walk = AlbumWalk::new(&snapshot, owner, counted);
                     let step = if forward { 1 } else { -1 };
                     walk.land(position, 1)
                         .and_then(|current| walk.land(current + step, step))
@@ -712,14 +729,44 @@ fn showcase_rows(
     })
 }
 
+/// Whether an album or artist shows on Home: it has tracks in the music folder, and with only
+/// what plays here, downloads there.
+#[derive(Clone, Copy)]
+struct Counted<'a> {
+    derived: &'a crate::catalog::views::Derived,
+    downloaded: Option<&'a crate::catalog::views::Downloaded>,
+}
+
+impl Counted<'_> {
+    fn album(&self, slot: u32) -> bool {
+        let slot = slot as usize;
+        self.derived
+            .albums
+            .get(slot)
+            .is_some_and(|album| album.tracks > 0)
+            && self
+                .downloaded
+                .is_none_or(|downloaded| downloaded.albums[slot] > 0)
+    }
+
+    /// As a track artist, or as an album artist when `role` is 1.
+    fn artist(&self, role: usize, slot: u32) -> bool {
+        let slot = slot as usize;
+        self.derived.artists[role][slot].tracks > 0
+            && self
+                .downloaded
+                .is_none_or(|downloaded| downloaded.artists[role][slot] > 0)
+    }
+}
+
 /// A walk over the Catalog's album slots that visits every slot once a cycle: position `v`
 /// is slot `v × stride mod n`, the stride coprime with `n` and near `n × 0.618`, so albums
-/// imported together do not come up together. Only the selected source's albums with tracks
-/// in the music folder count; the others are passed over. No list is built.
+/// imported together do not come up together. Only the selected source's albums that
+/// [`Counted`] shows count; the others are passed over. No list is built.
 struct AlbumWalk<'a> {
     snapshot: &'a crate::catalog::snapshot::Snapshot,
     owner: u16,
-    derived: &'a crate::catalog::views::Derived,
+    counted: Counted<'a>,
     slots: i64,
     stride: i64,
 }
@@ -728,7 +775,7 @@ impl<'a> AlbumWalk<'a> {
     fn new(
         snapshot: &'a crate::catalog::snapshot::Snapshot,
         owner: u16,
-        derived: &'a crate::catalog::views::Derived,
+        counted: Counted<'a>,
     ) -> Self {
         let slots = snapshot.albums.records.len() as i64;
         let mut stride = ((slots as f64 * 0.618) as i64).max(1);
@@ -738,7 +785,7 @@ impl<'a> AlbumWalk<'a> {
         Self {
             snapshot,
             owner,
-            derived,
+            counted,
             slots,
             stride,
         }
@@ -754,11 +801,7 @@ impl<'a> AlbumWalk<'a> {
             .albums
             .live(slot)
             .is_some_and(|album| album.source == self.owner)
-            && self
-                .derived
-                .albums
-                .get(slot as usize)
-                .is_some_and(|album| album.tracks > 0)
+            && self.counted.album(slot)
     }
 
     /// The first counted position from `position` going `step` (1 or −1); none within a cycle

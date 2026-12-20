@@ -340,6 +340,7 @@ impl WebDavClient {
         headers: HeaderMap,
         body: Body<'_>,
     ) -> SourceResult<Response> {
+        crate::offline::check()?;
         self.resolve_href(&self.root, url.as_str())?;
         for attempt in 0..2 {
             let mut request = self

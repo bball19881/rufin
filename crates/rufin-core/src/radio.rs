@@ -21,11 +21,17 @@ pub(crate) async fn radio_candidates(
 ) -> Result<Vec<TrackKey>, String> {
     let requested = requested.min(library::QUEUE_CONTEXT_LIMIT);
     let settings = source_owner.shared.settings.committed();
-    let share = usize::from(settings.server_recommendation_share());
+    // While pages show only what plays here, Rufin picks alone, from what plays here.
+    let here = crate::view::here(selected.as_ref());
+    let share = match here {
+        true => 0,
+        false => usize::from(settings.server_recommendation_share()),
+    };
     let taste = library::RadioTaste {
         same_artist: settings.application.auto_dj_same_artist,
         skip_low_rated: settings.application.auto_dj_skip_low_rated,
         steady_tempo: (settings.application.auto_dj_steady_tempo).then_some(steady_tempo),
+        here,
     };
     let seed_source = catalog
         .radio_source(&seed, cancellation)

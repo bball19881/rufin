@@ -136,8 +136,19 @@ pub(crate) fn source_submenu(shell: &Rc<Shell>) -> gio::Menu {
         menu.append_section(Some(&tr("Server Library")), &folders);
     }
 
+    // The offline row: checked while pages show only what plays here, its label saying why.
+    let offline = gio::Menu::new();
+    offline.append_item(&source_menu_item(
+        &configured.offline.label,
+        &format!("win.{OFFLINE_SHOWN_ACTION}"),
+        &gio::ThemedIcon::new("rufin-network-wireless-offline-symbolic"),
+    ));
+    menu.append_section(None, &offline);
+
     menu
 }
+
+const OFFLINE_SHOWN_ACTION: &str = "offline-shown";
 
 fn source_menu_content<'a>(
     configured: &'a ConfiguredSources,
@@ -169,10 +180,24 @@ fn replace_selection_actions(shell: &Rc<Shell>, content: &SourceMenuContent<'_>)
     for name in shell.chrome.window.list_actions() {
         if name.starts_with(SOURCE_CHOICE_ACTION_PREFIX)
             || name.starts_with(MUSIC_FOLDER_CHOICE_ACTION_PREFIX)
+            || name == OFFLINE_SHOWN_ACTION
         {
             shell.chrome.window.remove_action(&name);
         }
     }
+    let offline = gio::SimpleAction::new_stateful(
+        OFFLINE_SHOWN_ACTION,
+        None,
+        &shell.source.configured.borrow().offline.on.to_variant(),
+    );
+    offline.connect_activate({
+        let shell = Rc::clone(shell);
+        move |_, _| {
+            popdown_primary_menu(&shell);
+            crate::shell::shell::actions::toggle_offline(&shell);
+        }
+    });
+    shell.chrome.window.add_action(&offline);
 
     for (index, source) in content.sources.iter().enumerate() {
         let action = choice_action(

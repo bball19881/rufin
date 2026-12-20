@@ -154,6 +154,8 @@ const SETTINGS: &[&str] = &[
     "/download_lyrics_automatically",
     "/copy_lyrics_to_downloads",
     "/private_mode",
+    "/offline",
+    "/offline_when_unreachable",
     "/cast_proxy_enabled",
     "/cast_network_interface",
     "/type_to_search_enabled",

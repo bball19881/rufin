@@ -12,6 +12,7 @@ import app.rufin.rufin.player.MediaLibraryTree
 import app.rufin.rufin.home.HomeIntents
 import app.rufin.rufin.home.HomeScreen
 import app.rufin.rufin.home.HomeSettings
+import app.rufin.rufin.home.HomeTiles
 import app.rufin.rufin.shared.rufin_core.SleepTimerRequest
 
 import android.app.NotificationChannel
@@ -92,6 +93,9 @@ class RufinService : MediaLibraryService() {
     val runtime = mutableRuntime.asStateFlow()
     private val mutablePlayback = MutableStateFlow<AndroidPlaybackUpdate?>(null)
     val playback = mutablePlayback.asStateFlow()
+    private val mutableOffline = MutableStateFlow<app.rufin.rufin.shared.rufin_core.OfflineState?>(null)
+    /** The offline row of the selected source, which the Quick Settings tile shows. */
+    val offline = mutableOffline.asStateFlow()
     private val mutablePlaybackNotices = MutableSharedFlow<String>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val playbackNotices = mutablePlaybackNotices.asSharedFlow()
     private lateinit var nativePlayer: RufinPlayer
@@ -413,6 +417,10 @@ class RufinService : MediaLibraryService() {
                         val state = withContext(Dispatchers.Default) { sources.next() }
                         documentSource = state.sources.firstOrNull { it.kind == "local" }?.id
                         libraryObserver.update(state.documentRoots.map { it.uri })
+                        if (mutableOffline.value != state.offline) {
+                            mutableOffline.value = state.offline
+                            HomeTiles.refresh()
+                        }
                     }
                 } finally { sources.destroy(); source.destroy() }
             }
@@ -618,6 +626,15 @@ class RufinService : MediaLibraryService() {
 
     private fun core(): AndroidRuntime = checkNotNull(runtime.value).getOrThrow()
 
+    /** The person came back to the app: automatic offline asks the selected server again. */
+    fun appResumed() {
+        scope.launch(Dispatchers.IO) {
+            val runtime = runtime.value?.getOrNull() ?: return@launch
+            val source = runtime.source()
+            try { source.appResumed() } finally { source.destroy() }
+        }
+    }
+
     private fun playingLocally(): Boolean = playback.value?.let { it.controls.playbackOutput is PlaybackOutput.Local && it.transport.desiredPlaying } == true
 
     /** Enters the foreground under what plays, before the media controls show their own notification in its place. */
@@ -702,6 +719,10 @@ class RufinService : MediaLibraryService() {
             HomeIntents.FAVORITE -> withContext(Dispatchers.IO) { toggleFavorite() }
             HomeIntents.SHUFFLE -> transport().toggleShuffle()
             HomeIntents.AUTO_DJ -> transport().toggleAutoDj()
+            HomeIntents.OFFLINE -> withContext(Dispatchers.IO) {
+                val source = core().source()
+                try { source.setOfflineShown(offline.value?.on != true) } finally { source.destroy() }
+            }
             HomeIntents.SLEEP_TIMER -> transport().setSleepTimer(if (playback.value?.controls?.sleepTimer != null) SleepTimerRequest.Off
                 else HomeSettings(this).sleepTimer.let { (choice, finish) -> SleepTimerRequest.Start(choice, finish) })
             HomeIntents.TARGET -> {

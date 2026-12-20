@@ -23,7 +23,8 @@ pub(crate) struct Searched {
 
 /// What `query` finds in the sections and the scope Search is set to: titles, from the
 /// selected source's server where it searches live and Search looks there, else from the
-/// Catalog; or lyrics, which the Catalog matches.
+/// Catalog; or lyrics, which the Catalog matches. While pages show only what plays here, the
+/// Catalog answers alone.
 pub(crate) async fn search(
     owner: &super::SourceOwner,
     selected: Option<&SelectedLibrary>,
@@ -50,7 +51,7 @@ pub(crate) async fn search(
     };
     if mode == SearchMode::Title
         && scope == SearchScope::Live
-        && let Some(selected) = selected
+        && let Some(selected) = selected.filter(|selected| !selected.here_only)
     {
         let offsets =
             SearchSection::SERVER.map(|section| searched.sections.contains(&section).then_some(0));
@@ -232,7 +233,8 @@ pub(crate) async fn server_page(
 /// in the selected source and music folder when Search looks live, else in every source, a
 /// music folder narrowing its own source's tracks. Titles match only the tracks with a copy
 /// on this device of a server that does not answer: a found track plays alone, with nothing
-/// to pass on to.
+/// to pass on to. Offline, every section finds only what plays here, in every source it
+/// searches.
 async fn matched(
     owner: &super::SourceOwner,
     selected: Option<&SelectedLibrary>,
@@ -247,7 +249,13 @@ async fn matched(
         SearchScope::Live => selected.map(|selected| selected.source_key),
         SearchScope::Full => None,
     };
-    let request = SearchRequest::new(query).in_source(source);
+    // Offline, every source keeps to what plays here. Narrowed by a server that doesn't
+    // answer, the selected source does when Search looks only there; searching every source,
+    // each server that doesn't answer keeps to its copies, as below.
+    let here = crate::view::here(selected)
+        && (owner.shared.settings.load().ui.application.offline
+            || searched.scope == SearchScope::Live);
+    let request = SearchRequest::new(query).in_source(source).here(here);
     if mode == SearchMode::Lyrics {
         return catalog
             .search_tracks_by_lyrics(&request, folder, cancel)

@@ -339,8 +339,10 @@ impl Shell {
                 self.refresh_page_displays();
             }
         }
-        // Private mode, or the first run's setup ending.
-        if previous.private() != current.private() {
+        // Private mode, offline, or the first run's setup ending.
+        if previous.private() != current.private()
+            || previous.no_third_parties() != current.no_third_parties()
+        {
             self.refresh_tray();
             self.reconcile_mounted_route();
             self.update_media_controls();

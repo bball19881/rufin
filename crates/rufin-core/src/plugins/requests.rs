@@ -199,7 +199,7 @@ impl Requests {
         &self.client
     }
 
-    /// Whether the plugin may reach an address now: private mode is off, and its access list
+    /// Whether the plugin may reach an address now: going online is allowed, and its access list
     /// or a server the person entered names the site.
     pub(super) fn allowed(&self, url: &url::Url) -> Result<(), String> {
         self.allowed_at(url, &["http", "https"])
@@ -207,8 +207,8 @@ impl Requests {
 
     /// The same for an address of one of `schemes`.
     pub(super) fn allowed_at(&self, url: &url::Url, schemes: &[&str]) -> Result<(), String> {
-        if self.settings.load().ui.private() {
-            return Err("Private mode is on".into());
+        if let Some(reason) = self.settings.load().ui.blocked_online() {
+            return Err(reason);
         }
         if !self.reach.names(url, schemes) {
             return Err(format!(

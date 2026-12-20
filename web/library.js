@@ -47,7 +47,7 @@ import {
   shareAction,
 } from "./menus.js";
 
-import { openWelcome, sources, updateSources } from "./sources.js";
+import { offlineEmpty, openWelcome, sources, updateSources } from "./sources.js";
 import { pinAction, markPins } from "./pins.js";
 import { bindStations, loadRadio } from "./radio.js";
 import {
@@ -171,6 +171,9 @@ async function loadLibrary(token, extra, signal, initialPage, at) {
         total = Number(data.dataset.total);
         libraryTotal = total;
       }
+      // Offline leaves a page empty when nothing of it is downloaded: it says so.
+      if (total === 0 && start === 0 && offlineEmpty())
+        data.append(el("p", "library-empty", offlineEmpty()));
       const count = Number(data.dataset.count);
       // An artist's track sections are no rows of the page's list.
       const read = [...node.querySelectorAll(".artist-tracks")];

@@ -64,6 +64,7 @@ impl Catalog {
                 let slot = context.folder_slot(folder, None);
                 track.indexed()
                     && source.is_none_or(|source| source == Some(track.source))
+                    && (!request.only_here() || context.plays_here(track))
                     && slot.is_some_and(|slot| context.in_source_folder(track, slot))
             })
         };

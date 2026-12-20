@@ -32,6 +32,7 @@ pub async fn discover_servers(
     provider: DiscoveryProvider,
     timeout: Duration,
 ) -> SourceResult<Vec<DiscoveredServer>> {
+    crate::offline::check()?;
     match provider {
         DiscoveryProvider::Jellyfin => {
             discover_jellyfin_emby_servers(crate::ServerKind::Jellyfin, timeout).await

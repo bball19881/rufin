@@ -21,6 +21,7 @@ import app.rufin.rufin.settings.SettingsPage
 import app.rufin.rufin.settings.SettingsGroup
 import app.rufin.rufin.settings.SettingsIcon
 import app.rufin.rufin.settings.SettingsRow
+import app.rufin.rufin.settings.SettingsSwitch
 import app.rufin.rufin.settings.PreferenceChoice
 import app.rufin.rufin.settings.PreferencesConnection
 import app.rufin.rufin.settings.SettingsReorderItem
@@ -62,6 +63,15 @@ internal fun SourcesPage(model: RufinConnection, preferences: PreferencesConnect
     SettingsPage {
         // The rows wait for their lines, so the page draws once; without a running library they show their names.
         if (subtitles != null || !model.ready) {
+        preferences.applicationSettings?.let { application ->
+            SettingsGroup(translate("Offline")) {
+                SettingsSwitch(translate("Offline"), application.offline, translate("Show only downloads and send nothing")) {
+                    preferences.changePreference { setOffline(it) }
+                }
+                SettingsSwitch(translate("When the server doesn’t answer"), application.offlineWhenUnreachable,
+                    translate("Show only downloads until it answers")) { preferences.changePreference { setOfflineWhenUnreachable(it) } }
+            }
+        }
         SettingsGroup(translate("Sources")) {
         val sources = state?.sources.orEmpty()
         sources.forEachIndexed { index, source -> key(source.id) {

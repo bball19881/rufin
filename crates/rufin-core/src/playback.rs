@@ -476,12 +476,20 @@ impl PlaybackOwner {
                 let Some(owner) = weak.upgrade() else { break };
                 match work {
                     ServerWork::Report(source_id, report) => {
-                        if owner.settings.load().ui.private() {
+                        let settings = owner.settings.load();
+                        if settings.ui.private() {
                             continue;
                         }
                         let run = (report.media_uri.clone(), report.started_at_unix_seconds);
                         let started = report.phase == playback::SourceReportPhase::Started;
-                        if let Err(error) = owner.report_playback(source_id, report).await {
+                        // Offline, nothing is reported: a start counts as unreported, so the
+                        // play queues for its server once it qualifies.
+                        let sent = if settings.ui.application.offline {
+                            Err("offline".to_owned())
+                        } else {
+                            owner.report_playback(source_id, report).await
+                        };
+                        if let Err(error) = sent {
                             debug!(%error, "could not report playback to source");
                             if started {
                                 if unreported.len() == UNREPORTED_RUNS {
@@ -541,6 +549,20 @@ impl PlaybackOwner {
             Arc::downgrade(&owner),
             |owner, previous, current| {
                 owner.settings_changed(&previous.ui, &current.ui);
+                // Offline, a cast comes back to this device.
+                if !previous.ui.application.offline
+                    && current.ui.application.offline
+                    && matches!(*owner.output.lock(), playback::PlaybackOutput::Remote(_))
+                {
+                    std::thread::spawn(move || {
+                        let cancelled = Arc::new(std::sync::atomic::AtomicBool::new(false));
+                        if let Err(error) =
+                            owner.select_output(playback::PlaybackOutput::Local, cancelled)
+                        {
+                            warn!(%error, "could not bring the cast back to this device");
+                        }
+                    });
+                }
                 std::future::ready(())
             },
         );
@@ -1874,6 +1896,10 @@ impl PlaybackOwner {
         self.output.lock().clone()
     }
     pub fn discover_remote_outputs(&self) -> Result<Vec<playback::RemoteOutput>, String> {
+        // Offline, nothing leaves the device: no renderer is looked for.
+        if self.settings.load().ui.application.offline {
+            return Ok(Vec::new());
+        }
         let mut outputs = self.cast.discover().unwrap_or_else(|error| {
             debug!(%error, "generic receiver discovery unavailable");
             Vec::new()
@@ -1893,6 +1919,11 @@ impl PlaybackOwner {
         output: playback::PlaybackOutput,
         cancelled: Arc<std::sync::atomic::AtomicBool>,
     ) -> Result<(), String> {
+        if matches!(output, playback::PlaybackOutput::Remote(_))
+            && self.settings.load().ui.application.offline
+        {
+            return Err(localization::tr("Rufin is offline"));
+        }
         self.select_output(output, cancelled)
     }
     pub fn shutdown(&self) {

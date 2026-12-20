@@ -300,6 +300,14 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     /// metadata or lyrics lookups, no update checks and no other downloads. Read through
     /// `Settings::private`, which the first run's setup turns on too.
     private_mode: bool = false => set_private_mode;
+    /// Nothing leaves this device: no source, lookup, Connect, room or cast traffic, and pages
+    /// show only what plays here. Plays and ratings wait and are sent once it is off. Read
+    /// through `Settings::reaches`.
+    #[serde(default)]
+    offline: bool = false => set_offline;
+    /// While the selected source's server doesn't answer, pages show only what plays here.
+    #[serde(default)]
+    offline_when_unreachable: bool = false => set_offline_when_unreachable;
     /// A cast device gets a server's media through this device, not the server's own address.
     #[serde(default)]
     cast_proxy_enabled: bool = false => set_cast_proxy_enabled;
@@ -721,13 +729,31 @@ impl Settings {
             .unwrap_or_default()
     }
 
-    /// Whether nothing may go online: private mode is on, or the first run's setup is open.
+    /// Whether plays are told to nobody: private mode is on, or the first run's setup is open.
+    /// Plays then owe no scrobbles or server reports, now or later.
     pub fn private(&self) -> bool {
         self.application.private_mode || self.setup_pending
     }
 
+    /// Whether nothing but the user's own sources may be asked: private, or offline, where not
+    /// even they are.
+    pub fn no_third_parties(&self) -> bool {
+        self.private() || self.application.offline
+    }
+
+    /// Why a lookup or download beyond the sources may not go online now, while
+    /// [`Self::no_third_parties`] holds.
+    pub fn blocked_online(&self) -> Option<String> {
+        if self.application.offline {
+            Some(localization::tr("Rufin is offline"))
+        } else {
+            self.private()
+                .then(|| localization::tr("Private mode is on"))
+        }
+    }
+
     pub fn allows_external_metadata_lookup(&self) -> bool {
-        self.application.external_metadata_enabled && !self.private()
+        self.application.external_metadata_enabled && !self.no_third_parties()
     }
 
     /// What artwork reads may use beyond the source: cached and online covers as these

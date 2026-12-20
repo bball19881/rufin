@@ -790,12 +790,15 @@ pub fn regenerate_saved_artwork(
         let Some(source) = catalog.source_key(&list.source_id) else {
             return Ok(None);
         };
-        // The music folder chosen in its library narrows it while that library is selected.
-        let folder = owner
+        // The music folder chosen in its library narrows it while that library is selected,
+        // and so does showing only what plays here.
+        let selected = owner
             .selected_library()
-            .filter(|selected| selected.source_key == source)
+            .filter(|selected| selected.source_key == source);
+        let folder = selected
+            .as_ref()
             .and_then(|selected| selected.music_folder_key);
-        let read = list.cover_read(source, folder);
+        let read = list.cover_read(source, folder, crate::view::here(selected.as_ref()));
         let bindings = catalog
             .random_member_artwork(read)
             .await

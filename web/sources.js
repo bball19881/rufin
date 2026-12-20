@@ -12,6 +12,8 @@ let sources = [];
 let ratings = null;
 
 let libraries = [];
+// The offline row of the selected source: {on, cause, subtitle, label}.
+let offline = { on: false, label: "" };
 
 let unavailableFolders = [];
 
@@ -27,16 +29,29 @@ function updateSources(configured) {
     state.source = configured.selected || sources[0]?.id || "";
   libraries = configured.libraries || [];
   state.selectedLibrary = configured.library || null;
+  offline = configured.offline || offline;
   markSource();
   showRatingWrites();
 }
 
-// Marks the source button while the server of the page's source does not answer.
+// Marks the source button while the server of the page's source does not answer, and shows
+// the offline icon, its title saying why, while pages keep to what plays here.
 function markSource() {
   const unreachable = sources.some((item) => item.id === state.source && item.unreachable);
   const button = $("source-menu-button");
   button.classList.toggle("source-unreachable", unreachable);
-  button.title = unreachable ? tr("Server is unreachable") : tr("Select Source");
+  button.replaceChildren(icon(offline.on ? "rufin-network-wireless-offline-symbolic" : "rufin-library-symbolic"));
+  button.title = offline.on ? offline.label : unreachable ? tr("Server is unreachable") : tr("Select Source");
+}
+
+// What an empty page says while pages show only what plays here, or "".
+const offlineEmpty = () => offline.empty || "";
+
+// Switches the offline row: on turns offline on; off ends it, or shows the library whole while
+// the server doesn't answer.
+async function toggleOffline() {
+  await api("/sources/offline", "POST", { enabled: !offline.on });
+  updateSources(await api("/sources"));
 }
 
 // A source's icon: its kind's.
@@ -572,6 +587,21 @@ function init() {
           menu.append(choose);
         }
       }
+      menu.append(document.createElement("hr"));
+      const offlineItem = button(
+        offline.label,
+        () => {
+          menu.hidePopover();
+          run(toggleOffline);
+        },
+        "rufin-network-wireless-offline-symbolic",
+        "menu-item",
+      );
+      offlineItem.append(document.createTextNode(offline.label));
+      if (offline.on) offlineItem.append(icon("rufin-object-select-symbolic"));
+      offlineItem.setAttribute("role", "menuitemcheckbox");
+      offlineItem.setAttribute("aria-checked", String(offline.on));
+      menu.append(offlineItem);
       openPopup(menu, $("source-menu-button"), "end");
     }),
   );
@@ -778,6 +808,8 @@ export {
   ratings,
   showSourceProgress,
   sources,
+  offlineEmpty,
+  toggleOffline,
   sourceIcon,
   updateSources,
   init,

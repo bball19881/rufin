@@ -1091,6 +1091,13 @@ impl RoomOwner {
                     let reach = reach(&owner.settings.iroh_relay());
                     owner.status.send_modify(|status| status.reach = reach);
                 }
+                // Offline, nothing leaves the device: the room is left.
+                if !previous.ui.application.offline && current.ui.application.offline {
+                    let owner = Arc::clone(&owner);
+                    owner.runtime.clone().spawn(async move {
+                        let _ = owner.execute(RoomAction::Leave).await;
+                    });
+                }
                 std::future::ready(())
             },
         );
@@ -1098,7 +1105,11 @@ impl RoomOwner {
         owner.runtime.spawn(async move {
             let _action = reopening.actions.lock().await;
             let stored = reopening.settings.file().load();
-            if let Some(kept) = stored.kept_room.clone().filter(|kept| kept.start) {
+            if let Some(kept) = stored
+                .kept_room
+                .clone()
+                .filter(|kept| kept.start && !stored.ui.application.offline)
+            {
                 let me = named(&stored.room_name);
                 if let Err(error) = reopening.reopen(kept, me, 10).await {
                     warn!(%error, "could not open the kept room");
@@ -1482,6 +1493,11 @@ impl RoomOwner {
             }
         };
         match action {
+            RoomAction::Create { .. } | RoomAction::Join { .. }
+                if self.settings.file().load().ui.application.offline =>
+            {
+                Err(localization::tr("Rufin is offline"))
+            }
             RoomAction::Create { .. } | RoomAction::Join { .. } if session.is_some() => {
                 Err(localization::tr("Leave this room first"))
             }

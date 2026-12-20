@@ -41,6 +41,7 @@ const VOLUME_STEP: f64 = 0.05;
 
 impl JellyfinEmbySource {
     async fn connect_library_socket(&self) -> SourceResult<WebSocketStream<reqwest::Upgraded>> {
+        crate::offline::check()?;
         let key = websocket_key()?;
         let mut url = endpoint(
             &self.socket_base_url().await,
@@ -116,12 +117,15 @@ impl JellyfinEmbySource {
     ) -> SourceResult<()> {
         let mut delay = FEED_RETRY_MIN;
         loop {
-            match self
-                .listen_library_changes_once(on_ready, on_change, on_control)
-                .await
+            crate::offline::online().await;
+            match crate::offline::until_offline(
+                self.listen_library_changes_once(on_ready, on_change, on_control),
+            )
+            .await
             {
                 Ok(false) => return Ok(()),
                 Ok(true) => delay = FEED_RETRY_MIN,
+                Err(_) if crate::offline::is_offline() => continue,
                 Err(error) => {
                     warn!(%error, "Library change feed disconnected");
                     sleep(delay).await;

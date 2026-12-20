@@ -228,6 +228,11 @@ impl LibraryToolbarProjection {
 }
 
 impl CatalogUi {
+    /// What an empty page says while pages show only what plays here.
+    pub(crate) fn offline_empty(&self) -> Option<String> {
+        Some(self.source.configured.borrow().offline.empty.clone()).filter(|text| !text.is_empty())
+    }
+
     pub fn library_page_shell(
         self: &Rc<Self>,
         options: LibraryPageShellOptions,
@@ -235,7 +240,11 @@ impl CatalogUi {
         let wrapper = LibraryPageView::new();
         let toolbar = self.library_toolbar_projection(options.key, options.search.clone());
         wrapper.imp().toolbar_host.append(&toolbar.widget());
-        wrapper.imp().empty_label.set_label(&tr(options.empty_body));
+        wrapper.imp().empty_label.set_label(
+            &self
+                .offline_empty()
+                .unwrap_or_else(|| tr(options.empty_body)),
+        );
         wrapper
             .imp()
             .search_empty_label

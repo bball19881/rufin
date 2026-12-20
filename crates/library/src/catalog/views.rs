@@ -25,10 +25,12 @@ const ORDER_BUDGET: usize = 8 << 20;
 #[cfg(not(target_os = "android"))]
 const ORDER_BUDGET: usize = 32 << 20;
 
-/// What a reader needs besides the Snapshot: which sources count Rufin's listens.
+/// What a reader needs besides the Snapshot: which sources count Rufin's listens, and which
+/// play on this device whole: Local sources and those with a folder mapping.
 pub(crate) struct Context<'a> {
     pub(crate) snapshot: &'a Snapshot,
     listened: Vec<bool>,
+    local: Vec<bool>,
 }
 
 /// A track's displayed plays: the server's counts on server sources, Rufin's listens elsewhere.
@@ -134,26 +136,62 @@ fn release_of(release: u32) -> Option<u32> {
 
 impl<'a> Context<'a> {
     pub(crate) fn new(snapshot: &'a Snapshot) -> Self {
-        let listened = snapshot
-            .source_slots
-            .iter()
-            .map(|key| {
-                snapshot.source(*key).is_none_or(|source| {
-                    source.kind.as_deref().is_none_or(|kind| {
-                        // File libraries, peers and music services count Rufin's listens;
-                        // servers report their own.
-                        crate::SourceKind::parse(kind).is_some_and(|kind| {
-                            kind.file_library()
-                                || matches!(
-                                    kind,
-                                    crate::SourceKind::Peer | crate::SourceKind::Service
-                                )
-                        })
+        let kinds = || {
+            snapshot.source_slots.iter().map(|key| {
+                snapshot
+                    .source(*key)
+                    .map(|source| source.kind.as_deref().map(crate::SourceKind::parse))
+            })
+        };
+        let listened = kinds()
+            .map(|kind| {
+                // File libraries, peers and music services count Rufin's listens; servers
+                // report their own.
+                kind.flatten().is_none_or(|kind| {
+                    kind.is_some_and(|kind| {
+                        kind.file_library()
+                            || matches!(kind, crate::SourceKind::Peer | crate::SourceKind::Service)
                     })
                 })
             })
             .collect();
-        Self { snapshot, listened }
+        let local = snapshot
+            .source_slots
+            .iter()
+            .zip(kinds())
+            .map(|(key, kind)| {
+                kind.flatten().flatten() == Some(crate::SourceKind::Local)
+                    || snapshot
+                        .source(*key)
+                        .is_some_and(|source| snapshot.mapped.contains(&source.object))
+            })
+            .collect();
+        Self {
+            snapshot,
+            listened,
+            local,
+        }
+    }
+
+    /// Whether a track plays on this device without a server: downloaded, of a source that
+    /// plays here whole or of none. A copy in the stream cache does not count.
+    pub(crate) fn plays_here(&self, record: &TrackRec) -> bool {
+        record.flags & DOWNLOADED != 0
+            || record.source == NO_SOURCE
+            || self.whole_here(record.source)
+    }
+
+    /// Whether every track of the source in `slot` plays on this device: a Local source, or
+    /// one with a folder mapping. Its collections show whole while pages show only what plays
+    /// here.
+    pub(crate) fn whole_here(&self, slot: u16) -> bool {
+        self.local.get(usize::from(slot)).copied().unwrap_or(false)
+    }
+
+    /// Whether a read of `source`'s collections with `here` keeps them by their downloads.
+    pub(crate) fn narrows_here(&self, source: Option<SourceKey>, here: bool) -> bool {
+        here && !(source.and_then(|source| self.source_slot(source)))
+            .is_some_and(|slot| self.whole_here(slot))
     }
 
     /// Whether a track's plays are Rufin's listens; a server's tracks show the server's.
@@ -1419,6 +1457,7 @@ impl Context<'_> {
         self.track_holds(record, filter, false)
             && (!filters.favorites || favorite(record.flags))
             && (!filters.downloaded || record.flags & DOWNLOADED != 0)
+            && (!filters.here || self.plays_here(record))
             && (!filters.videos || record.flags & (VIDEO | VIDEO_PAIR) != 0)
             && (!filters.no_album || self.album_of(record).is_none())
             && (filters.genres.is_empty() || self.track_tags(record).any(|slot| kept.genre(slot)))
@@ -1743,6 +1782,14 @@ impl Context<'_> {
         totals
     }
 
+    /// Whether a playlist holds a track that plays on this device.
+    pub(crate) fn holds_here(&self, record: &PlaylistRec) -> bool {
+        record.entries.iter().any(|entry| {
+            (self.snapshot.tracks.live(entry.track))
+                .is_some_and(|track| track.indexed() && self.plays_here(track))
+        })
+    }
+
     /// A smart playlist's totals: of the members its open page holds, or evaluated now.
     /// Without a limit the members' order does not change them, so they are not sorted.
     /// In a music folder it counts only the members in it.
@@ -1806,7 +1853,8 @@ impl Context<'_> {
             .collect()
     }
 
-    /// The playlists of the read's source and Rufin's that `keep` keeps.
+    /// The playlists of the read's source and Rufin's that `keep` keeps; with only what plays
+    /// here, those with a track that does.
     fn regular_items(
         &self,
         read: &ListRead,
@@ -1822,6 +1870,7 @@ impl Context<'_> {
                     && keep(&record.folders)
                     && (record.source == NO_SOURCE
                         || source.is_some_and(|source| record.source == source))
+                    && (!read.filters.here || self.holds_here(record))
             })
             .map(|(_, record)| {
                 let name = snapshot.text(record.name);
@@ -1872,13 +1921,19 @@ impl Context<'_> {
                 let mut items = Vec::new();
                 for playlist_folder in self.snapshot.playlist_folders.values() {
                     let mut totals = Totals::default();
+                    let mut held = false;
                     for member in members
                         .iter()
                         .filter(|member| member.folders.contains(&playlist_folder.key))
                     {
+                        held = true;
                         totals.tracks += member.totals.tracks;
                         totals.duration += member.totals.duration;
                         totals.downloaded += member.totals.downloaded;
+                    }
+                    // With only what plays here, a folder shows while it holds such a playlist.
+                    if read.filters.here && !held {
+                        continue;
                     }
                     items.push(PlaylistItem {
                         item: Item::PlaylistFolder(PlaylistFolderKey::from_raw(
@@ -1967,13 +2022,25 @@ impl Context<'_> {
         row
     }
 
-    /// Whether a listed row passes a list read's filters. `filter` is as `filter_text` gives it.
-    fn list_keep(&self, read: &ListRead, kept: &Kept<'_>, filter: &str, key: i64) -> bool {
+    /// Whether a listed row passes a list read's filters. `filter` is as `filter_text` gives it;
+    /// `here` counts the downloads in the list's music folder when the read keeps only what
+    /// plays on this device.
+    fn list_keep(
+        &self,
+        read: &ListRead,
+        kept: &Kept<'_>,
+        filter: &str,
+        here: Option<&Downloaded>,
+        key: i64,
+    ) -> bool {
         let snapshot = self.snapshot;
+        let held = |counts: &[u32], slot: u32| counts[slot as usize] > 0;
         match &read.kind {
             ListKind::Albums => snapshot.albums.slot(key).is_some_and(|slot| {
                 let record = &snapshot.albums.records[slot as usize];
-                self.album_holds(record, filter, false) && self.album_keep(kept, record)
+                self.album_holds(record, filter, false)
+                    && self.album_keep(kept, record)
+                    && here.is_none_or(|here| held(&here.albums, slot))
             }),
             ListKind::ArtistAlbums {
                 artist,
@@ -1998,12 +2065,14 @@ impl Context<'_> {
                 matched
                     && release_class.is_none_or(|wanted| wanted == class)
                     && self.album_keep(kept, record)
+                    && here.is_none_or(|here| held(&here.albums, slot))
             }),
-            ListKind::Artists { .. } => snapshot.artists.slot(key).is_some_and(|slot| {
+            ListKind::Artists { album_artist } => snapshot.artists.slot(key).is_some_and(|slot| {
                 let record = &snapshot.artists.records[slot as usize];
                 holds(&[snapshot.text(record.name)], None, filter, false)
                     && (!kept.filters.favorites || favorite(record.flags))
                     && kept.rated(record.rating, record.native_rating)
+                    && here.is_none_or(|here| held(&here.artists[usize::from(*album_artist)], slot))
             }),
             ListKind::Genres | ListKind::Moods => snapshot.tags.slot(key).is_some_and(|slot| {
                 holds(
@@ -2011,7 +2080,7 @@ impl Context<'_> {
                     None,
                     filter,
                     false,
-                )
+                ) && here.is_none_or(|here| held(&here.tags, slot))
             }),
             ListKind::Playlists { .. } | ListKind::SmartPlaylists { .. } => true,
         }
@@ -2629,7 +2698,7 @@ impl MemberRead {
                             | LibraryField::UserRating
                     ),
                 sort.activity_sensitive() || matches!(self.collection, Collection::History { .. }),
-                self.filters.downloaded,
+                self.filters.downloaded || self.filters.here,
                 matches!(self.collection, Collection::Playlist(_)),
             ],
         };
@@ -2667,7 +2736,7 @@ impl ListRead {
                             | LibraryField::UserRating
                     ),
                 sort.activity_sensitive(),
-                false,
+                self.filters.here,
                 false,
             ],
         }
@@ -2705,7 +2774,7 @@ impl Read {
         match self {
             Self::Members(read) => read.depends(),
             Self::List(read) | Self::AlbumTracks(read) => read.depends(),
-            Self::Folders(_) => [false; 4],
+            Self::Folders(read) => [false, false, read.here, false],
         }
     }
 
@@ -2938,7 +3007,14 @@ impl Catalog {
         let members = match read {
             Read::Members(member) => {
                 if let Collection::History { .. } = member.collection {
-                    Members::History(inputs.history.clone().into())
+                    // With only what plays here, the listens of a track that does.
+                    let here = |listen: &&crate::read::Listen| {
+                        !member.filters.here
+                            || (listen.track)
+                                .and_then(|track| snapshot.tracks.get(track.raw()))
+                                .is_some_and(|record| context.plays_here(record))
+                    };
+                    Members::History(inputs.history.iter().filter(here).cloned().collect())
                 } else if let Some(base) = member.unfiltered() {
                     let base = self.build_in(context, &Read::Members(base), inputs, read_at);
                     let filter = filter_text(&member.filter);
@@ -3039,7 +3115,12 @@ impl Catalog {
                 let mut tracks = Vec::new();
                 let mut first = 0;
                 for (key, slot) in slots {
-                    let album = members.remove(&slot).unwrap_or_default();
+                    let mut album = members.remove(&slot).unwrap_or_default();
+                    if list.filters.here {
+                        album.retain(|track| {
+                            context.plays_here(&snapshot.tracks.records[*track as usize])
+                        });
+                    }
                     let count = album.len();
                     tracks.extend(
                         album
@@ -3085,7 +3166,22 @@ impl Catalog {
                 Members::Keys(match parent {
                     Some(None) => Box::default(),
                     parent => {
-                        context.folder_order(folders.source, parent.flatten(), folders.descending)
+                        let order = context.folder_order(
+                            folders.source,
+                            parent.flatten(),
+                            folders.descending,
+                        );
+                        if context.narrows_here(Some(folders.source), folders.here) {
+                            let downloaded = self.downloaded(context, None);
+                            (order.into_iter())
+                                .filter(|key| {
+                                    (snapshot.folders.slot(i64::from(*key)))
+                                        .is_some_and(|slot| downloaded.folders[slot as usize] > 0)
+                                })
+                                .collect()
+                        } else {
+                            order
+                        }
                     }
                 })
             }
@@ -3140,11 +3236,13 @@ impl Catalog {
         let base = self.build_in(context, &Read::List(base), inputs, read_at);
         let filter = filter_text(&list.filter);
         let kept = context.kept(&list.filters);
+        let here = (context.narrows_here(list.source, list.filters.here))
+            .then(|| self.downloaded(context, context.list_folder(list).flatten()));
         match &base.0.members {
             Members::Keys(keys) => keys
                 .iter()
                 .map(|key| i64::from(*key))
-                .filter(|key| context.list_keep(list, &kept, &filter, *key))
+                .filter(|key| context.list_keep(list, &kept, &filter, here.as_deref(), *key))
                 .collect(),
             _ => Vec::new(),
         }

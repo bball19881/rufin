@@ -329,6 +329,7 @@ async fn checked_response_with_media(
     policy: RemoteHttpPolicy,
     media: Option<(&Client, Duration)>,
 ) -> SourceResult<CheckedResponse> {
+    crate::offline::check()?;
     let (client, request) = request.build_split();
     let mut request = request.map_err(|error| map_reqwest_error(error, policy))?;
     let timeout = media.map(|(_, timeout)| request.timeout().copied().unwrap_or(timeout));

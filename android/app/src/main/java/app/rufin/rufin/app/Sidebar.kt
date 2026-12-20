@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -47,6 +48,7 @@ import app.rufin.rufin.core.translate
 import app.rufin.rufin.more.MoreDestination
 import app.rufin.rufin.player.PlayerConnection
 import app.rufin.rufin.player.PlayerIconButton
+import app.rufin.rufin.shared.rufin_core.OfflineState
 import app.rufin.rufin.shared.rufin_core.SourceSummary
 import app.rufin.rufin.core.AndroidMusicFolderState
 import kotlinx.coroutines.CancellationException
@@ -109,14 +111,18 @@ internal fun Sidebar(model: RufinConnection, browse: BrowseConnection, player: P
         }
         // A short screen's list is all the height its player leaves: the foot's rows end it instead of taking from it.
         SidebarList(browse, player, saved, actions, marked, Modifier.weight(1f), foot.takeIf { dock != null }, {
+            val library = choices.firstOrNull { it.id == folders?.selectedId }?.title
             SourceTitle(sources?.sources?.firstOrNull { it.id == selectedId },
-                choices.firstOrNull { it.id == folders?.selectedId }?.title, switching, { switching = !switching }, collapse)
+                listOfNotNull(library, translate("Offline").takeIf { sources?.offline?.on == true }).joinToString(" · ").ifEmpty { null },
+                switching, { switching = !switching }, collapse)
         }) {
             SourceSwitcher(switching, sources?.sources.orEmpty(), selectedId, choices.map { it.title },
                 choices.indexOfFirst { it.id == folders?.selectedId },
                 pickSource = { switching = false; model.selectSource(it) },
                 pickLibrary = { index -> switching = false; model.runAction { browse.library?.setMusicFolder(choices[index].id) } },
-                manage = { actions.more(MoreDestination.Library) }, add = actions.addSource)
+                manage = { actions.more(MoreDestination.Library) }, add = actions.addSource,
+                offline = sources?.offline,
+                switchOffline = { model.runAction { model.sourceOwner?.setOfflineShown(sources?.offline?.on != true) } })
         }
         dock?.invoke()
         if (dock == null) {
@@ -163,11 +169,13 @@ private fun SourceTitle(source: SourceSummary?, library: String?, open: Boolean,
     }
 }
 
-/** What the title opens, over the routes: the sources, the picked one's server libraries under it, then Manage
- *  and Add Source. One group of segments, as Settings' rows. */
+/** What the title opens, over the routes: the sources, the picked one's server libraries under it, the offline row,
+ *  then Manage and Add Source. One group of segments, as Settings' rows. */
 @Composable
 private fun SourceSwitcher(open: Boolean, sources: List<SourceSummary>, selectedId: String?, libraries: List<String>, library: Int,
-    pickSource: (String) -> Unit, pickLibrary: (Int) -> Unit, manage: () -> Unit, add: () -> Unit) {
+    pickSource: (String) -> Unit, pickLibrary: (Int) -> Unit, manage: () -> Unit, add: () -> Unit,
+    /** The offline row's state: its switch, and what it says under its title. */
+    offline: OfflineState?, switchOffline: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val duration = if (LocalReduceMotion.current) 0 else 180
     AnimatedVisibility(open, enter = expandVertically(tween(duration)) + fadeIn(tween(duration)),
@@ -193,6 +201,20 @@ private fun SourceSwitcher(open: Boolean, sources: List<SourceSummary>, selected
                         Text(title, Modifier.weight(1f).padding(start = 34.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = label)
                         if (picked) RufinIcon("rufin-object-select-symbolic", null, Modifier.size(18.dp), scheme.primary)
                     }
+                }
+            }
+            offline?.let { state ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(scheme.surfaceContainer)
+                    .toggleable(state.on, role = Role.Switch) { switchOffline() }
+                    .heightIn(min = 46.dp).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    RufinIcon("rufin-network-wireless-offline-symbolic", null, Modifier.size(22.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(translate("Offline"), maxLines = 1, overflow = TextOverflow.Ellipsis, style = label)
+                        if (state.subtitle.isNotEmpty()) Text(state.subtitle, style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant)
+                    }
+                    Switch(state.on, null)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {

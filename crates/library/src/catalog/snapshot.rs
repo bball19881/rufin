@@ -4,7 +4,7 @@
 //! them. Track URIs and object ids, paths, details and artwork bindings are not resident; a
 //! Write or a window's statement reads them by key.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use bytemuck::{Pod, Zeroable};
 
@@ -551,6 +551,9 @@ pub(crate) struct Snapshot {
     pub(crate) distinct_track_covers: bool,
     /// Albums without a picture look their cover up before they borrow an artist's.
     pub(crate) cover_lookup: bool,
+    /// The ids of the sources with a folder mapping, whose tracks play on this device as a
+    /// Local source's do.
+    pub(crate) mapped: BTreeSet<String>,
 }
 
 /// Leading articles a name sorts past without sort tags, Navidrome's default list.
@@ -605,6 +608,7 @@ impl Default for Snapshot {
             sort_tags: false,
             distinct_track_covers: false,
             cover_lookup: false,
+            mapped: BTreeSet::new(),
         }
     }
 }
@@ -648,6 +652,7 @@ impl Snapshot {
         loaded.sort_tags = self.sort_tags;
         loaded.distinct_track_covers = self.distinct_track_covers;
         loaded.cover_lookup = self.cover_lookup;
+        loaded.mapped = self.mapped.clone();
         (revision, std::mem::replace(self, loaded))
     }
 

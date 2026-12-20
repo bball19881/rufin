@@ -134,6 +134,7 @@ class RufinActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         connection.connect.foreground()
+        RufinService.running?.appResumed()
         AndroidPermissions.attach { prompt ->
             when (prompt) {
                 is AndroidPermissions.Prompt.Consent -> documentConsent.launch(IntentSenderRequest.Builder(prompt.sender).build())

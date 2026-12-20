@@ -1273,3 +1273,41 @@ pub fn is_local_name(entry: &str) -> bool {
         .to_ascii_lowercase()
         .ends_with(".local")
 }
+
+/// What the offline row says under its title, and its title where it has no second line, as
+/// a menu item, for `cause` with the selected `server`'s name. `automatic` is whether pages
+/// narrow by themselves while the server doesn't answer.
+pub fn offline_texts(
+    cause: crate::runtime::source::OfflineCause,
+    server: &str,
+    automatic: bool,
+) -> (String, String) {
+    use crate::runtime::source::OfflineCause;
+    let server = [("server", server)];
+    let offline = || localization::tr("Offline");
+    match cause {
+        OfflineCause::None if automatic => (
+            localization::tr("Turns on by itself when the server doesn't answer"),
+            offline(),
+        ),
+        OfflineCause::None | OfflineCause::Manual => (String::new(), offline()),
+        OfflineCause::Checking => (
+            localization::tr_with("Checking {server}...", &server),
+            localization::tr_with("Offline (checking {server}...)", &server),
+        ),
+        OfflineCause::Unreachable => (
+            localization::tr_with("{server} doesn't answer", &server),
+            localization::tr_with("Offline until {server} answers", &server),
+        ),
+        OfflineCause::ShowingAll => (
+            localization::tr_with("{server} doesn't answer", &server),
+            offline(),
+        ),
+    }
+}
+
+/// What an empty page says while pages show only what plays here: nothing of the selected
+/// `server`'s is on this device.
+pub fn offline_empty(server: &str) -> String {
+    localization::tr_with("Nothing from {server} is downloaded", &[("server", server)])
+}

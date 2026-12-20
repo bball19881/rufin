@@ -120,6 +120,11 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ),
     ("search.scope", "/search_scope"),
     ("search.sections", "/search_sections"),
+    ("library.offline", "/offline"),
+    (
+        "library.offline_when_unreachable",
+        "/offline_when_unreachable",
+    ),
     ("library.use_sort_tags", "/use_sort_tags"),
     ("library.folder_albums", "/folder_albums"),
     ("library.fit_covers", "/fit_covers"),

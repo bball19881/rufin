@@ -65,10 +65,10 @@ fn parse(text: &str) -> Vec<Entry> {
         .collect()
 }
 
-/// AutoEQ's file at `url`; nothing goes online in private mode.
-async fn fetch(url: &str, private: bool) -> Result<String, String> {
-    if private {
-        return Err(localization::tr("Private mode is on"));
+/// AutoEQ's file at `url`; nothing goes online while `blocked` says why not.
+async fn fetch(url: &str, blocked: Option<String>) -> Result<String, String> {
+    if let Some(reason) = blocked {
+        return Err(reason);
     }
     let response = crate::stations::client()?
         .get(url)
@@ -84,8 +84,8 @@ async fn fetch(url: &str, private: bool) -> Result<String, String> {
 }
 
 /// The list, read once per run from a week-old copy at most; AutoEQ's own copy otherwise,
-/// and the old one when AutoEQ cannot be reached or private mode is on.
-async fn list(private: bool) -> Result<Arc<Vec<Entry>>, String> {
+/// and the old one when AutoEQ cannot be reached or going online is blocked.
+async fn list(blocked: Option<String>) -> Result<Arc<Vec<Entry>>, String> {
     if let Some(list) = LIST.lock().clone() {
         return Ok(list);
     }
@@ -101,7 +101,7 @@ async fn list(private: bool) -> Result<Arc<Vec<Entry>>, String> {
     });
     let text = match cached {
         Some((text, true)) => text,
-        cached => match fetch(&format!("{RESULTS}/README.md"), private).await {
+        cached => match fetch(&format!("{RESULTS}/README.md"), blocked).await {
             Ok(text) => {
                 if let Some(file) = &file {
                     let _ = std::fs::create_dir_all(file.parent().unwrap_or(file));
@@ -121,8 +121,11 @@ async fn list(private: bool) -> Result<Arc<Vec<Entry>>, String> {
 }
 
 /// Headphones whose names hold every word of `query`, closest names first.
-pub(super) async fn search(query: &str, private: bool) -> Result<Vec<AutoEqHeadphone>, String> {
-    let list = list(private).await?;
+pub(super) async fn search(
+    query: &str,
+    blocked: Option<String>,
+) -> Result<Vec<AutoEqHeadphone>, String> {
+    let list = list(blocked).await?;
     let words: Vec<_> = query
         .split_whitespace()
         .map(key)
@@ -145,23 +148,26 @@ pub(super) async fn search(query: &str, private: bool) -> Result<Vec<AutoEqHeadp
 }
 
 /// Whether AutoEQ has a headphone named like the output `name`.
-pub(super) async fn knows(name: &str, private: bool) -> Result<bool, String> {
+pub(super) async fn knows(name: &str, blocked: Option<String>) -> Result<bool, String> {
     let name = key(name);
     if name.len() < 4 || GENERIC.contains(&name.as_str()) {
         return Ok(false);
     }
-    Ok(list(private)
+    Ok(list(blocked)
         .await?
         .iter()
         .any(|entry| entry.key.contains(&name)))
 }
 
 /// The headphone's profile as an Equalizer APO file.
-pub(super) async fn profile(headphone: &AutoEqHeadphone, private: bool) -> Result<String, String> {
+pub(super) async fn profile(
+    headphone: &AutoEqHeadphone,
+    blocked: Option<String>,
+) -> Result<String, String> {
     let folder = headphone.path.rsplit('/').next().unwrap_or_default();
     fetch(
         &format!("{RESULTS}/{}/{folder}%20ParametricEQ.txt", headphone.path),
-        private,
+        blocked,
     )
     .await
 }

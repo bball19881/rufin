@@ -45,6 +45,8 @@ internal object HomeIntents {
     const val FAVORITE = "favorite"
     const val SHUFFLE = "shuffle"
     const val AUTO_DJ = "auto-dj"
+    /** Switches the offline row, as the source switcher's does. */
+    const val OFFLINE = "offline"
     const val SLEEP_TIMER = "sleep-timer"
     /** Plays what the argument names, a media id of [app.rufin.rufin.player.MediaLibraryTree]. */
     const val TARGET = "target"

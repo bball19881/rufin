@@ -56,6 +56,7 @@ pub async fn mix_request(
             definition,
             albums: settings.albums,
             favorites: settings.favorites,
+            here: selected.here_only,
         },
     })
 }
@@ -289,10 +290,12 @@ pub async fn queue_mix(
             albums
                 .into_iter()
                 .map(|album| {
-                    (
-                        library::MemberRead::new(library::Collection::Album(album)).selection(),
-                        QueueProvenance::Mix,
-                    )
+                    let mut read = library::MemberRead::new(library::Collection::Album(album));
+                    read.filters = Arc::new(library::Filters {
+                        here: request.criteria.here,
+                        ..library::Filters::default()
+                    });
+                    (read.selection(), QueueProvenance::Mix)
                 })
                 .collect(),
         ),

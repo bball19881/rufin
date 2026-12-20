@@ -1354,6 +1354,7 @@ async fn album_genres_supply_browsing_and_playback_without_changing_track_tags()
             .home_page(
                 fixture.source,
                 folder,
+                false,
                 0,
                 0,
                 &[library::HomeBlockKind::Genres],

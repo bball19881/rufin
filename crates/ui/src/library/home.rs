@@ -959,7 +959,11 @@ impl CatalogUi {
         content.set_halign(gtk::Align::Fill);
         content.set_width_request(1);
         content.set_margin_top(ROUTE_TOP_MARGIN);
-        let empty = crate::library::route_layout::route_empty_view(msgid("Nothing here yet"));
+        let empty = crate::library::route_layout::route_empty_view(
+            &self
+                .offline_empty()
+                .unwrap_or_else(|| msgid("Nothing here yet").to_owned()),
+        );
         content.append(&empty);
         let inset_content = library_route_inset(content.clone().upcast());
         scroller.set_child(Some(&inset_content));

@@ -5,7 +5,25 @@ pub enum TrayIntent {
     PreviousTrack,
     NextTrack,
     TogglePrivateMode,
+    ToggleOffline,
     Quit,
+}
+
+/// The tray's offline entry, by whether offline is on.
+#[cfg_attr(
+    not(any(
+        all(unix, not(any(target_os = "android", target_vendor = "apple"))),
+        target_os = "macos",
+        target_os = "windows"
+    )),
+    allow(dead_code)
+)]
+fn offline_label(offline: bool) -> String {
+    if offline {
+        localization::tr("Go online")
+    } else {
+        localization::tr("Go offline")
+    }
 }
 
 #[cfg(all(unix, not(any(target_os = "android", target_vendor = "apple"))))]
@@ -41,11 +59,17 @@ mod freedesktop {
         disable_private_mode_label: String,
         quit_label: String,
         private_mode: bool,
+        offline: bool,
         symbolic: bool,
     }
 
     impl RufinTray {
-        fn new(sender: Sender<TrayIntent>, private_mode: bool, symbolic: bool) -> Self {
+        fn new(
+            sender: Sender<TrayIntent>,
+            private_mode: bool,
+            offline: bool,
+            symbolic: bool,
+        ) -> Self {
             Self {
                 sender,
                 show_label: tr("Show Rufin"),
@@ -56,6 +80,7 @@ mod freedesktop {
                 disable_private_mode_label: tr("Disable private mode"),
                 quit_label: tr("Quit"),
                 private_mode,
+                offline,
                 symbolic,
             }
         }
@@ -160,6 +185,14 @@ mod freedesktop {
                     ..Default::default()
                 }
                 .into(),
+                StandardItem {
+                    label: super::offline_label(self.offline),
+                    activate: Box::new(|tray: &mut RufinTray| {
+                        tray.send_command(TrayIntent::ToggleOffline)
+                    }),
+                    ..Default::default()
+                }
+                .into(),
                 MenuItem::Separator,
                 StandardItem {
                     label: self.quit_label.clone(),
@@ -174,19 +207,21 @@ mod freedesktop {
     impl Tray {
         pub fn start(
             private_mode: bool,
+            offline: bool,
             symbolic: bool,
         ) -> Result<(Self, Receiver<TrayIntent>), String> {
             let (sender, receiver) = channel();
-            let tray = RufinTray::new(sender, private_mode, symbolic);
+            let tray = RufinTray::new(sender, private_mode, offline, symbolic);
             let handle = tray.disable_dbus_name(true).spawn().map_err(|error| {
                 format!("failed to create status notifier tray item: {error:?}")
             })?;
             Ok((Self { handle }, receiver))
         }
 
-        pub fn update(&self, private_mode: bool, symbolic: bool) {
+        pub fn update(&self, private_mode: bool, offline: bool, symbolic: bool) {
             let _updated = self.handle.update(|tray| {
                 tray.private_mode = private_mode;
+                tray.offline = offline;
                 tray.symbolic = symbolic;
             });
         }
@@ -257,7 +292,7 @@ mod freedesktop {
         #[test]
         fn tray_use_controls() {
             let (sender, _receiver) = channel();
-            let tray = RufinTray::new(sender, false, false);
+            let tray = RufinTray::new(sender, false, false, false);
             let items = tray.menu();
             let labels = standard_items(&items)
                 .iter()
@@ -272,6 +307,7 @@ mod freedesktop {
                     "Previous Track",
                     "Next Track",
                     "Enable private mode",
+                    "Go offline",
                     "Quit"
                 ]
             );
@@ -285,8 +321,8 @@ mod freedesktop {
         #[test]
         fn tray_match_state() {
             let (sender, _receiver) = channel();
-            let disabled = RufinTray::new(sender.clone(), false, false);
-            let enabled = RufinTray::new(sender, true, false);
+            let disabled = RufinTray::new(sender.clone(), false, false, false);
+            let enabled = RufinTray::new(sender, true, false, false);
 
             assert!(standard_labels(&disabled.menu()).contains(&"Enable private mode"));
             assert!(standard_labels(&enabled.menu()).contains(&"Disable private mode"));
@@ -295,7 +331,7 @@ mod freedesktop {
         #[test]
         fn tray_playback_command() {
             let (sender, receiver) = channel();
-            let mut tray = RufinTray::new(sender, false, false);
+            let mut tray = RufinTray::new(sender, false, false, false);
             let mut items = tray.menu();
 
             activate_standard_item(&mut items, &mut tray, "Play/Pause");
@@ -390,6 +426,7 @@ mod native {
     const PREVIOUS_ID: &str = "rufin-tray-previous";
     const NEXT_ID: &str = "rufin-tray-next";
     const PRIVATE_MODE_ID: &str = "rufin-tray-private-mode";
+    const OFFLINE_ID: &str = "rufin-tray-offline";
     const QUIT_ID: &str = "rufin-tray-quit";
 
     static INSTALL_EVENT_HANDLERS: Once = Once::new();
@@ -398,11 +435,13 @@ mod native {
     pub struct Tray {
         icon: TrayIcon,
         private_mode_item: MenuItem,
+        offline_item: MenuItem,
     }
 
     impl Tray {
         pub fn start(
             private_mode: bool,
+            offline: bool,
             symbolic: bool,
         ) -> Result<(Self, Receiver<TrayIntent>), String> {
             install_event_handlers();
@@ -418,6 +457,8 @@ mod native {
                 true,
                 None,
             );
+            let offline_item =
+                MenuItem::with_id(OFFLINE_ID, super::offline_label(offline), true, None);
             let quit = MenuItem::with_id(QUIT_ID, tr("Quit"), true, None);
             let separator_one = PredefinedMenuItem::separator();
             let separator_two = PredefinedMenuItem::separator();
@@ -430,6 +471,7 @@ mod native {
                 &next,
                 &separator_two,
                 &private_mode_item,
+                &offline_item,
                 &separator_three,
                 &quit,
             ])
@@ -455,14 +497,16 @@ mod native {
                 Self {
                     icon,
                     private_mode_item,
+                    offline_item,
                 },
                 receiver,
             ))
         }
 
-        pub fn update(&self, private_mode: bool, symbolic: bool) {
+        pub fn update(&self, private_mode: bool, offline: bool, symbolic: bool) {
             self.private_mode_item
                 .set_text(private_mode_label(private_mode));
+            self.offline_item.set_text(super::offline_label(offline));
             match build_tray_icon(symbolic) {
                 Ok(icon) => {
                     #[cfg(target_os = "macos")]
@@ -542,6 +586,7 @@ mod native {
             PREVIOUS_ID => TrayIntent::PreviousTrack,
             NEXT_ID => TrayIntent::NextTrack,
             PRIVATE_MODE_ID => TrayIntent::TogglePrivateMode,
+            OFFLINE_ID => TrayIntent::ToggleOffline,
             QUIT_ID => TrayIntent::Quit,
             _ => return None,
         })
@@ -644,12 +689,13 @@ mod unsupported {
     impl Tray {
         pub fn start(
             _private_mode: bool,
+            _offline: bool,
             _symbolic: bool,
         ) -> Result<(Self, Receiver<TrayIntent>), String> {
             Err("system tray integration is unavailable on this platform".to_string())
         }
 
-        pub fn update(&self, _private_mode: bool, _symbolic: bool) {}
+        pub fn update(&self, _private_mode: bool, _offline: bool, _symbolic: bool) {}
 
         pub fn shutdown(self) {}
     }

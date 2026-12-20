@@ -64,9 +64,14 @@ impl ListFilters {
         }
     }
 
-    /// What a read on `route` keeps. Days count back from the start of today, so a day's
-    /// reads share an order.
-    pub(crate) fn read(&self, route: &Route, category: CollectionCategory) -> library::Filters {
+    /// What a read on `route` keeps; with `here`, only what plays on this device. Days count
+    /// back from the start of today, so a day's reads share an order.
+    pub(crate) fn read(
+        &self,
+        route: &Route,
+        category: CollectionCategory,
+        here: bool,
+    ) -> library::Filters {
         let offered = self.offered(route, category);
         let today = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -80,6 +85,7 @@ impl ListFilters {
                         | Route::AlbumArtistFavoriteTracks(_)
                 ),
             downloaded: offered.downloaded,
+            here,
             videos: offered.videos,
             no_album: matches!(
                 route,

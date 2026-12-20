@@ -96,19 +96,22 @@ impl SavedList {
     }
 
     /// The tracks a picture for the list is made from: the ones it lists, or for albums and
-    /// artists the library's tracks in its genres and years.
+    /// artists the library's tracks in its genres and years; with `here`, of those that play
+    /// on this device.
     pub(crate) fn cover_read(
         &self,
         source: library::SourceKey,
         folder: Option<library::FolderKey>,
+        here: bool,
     ) -> MemberRead {
-        let kept = self.filters.read(&self.route, self.category);
+        let kept = self.filters.read(&self.route, self.category, here);
         let mut read = MemberRead::new(Collection::Source(source));
         read.folder = folder;
         read.filters = if self.lists_tracks() {
             kept
         } else {
             library::Filters {
+                here,
                 genres: kept.genres,
                 year_from: kept.year_from,
                 year_to: kept.year_to,

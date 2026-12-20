@@ -19,6 +19,7 @@ pub use peer::{PeerAudio, PeerLink};
 mod config;
 mod detail_links;
 pub mod discovery;
+pub mod offline;
 mod operations;
 mod plex;
 mod policy;

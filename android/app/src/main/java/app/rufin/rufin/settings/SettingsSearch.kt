@@ -222,6 +222,7 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         rows("Audio effects", "Bass", "Treble", "Balance", "Crossfeed", "Mono")
     }
     page(MoreDestination.Library) {
+        rows("Offline", "Offline", "When the server doesn’t answer")
         group("Sources")
         model.sources?.sources.orEmpty().filter { it.name.isNotBlank() }.forEach { row(it.name, translate("Sources")) }
         rows("Sources", "Add Source")

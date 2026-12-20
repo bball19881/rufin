@@ -78,6 +78,17 @@ internal class AutoDjTile : HomeTile() {
     }
 }
 
+/** Switches the offline row; it says why pages show only downloads, or that it is off. */
+internal class OfflineTile : HomeTile() {
+    override val command get() = HomeIntents.OFFLINE
+    override fun shown(): Triple<Boolean, String, String> {
+        val state = RufinService.running?.offline?.value
+        val on = state?.on == true
+        return Triple(on, state?.subtitle?.ifEmpty { null } ?: getString(if (on) R.string.tile_on else R.string.tile_off),
+            "rufin-network-wireless-offline-symbolic")
+    }
+}
+
 /** What is left of a running sleep timer, as a tile and a widget say it: its minutes, which hold for a while
  *  where the app's own clock counts seconds, or its tracks. */
 internal fun sleepTimerLeft(timer: app.rufin.rufin.shared.playback.SleepTimerView): String = timer.endsAtUnixMillis?.let { ends ->

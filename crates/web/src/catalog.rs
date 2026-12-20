@@ -162,11 +162,17 @@ async fn folders(
         Some(parent) => Some(folder_key(products, source, parent).await?),
         None => folder,
     };
+    // The selected library's folders keep to what plays here while it does.
+    let here = products
+        .source
+        .selected_library()
+        .is_some_and(|selected| selected.source_key == source && selected.here_only);
     let read = Read::Folders(library::FolderRead {
         source,
         parent,
         filter: String::new(),
         descending: false,
+        here,
     });
     let order = products
         .library

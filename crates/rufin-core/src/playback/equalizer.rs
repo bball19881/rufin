@@ -1192,7 +1192,7 @@ impl PlaybackOwner {
         &self,
         query: String,
     ) -> Result<Vec<AutoEqHeadphone>, PlaybackError> {
-        autoeq::search(&query, self.settings.load().ui.private())
+        autoeq::search(&query, self.settings.load().ui.blocked_online())
             .await
             .map_err(error)
     }
@@ -1203,7 +1203,7 @@ impl PlaybackOwner {
         output: String,
         headphone: AutoEqHeadphone,
     ) -> Result<String, PlaybackError> {
-        let text = autoeq::profile(&headphone, self.settings.load().ui.private())
+        let text = autoeq::profile(&headphone, self.settings.load().ui.blocked_online())
             .await
             .map_err(error)?;
         let (_, profile) = parse_preset(&text, EqPresetFormat::Apo).map_err(error)?;
@@ -1387,10 +1387,10 @@ impl PlaybackOwner {
                 .map(|o| o.name),
         };
         let Some(name) = name else { return };
-        let private = self.settings.load().ui.private();
+        let blocked = self.settings.load().ui.blocked_online();
         let owner = self.this.clone();
         self.runtime.spawn(async move {
-            let known = match autoeq::knows(&name, private).await {
+            let known = match autoeq::knows(&name, blocked).await {
                 Ok(known) => known,
                 Err(error) => {
                     tracing::debug!(%error, "AutoEQ list unavailable");

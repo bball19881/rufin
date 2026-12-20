@@ -80,7 +80,7 @@ impl ScrobblingOwner {
             credential_work: Arc::new(Mutex::new(())),
             reload_queued: Arc::new(AtomicBool::new(false)),
         });
-        // The worker reads the switches and private mode when it sends; the secrets are read
+        // The worker reads the switches, private mode and offline when it sends; the secrets are read
         // again when the settings name other accounts, as a restore or Connect does.
         crate::settings::follow(
             &owner.runtime,
@@ -90,7 +90,7 @@ impl ScrobblingOwner {
                 if owner.scrobbler.stale(current) {
                     owner.reload_credentials();
                 }
-                if previous.ui.private() != current.ui.private()
+                if previous.ui.no_third_parties() != current.ui.no_third_parties()
                     || previous.scrobbling != current.scrobbling
                 {
                     owner.scrobbler.wake();

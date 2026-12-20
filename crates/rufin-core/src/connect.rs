@@ -472,7 +472,8 @@ impl ConnectOwner {
             self.settings.file(),
             Arc::downgrade(self),
             |owner, previous, current| {
-                let changed = previous.iroh_relay != current.iroh_relay;
+                let changed = previous.iroh_relay != current.iroh_relay
+                    || previous.ui.application.offline != current.ui.application.offline;
                 async move {
                     if changed {
                         let _action = owner.actions.lock().await;
@@ -663,6 +664,9 @@ impl ConnectOwner {
             let mut current = self.network.lock().await;
             if let Some(network) = current.as_ref() {
                 return Ok(Arc::clone(network));
+            }
+            if self.offline() {
+                return Err(localization::tr("Rufin is offline"));
             }
             std::fs::create_dir_all(&self.directory).map_err(string_error)?;
             let credentials = self.credentials().await?;
@@ -1350,17 +1354,28 @@ impl ConnectOwner {
         self.failed(localization::tr(REMOVED_FROM_PROFILE));
     }
 
+    /// Whether nothing may leave the device, Connect's traffic neither.
+    fn offline(&self) -> bool {
+        self.settings.file().load().ui.application.offline
+    }
+
     /// Iroh fixes its transports at bind time, so a changed network setting starts it again.
+    /// Offline stops it, and a session starts it again once offline is off.
     async fn configure_network(self: &Arc<Self>) -> Result<(), String> {
         let config = self.device_config();
+        let offline = self.offline();
         let mut current = self.network.lock().await;
-        let Some(network) = current.take_if(|network| {
-            !network.matches_configuration(config.nearby, &self.settings.iroh_relay())
-        }) else {
-            return Ok(());
-        };
-        network.shutdown().await.map_err(string_error)?;
+        match current.take_if(|network| {
+            offline || !network.matches_configuration(config.nearby, &self.settings.iroh_relay())
+        }) {
+            Some(network) => network.shutdown().await.map_err(string_error)?,
+            None if current.is_none() && !offline && self.session().is_some() => {}
+            None => return Ok(()),
+        }
         drop(current);
+        if offline {
+            return Ok(());
+        }
         let network = self.network().await?;
         if let Some(session) = self.session() {
             network

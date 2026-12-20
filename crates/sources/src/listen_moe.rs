@@ -44,6 +44,7 @@ pub async fn listen_moe_songs(
     feed: &str,
     mut heard: impl FnMut(ListenMoeSong) -> bool + Send,
 ) -> SourceResult<()> {
+    crate::offline::check()?;
     let network = |error: reqwest::Error| SourceError::Network(error.without_url().to_string());
     let mut random = [0; 16];
     getrandom::fill(&mut random).map_err(|error| SourceError::Other(error.to_string()))?;

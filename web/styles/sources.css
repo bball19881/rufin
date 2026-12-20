@@ -316,3 +316,15 @@
   padding: 14px;
   color: var(--muted);
 }
+
+#source-menu hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 6px 0;
+}
+
+.library-empty {
+  margin: 48px 0;
+  text-align: center;
+  color: var(--muted);
+}

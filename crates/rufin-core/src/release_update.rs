@@ -707,7 +707,7 @@ fn release_note_from_github_json(value: &serde_json::Value) -> Option<ReleaseNot
 }
 
 fn release_check_allowed(settings: &crate::settings::Settings) -> bool {
-    !settings.private()
+    !settings.no_third_parties()
 }
 
 fn release_notification_due(

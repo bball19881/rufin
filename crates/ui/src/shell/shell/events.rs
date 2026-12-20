@@ -69,6 +69,13 @@ pub(crate) fn install_product_event_receivers(shell: &Rc<Shell>, receivers: Prod
     let source = shell.products.source.clone();
     gtk::gio::NetworkMonitor::default()
         .connect_network_changed(move |_, available| source.network_changed(available));
+    // Coming back to the window is a moment automatic offline asks the server again.
+    let source = shell.products.source.clone();
+    gtk::prelude::GtkWindowExt::connect_is_active_notify(&shell.chrome.window, move |window| {
+        if gtk::prelude::GtkWindowExt::is_active(window) {
+            source.app_resumed();
+        }
+    });
 
     let event_shell = Rc::clone(shell);
     let mut operation = shell.products.source.operation();
@@ -201,7 +208,10 @@ fn apply_source_configuration(shell: &Rc<Shell>) {
     let unreachable = configured.sources.iter().any(|source| {
         Some(&source.id) == configured.selected_source_id.as_ref() && source.unreachable
     });
-    shell.chrome.topbar.set_source_unreachable(unreachable);
+    shell.chrome.topbar.set_source_state(
+        unreachable,
+        configured.offline.on.then_some(&configured.offline.label),
+    );
     let lost = |folders: &[LocalFolder], path: &str| {
         folders
             .iter()

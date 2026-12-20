@@ -298,10 +298,16 @@ impl DeliveryState {
         settings
     }
 
-    /// What sends now, or None in private mode.
-    fn sending(&self) -> Option<Settings> {
+    /// What a new listen is owed to, or None in private mode, where it is owed to nobody.
+    fn owing(&self) -> Option<Settings> {
         let stored = self.settings.load();
         (!stored.ui.private()).then(|| self.current(&stored))
+    }
+
+    /// What sends now, or None in private mode and while offline, where owed listens wait.
+    fn sending(&self) -> Option<Settings> {
+        let stored = self.settings.load();
+        (!stored.ui.no_third_parties()).then(|| self.current(&stored))
     }
 
     /// Every account there is: the ones `settings` names, then the ones plugins add.
@@ -614,7 +620,7 @@ impl Scrobbler {
         &self,
         listen: &library::ListenWrite,
     ) -> Vec<ListenDeliveryTarget> {
-        let Some(settings) = self.state.sending().filter(|_| !listen.skipped) else {
+        let Some(settings) = self.state.owing().filter(|_| !listen.skipped) else {
             return Vec::new();
         };
         if !external_scrobble_threshold_millis(listen.duration_millis.max(0) as u64)
@@ -715,7 +721,7 @@ fn run_worker(
 }
 
 /// When the next deferred scrobble is due. Scrobbles due now that the last pass left waiting,
-/// in private mode or for a switched-off account, wait for the settings change that wakes the
+/// in private mode, offline or for a switched-off account, wait for the settings change that wakes the
 /// worker; with none deferred, only a wake starts the next pass.
 fn next_retry(catalog: &Catalog, runtime: &tokio::runtime::Handle) -> Option<Instant> {
     let now = unix_seconds();

@@ -180,7 +180,7 @@ impl Discord {
     fn committed(&self) -> Committed {
         let stored = self.settings.load();
         let mut settings = stored.ui.rich_presence.clone();
-        settings.enabled &= !stored.ui.private();
+        settings.enabled &= !stored.ui.no_third_parties();
         Committed {
             settings,
             lookups: stored.ui.lookup_policy(),

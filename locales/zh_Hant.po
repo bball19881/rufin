@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-17 15:09+0000\n"
+"PO-Revision-Date: 2026-12-21 19:01+0000\n"
 "Last-Translator: ByronJY <byronjy@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hant/>\n"
@@ -484,10 +484,8 @@ msgstr "您替換或清除的佇列會保存在這裡。"
 msgid "A server or share on the local network is not cached"
 msgstr "透過本地位址存取的伺服器不會被快取"
 
-#, fuzzy
-#| msgid "Add Source"
 msgid "A source in Add Source"
-msgstr "新增來源"
+msgstr "「新增來源」中的一來源"
 
 msgid "A source lists plugins."
 msgstr ""
@@ -558,8 +556,6 @@ msgstr "播放紀錄"
 msgid "Adaptive"
 msgstr "自適應"
 
-#, fuzzy
-#| msgid "Add folder"
 msgid "Add Folder"
 msgstr "新增資料夾"
 
@@ -629,10 +625,8 @@ msgstr "新增伺服器"
 msgid "Add sort"
 msgstr "新增排序"
 
-#, fuzzy
-#| msgid "Add to folder"
 msgid "Add text file"
-msgstr "加入資料夾"
+msgstr "新增文字文件"
 
 msgid "Add them from your launcher's widget list"
 msgstr "從啟動器的 widget 清單中新增"
@@ -669,23 +663,17 @@ msgstr ""
 "一次最多可新增 50 首歌曲，並投票決定是否跳過。若需更多歌曲，請向房主提出要"
 "求。"
 
-#, fuzzy
-#| msgid "Add a music folder"
 msgid "Add {name} folder"
-msgstr "新增音樂資料夾"
+msgstr "新增 {name} 資料夾"
 
 msgid "Add"
 msgstr "新增"
 
-#, fuzzy
-#| msgid "Added by {name}"
 msgid "Added by hand"
-msgstr "由 {name} 新增"
+msgstr "手動新增"
 
-#, fuzzy
-#| msgid "Added to"
 msgid "Added by you"
-msgstr "已加入"
+msgstr "由您新增"
 
 msgid "Added by {name}"
 msgstr "由 {name} 新增"
@@ -813,10 +801,8 @@ msgstr ""
 msgid "Allow Plugins?"
 msgstr ""
 
-#, fuzzy
-#| msgid "Now playing updates"
 msgid "Allow and Update"
-msgstr "正在播放更新"
+msgstr "允許並更新"
 
 msgid "Allow downloading"
 msgstr "允許下載"
@@ -824,10 +810,8 @@ msgstr "允許下載"
 msgid "Allow permanently deleting tracks"
 msgstr "允許永久刪除曲目"
 
-#, fuzzy
-#| msgid "Music on this device"
 msgid "Allow plugins to use it on this device"
-msgstr "此裝置上的音樂"
+msgstr "允許外掛程式在此裝置上使用此功能"
 
 msgid "Allow remote connections"
 msgstr "允許遠端連線"
@@ -1357,10 +1341,8 @@ msgstr "正在檢查用戶令牌…"
 msgid "Checking with a test tone..."
 msgstr "正在以測試音檢查…"
 
-#, fuzzy
-#| msgid "Checking..."
 msgid "Checking {server}..."
-msgstr "檢查中…"
+msgstr "檢查 {server} 中…"
 
 msgid "Checking..."
 msgstr "檢查中…"
@@ -1371,10 +1353,8 @@ msgstr "選擇資料夾"
 msgid "Choose Server"
 msgstr "選擇伺服器"
 
-#, fuzzy
-#| msgid "Choose a Folder"
 msgid "Choose a File"
-msgstr "選擇資料夾"
+msgstr "選擇檔案"
 
 msgid "Choose a Folder"
 msgstr "選擇資料夾"
@@ -1385,8 +1365,6 @@ msgstr "選擇一款支援 bit-perfect 播放的裝置"
 msgid "Choose a folder inside a music folder"
 msgstr "選擇音樂資料夾中的一個資料夾"
 
-#, fuzzy
-#| msgid "Choose a Folder"
 msgid "Choose a folder"
 msgstr "選擇資料夾"
 
@@ -2224,10 +2202,8 @@ msgstr "EP"
 msgid "ERB"
 msgstr "ERB"
 
-#, fuzzy
-#| msgid "Values are written as they change"
 msgid "Each file is written again when the track changes"
-msgstr "數值會在變更時寫入"
+msgstr "當曲目發生變化時，檔案會重新寫入"
 
 msgid "Each plays whole"
 msgstr "整張播放"
@@ -2547,8 +2523,6 @@ msgstr "檔案連接"
 msgid "File format"
 msgstr "檔案格式"
 
-#, fuzzy
-#| msgid "Filename"
 msgid "File name"
 msgstr "檔案名稱"
 
@@ -2567,10 +2541,8 @@ msgstr "檔案名稱"
 msgid "Files need Mood/BPM tags written on them. Not supported for Jellyfin"
 msgstr "檔案需要有 Mood/BPM 的標籤。不支援 Jellyfin"
 
-#, fuzzy
-#| msgid "File type"
 msgid "Files you pick"
-msgstr "檔案類型"
+msgstr "您選擇的檔案"
 
 msgid "Files"
 msgstr "檔案"
@@ -2638,10 +2610,8 @@ msgstr "資料夾路徑"
 msgid "Folder"
 msgstr "資料夾"
 
-#, fuzzy
-#| msgid "Folders"
 msgid "Folders you pick"
-msgstr "資料夾"
+msgstr "您選擇的資料夾"
 
 msgid "Folders"
 msgstr "資料夾"
@@ -2661,10 +2631,8 @@ msgstr "對於 {device}"
 msgid "Forget Source"
 msgstr "遺忘來源"
 
-#, fuzzy
-#| msgid "Forget Source"
 msgid "Forget"
-msgstr "遺忘來源"
+msgstr "遺忘"
 
 msgid "Forgotten favorites"
 msgstr "被遺忘的最愛"
@@ -2708,10 +2676,8 @@ msgstr "頻率"
 msgid "Friday"
 msgstr "週五"
 
-#, fuzzy
-#| msgid "No source"
 msgid "From {source}."
-msgstr "無來源"
+msgstr "來自 {source}。"
 
 msgid "From {year}"
 msgstr "由 {year}"
@@ -2991,10 +2957,8 @@ msgstr ""
 msgid "Install available updates when Rufin starts"
 msgstr "在 Rufin 啟動時安裝可用的更新"
 
-#, fuzzy
-#| msgid "Installed"
 msgid "Install"
-msgstr "已安裝"
+msgstr "安裝"
 
 msgid "Installed"
 msgstr "已安裝"
@@ -3011,10 +2975,8 @@ msgstr ""
 msgid "Internet: any site"
 msgstr ""
 
-#, fuzzy
-#| msgid "Enter a server address and API key"
 msgid "Internet: the server address you enter"
-msgstr "輸入伺服器位置與 API 金鑰"
+msgstr "網路：您輸入的伺服器位址"
 
 msgid "Internet: {sites}"
 msgstr ""
@@ -3308,10 +3270,8 @@ msgstr "連結"
 msgid "Linked file"
 msgstr "連結文件"
 
-#, fuzzy
-#| msgid "Link to file..."
 msgid "Links to {site}"
-msgstr "連結檔案…"
+msgstr "{site} 的連結"
 
 msgid "Links"
 msgstr "連結"
@@ -3355,8 +3315,6 @@ msgstr "本機檔案存取"
 msgid "Local File Mapping"
 msgstr "本機檔案映射"
 
-#, fuzzy
-#| msgid "Local Folders"
 msgid "Local Folder"
 msgstr "本機資料夾"
 
@@ -3460,10 +3418,8 @@ msgstr "歌詞和頻譜顯示在封面下方"
 msgid "Lyrics from LRCLIB when a track has none"
 msgstr ""
 
-#, fuzzy
-#| msgid "No source"
 msgid "Lyrics from {source}"
-msgstr "無來源"
+msgstr "歌詞來自 {source}"
 
 msgid "Lyrics loaded"
 msgstr "歌詞已載入"
@@ -3474,10 +3430,8 @@ msgstr "歌詞延遲 (ms)"
 msgid "Lyrics on the picture"
 msgstr "歌詞在影片上"
 
-#, fuzzy
-#| msgid "Lyrics loaded"
 msgid "Lyrics provider"
-msgstr "歌詞已載入"
+msgstr "歌詞提供者"
 
 msgid "Lyrics storage"
 msgstr "歌詞儲存"
@@ -3551,10 +3505,8 @@ msgstr ""
 msgid "Members can control playback"
 msgstr "成員可控制播放"
 
-#, fuzzy
-#| msgid "Select {title}"
 msgid "Menu action: {title}"
-msgstr "選擇 {title}"
+msgstr "選單操作：{title}"
 
 msgid "Menu"
 msgstr "選單"
@@ -3680,13 +3632,9 @@ msgstr "最常跳過"
 msgid "Motion"
 msgstr "動態效果"
 
-#, fuzzy
-#| msgid "Move down"
 msgid "Move Down"
 msgstr "下移"
 
-#, fuzzy
-#| msgid "Move up"
 msgid "Move Up"
 msgstr "上移"
 
@@ -3876,18 +3824,14 @@ msgstr "新增播放清單"
 msgid "New Rufin releases from GitHub"
 msgstr ""
 
-#, fuzzy
-#| msgid "No network devices found"
 msgid "New Rufin releases in nixos-unstable"
-msgstr "找不到網路裝置"
+msgstr "Rufin 在 nixos-unstable 發布了新版本"
 
 msgid "New Rufin releases on F-Droid"
 msgstr ""
 
-#, fuzzy
-#| msgid "No network devices found"
 msgid "New Rufin releases on Flathub"
-msgstr "找不到網路裝置"
+msgstr "Rufin 在 Flathub 發布了新版本"
 
 msgid "New Smart Playlist"
 msgstr "新增智慧播放清單"
@@ -4033,10 +3977,8 @@ msgstr "未找到「{query}」相關結果"
 msgid "No results"
 msgstr "無結果"
 
-#, fuzzy
-#| msgid "Nothing in this folder"
 msgid "No server path is under this folder"
-msgstr "此資料夾沒有任何東西"
+msgstr "資料夾內無伺服器位址"
 
 msgid "No server path is under {folder}"
 msgstr ""
@@ -4101,10 +4043,8 @@ msgstr ""
 msgid "Not needed for most servers"
 msgstr "通常不需要"
 
-#, fuzzy
-#| msgid "Music on this device"
 msgid "Not on this device yet"
-msgstr "此裝置上的音樂"
+msgstr "尚未在此裝置上"
 
 msgid "Not played recently"
 msgstr "最近未播"
@@ -4144,8 +4084,6 @@ msgstr "尚未播放任何內容"
 msgid "Nothing playing"
 msgstr "未播放任何內容"
 
-#, fuzzy
-#| msgid "Nothing playing"
 msgid "Nothing plays now"
 msgstr "未播放任何內容"
 
@@ -4170,10 +4108,8 @@ msgstr "{year} 年 11 月"
 msgid "Now Playing"
 msgstr "正在播放"
 
-#, fuzzy
-#| msgid "Now playing updates"
 msgid "Now playing files"
-msgstr "正在播放更新"
+msgstr "正在播放檔案"
 
 msgid "Now playing notifications"
 msgstr "「正在播放」通知"
@@ -4181,10 +4117,8 @@ msgstr "「正在播放」通知"
 msgid "Now playing updates"
 msgstr "正在播放更新"
 
-#, fuzzy
-#| msgid "No"
 msgid "Now"
-msgstr "不"
+msgstr "現在"
 
 msgid "Number of backups"
 msgstr "備份數量"
@@ -4334,10 +4268,8 @@ msgstr "在 Plex 上打開"
 msgid "Open on server"
 msgstr "在伺服器上打開"
 
-#, fuzzy
-#| msgid "Open on server"
 msgid "Open on {site}"
-msgstr "在伺服器上打開"
+msgstr "在 {site} 上打開"
 
 msgid "Open release notes"
 msgstr "開啟更新記錄"
@@ -4653,15 +4585,11 @@ msgstr "Plex"
 msgid "Plugin"
 msgstr ""
 
-#, fuzzy
-#| msgid "Playing on this device"
 msgid "Plugins are not allowed on this device"
-msgstr "在此裝置上播放"
+msgstr "此裝置不允許外掛程式"
 
-#, fuzzy
-#| msgid "Playing on this device"
 msgid "Plugins are off on this device"
-msgstr "在此裝置上播放"
+msgstr "此裝置已停用外掛程式"
 
 msgid "Plugins"
 msgstr ""
@@ -4969,10 +4897,8 @@ msgstr "混音"
 msgid "Remote folders on a Windows share or NAS"
 msgstr "Windows 共用或 NAS 遠端資料夾"
 
-#, fuzzy
-#| msgid "Remote folders"
 msgid "Remote folders on {name}"
-msgstr "遠端資料夾"
+msgstr "移除 {name} 上的資料夾"
 
 msgid "Remote folders over WebDAV"
 msgstr "WebDAV 遠端資料夾"
@@ -4986,10 +4912,8 @@ msgstr "遠端歌詞"
 msgid "Remove All Downloads"
 msgstr "移除所有下載內容"
 
-#, fuzzy
-#| msgid "Connection"
 msgid "Remove Connection"
-msgstr "連接"
+msgstr "移除連線"
 
 msgid "Remove Download"
 msgstr "移除下載內容"
@@ -4997,8 +4921,6 @@ msgstr "移除下載內容"
 msgid "Remove Downloads"
 msgstr "移除下載內容"
 
-#, fuzzy
-#| msgid "Remove folder"
 msgid "Remove Folder"
 msgstr "移除資料夾"
 
@@ -5014,10 +4936,8 @@ msgstr "移除規則，保留下載內容"
 msgid "Remove Shortcut"
 msgstr "移除快捷鍵"
 
-#, fuzzy
-#| msgid "Remove Shortcut"
 msgid "Remove Source"
-msgstr "移除快捷鍵"
+msgstr "移除來源"
 
 msgid "Remove all downloads"
 msgstr "刪除所有下載內容"
@@ -5082,10 +5002,8 @@ msgstr "移除不可用曲目"
 msgid "Remove video"
 msgstr "移除影片"
 
-#, fuzzy
-#| msgid "Remove image"
 msgid "Remove {name}?"
-msgstr "移除圖片"
+msgstr "移除 {name}？"
 
 msgid "Remove"
 msgstr "移除"
@@ -5186,10 +5104,8 @@ msgstr "響應"
 msgid "Restart now"
 msgstr "立即重啟"
 
-#, fuzzy
-#| msgid "Restart now"
 msgid "Restart"
-msgstr "立即重啟"
+msgstr "重啟"
 
 msgid "Restore User State"
 msgstr "恢復用戶狀態"
@@ -5212,15 +5128,11 @@ msgstr "復原"
 msgid "Restoring by itself always loads it paused"
 msgstr "自動復原後保持暫停"
 
-#, fuzzy
-#| msgid "Results from radio-browser.info."
 msgid "Results from {directory}."
-msgstr "搜尋結果來自 radio-browser.info。"
+msgstr "搜尋結果來自 {directory}。"
 
-#, fuzzy
-#| msgid "Results per section"
 msgid "Results in Search"
-msgstr "每板塊數量"
+msgstr "搜尋結果"
 
 msgid "Results per section"
 msgstr "每板塊數量"
@@ -5301,10 +5213,8 @@ msgstr "Rufin 主機"
 msgid "Rufin icon"
 msgstr "Rufin 圖示"
 
-#, fuzzy
-#| msgid "Rufin icon"
 msgid "Rufin is offline"
-msgstr "Rufin 圖示"
+msgstr "Rufin 已離線"
 
 msgid "Rufin lets go of it after 10 seconds paused."
 msgstr "暫停 10 秒後，Rufin 會釋放聲卡。"
@@ -5498,10 +5408,8 @@ msgstr "搜尋歌詞"
 msgid "Search playlists"
 msgstr "搜尋播放清單"
 
-#, fuzzy
-#| msgid "Search Again"
 msgid "Search plugins"
-msgstr "重新搜尋"
+msgstr "搜尋外掛"
 
 msgid "Search preferences"
 msgstr "搜尋偏好設定"
@@ -5638,10 +5546,8 @@ msgstr ""
 msgid "Server Address"
 msgstr "伺服器位址"
 
-#, fuzzy
-#| msgid "Parent Folder"
 msgid "Server Folder"
-msgstr "父資料夾"
+msgstr "伺服器資料夾"
 
 msgid "Server Library"
 msgstr "伺服器媒體庫"
@@ -6261,15 +6167,11 @@ msgstr "測試連線"
 msgid "Test tone"
 msgstr "測試音"
 
-#, fuzzy
-#| msgid "New file"
 msgid "Text file"
-msgstr "更換檔案"
+msgstr "文字檔案"
 
-#, fuzzy
-#| msgid "Image files"
 msgid "Text files"
-msgstr "圖片檔案"
+msgstr "文字檔案"
 
 msgid "Text"
 msgstr "文字"
@@ -6358,10 +6260,8 @@ msgstr ""
 msgid "There is no plugin {id}"
 msgstr ""
 
-#, fuzzy
-#| msgid "Refresh section"
 msgid "There is no such source"
-msgstr "重新整理區塊"
+msgstr "無此來源"
 
 msgid "These emoji match"
 msgstr ""
@@ -6420,10 +6320,8 @@ msgstr ""
 msgid "This playlist only accepts {source} tracks"
 msgstr ""
 
-#, fuzzy
-#| msgid "This device is not signed in"
 msgid "This plugin has no sign-in"
-msgstr "此裝置未登入"
+msgstr "此外掛無登入"
 
 msgid "This plugin has no such action"
 msgstr ""
@@ -6452,10 +6350,8 @@ msgstr "此房間使用不同版本 Rufin，請更新 Rufin。"
 msgid "This source cannot edit this field"
 msgstr "此來源無法編輯此欄位"
 
-#, fuzzy
-#| msgid "This room is open on this device already"
 msgid "This source is added already"
-msgstr "此房間已在此裝置上開啟"
+msgstr "此來源已新增"
 
 msgid "This time last year"
 msgstr "去年今日"
@@ -6685,10 +6581,8 @@ msgstr "無標題"
 msgid "Up next"
 msgstr "後續曲目"
 
-#, fuzzy
-#| msgid "Open automatically"
 msgid "Update automatically"
-msgstr "自動開啟"
+msgstr "自動更新"
 
 msgid "Update check interval"
 msgstr "更新檢查間隔"
@@ -6801,10 +6695,8 @@ msgstr "版本歷史"
 msgid "Version {version} asks for more access"
 msgstr ""
 
-#, fuzzy
-#| msgid "No lyrics available."
 msgid "Version {version} is available"
-msgstr "無歌詞。"
+msgstr "版本 {version} 可用"
 
 msgid "Version {version} needs a newer Rufin."
 msgstr ""
@@ -6881,10 +6773,8 @@ msgstr "波形進度條"
 msgid "Waveform"
 msgstr "波形圖"
 
-#, fuzzy
-#| msgid "Next page"
 msgid "Web page"
-msgstr "下一頁"
+msgstr "網頁"
 
 msgid "WebDAV / Nextcloud"
 msgstr "WebDAV / Nextcloud"
@@ -6925,10 +6815,8 @@ msgstr "正在播放與後續曲目"
 msgid "When Rufin starts"
 msgstr "Rufin 啟動時"
 
-#, fuzzy
-#| msgid "Enter a server address and API key"
 msgid "When the server doesn’t answer"
-msgstr "輸入伺服器位置與 API 金鑰"
+msgstr "當伺服器沒有回應時"
 
 msgid "Where are your devices?"
 msgstr "裝置位於何處？"
@@ -7044,23 +6932,17 @@ msgstr "DAC 解碼"
 msgid "Your desktop asks which keys to use"
 msgstr ""
 
-#, fuzzy
-#| msgid "Favorites and ratings"
 msgid "Your favorites and ratings"
-msgstr "最愛與評分"
+msgstr "您的最愛與評分"
 
 msgid "Your library is ready"
 msgstr "您的媒體庫已就緒"
 
-#, fuzzy
-#| msgid "Your library is ready"
 msgid "Your library"
-msgstr "您的媒體庫已就緒"
+msgstr "您的媒體庫"
 
-#, fuzzy
-#| msgid "Export your listening history in Rufin"
 msgid "Your listening history"
-msgstr "匯出 Rufin 聆聽紀錄"
+msgstr "您的聆聽紀錄"
 
 msgid "Your music belongs here"
 msgstr "您的音樂應在這裡"
@@ -7074,10 +6956,8 @@ msgstr "您的名稱"
 msgid "Your own relay"
 msgstr "自建中繼"
 
-#, fuzzy
-#| msgid "Smart playlists"
 msgid "Your playlists"
-msgstr "智慧播放清單"
+msgstr "您的播放清單"
 
 msgid "Your queue is empty."
 msgstr "佇列為空。"
@@ -7178,10 +7058,8 @@ msgstr "是"
 msgid "its folder holds no license file"
 msgstr ""
 
-#, fuzzy
-#| msgid "+5 min"
 msgid "min"
-msgstr "+5 分鐘"
+msgstr "分鐘"
 
 msgid "months"
 msgstr "個月"
@@ -7358,10 +7236,8 @@ msgstr "{filter}: {value}"
 msgid "{first} and {last}"
 msgstr "{first} 和 {last}"
 
-#, fuzzy
-#| msgid "Could not share: {error}"
 msgid "{folder} cannot be read: {error}"
-msgstr "分享失敗：{error}"
+msgstr "無法讀取 {folder}：{error}"
 
 msgid "{key} moved here from “{action}”"
 msgstr ""
@@ -7415,10 +7291,8 @@ msgstr[0] "{number}/{count}"
 msgid "{n} lines have no time yet"
 msgstr "{n} 行尚無時間戳"
 
-#, fuzzy
-#| msgid "Nothing in this folder"
 msgid "{path} is not in any folder"
-msgstr "此資料夾沒有任何東西"
+msgstr "{path} 不在任何資料夾中"
 
 msgid "{path} is not in {folder}"
 msgstr ""
@@ -7429,10 +7303,8 @@ msgstr "{position}/{total}"
 msgid "{room} can't be reached right now"
 msgstr "目前無法連線 {room}"
 
-#, fuzzy
-#| msgid "Server prefix doesn't match"
 msgid "{server} doesn't answer"
-msgstr "伺服器前綴不匹配"
+msgstr "{server} 沒有回應"
 
 msgid "{server} kept only the {count} song around the current one"
 msgid_plural "{server} kept only the {count} songs around the current one"

@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-19 01:13+0000\n"
+"PO-Revision-Date: 2026-12-21 19:01+0000\n"
 "Last-Translator: Jiahao Li <42709836+TheJiahao@users.noreply.github.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hans/>\n"
@@ -58,7 +58,7 @@ msgstr "备份已恢复，跳过了 {entries} 个播放列表项和 {listens} �
 msgid ""
 "Commit and push your changes first: the entry names the commit its folder "
 "has checked out."
-msgstr ""
+msgstr "请先提交并推送改动：条目指向文件夹当前检出的提交。"
 
 msgid ""
 "Connecting an existing profile will remove all data in this device, do you "
@@ -128,6 +128,8 @@ msgid ""
 "Its entry opens to be edited: put this in it, for commit {commit}, then "
 "press Propose changes and Create pull request."
 msgstr ""
+"条目已打开供编辑：请填入这段内容，对应提交 {commit}，然后点击 Propose "
+"changes 和 Create pull request。"
 
 msgid ""
 "Leave out the silence before and after each track's sound; albums keep their "
@@ -214,7 +216,7 @@ msgstr ""
 msgid ""
 "Plugins are programs written by other people. Rufin shows what each one may "
 "reach before you install it, but it cannot vouch for what they do."
-msgstr ""
+msgstr "插件由他人编写。安装前 Rufin 会列出权限，但无法担保其行为。"
 
 msgid ""
 "Prefer tracks near the tempo of the one before; tracks without a tempo are "
@@ -307,6 +309,8 @@ msgid ""
 "Rufin's plugin repository opens with an entry for it at commit {commit}: "
 "press Propose new file, then Create pull request."
 msgstr ""
+"Rufin 插件仓库已打开，条目对应提交 {commit}：请先点击 Propose new file，然后"
+"点击 Create pull request。"
 
 msgid ""
 "Run by the Iroh project. They see who connects to whom, never what is sent."
@@ -334,7 +338,7 @@ msgstr "全屏播放器用封面颜色，其他位置用应用强调色，均带
 msgid ""
 "This Rufin came from F-Droid. Plugins are downloaded from elsewhere, so they "
 "bypass F-Droid's checks."
-msgstr ""
+msgstr "此 Rufin 来自 F-Droid。插件将从别处下载，并绕过 F-Droid 检查。"
 
 msgid ""
 "This is a fallback artwork Rufin uses, do you want to set this as the item "
@@ -474,7 +478,7 @@ msgid "A device on another network needs a relay and an invitation"
 msgstr "其他网络中的设备需要通过中继和邀请以连接"
 
 msgid "A music service in Add Source"
-msgstr ""
+msgstr "音乐服务 (添加数据源)"
 
 msgid "A new update is available, restart to apply"
 msgstr "有新的更新可用，重启以应用"
@@ -487,10 +491,8 @@ msgstr "替换或清空的队列会保留在这里。"
 msgid "A server or share on the local network is not cached"
 msgstr "不缓存本地服务器"
 
-#, fuzzy
-#| msgid "Add Source"
 msgid "A source in Add Source"
-msgstr "添加数据源"
+msgstr "网盘 (添加数据源)"
 
 msgid "A source lists plugins."
 msgstr ""
@@ -561,8 +563,6 @@ msgstr "播放记录"
 msgid "Adaptive"
 msgstr "自适应"
 
-#, fuzzy
-#| msgid "Add folder"
 msgid "Add Folder"
 msgstr "添加文件夹"
 
@@ -809,10 +809,10 @@ msgid "All"
 msgstr "全部"
 
 msgid "Allow Plugins..."
-msgstr ""
+msgstr "启用插件…"
 
 msgid "Allow Plugins?"
-msgstr ""
+msgstr "启用插件？"
 
 #, fuzzy
 #| msgid "Now playing updates"
@@ -2981,7 +2981,7 @@ msgid "Hz"
 msgstr "Hz"
 
 msgid "I understand the risks"
-msgstr ""
+msgstr "了解风险"
 
 msgid "ISRC"
 msgstr "ISRC"
@@ -3050,10 +3050,8 @@ msgstr ""
 msgid "Install available updates when Rufin starts"
 msgstr "Rufin 启动时安装可用更新"
 
-#, fuzzy
-#| msgid "Installed"
 msgid "Install"
-msgstr "已安装"
+msgstr "安装"
 
 msgid "Installed"
 msgstr "已安装"
@@ -3087,24 +3085,20 @@ msgstr "邀请"
 msgid "Iroh relay"
 msgstr "Iroh 中继"
 
-#, fuzzy
-#| msgid "Add a source to configure downloads."
 msgid "Is told of downloads"
-msgstr "请添加数据源以配置下载。"
+msgstr "获取已下载内容"
 
-#, fuzzy
-#| msgid "Favorites and ratings"
 msgid "Is told of favorites and ratings"
-msgstr "收藏与评分"
+msgstr "获取收藏与评分"
 
 msgid "Is told what plays"
-msgstr ""
+msgstr "获取当前播放"
 
 msgid "Is told what you listened to"
-msgstr ""
+msgstr "获取播放记录"
 
 msgid "Is told when the library changes"
-msgstr ""
+msgstr "获取媒体库变更"
 
 #, fuzzy
 #| msgid "Show paused status"
@@ -3205,7 +3199,7 @@ msgid "Keep running in the background"
 msgstr "允许后台运行"
 
 msgid "Keeps installed plugins current from the sources that are on"
-msgstr ""
+msgstr "从已启用的数据源更新插件"
 
 msgid "Keeps your devices in sync"
 msgstr "在设备间同步数据"
@@ -3549,10 +3543,8 @@ msgstr "歌词偏移 (ms)"
 msgid "Lyrics on the picture"
 msgstr "画面显示歌词"
 
-#, fuzzy
-#| msgid "Lyrics loaded"
 msgid "Lyrics provider"
-msgstr "已加载歌词"
+msgstr "歌词数据源"
 
 msgid "Lyrics storage"
 msgstr "歌词存储"
@@ -3936,7 +3928,7 @@ msgid "Needed to keep running in the background"
 msgstr "用于保持后台运行"
 
 msgid "Needs a newer Rufin"
-msgstr ""
+msgstr "需要更新 Rufin"
 
 msgid "Needs attention"
 msgstr "需要处理"
@@ -4111,10 +4103,10 @@ msgid "No playlists yet"
 msgstr "暂无播放列表"
 
 msgid "No plugin is downloaded or run here until you allow plugins."
-msgstr ""
+msgstr "启用插件后才会下载和运行插件。"
 
 msgid "No plugins offered"
-msgstr ""
+msgstr "无插件"
 
 msgid "No results for \"{query}\""
 msgstr "未找到与 “{query}” 相关的结果"
@@ -4368,7 +4360,7 @@ msgid "Online Lookups"
 msgstr "在线查询"
 
 msgid "Only a plugin from a folder source is submitted"
-msgstr ""
+msgstr "仅支持将文件夹作为插件递交"
 
 msgid "Only fill missing information"
 msgstr "仅填充缺失信息"
@@ -4517,10 +4509,8 @@ msgstr "输出增益"
 msgid "Output"
 msgstr "输出"
 
-#, fuzzy
-#| msgid "Artist play count"
 msgid "Outputs to play on"
-msgstr "艺人播放次数"
+msgstr "可播放的输出"
 
 msgid "Overview"
 msgstr "概览"
@@ -4760,20 +4750,18 @@ msgid "Plex"
 msgstr "Plex"
 
 msgid "Plugin"
-msgstr ""
+msgstr "插件"
 
 #, fuzzy
 #| msgid "Playing on this device"
 msgid "Plugins are not allowed on this device"
 msgstr "正在此设备上播放"
 
-#, fuzzy
-#| msgid "Playing on this device"
 msgid "Plugins are off on this device"
-msgstr "正在此设备上播放"
+msgstr "此设备已禁用插件"
 
 msgid "Plugins"
-msgstr ""
+msgstr "插件"
 
 msgid "Podcasts"
 msgstr ""
@@ -4957,7 +4945,7 @@ msgid "Reading tags..."
 msgstr "正在读取标签…"
 
 msgid "Ready to submit."
-msgstr ""
+msgstr "可递交。"
 
 msgid "Ready"
 msgstr "就绪"
@@ -5336,10 +5324,8 @@ msgstr "自动恢复后保持暂停"
 msgid "Results from {directory}."
 msgstr "搜索结果来自 radio-browser.info。"
 
-#, fuzzy
-#| msgid "Results per section"
 msgid "Results in Search"
-msgstr "每版块数量"
+msgstr "搜索结果"
 
 msgid "Results per section"
 msgstr "每版块数量"
@@ -5437,13 +5423,13 @@ msgid "Rufin stores lyrics in its data folder. This will duplicate the lyrics."
 msgstr "歌词存于 Rufin 数据文件夹，启用后会多存一份。"
 
 msgid "Rufin's library of every source"
-msgstr ""
+msgstr "媒体库中所有数据源"
 
 msgid "Rufin's plugin repository cannot list it yet:"
-msgstr ""
+msgstr "Rufin 仓库无法收录："
 
 msgid "Rufin's plugin repository"
-msgstr ""
+msgstr "Rufin 插件仓库"
 
 msgid "Rufin's volume sets this device's own level."
 msgstr "Rufin 的音量将控制此设备电平。"
@@ -5578,8 +5564,6 @@ msgstr "文字体系"
 msgid "Scrobble plays"
 msgstr "记录播放"
 
-#, fuzzy
-#| msgid "Scrobbling"
 msgid "Scrobbler"
 msgstr "播放记录"
 
@@ -5625,10 +5609,8 @@ msgstr "搜索歌词"
 msgid "Search playlists"
 msgstr "搜索播放列表"
 
-#, fuzzy
-#| msgid "Search Again"
 msgid "Search plugins"
-msgstr "重新搜索"
+msgstr "搜索插件"
 
 msgid "Search preferences"
 msgstr "搜索首选项"
@@ -6019,10 +6001,8 @@ msgstr "正在登录…"
 msgid "Silence before playback, for receivers slow to lock"
 msgstr "播放前静音，以适配锁定较慢的接收端"
 
-#, fuzzy
-#| msgid "Similar artists from ListenBrainz"
 msgid "Similar artists for Radio and Auto DJ"
-msgstr "ListenBrainz 上的相似艺人"
+msgstr "为电台和自动 DJ 提供相似艺人"
 
 msgid "Similar artists from ListenBrainz"
 msgstr "ListenBrainz 上的相似艺人"
@@ -6169,10 +6149,8 @@ msgstr "原声音乐"
 msgid "Soundtracks"
 msgstr "原声音乐"
 
-#, fuzzy
-#| msgid "Source type"
 msgid "Source code"
-msgstr "数据源类型"
+msgstr "源代码"
 
 msgid "Source is no longer available"
 msgstr "数据源不可用"
@@ -6243,13 +6221,13 @@ msgid "Static"
 msgstr "静态"
 
 msgid "Station search in Add Station"
-msgstr ""
+msgstr "添加电台时可搜索更多电台"
 
 msgid "Stations are saved on {saved_on}."
 msgstr "电台已保存到 {saved_on}。"
 
 msgid "Stations on the Radio page"
-msgstr ""
+msgstr "电台页新增版块"
 
 msgid "Stations"
 msgstr "电台"
@@ -6302,13 +6280,11 @@ msgstr "录音室"
 msgid "Style"
 msgstr "样式"
 
-#, fuzzy
-#| msgid "Sort name"
 msgid "Submit {name}"
-msgstr "名称 (排序)"
+msgstr "递交 {name}"
 
 msgid "Submit"
-msgstr ""
+msgstr "递交"
 
 msgid "Subtitle"
 msgstr "副标题"
@@ -6380,7 +6356,7 @@ msgid "Tab"
 msgstr ""
 
 msgid "Tag lookup in the metadata review"
-msgstr ""
+msgstr "标签查询 (检查元数据时)"
 
 msgid "Tags"
 msgstr "标签"
@@ -6443,7 +6419,7 @@ msgid "The connection no longer exists"
 msgstr "连接已失效"
 
 msgid "The current source's server, then Rufin's library"
-msgstr ""
+msgstr "当前数据源，其次 Rufin 媒体库"
 
 msgid "The files are deleted where they are stored. This cannot be undone."
 msgstr "文件将原地删除，且无法撤销。"
@@ -6854,10 +6830,8 @@ msgstr "无标题"
 msgid "Up next"
 msgstr "待播"
 
-#, fuzzy
-#| msgid "Open automatically"
 msgid "Update automatically"
-msgstr "自动打开"
+msgstr "自动更新"
 
 msgid "Update check interval"
 msgstr "更新检查间隔"
@@ -6976,7 +6950,7 @@ msgid "Version {version} is available"
 msgstr "新版本可用"
 
 msgid "Version {version} needs a newer Rufin."
-msgstr ""
+msgstr "版本 {version} 需要更新 Rufin。"
 
 msgid "Via relay"
 msgstr "中继"
@@ -7058,10 +7032,8 @@ msgstr "波形进度条"
 msgid "Waveform"
 msgstr "波形图"
 
-#, fuzzy
-#| msgid "Next page"
 msgid "Web page"
-msgstr "下一页"
+msgstr "网页"
 
 msgid "WebDAV / Nextcloud"
 msgstr "WebDAV / Nextcloud"
@@ -7091,10 +7063,10 @@ msgid "What Auto DJ and radio pick"
 msgstr "自动 DJ 与电台选曲"
 
 msgid "What it adds"
-msgstr ""
+msgstr "提供功能"
 
 msgid "What it may reach"
-msgstr ""
+msgstr "请求权限"
 
 msgid "What plays and what comes next"
 msgstr "当前与待播"
@@ -7360,7 +7332,7 @@ msgid "is"
 msgstr "为"
 
 msgid "its folder holds no license file"
-msgstr ""
+msgstr "文件夹缺少许可证文件"
 
 #, fuzzy
 #| msgid "+5 min"
@@ -7403,7 +7375,7 @@ msgid "starts with"
 msgstr "立刻重启"
 
 msgid "the id {id} is listed already, from {repository}"
-msgstr ""
+msgstr "{repository} 已收录 ID {id}"
 
 msgid "to"
 msgstr "到"

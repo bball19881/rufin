@@ -46,7 +46,7 @@ Rufin is an ambitious project that wants to make use of new technologies and sta
 
 ### Modern 
 
-I want to make use of latest features, and fixes in frameworks Rufin uses and follow upstream project updates closely. This is mainly because there are many GStreamer and security-related fixes I want inside Rufin. For foreseeable future, dependency baseline for Linux will be what Flatpak uses, which means tracking GNOME SDK. If you want to build Rufin yourself with older packages, you should either use an earlier package or apply patches.
+I want to make use of latest features, and fixes in frameworks Rufin uses and follow upstream project updates closely. This is mainly because there are many GStreamer and security-related fixes I care about. For foreseeable future, dependency baseline for Linux will be what Flatpak uses, which means tracking GNOME SDK. If you want to build Rufin yourself with older packages, you should either use an earlier release or apply patches.
 
 ### Feel native on each platform
 
@@ -54,7 +54,7 @@ Rufin desktop uses GTK and libadwaita, with which Rufin inherits a mature cross-
 
 ### Customizable
 
-Rufin should offer many customization options so that people can feel at home, but only as much as an option is worth to be maintained. I always think about giving user more power for controls, but also often times will show resistance against a feature request if I think that it doesn't necessarily enable anything worth having. 
+Rufin should offer many customization options so that people can feel at home, but only as much as an option is worth to be maintained. I always think about giving user more power for controls, but also often times will show resistance against a feature request if I think that it doesn't necessarily enable anything worth having, or already accessible with a combination of existing features.
 
 ## Install
 

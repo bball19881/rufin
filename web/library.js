@@ -899,6 +899,21 @@ function markCurrent() {
 }
 
 function init() {
+  // A track row's cover that can't be loaded (a track without artwork answers 404) is
+  // removed, so the placeholder tile under it shows instead of a broken image. Images
+  // that failed before this ran are removed here too.
+  const dropBroken = (image) => image.remove();
+  document.addEventListener(
+    "error",
+    (event) => {
+      if (event.target instanceof HTMLImageElement && event.target.classList.contains("track-cover-image"))
+        dropBroken(event.target);
+    },
+    true,
+  );
+  document
+    .querySelectorAll("img.track-cover-image")
+    .forEach((image) => image.complete && !image.naturalWidth && dropBroken(image));
   document
     .querySelectorAll("[data-route]")
     .forEach((node) =>

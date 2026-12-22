@@ -213,6 +213,8 @@ pub struct BackendAudioSettings {
     pub receiver_codecs: Vec<crate::ReceiverCodec>,
     /// The converter behind the held output reads DSD packed into PCM samples (DoP).
     pub dop: bool,
+    /// Of a file with several audio tracks, the first one the held output takes undecoded plays.
+    pub prefer_undecoded: bool,
     /// The held output plays in its full mode, where it has a basic one beside it.
     pub full_mode: bool,
 }
@@ -251,6 +253,7 @@ impl From<PlaybackSettings> for BackendAudioSettings {
             lock_delay_ms: held.lock_delay_ms,
             receiver_codecs: held.receiver_codecs,
             dop: held.dop,
+            prefer_undecoded: held.prefer_undecoded,
             full_mode: held.full_mode && !settings.full_mode_blocked,
         }
     }

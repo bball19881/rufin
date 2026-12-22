@@ -250,6 +250,11 @@ pub struct BitPerfectOptions {
     /// output can tell. DSD the output doesn't take as DSD itself then passes packed.
     #[serde(default)]
     pub dop: bool,
+    /// Of a file with several audio tracks, plays the first one that passes to the output
+    /// undecoded, such as a Dolby Atmos mix beside a stereo one. Off, or where none does, it
+    /// plays the file's first track.
+    #[serde(default)]
+    pub prefer_undecoded: bool,
     /// A USB output that came up in its basic profile plays in its full mode, with more rates.
     #[serde(default)]
     pub full_mode: bool,

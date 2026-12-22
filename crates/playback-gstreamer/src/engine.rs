@@ -5922,6 +5922,97 @@ mod tests {
         assert!(samples[end..].iter().all(|sample| *sample == 0));
     }
 
+    /// A Matroska file with a stereo FLAC track first and the E-AC-3 of `dolby` second.
+    fn stereo_and_dolby(path: &std::path::Path, dolby: &std::path::Path) {
+        let mux = gst::parse::launch(
+            "matroskamux name=mux ! filesink name=output \
+             audiotestsrc num-buffers=18 samplesperbuffer=1024 \
+             ! audio/x-raw,format=S16LE,rate=48000,channels=2 ! flacenc ! flacparse ! mux.audio_0 \
+             filesrc name=dolby ! ac3parse ! mux.audio_1",
+        )
+        .unwrap();
+        let bin = mux.downcast_ref::<gst::Bin>().unwrap();
+        bin.by_name("output")
+            .unwrap()
+            .set_property("location", path);
+        bin.by_name("dolby")
+            .unwrap()
+            .set_property("location", dolby);
+        mux.set_state(gst::State::Playing).unwrap();
+        let done = mux.bus().unwrap().timed_pop_filtered(
+            gst::ClockTime::from_seconds(10),
+            &[gst::MessageType::Eos, gst::MessageType::Error],
+        );
+        mux.set_state(gst::State::Null).unwrap();
+        assert!(matches!(
+            done.expect("the file was written").view(),
+            gst::MessageView::Eos(_)
+        ));
+    }
+
+    /// A held output that takes stereo samples and the receiver's bursts plays a file's first
+    /// track, or the one it takes undecoded where its options prefer that.
+    #[test]
+    fn held_output_plays_the_undecoded_track_where_preferred() {
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
+        use super::direct::TestDevice;
+        ensure_gstreamer_initialized().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let dolby =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/surround-a.eac3");
+        let file = directory.path().join("two-tracks.mka");
+        stereo_and_dolby(&file, &dolby);
+        let framed = iec61937_framed(&dolby);
+        let tuple = |rate| OutputTuple {
+            format: SampleFormat::S16,
+            valid_bits: 16,
+            rate,
+            channels: 2,
+            channel_mask: None,
+        };
+        for prefer_undecoded in [false, true] {
+            *super::audio::TEST_DIRECT_DEVICE.lock() = Some(Arc::new(TestDevice {
+                tuples: vec![tuple(48_000), tuple(192_000)],
+                dsd: Vec::new(),
+                paced: false,
+            }));
+            let (_, output, _) = render_held(
+                BackendAudioSettings {
+                    bit_perfect: true,
+                    fade_on_status_change: false,
+                    prefer_undecoded,
+                    ..BackendAudioSettings::default()
+                },
+                &file,
+                None,
+                None,
+                if prefer_undecoded {
+                    framed.len()
+                } else {
+                    18 * 1024 * 4
+                },
+            );
+            *super::audio::TEST_DIRECT_DEVICE.lock() = None;
+            if prefer_undecoded {
+                assert_eq!(
+                    output[..framed.len()],
+                    framed[..],
+                    "not the Dolby track's bursts"
+                );
+            } else {
+                let burst = [0x72, 0xF8, 0x1F, 0x4E];
+                assert!(
+                    !output.windows(4).any(|word| word == burst),
+                    "bursts, not stereo"
+                );
+                assert!(
+                    output.iter().any(|byte| *byte != 0),
+                    "the stereo track is silent"
+                );
+            }
+        }
+    }
+
     #[test]
     fn held_output_passes_bursts_and_goes_on_into_the_same_bursts() {
         let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();

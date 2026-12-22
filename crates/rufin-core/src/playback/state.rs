@@ -2690,6 +2690,13 @@ impl Player {
         self.dirty = true;
         self.send_backend(BackendCommand::Stop { run });
         self.finish_current(RunEndReason::Stopped, sample);
+        // Give a held output back as soon as playback stops, so other apps can use the device
+        // straight away. A pause keeps it for RELEASE_AFTER_MILLIS instead, because playback
+        // is likely to resume. Skip this while the output check runs: its test tone is still
+        // playing to the output. Once the check ends, the timer in `check_release` frees it.
+        if self.holds_output && self.check.is_none() {
+            self.release_output();
+        }
         if reset_position {
             self.sequence.set_progress_millis(0);
         }

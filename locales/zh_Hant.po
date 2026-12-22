@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-21 19:01+0000\n"
+"PO-Revision-Date: 2026-12-22 20:51+0000\n"
 "Last-Translator: ByronJY <byronjy@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hant/>\n"
@@ -209,7 +209,7 @@ msgstr ""
 msgid ""
 "Plugins are programs written by other people. Rufin shows what each one may "
 "reach before you install it, but it cannot vouch for what they do."
-msgstr ""
+msgstr "外掛程式由他人撰寫。Rufin 會在安裝前顯示外掛程式的權限，但無法擔保其行為。"
 
 msgid ""
 "Prefer tracks near the tempo of the one before; tracks without a tempo are "
@@ -479,10 +479,8 @@ msgstr "有新版本可用，重啟應用以更新"
 msgid "A queue you replace or clear is kept here."
 msgstr "您替換或清除的佇列會保存在這裡。"
 
-#, fuzzy
-#| msgid "A server reached at its local address is not cached"
 msgid "A server or share on the local network is not cached"
-msgstr "透過本地位址存取的伺服器不會被快取"
+msgstr "伺服器或區域網路共用不會快取"
 
 msgid "A source in Add Source"
 msgstr "「新增來源」中的一來源"
@@ -796,10 +794,10 @@ msgid "All"
 msgstr "全部"
 
 msgid "Allow Plugins..."
-msgstr ""
+msgstr "啟用外掛程式…"
 
 msgid "Allow Plugins?"
-msgstr ""
+msgstr "啟用外掛程式？"
 
 msgid "Allow and Update"
 msgstr "允許並更新"
@@ -2332,7 +2330,7 @@ msgid "Enter a server address, username, and password"
 msgstr "輸入伺服器位置、使用者名稱與密碼"
 
 msgid "Enter the address of a plugin source"
-msgstr ""
+msgstr "輸入外掛程式來源位址"
 
 msgid "Enter the code shown on the new device."
 msgstr ""
@@ -2888,7 +2886,7 @@ msgid "Hz"
 msgstr "Hz"
 
 msgid "I understand the risks"
-msgstr ""
+msgstr "我瞭解風險"
 
 msgid "ISRC"
 msgstr ""
@@ -3108,7 +3106,7 @@ msgid "Keep running in the background"
 msgstr "允許背景執行"
 
 msgid "Keeps installed plugins current from the sources that are on"
-msgstr ""
+msgstr "保持已安裝外掛程式為來源最新版本"
 
 msgid "Keeps your devices in sync"
 msgstr "在裝置間同步資料"
@@ -3810,7 +3808,7 @@ msgid "Needs review"
 msgstr "需要檢查"
 
 msgid "Network used to send local and proxied media to casting devices"
-msgstr "用於向投放裝置發送本本機和代理媒體的網絡"
+msgstr "用於向投放裝置發送本本機和代理媒體的網路"
 
 msgid "Never Played"
 msgstr "從未播放"
@@ -3969,7 +3967,7 @@ msgid "No plugin is downloaded or run here until you allow plugins."
 msgstr ""
 
 msgid "No plugins offered"
-msgstr ""
+msgstr "無外掛程式"
 
 msgid "No results for \"{query}\""
 msgstr "未找到「{query}」相關結果"
@@ -4179,7 +4177,7 @@ msgid "On tap"
 msgstr ""
 
 msgid "On this network only"
-msgstr "僅此網絡"
+msgstr "僅此網路"
 
 msgid "On"
 msgstr "啟用"
@@ -4583,7 +4581,7 @@ msgid "Plex"
 msgstr "Plex"
 
 msgid "Plugin"
-msgstr ""
+msgstr "外掛程式"
 
 msgid "Plugins are not allowed on this device"
 msgstr "此裝置不允許外掛程式"
@@ -4592,7 +4590,7 @@ msgid "Plugins are off on this device"
 msgstr "此裝置已停用外掛程式"
 
 msgid "Plugins"
-msgstr ""
+msgstr "外掛程式"
 
 msgid "Podcasts"
 msgstr ""
@@ -5232,7 +5230,7 @@ msgid "Rufin's plugin repository cannot list it yet:"
 msgstr ""
 
 msgid "Rufin's plugin repository"
-msgstr ""
+msgstr "Rufin 外掛程式倉庫"
 
 msgid "Rufin's volume sets this device's own level."
 msgstr ""
@@ -5819,7 +5817,7 @@ msgid "Skip low-rated tracks"
 msgstr "排除低分曲目"
 
 msgid "Skip on the local network"
-msgstr "區域網絡跳過快取"
+msgstr "區域網路跳過快取"
 
 msgid "Skip same-album crossfade"
 msgstr "同專輯不淡入淡出"
@@ -6258,7 +6256,7 @@ msgid "There is no playback to continue"
 msgstr ""
 
 msgid "There is no plugin {id}"
-msgstr ""
+msgstr "無外掛 {id}"
 
 msgid "There is no such source"
 msgstr "無此來源"
@@ -6324,16 +6322,16 @@ msgid "This plugin has no sign-in"
 msgstr "此外掛無登入"
 
 msgid "This plugin has no such action"
-msgstr ""
+msgstr "此外掛程式無此操作"
 
 msgid "This plugin has no such button"
-msgstr ""
+msgstr "此外掛程式無此按鈕"
 
 msgid "This plugin has no such setting"
-msgstr ""
+msgstr "此外掛程式無此設定"
 
 msgid "This plugin is off"
-msgstr ""
+msgstr "此外掛程式已關閉"
 
 msgid "This queue is no longer kept"
 msgstr "此佇列已不再保留"

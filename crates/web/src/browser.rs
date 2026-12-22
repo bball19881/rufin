@@ -94,6 +94,7 @@ impl Column {
             LibraryField::Duration => ("duration", "rufin-preferences-system-time-symbolic"),
             LibraryField::Favorite => ("favorite", "rufin-heart-outline-symbolic"),
             LibraryField::Tools => ("actions", ""),
+            LibraryField::Image => ("image", ""),
             _ => ("", ""),
         };
         Self {
@@ -412,6 +413,12 @@ impl<'a> Shown<'a> {
         (0..if self.mosaic() { 4 } else { 1 })
             .map(|part| self.previews.get(part % count).map_or("", String::as_str))
             .collect()
+    }
+
+    /// A track's cover in its row: shown at 48 pixels, as the desktop's rows show it, and
+    /// asked for at twice that so it stays sharp on high density screens.
+    fn row_cover(&self) -> String {
+        format!("{}&size=96", self.artwork())
     }
 
     /// Its picture for pages without scripts.
@@ -919,15 +926,14 @@ struct Library<'a> {
     missed: String,
 }
 
-/// A track list's columns: its list's row fields. Track rows carry no artwork, so an Image
-/// field shows no column. With `sorting`, the list and its order, the headers sort it.
+/// A track list's columns: its list's row fields. With `sorting`, the list and its order, the
+/// headers sort it.
 fn columns(
     fields: &[LibraryField],
     sorting: Option<(LibraryListKey, (LibraryField, bool))>,
 ) -> Vec<Column> {
     fields
         .iter()
-        .filter(|field| **field != LibraryField::Image)
         .map(|field| {
             let column = Column::new(*field);
             match sorting {

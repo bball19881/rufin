@@ -1160,6 +1160,9 @@ async fn exercise_browser(origin: &str, token: &str, source: &str, uri: &str) {
         .unwrap();
     assert!(!csrf.is_empty());
     assert_eq!(page.matches("data-row=").count(), 48);
+    // Title (merged) shows each track's cover, as the desktop's rows do.
+    assert_eq!(page.matches("class=\"track-cover-image\"").count(), 48);
+    assert!(page.contains("size=96\""));
     assert!(page.contains("random-000"));
     assert!(
         !page

@@ -407,6 +407,36 @@ html.fit-covers :is(.cover, .pin-cover, #fullscreen-cover):not(.cover-wrap .cove
   width: 64px;
 }
 
+/* A track's cover, as the desktop's rows show it: beside the title and artist in Title
+   (merged), and alone in the Image column. It is a .cover, so a track without one shows
+   the same grey tile with Rufin's icon as a card does. */
+.track-cover {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 4px;
+}
+
+.track-merged {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.track-merged > div {
+  min-width: 0;
+}
+
+.track-list th.image {
+  width: 56px;
+}
+
+.track-list td.image,
+.track-list td:has(> .track-merged) {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
 .track-list th.favorite {
   width: 42px;
 }

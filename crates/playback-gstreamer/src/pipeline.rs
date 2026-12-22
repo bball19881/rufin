@@ -830,7 +830,7 @@ impl PlayerPipeline {
                 let streams = collection.stream_collection();
                 let passes = {
                     let played = played.lock();
-                    played_streams(&streams, played.picture, &played.tracks)
+                    played_streams(&streams, &played)
                 }
                 .iter()
                 .filter(|stream| stream.stream_type().contains(gst::StreamType::AUDIO))
@@ -1315,6 +1315,9 @@ impl PlayerPipeline {
             }
         };
         let filled = |undecoded: Option<Undecoded>| undecoded.filter(|caps| !caps.is_empty());
+        self.played.lock().preferred = (undecoded.as_ref())
+            .filter(|_| held.is_some() && settings.prefer_undecoded)
+            .map(Undecoded::caps);
         *self.takes.lock() = filled(takes);
         let undecoded = filled(undecoded);
         // A held output gets every stream at its own level.
@@ -2569,13 +2572,11 @@ fn set_playbin_stream(pipeline: &gst::Element, stream: &PreparedStream) {
     pipeline.set_property("uri", stream.uri());
 }
 
-/// The streams of a file that play: the chosen audio track or else its first and, while a
-/// picture shows somewhere, its first video stream and the chosen subtitle track.
-fn played_streams(
-    streams: &gst::StreamCollection,
-    picture: bool,
-    choice: &TrackChoice,
-) -> Vec<gst::Stream> {
+/// The streams of a file that play: the chosen audio track, or else the first one the output
+/// prefers, or else its first and, while a picture shows somewhere, its first video stream and
+/// the chosen subtitle track.
+fn played_streams(streams: &gst::StreamCollection, played: &Played) -> Vec<gst::Stream> {
+    let (picture, choice) = (played.picture, &played.tracks);
     let of = |kind| {
         streams
             .iter()
@@ -2584,6 +2585,11 @@ fn played_streams(
     let named = |stream: &gst::Stream, id: &str| stream.stream_id().is_some_and(|own| own == id);
     let audio = (choice.audio.as_deref())
         .and_then(|id| of(gst::StreamType::AUDIO).find(|stream| named(stream, id)))
+        .or_else(|| {
+            let preferred = played.preferred.as_ref()?;
+            of(gst::StreamType::AUDIO)
+                .find(|stream| (stream.caps()).is_some_and(|caps| caps.can_intersect(preferred)))
+        })
         .or_else(|| of(gst::StreamType::AUDIO).next());
     let in_language = |stream: &gst::Stream, language: &str| {
         (stream.tags())
@@ -2688,6 +2694,9 @@ fn picture_size(caps: &gst::CapsRef) -> Option<PictureSize> {
 struct Played {
     picture: bool,
     tracks: TrackChoice,
+    /// The audio tracks to play before a file's first one: those a held output takes
+    /// undecoded, where its options ask for them.
+    preferred: Option<gst::Caps>,
 }
 
 /// The kinds of stream a stream plays besides its sound, while a picture shows somewhere or
@@ -2738,7 +2747,7 @@ fn configure_playbin(
             let streams = values[1].get::<gst::StreamCollection>().ok()?;
             let stream = values[2].get::<gst::Stream>().ok()?;
             let played = played.lock();
-            let plays = played_streams(&streams, played.picture, &played.tracks).contains(&stream);
+            let plays = played_streams(&streams, &played).contains(&stream);
             Some(i32::from(plays).to_value())
         });
     }

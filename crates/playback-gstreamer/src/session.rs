@@ -2010,7 +2010,11 @@ impl Feed {
 
     /// Ends the session with what this feed handed it.
     fn end_session(&self) {
-        if let Some((src, _)) = self.state.lock().link.clone() {
+        // Copy the link and release the lock before pushing the EOS. The push waits until the
+        // output has played what was queued, and the engine needs this lock meanwhile to read
+        // the position. end_stream does the same.
+        let link = self.state.lock().link.clone();
+        if let Some((src, _)) = link {
             src.push_event(gst::event::Eos::new());
         }
     }

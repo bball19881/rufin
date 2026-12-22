@@ -2259,16 +2259,42 @@ async fn a_held_output_goes_back_after_a_pause_or_when_another_app_asks() {
     session.handle_backend(BackendEvent::ReleaseRequested, &at(41_001));
     assert_eq!(released(), 3);
 
-    // Stopped, turning bit-perfect off gives it back at once.
+    // Stopped, it goes back at once: a stop doesn't wait for the grace period, so another
+    // application can play to the output.
     session.set_playing(true, &at(50_000));
     state(&mut session, BackendState::Playing, 50_000);
     session.stop(&at(51_000), false);
-    session.check_release(&at(51_000));
+    assert_eq!(released(), 4);
+    assert!(!session.holds_output);
+
+    // With nothing loaded, as after the playing track is cleared from the queue, turning
+    // bit-perfect off gives it back at once.
+    session.set_playing(true, &at(60_000));
+    let run = session.current_run().unwrap();
+    session.stream_resolved(run, track_stream(0), None);
+    session.handle_backend(
+        BackendEvent::State {
+            run,
+            state: BackendState::Playing,
+        },
+        &at(60_000),
+    );
+    session.check_release(&at(60_000));
+    session
+        .handle_command(
+            Command::Clear {
+                include_current: true,
+            },
+            &at(61_000),
+        )
+        .unwrap();
+    session.check_release(&at(61_000));
+    assert_eq!(released(), 4);
     let mut settings = session.settings.clone();
     settings.bit_perfect_outputs.clear();
     session.update_settings(settings);
-    session.check_release(&at(51_001));
-    assert_eq!(released(), 4);
+    session.check_release(&at(61_001));
+    assert_eq!(released(), 5);
 }
 
 fn track_stream(track: i64) -> PreparedStream {

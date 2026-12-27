@@ -513,8 +513,12 @@ impl AudioGraph {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Route {
     Decoded,
-    /// Compressed audio, parsed by this parser and packed into IEC 61937 bursts.
-    Bursts(&'static str),
+    /// Compressed audio, parsed by this parser and packed into IEC 61937 bursts, DTS-HD whole
+    /// where `dts_hd` says.
+    Bursts {
+        parser: &'static str,
+        dts_hd: bool,
+    },
     Dsd,
     /// Compressed audio as decodebin3 left it, for an output that packs it itself.
     Whole,
@@ -561,21 +565,29 @@ fn route_undecoded(
             let Some(parsed) = start.stream().and_then(|stream| stream.caps()) else {
                 return gst::PadProbeReturn::Ok;
             };
-            let (whole, packed) = undecoded
-                .lock()
-                .as_ref()
-                .map_or((false, false), |undecoded| {
-                    (
-                        parsed.can_intersect(&undecoded.whole),
-                        parsed.can_intersect(&undecoded.packed),
-                    )
-                });
+            let (whole, packed, dts_hd) =
+                undecoded
+                    .lock()
+                    .as_ref()
+                    .map_or((false, false, false), |undecoded| {
+                        (
+                            parsed.can_intersect(&undecoded.whole),
+                            parsed.can_intersect(&undecoded.packed),
+                            parsed.can_intersect(&undecoded.dts_hd),
+                        )
+                    });
             let passing = whole || packed;
             let route = match parsed.structure(0).map(|parsed| parsed.name()) {
                 _ if whole => Route::Whole,
-                Some(name) if packed && name == "audio/x-dts" => Route::Bursts("dcaparse"),
+                Some(name) if packed && name == "audio/x-dts" => Route::Bursts {
+                    parser: "dcaparse",
+                    dts_hd,
+                },
                 Some(name) if packed && name == "audio/x-dsd" => Route::Dsd,
-                Some(_) if packed => Route::Bursts("ac3parse"),
+                Some(_) if packed => Route::Bursts {
+                    parser: "ac3parse",
+                    dts_hd: false,
+                },
                 _ => Route::Decoded,
             };
             let mut ways = ways.lock();
@@ -678,23 +690,21 @@ fn branch(
         });
     };
     let chain = match route {
-        Route::Bursts(parser) => {
-            let framer = audio_processing::Iec61937Framer::new().upcast::<gst::Element>();
-            let bursts = make_element("capsfilter", &format!("rufin-audio-{parser}-bursts"))?;
+        Route::Bursts { parser, dts_hd } => {
+            let framer = audio_processing::Iec61937Framer::new();
+            framer.set_dts_hd(dts_hd);
+            let framer = framer.upcast::<gst::Element>();
+            let name = format!("rufin-audio-{parser}{}", if dts_hd { "-hd" } else { "" });
+            let bursts = make_element("capsfilter", &format!("{name}-bursts"))?;
             bursts.set_property(
                 "caps",
                 gstreamer_audio::AudioCapsBuilder::new_interleaved()
                     .format(gstreamer_audio::AudioFormat::S16le)
-                    .channels(2)
                     .build(),
             );
             tell(framer.static_pad("src").expect("framer output"));
             // A burst a block: a stream that leaves the output leaves no burst cut short.
-            vec![
-                make_element(parser, &format!("rufin-audio-{parser}"))?,
-                framer,
-                bursts,
-            ]
+            vec![make_element(parser, &name)?, framer, bursts]
         }
         Route::Dsd => {
             let regroup = make_element("dsdconvert", "rufin-audio-dsd-regroup")?;

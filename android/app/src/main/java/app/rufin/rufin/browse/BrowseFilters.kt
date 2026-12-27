@@ -98,7 +98,7 @@ private fun FilterPicker(browse: BrowseConnection, kind: ListFilter, options: Br
                 { options.filters = options.filters.copy(addedDays = days[it]) }, close)
         }
         ListFilter.FIDELITY -> {
-            val choices = listOf(null, Fidelity.LOSSLESS, Fidelity.HI_RES)
+            val choices = listOf(null, Fidelity.LOSSLESS, Fidelity.HI_RES, Fidelity.SURROUND)
             FilterChoices(translate("Quality"), choices.map(::filterFidelityTitle), choices.indexOf(set.fidelity),
                 { options.filters = options.filters.copy(fidelity = choices[it]) }, close)
         }

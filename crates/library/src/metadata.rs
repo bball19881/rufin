@@ -24,6 +24,12 @@ pub struct TrackMetadata {
     /// The track's own file carries a picture to play.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub video: bool,
+    /// The file has a surround audio stream (more than two channels, or AC-3, E-AC-3, DTS or
+    /// TrueHD), even when the stream that plays is a stereo one beside it. The Quality
+    /// filter's Surround choice keeps these tracks.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "bindings", uniffi(default = false))]
+    pub surround: bool,
     pub comment: Option<String>,
     pub bpm: Option<i64>,
     pub musicbrainz_recording_id: Option<String>,

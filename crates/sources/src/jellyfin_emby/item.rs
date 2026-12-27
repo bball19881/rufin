@@ -98,6 +98,7 @@ pub(super) fn track_from_item(
         return Ok(None);
     }
     let video = music_video && has("Video");
+    let surround = surround_stream(streams);
     let album_object_id = id(&item["AlbumId"])
         .as_deref()
         .filter(|id| !music_video && !id.trim().is_empty())
@@ -143,6 +144,7 @@ pub(super) fn track_from_item(
             musicbrainz_release_track_id: source_id(&item["ProviderIds"], "MusicBrainzTrack"),
             source_format: source_format,
             video,
+            surround,
             comment: field::<String>(item, "Overview").filter(|value| !value.trim().is_empty()),
             source_loudness: field::<f64>(item, "NormalizationGain")
                 .filter(|value| value.is_finite())
@@ -182,6 +184,28 @@ pub(super) fn track_from_item(
         audio_hash: Some(*audio.finalize().as_bytes()),
         ..Default::default()
     }))
+}
+
+/// Audio codecs that carry surround sound (Dolby Digital, Dolby Digital Plus, DTS, TrueHD),
+/// as the server names them.
+const SURROUND_CODECS: [&str; 4] = ["ac3", "eac3", "dts", "truehd"];
+
+/// Whether any of an item's audio streams is surround: more than two channels, or a Dolby or
+/// DTS codec. Every audio stream counts, not only the first: a file may hold a stereo stream
+/// first, which plays and gives the track its audio properties, and an Atmos or DTS stream
+/// after it.
+fn surround_stream(streams: &[Value]) -> bool {
+    streams
+        .iter()
+        .filter(|stream| stream["Type"].as_str() == Some("Audio"))
+        .any(|stream| {
+            field::<u32>(stream, "Channels").is_some_and(|channels| channels > 2)
+                || stream["Codec"].as_str().is_some_and(|codec| {
+                    SURROUND_CODECS
+                        .iter()
+                        .any(|surround| codec.eq_ignore_ascii_case(surround))
+                })
+        })
 }
 
 pub(super) fn home_entry_from_item(

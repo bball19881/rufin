@@ -265,6 +265,11 @@ pub(crate) fn read_media_input(
             .filter(|(file, _)| lofty_supplies_required_audio(file));
     }
     let (tagged_file, raw) = read.unzip();
+    // Only discovery lists every audio stream; Lofty reads the first one, whose channels the
+    // Quality filter already looks at.
+    let surround = discovered
+        .as_ref()
+        .is_some_and(|metadata| metadata.surround);
     let video = match (&discovered, &tagged_file) {
         (Some(metadata), _) => metadata.video,
         (None, Some(tagged)) => match tagged_video(&mut worker.discovery, tagged, file, &path, uri)
@@ -333,6 +338,7 @@ pub(crate) fn read_media_input(
     }
     track.flac_md5 = md5;
     track.track.metadata.video = video;
+    track.track.metadata.surround = surround;
     if video {
         // A video's cover is a frame of it, which shows before its picture plays.
         track.picture_index = Some(i64::from(super::artwork::VIDEO_FRAME));

@@ -24,6 +24,8 @@ pub(crate) const TRACK_CUE: i64 = 2;
 pub(crate) const TRACK_VIDEO: i64 = 4;
 /// Tracks only: a video is paired with the track.
 pub(crate) const TRACK_PAIRED: i64 = 8;
+/// Tracks only: the file has a surround audio stream, which the Quality filter looks for.
+pub(crate) const TRACK_SURROUND: i64 = 16;
 /// Albums only: the release class code, from its compilation flag and release types, in
 /// four bits from here.
 pub(crate) const ALBUM_RELEASE_SHIFT: i64 = 2;

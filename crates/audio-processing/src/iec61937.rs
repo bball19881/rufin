@@ -1,5 +1,5 @@
-//! Packs parsed AC-3, E-AC-3 and DTS frames into IEC 61937 bursts carried as 16-bit stereo PCM,
-//! so a PCM sink sends them to a receiver unchanged.
+//! Packs parsed AC-3, E-AC-3 and DTS frames into IEC 61937 bursts carried as 16-bit PCM, so a PCM
+//! sink sends them to a receiver unchanged. The PCM is stereo, or 8 channels for DTS-HD.
 
 use gst::glib;
 use gst::prelude::*;
@@ -9,8 +9,9 @@ use gstreamer_audio as gst_audio;
 use parking_lot::Mutex;
 use std::ops::ControlFlow;
 use std::sync::LazyLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Output caps field naming what the bursts carry: `ac3`, `eac3` or `dts`.
+/// Output caps field naming what the bursts carry: `ac3`, `eac3`, `dts` or `dts-hd`.
 pub const IEC61937_CODEC: &str = "iec61937-codec";
 /// Output caps field that is true when the bursts carry only the input's core
 /// (DTS-HD, or AC-3 with E-AC-3 substreams).
@@ -18,6 +19,9 @@ pub const IEC61937_CORE: &str = "iec61937-core";
 
 /// Pa, Pb, Pc and Pd.
 const PREAMBLE: usize = 8;
+
+/// What comes before a DTS-HD frame in its burst, followed by the frame's length in two bytes.
+const DTS_HD_START: [u8; 10] = [1, 0, 0, 0, 0, 0, 0, 0, 0xfe, 0xfe];
 
 #[derive(Clone, Copy)]
 enum Codec {
@@ -35,6 +39,8 @@ enum Codec {
 struct Input {
     codec: Codec,
     rate: u32,
+    /// DTS frames go whole, with the DTS-HD extension after their core.
+    dts_hd: bool,
 }
 
 impl Input {
@@ -58,12 +64,31 @@ impl Input {
         Some(Self {
             codec,
             rate: s.get::<i32>("rate").ok()? as u32,
+            dts_hd: false,
         })
     }
 
-    /// IEC 60958 frames (one 16-bit stereo sample) per burst, and their rate.
+    /// Whether DTS-HD bursts can hold these frames: IEC 61937 has no burst length for DTS-HD
+    /// frames of 2048 samples, and only big-endian frames can follow the big-endian header.
+    fn fits_dts_hd(&self) -> bool {
+        matches!(
+            self.codec,
+            Codec::Dts {
+                samples: 512 | 1024,
+                big_endian: true,
+                ..
+            }
+        )
+    }
+
+    fn channels(&self) -> i32 {
+        if self.dts_hd { 8 } else { 2 }
+    }
+
+    /// PCM frames (one 16-bit sample of each channel) per burst, and their rate.
     fn period(&self) -> (u64, u32) {
         match self.codec {
+            Codec::Dts { samples, .. } if self.dts_hd => (u64::from(samples) * 4, self.rate * 4),
             Codec::Ac3 => (1536, self.rate),
             Codec::Eac3 => (6144, self.rate * 4),
             Codec::Dts { samples, .. } => (samples.into(), self.rate),
@@ -71,20 +96,27 @@ impl Input {
     }
 
     fn caps(&self, core: bool) -> gst::Caps {
-        gst_audio::AudioCapsBuilder::new_interleaved()
+        let caps = gst_audio::AudioCapsBuilder::new_interleaved()
             .format(gst_audio::AudioFormat::S16le)
-            .channels(2)
-            .rate(self.period().1 as i32)
-            .field(
-                IEC61937_CODEC,
-                match self.codec {
-                    Codec::Ac3 => "ac3",
-                    Codec::Eac3 => "eac3",
-                    Codec::Dts { .. } => "dts",
-                },
-            )
-            .field(IEC61937_CORE, core)
-            .build()
+            .channels(self.channels())
+            .rate(self.period().1 as i32);
+        // The 8 channels are no speakers: nothing may put them in another order.
+        let caps = if self.dts_hd {
+            caps.field("channel-mask", gst::Bitmask::new(0))
+        } else {
+            caps
+        };
+        caps.field(
+            IEC61937_CODEC,
+            match self.codec {
+                Codec::Ac3 => "ac3",
+                Codec::Eac3 => "eac3",
+                Codec::Dts { .. } if self.dts_hd => "dts-hd",
+                Codec::Dts { .. } => "dts",
+            },
+        )
+        .field(IEC61937_CORE, core)
+        .build()
     }
 }
 
@@ -111,6 +143,8 @@ fn eac3_blocks(frame: &[u8]) -> Option<u32> {
 struct State {
     input: Option<Input>,
     core: bool,
+    /// The stream's first frame came: what DTS goes as is settled.
+    started: bool,
     /// E-AC-3 frames waiting for their burst, the first one's PTS and their audio blocks.
     pending: Vec<u8>,
     pending_pts: Option<gst::ClockTime>,
@@ -121,6 +155,30 @@ struct State {
 }
 
 impl State {
+    /// A DTS-HD burst: the frame whole, or its core alone where the whole doesn't fit.
+    fn dts_hd_burst(
+        &mut self,
+        input: &Input,
+        frame: &[u8],
+        (samples, core): (u32, usize),
+        pts: Option<gst::ClockTime>,
+    ) -> Option<gst::Buffer> {
+        let room = samples as usize * 64 - PREAMBLE - DTS_HD_START.len() - 2;
+        let frame = if frame.len() > room {
+            self.core = true;
+            &frame[..core.min(frame.len())]
+        } else {
+            frame
+        };
+        let mut payload = Vec::with_capacity(DTS_HD_START.len() + 2 + frame.len());
+        payload.extend_from_slice(&DTS_HD_START);
+        payload.extend_from_slice(&u16::try_from(frame.len()).ok()?.to_be_bytes());
+        payload.extend_from_slice(frame);
+        // The burst's length in IEC 60958 frames: 8192 or 16384.
+        let length = if samples == 512 { 4 } else { 5 };
+        self.burst(input, 0x11 | length << 8, &payload, pts)
+    }
+
     /// `None` when the payload doesn't fit the burst period.
     fn burst(
         &mut self,
@@ -130,13 +188,16 @@ impl State {
         pts: Option<gst::ClockTime>,
     ) -> Option<gst::Buffer> {
         let (frames, rate) = input.period();
-        let mut data = vec![0; frames as usize * 4];
+        let mut data = vec![0; frames as usize * input.channels() as usize * 2];
         let end = PREAMBLE + payload.len();
         if end > data.len() {
             return None;
         }
         let (pd, big_endian) = match input.codec {
             Codec::Eac3 => (payload.len(), true),
+            // Bytes, padded so that they and the preamble fill whole 16-byte units, as FFmpeg's
+            // packer counts them.
+            Codec::Dts { .. } if input.dts_hd => (end.next_multiple_of(16) - PREAMBLE, true),
             // Bits of whole payload words, as FFmpeg's packer counts them.
             Codec::Ac3 => (payload.len().next_multiple_of(2) * 8, true),
             Codec::Dts { big_endian, .. } => (payload.len().next_multiple_of(2) * 8, big_endian),
@@ -184,7 +245,8 @@ glib::wrapper! {
     /// Takes `audio/x-ac3` and `audio/x-eac3` from ac3parse (`alignment=frame`) and 16-bit
     /// `audio/x-dts` from dcaparse; gives `audio/x-raw, S16LE, 2 channels` at the IEC rate with
     /// [`IEC61937_CODEC`] and [`IEC61937_CORE`]. 14-bit DTS and frames of other than 512, 1024 or
-    /// 2048 samples are refused as not negotiated.
+    /// 2048 samples are refused as not negotiated. DTS-HD goes as its core unless
+    /// [`Iec61937Framer::set_dts_hd`] lets it go whole.
     pub struct Iec61937Framer(ObjectSubclass<imp::Iec61937Framer>)
         @extends gst::Element, gst::Object;
 }
@@ -192,6 +254,12 @@ glib::wrapper! {
 impl Iec61937Framer {
     pub fn new() -> Self {
         glib::Object::new()
+    }
+
+    /// Whether streams with a DTS-HD extension go whole, in DTS-HD bursts: 8 channels at four
+    /// times the stream's rate. A DTS stream without one goes in plain DTS bursts either way.
+    pub fn set_dts_hd(&self, whole: bool) {
+        self.imp().dts_hd.store(whole, Ordering::Relaxed);
     }
 }
 
@@ -227,13 +295,14 @@ pub fn iec61937_caps(parsed: &gst::CapsRef) -> Option<gst::Caps> {
 pub fn pause_bursts(bursts: &gst::CapsRef, frames: usize) -> Option<Vec<u8>> {
     let structure = bursts.structure(0)?;
     let rate = u32::try_from(structure.get::<i32>("rate").ok()?).ok()?;
-    let (period, stream_rate) = match structure.get::<&str>(IEC61937_CODEC).ok()? {
-        "eac3" => (4, rate / 4),
-        _ => (3, rate),
+    let (period, stream_rate, frame) = match structure.get::<&str>(IEC61937_CODEC).ok()? {
+        "eac3" => (4, rate / 4, 4),
+        "dts-hd" => (3, rate / 4, 16),
+        _ => (3, rate, 4),
     };
     let gap = u64::from(stream_rate) * frames as u64 / u64::from(rate.max(1));
-    let mut data = vec![0; frames * 4];
-    for (index, burst) in data.chunks_exact_mut(period * 4).enumerate() {
+    let mut data = vec![0; frames * frame];
+    for (index, burst) in data.chunks_exact_mut(period * frame).enumerate() {
         let gap = if index == 0 { gap as u16 } else { 0 };
         for (word, value) in burst.chunks_exact_mut(2).zip([0xF872, 0x4E1F, 3, 32, gap]) {
             word.copy_from_slice(&u16::to_le_bytes(value));
@@ -268,6 +337,7 @@ mod imp {
         sinkpad: gst::Pad,
         srcpad: gst::Pad,
         state: Mutex<State>,
+        pub(super) dts_hd: AtomicBool,
     }
 
     impl Iec61937Framer {
@@ -277,7 +347,7 @@ mod imp {
 
         fn chain(&self, buffer: gst::Buffer) -> Result<gst::FlowSuccess, gst::FlowError> {
             let mut state = self.state();
-            let input = state.input.ok_or(gst::FlowError::NotNegotiated)?;
+            let mut input = state.input.ok_or(gst::FlowError::NotNegotiated)?;
             let mut bursts = Vec::new();
             if buffer.flags().contains(gst::BufferFlags::DISCONT) {
                 bursts.extend(state.drain(&input));
@@ -286,6 +356,21 @@ mod imp {
             let pts = buffer.pts();
             let map = buffer.map_readable().map_err(|_| gst::FlowError::Error)?;
             let frame = map.as_slice();
+            // The caps don't tell DTS-HD from DTS, the first frame does. The stream keeps to it:
+            // other bursts would have the output open again.
+            if !std::mem::replace(&mut state.started, true)
+                && let Codec::Dts { core, .. } = input.codec
+            {
+                let dts_hd = self.dts_hd.load(Ordering::Relaxed)
+                    && input.fits_dts_hd()
+                    && frame.len() > core;
+                if dts_hd != input.dts_hd {
+                    state.frames = 0;
+                    state.core = false;
+                }
+                input.dts_hd = dts_hd;
+                state.input = Some(input);
+            }
             match input.codec {
                 Codec::Ac3 => match *frame {
                     [_, _, _, _, _, info, ..] if info >> 3 <= 10 => {
@@ -308,6 +393,9 @@ mod imp {
                         state.pending.extend_from_slice(frame);
                         state.blocks += blocks.unwrap_or(0);
                     }
+                }
+                Codec::Dts { samples, core, .. } if input.dts_hd => {
+                    bursts.push(state.dts_hd_burst(&input, frame, (samples, core), pts));
                 }
                 Codec::Dts { samples, core, .. } => {
                     // DTS-HD frames follow their core with extension substreams.
@@ -375,6 +463,7 @@ mod imp {
             // counts its bursts afresh.
             if matches!(event.view(), gst::EventView::Segment(_)) {
                 self.drain();
+                self.state().started = false;
             }
             match event.view() {
                 gst::EventView::Caps(caps) => {
@@ -388,6 +477,7 @@ mod imp {
                     }
                     state.input = Some(input);
                     state.core = false;
+                    state.started = false;
                     true
                 }
                 gst::EventView::Eos(_) => {
@@ -444,6 +534,7 @@ mod imp {
                 sinkpad,
                 srcpad,
                 state: Mutex::default(),
+                dts_hd: AtomicBool::default(),
             }
         }
     }
@@ -493,7 +584,6 @@ mod imp {
                     .build();
                 let src = gst_audio::AudioCapsBuilder::new_interleaved()
                     .format(gst_audio::AudioFormat::S16le)
-                    .channels(2)
                     .build();
                 [
                     ("sink", gst::PadDirection::Sink, sink),
@@ -625,7 +715,17 @@ mod tests {
     }
 
     fn frame_with(upstream: &str, setup: impl FnOnce(&gst::Bin)) -> Result<Run, String> {
+        frame_through(upstream, false, setup)
+    }
+
+    /// Frames what `upstream` gives, DTS-HD whole where `dts_hd` says.
+    fn frame_through(
+        upstream: &str,
+        dts_hd: bool,
+        setup: impl FnOnce(&gst::Bin),
+    ) -> Result<Run, String> {
         let (pipeline, framer, run) = pipeline();
+        framer.set_dts_hd(dts_hd);
         // Only the parser's output is exposed; a demuxer links to the parser later.
         let source = gst::parse::bin_from_description(upstream, false).unwrap();
         setup(&source);
@@ -640,17 +740,25 @@ mod tests {
     }
 
     fn frame_file(bytes: &[u8], parser: &str) -> Result<Run, String> {
+        frame_file_through(bytes, parser, false)
+    }
+
+    fn frame_file_through(bytes: &[u8], parser: &str, dts_hd: bool) -> Result<Run, String> {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("input");
         std::fs::write(&path, bytes).unwrap();
         // A property, not the description: its parser takes a Windows path's backslashes as
         // escapes.
-        frame_with(&format!("filesrc name=input ! {parser}"), |source| {
-            source
-                .by_name("input")
-                .unwrap()
-                .set_property("location", path.to_str().unwrap());
-        })
+        frame_through(
+            &format!("filesrc name=input ! {parser}"),
+            dts_hd,
+            |source| {
+                source
+                    .by_name("input")
+                    .unwrap()
+                    .set_property("location", path.to_str().unwrap());
+            },
+        )
     }
 
     fn encode(upstream: &str) -> Vec<u8> {
@@ -702,9 +810,10 @@ mod tests {
     }
 
     /// Checks the output caps, then each burst's preamble, payload, padding and timing:
-    /// `frames` IEC frames per burst, on one clock from the first burst, at its input frame's PTS
+    /// `frames` PCM frames per burst, on one clock from the first burst, at its input frame's PTS
     /// where one is expected.
     fn check(run: &Run, codec: &str, core: bool, rate: u32, frames: u64, expected: &[Expected]) {
+        let channels = if codec == "dts-hd" { 8 } else { 2 };
         let s = run
             .caps
             .as_ref()
@@ -725,7 +834,7 @@ mod tests {
                 "audio/x-raw",
                 "S16LE",
                 "interleaved",
-                2,
+                channels as i32,
                 rate as i32,
                 codec,
                 core
@@ -741,7 +850,11 @@ mod tests {
         let first = run.bursts[0].pts().unwrap();
         for (index, (burst, expected)) in run.bursts.iter().zip(expected).enumerate() {
             let data = bytes(burst);
-            assert_eq!(data.len() as u64, frames * 4, "burst {index} period");
+            assert_eq!(
+                data.len() as u64,
+                frames * channels * 2,
+                "burst {index} period"
+            );
             let words: Vec<u16> = data
                 .chunks_exact(2)
                 .map(|word| u16::from_le_bytes([word[0], word[1]]))
@@ -1037,6 +1150,78 @@ mod tests {
             .collect()
     }
 
+    /// A DTS-HD extension substream of `size` bytes, filled with `fill`.
+    fn dts_extension(size: usize, fill: u8) -> Vec<u8> {
+        let mut substream = vec![0x64, 0x58, 0x20, 0x25];
+        // User bits, substream index 0, short header of 16 bytes, `size` bytes in all.
+        let header = (16_u64 << 21 | (size as u64 - 1) << 5).to_be_bytes();
+        substream.extend_from_slice(&header[3..]);
+        substream.resize(size, fill);
+        substream
+    }
+
+    #[test]
+    fn dts_hd_goes_whole_where_it_may() {
+        let encoded = encode(
+            "audiotestsrc num-buffers=80 ! audio/x-raw,rate=48000,channels=2 \
+             ! avenc_dca strict=experimental",
+        );
+        let cores = dts_frames(&encoded);
+        let size = cores[0].len();
+        let with_extension = |samples: usize, extension: usize| -> Vec<u8> {
+            (cores.iter().enumerate())
+                .flat_map(|(index, core)| {
+                    let core = dts_frame(core, samples, size);
+                    [core, dts_extension(extension, index as u8)].concat()
+                })
+                .collect()
+        };
+        // As FFmpeg's spdif muxer packs them at -dtshd_rate 768000: data type 17 with the burst's
+        // length, then a start code and the frame's length before the frame.
+        let expect = |run: &Run, length: u16, sent: Option<usize>| -> Vec<Expected> {
+            (run.frames.iter())
+                .map(|frame| {
+                    let frame_bytes = bytes(frame);
+                    let sent = &frame_bytes[..sent.unwrap_or(frame_bytes.len())];
+                    let mut payload = vec![1, 0, 0, 0, 0, 0, 0, 0, 0xfe, 0xfe];
+                    payload.extend_from_slice(&(sent.len() as u16).to_be_bytes());
+                    payload.extend_from_slice(sent);
+                    Expected {
+                        pc: 17 | length << 8,
+                        pd: (payload.len() + 8).next_multiple_of(16) - 8,
+                        payload,
+                        pts: frame.pts(),
+                    }
+                })
+                .collect()
+        };
+        for (samples, length) in [(512, 4), (1024, 5)] {
+            let run = frame_file_through(&with_extension(samples, 96), "dcaparse", true).unwrap();
+            assert_eq!(bytes(&run.frames[0]).len(), size + 96);
+            let expected = expect(&run, length, None);
+            check(
+                &run,
+                "dts-hd",
+                false,
+                192_000,
+                samples as u64 * 4,
+                &expected,
+            );
+        }
+
+        // No whole frame fits: the cores go alone, in the same bursts.
+        let run = frame_file_through(&with_extension(512, 32_752), "dcaparse", true).unwrap();
+        let expected = expect(&run, 4, Some(size));
+        check(&run, "dts-hd", true, 192_000, 2048, &expected);
+
+        // DTS without an extension, and frames DTS-HD has no bursts for, go as plain DTS.
+        let run = frame_file_through(&encoded, "dcaparse", true).unwrap();
+        assert_eq!(run.caps, frame_file(&encoded, "dcaparse").unwrap().caps);
+        let long = with_extension(2048, 96);
+        let run = frame_file_through(&long, "dcaparse", true).unwrap();
+        assert_eq!(run.caps, frame_file(&long, "dcaparse").unwrap().caps);
+    }
+
     #[test]
     fn dts_bursts_follow_frame_size_and_byte_order() {
         let encoded = encode(
@@ -1095,18 +1280,10 @@ mod tests {
         }
 
         // DTS-HD: an extension substream follows each core and stays out of the bursts.
-        let extension = |index: usize| {
-            let mut substream = vec![0x64, 0x58, 0x20, 0x25];
-            // User bits, substream index 0, short header of 16 bytes, 96 bytes in all.
-            let header = (16_u64 << 21 | 95 << 5).to_be_bytes();
-            substream.extend_from_slice(&header[3..]);
-            substream.resize(96, index as u8);
-            substream
-        };
         let stream: Vec<u8> = frames
             .iter()
             .enumerate()
-            .flat_map(|(index, frame)| [frame.clone(), extension(index)].concat())
+            .flat_map(|(index, frame)| [frame.clone(), dts_extension(96, index as u8)].concat())
             .collect();
         let run = frame_file(&stream, "dcaparse").unwrap();
         assert_eq!(bytes(&run.frames[0]).len(), size + 96);
@@ -1141,6 +1318,15 @@ mod tests {
             eac3[16..]
                 .chunks_exact(16)
                 .all(|pause| pause == burst(0, 4))
+        );
+        // DTS-HD's frames are of 8 channels.
+        let dts_hd = pause_bursts(&caps("dts-hd", 192_000), 7680).unwrap();
+        assert_eq!(dts_hd.len(), 7680 * 16);
+        assert_eq!(dts_hd[..48], burst(1920, 12)[..]);
+        assert!(
+            dts_hd[48..]
+                .chunks_exact(48)
+                .all(|pause| pause == burst(0, 12))
         );
         // 1280 frames hold 426 bursts of 3, and 2 frames of zeros.
         let short = pause_bursts(&caps("dts", 32_000), 1280).unwrap();

@@ -39,6 +39,11 @@ pub(super) trait DirectDevice: Send + Sync + std::fmt::Debug {
     fn decodes(&self, _codec: ReceiverCodec, _rate: u32) -> Option<bool> {
         Some(false)
     }
+    /// Whether the receiver behind it decodes DTS-HD at `rate`. Only HDMI carries it, and there
+    /// the receiver says so itself.
+    fn decodes_dts_hd(&self, _rate: u32) -> bool {
+        false
+    }
     /// Whether it plays in its full mode, where it has a basic one beside it.
     fn full_mode(&self) -> Option<bool> {
         None
@@ -46,8 +51,13 @@ pub(super) trait DirectDevice: Send + Sync + std::fmt::Debug {
     /// The next hold, in its other mode, takes it on as this one lets go, without giving it back
     /// in between.
     fn hand_over(&self) {}
-    /// A sink sending IEC 61937 bursts at `rate` to the output.
-    fn make_burst_sink(&self, _name: &str, _rate: u32) -> Result<gst::Element, BackendFailure> {
+    /// A sink sending IEC 61937 bursts of `channels` channels at `rate` to the output.
+    fn make_burst_sink(
+        &self,
+        _name: &str,
+        _rate: u32,
+        _channels: u16,
+    ) -> Result<gst::Element, BackendFailure> {
         Err(BackendFailure::from(
             "This output takes no compressed audio",
         ))
@@ -73,6 +83,8 @@ pub(super) trait DirectDevice: Send + Sync + std::fmt::Debug {
 pub(super) struct Undecoded {
     pub(super) packed: gst::Caps,
     pub(super) whole: gst::Caps,
+    /// The packed DTS whose DTS-HD extension goes to the output too, where a stream has one.
+    pub(super) dts_hd: gst::Caps,
 }
 
 impl Undecoded {
@@ -200,7 +212,11 @@ pub(super) fn shared_undecoded(output: &gst::Element) -> Undecoded {
             }
         }
     }
-    Undecoded { packed, whole }
+    Undecoded {
+        packed,
+        whole,
+        dts_hd: gst::Caps::new_empty(),
+    }
 }
 
 /// Whether the receiver behind `device` decodes `codec` at `rate`, sent in bursts at
@@ -233,12 +249,20 @@ pub(super) fn held_undecoded(
 ) -> Undecoded {
     let framed = audio_processing::iec61937_input();
     let mut caps = gst::Caps::new_empty();
+    let mut dts_hd = gst::Caps::new_empty();
     for (name, codec, _, bursts) in BURST_CODECS {
         for rate in STREAM_RATES {
             let codes = &settings.receiver_codecs;
             if receiver_takes(device, offered, codes, codec, rate, rate * bursts) {
                 let stream = gst::Caps::builder(name).field("rate", rate as i32).build();
                 caps.merge(framed.intersect(&stream));
+                // DTS-HD's bursts: 8 channels at four times the stream's rate.
+                let carried = offered.iter().any(|tuple| {
+                    (tuple.format, tuple.rate, tuple.channels) == (SampleFormat::S16, rate * 4, 8)
+                });
+                if codec == ReceiverCodec::Dts && carried && device.decodes_dts_hd(rate) {
+                    dts_hd.merge(framed.intersect(&stream));
+                }
             }
         }
     }
@@ -252,6 +276,7 @@ pub(super) fn held_undecoded(
     Undecoded {
         packed: caps,
         whole: gst::Caps::new_empty(),
+        dts_hd,
     }
 }
 
@@ -391,7 +416,7 @@ impl HeldKind {
     }
 }
 
-/// The tuple IEC 61937 bursts at `rate` pass as: 16-bit samples, two channels.
+/// The tuple IEC 61937 bursts at `rate` pass as: 16-bit samples.
 fn burst_tuple(rate: u32, channels: u16) -> OutputTuple {
     OutputTuple {
         format: SampleFormat::S16,
@@ -471,8 +496,8 @@ impl HeldTail {
                 )
             }
             HeldKind::Bursts(bursts) => {
-                let (rate, _) = caps_layout(bursts).ok_or("These bursts have no rate")?;
-                let sink = device.make_burst_sink(name, rate)?;
+                let (rate, channels) = caps_layout(bursts).ok_or("These bursts have no rate")?;
+                let sink = device.make_burst_sink(name, rate, channels)?;
                 let mute = sink.static_pad("sink").expect("output input");
                 (vec![sink], None, (mute, 0))
             }
@@ -696,10 +721,19 @@ impl DirectDevice for TestDevice {
         Some(true)
     }
 
-    fn make_burst_sink(&self, name: &str, rate: u32) -> Result<gst::Element, BackendFailure> {
+    fn decodes_dts_hd(&self, _: u32) -> bool {
+        true
+    }
+
+    fn make_burst_sink(
+        &self,
+        name: &str,
+        rate: u32,
+        channels: u16,
+    ) -> Result<gst::Element, BackendFailure> {
         let caps = gstreamer_audio::AudioCapsBuilder::new_interleaved()
             .format(gstreamer_audio::AudioFormat::S16le)
-            .channels(2)
+            .channels(i32::from(channels))
             .rate(rate as i32)
             .build();
         let sink = gstreamer_app::AppSink::builder()

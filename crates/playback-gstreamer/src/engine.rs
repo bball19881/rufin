@@ -5249,6 +5249,132 @@ mod tests {
         )));
     }
 
+    /// A DTS-HD stream at `path`: DTS frames, each followed by an extension substream.
+    fn write_dts_hd(path: &std::path::Path) {
+        let encode = gst::parse::launch(
+            "audiotestsrc num-buffers=80 ! audio/x-raw,rate=48000,channels=2 \
+             ! avenc_dca strict=experimental ! dcaparse ! appsink name=output sync=false",
+        )
+        .unwrap()
+        .downcast::<gst::Pipeline>()
+        .unwrap();
+        let sink = (encode.by_name("output").unwrap())
+            .downcast::<gstreamer_app::AppSink>()
+            .unwrap();
+        encode.set_state(gst::State::Playing).unwrap();
+        let mut stream = Vec::new();
+        while let Some(sample) = sink.try_pull_sample(gst::ClockTime::from_seconds(10)) {
+            stream.extend_from_slice(&sample.buffer().unwrap().map_readable().unwrap());
+            // Its sync word, user bits, substream 0, a header of 16 bytes and 4096 in all.
+            stream.extend_from_slice(&[0x64, 0x58, 0x20, 0x25]);
+            stream.extend_from_slice(&(16_u64 << 21 | 4095 << 5).to_be_bytes()[3..]);
+            stream.resize(stream.len() + 4096 - 9, 0x55);
+        }
+        encode.set_state(gst::State::Null).unwrap();
+        std::fs::write(path, stream).unwrap();
+    }
+
+    /// What a held output offering `tuples` gets of `path`, and what the engine reports of it.
+    fn held_bursts(
+        path: &std::path::Path,
+        tuples: Vec<OutputTuple>,
+    ) -> (Vec<u8>, HeldFormat, bool) {
+        *super::audio::TEST_DIRECT_DEVICE.lock() = Some(Arc::new(super::direct::TestDevice {
+            tuples,
+            dsd: Vec::new(),
+            paced: false,
+        }));
+        let events = Arc::new(Mutex::new(EventMailbox::default()));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
+        engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+            bit_perfect: true,
+            fade_on_status_change: false,
+            ..BackendAudioSettings::default()
+        }));
+        engine.handle_command(BackendCommand::Start {
+            run: RunId::new(1),
+            current: ResolvedStream::new(gst::glib::filename_to_uri(path, None).unwrap().as_str())
+                .into(),
+            next: None,
+            start_position_millis: 0,
+            playback_rate: 1.0,
+            skip_fade_millis: 0,
+            fade_in_millis: 0,
+        });
+        let (mut bytes, mut reported) = (Vec::new(), Vec::new());
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !(reported.iter()).any(|event| matches!(event, BackendEvent::Ended { .. })) {
+            engine.poll_bus();
+            engine.tick();
+            reported.extend(events.lock().drain());
+            let error = (reported.iter()).find(|event| matches!(event, BackendEvent::Error { .. }));
+            assert!(error.is_none(), "passthrough failed: {error:?}");
+            let sink = (engine.active_pipeline().audio_output())
+                .and_then(|output| output.downcast::<gstreamer_app::AppSink>().ok());
+            while let Some(sample) =
+                (sink.as_ref()).and_then(|sink| sink.try_pull_sample(gst::ClockTime::ZERO))
+            {
+                bytes.extend_from_slice(&sample.buffer().unwrap().map_readable().unwrap());
+            }
+            assert!(
+                Instant::now() < deadline,
+                "stopped at {} bytes",
+                bytes.len()
+            );
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        *super::audio::TEST_DIRECT_DEVICE.lock() = None;
+        engine.shutdown();
+        let (output, core_only) = (reported.iter().rev())
+            .find_map(|event| match event {
+                BackendEvent::DirectOutput {
+                    output, core_only, ..
+                } => Some((*output, *core_only)),
+                _ => None,
+            })
+            .expect("the output was not reported");
+        (bytes, output, core_only)
+    }
+
+    #[test]
+    fn held_output_passes_dts_hd_whole_where_it_takes_eight_channels() {
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
+        ensure_gstreamer_initialized().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("stream.dts");
+        write_dts_hd(&path);
+        let stream = std::fs::read(&path).unwrap();
+        let tuple = |rate, channels| OutputTuple {
+            format: SampleFormat::S16,
+            valid_bits: 16,
+            rate,
+            channels,
+            channel_mask: None,
+        };
+        let (stereo, eight) = (tuple(48_000, 2), tuple(192_000, 8));
+
+        let (bytes, output, core_only) = held_bursts(&path, vec![stereo, eight]);
+        assert_eq!(output, HeldFormat::Pcm { tuple: eight });
+        assert!(!core_only);
+        // Every burst holds its whole frame, byte for byte, after its 20 bytes of header.
+        let mut passed = Vec::new();
+        for burst in bytes.chunks_exact(32_768) {
+            if burst[..6] != [0x72, 0xf8, 0x1f, 0x4e, 0x11, 0x04] {
+                break;
+            }
+            let length = usize::from(u16::from_le_bytes([burst[18], burst[19]]));
+            let frame = &burst[20..20 + length.next_multiple_of(2)];
+            passed.extend(frame.chunks_exact(2).flat_map(|word| [word[1], word[0]]));
+        }
+        assert_eq!(passed.len(), stream.len());
+        assert!(passed == stream, "the frames reached the output changed");
+
+        // An output without the 8 channels at four times the rate gets the core.
+        let (_, output, core_only) = held_bursts(&path, vec![stereo]);
+        assert_eq!(output, HeldFormat::Pcm { tuple: stereo });
+        assert!(core_only);
+    }
+
     #[test]
     fn shared_output_packs_the_bursts_it_names_and_goes_on_into_the_same_bursts() {
         ensure_gstreamer_initialized().unwrap();

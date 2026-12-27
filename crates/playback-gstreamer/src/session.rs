@@ -74,6 +74,14 @@ fn handed() -> gst::Caps {
             .channels(2)
             .build(),
     );
+    // DTS-HD's bursts.
+    caps.merge(
+        gst_audio::AudioCapsBuilder::new_interleaved()
+            .format(gst_audio::AudioFormat::S16le)
+            .channels(8)
+            .field("channel-mask", gst::Bitmask::new(0))
+            .build(),
+    );
     caps.merge(audio_processing::DopPacker::input_caps());
     for whole in WHOLE {
         caps.merge(gst::Caps::new_empty_simple(whole));

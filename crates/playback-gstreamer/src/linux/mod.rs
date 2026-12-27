@@ -2,9 +2,11 @@
 //! servers, and what Rufin reads and sets on the card through ALSA.
 
 pub mod alsa;
+mod burst_sink;
 pub mod reserve;
 
 use gstreamer as gst;
+use gstreamer::prelude::*;
 pub(super) use playback::{OutputTuple, SampleFormat};
 
 /// A card Rufin holds for direct output: its reservation, what it takes, and a sink on it.
@@ -163,15 +165,26 @@ impl super::direct::DirectDevice for HeldCard {
         }
     }
 
+    /// CEA-861 calls DTS-HD High Resolution, Master Audio and DTS:X all format 11.
+    fn decodes_dts_hd(&self, rate: u32) -> bool {
+        self.bursts.as_ref().is_some_and(|bursts| bursts.hdmi)
+            && alsa::display_decodes(&self.device, 11, rate) == Some(true)
+    }
+
     fn make_burst_sink(
         &self,
         name: &str,
         rate: u32,
+        channels: u16,
     ) -> Result<gst::Element, playback::BackendFailure> {
         let bursts = self
             .bursts
             .as_ref()
             .ok_or("This output takes no compressed audio")?;
+        if channels > 2 {
+            let sink = burst_sink::BurstSink::new(name, bursts.pcm_name(rate));
+            return Ok(sink.upcast());
+        }
         gst::ElementFactory::make("alsasink")
             .name(name)
             .property("device", bursts.pcm_name(rate))

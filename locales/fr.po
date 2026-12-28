@@ -7,8 +7,8 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-24 00:51+0000\n"
-"Last-Translator: Mickael81 <mickael81@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-28 05:56+0000\n"
+"Last-Translator: Kusco <kuscoo@users.noreply.hosted.weblate.org>\n"
 "Language-Team: French <https://hosted.weblate.org/projects/rufin/app/fr/>\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
@@ -2454,10 +2454,10 @@ msgid "Do you want to use the existing configuration?"
 msgstr "Voulez-vous utiliser la configuration existante ?"
 
 msgid "Dolby Digital Plus"
-msgstr ""
+msgstr "Dolby Digital Plus"
 
 msgid "Dolby Digital"
-msgstr ""
+msgstr "Dolby Digital"
 
 msgid "Don't duplicate"
 msgstr "Ne pas dupliquer"
@@ -2469,7 +2469,7 @@ msgid "Done"
 msgstr "Fait"
 
 msgid "Double-click a track"
-msgstr ""
+msgstr "Double-cliquez sur une piste"
 
 msgid "Download Automatically"
 msgstr "Télécharger automatiquement"
@@ -2554,16 +2554,17 @@ msgid "ERB"
 msgstr "ERB"
 
 msgid "Each file is written again when the track changes"
-msgstr ""
+msgstr "Chaque fichier est réécrit lorsque la piste change"
 
 msgid "Each plays whole"
 msgstr "Chacun est lu en entier"
 
 msgid "Each track fades into the next over the duration you set."
 msgstr ""
+"Chaque transition de pistes se superpose sur la durée que vous définissez."
 
 msgid "Each track plays to its end, then the next one starts."
-msgstr ""
+msgstr "Chaque piste joue sa fin, puis commence la suivante."
 
 msgid "Earlier"
 msgstr "Plus tôt"
@@ -2665,7 +2666,7 @@ msgid "End"
 msgstr "Fin"
 
 msgid "Ended without shutdown"
-msgstr ""
+msgstr "Terminé sans fermeture"
 
 msgid "Ends around {time}"
 msgstr "Se termine vers {time}"
@@ -2675,8 +2676,9 @@ msgstr "Se termine vers {time}"
 msgid "Ends at {time}"
 msgstr "Se termine vers {time}"
 
+#, fuzzy
 msgid "Engineer"
-msgstr ""
+msgstr "Ingénieur"
 
 msgid "Enter a name and URL."
 msgstr "Saisissez un nom et une URL."
@@ -2691,13 +2693,13 @@ msgid "Enter a server address, username, and password"
 msgstr "Saisissez une adresse serveur, nom d'utilisateur et mot de passe"
 
 msgid "Enter the address of a plugin source"
-msgstr ""
+msgstr "Entrez l'adresse d'une source de plugin"
 
 msgid "Enter the code shown on the new device."
 msgstr "Saisissez le code affiché sur le nouvel appareil."
 
 msgid "Enter the renderer’s IP address, hostname or description URL."
-msgstr ""
+msgstr "Entrez l’adresse IP, le nom d’hôte ou l’URL de description du rendu."
 
 msgid "Enter this code in Rufin on a device that is already signed in."
 msgstr "Saisissez ce code dans Rufin sur un appareil déjà connecté."
@@ -2754,7 +2756,7 @@ msgid "Excluded folders"
 msgstr "Dossiers exclus"
 
 msgid "Exclusive"
-msgstr ""
+msgstr "Exclusif"
 
 msgid "Expand sidebar"
 msgstr "Développer la barre latérale"
@@ -2763,7 +2765,7 @@ msgid "Expires"
 msgstr "Expire"
 
 msgid "Explicit status"
-msgstr ""
+msgstr "Statut explicite"
 
 msgid "Explore"
 msgstr "Explorer"
@@ -2954,7 +2956,7 @@ msgid "Finishes the track playing at {time}"
 msgstr "Termine le morceau en cours à {time}"
 
 msgid "First visit"
-msgstr ""
+msgstr "Première visite"
 
 msgid "Fit to height"
 msgstr "Adapter à la hauteur"
@@ -2963,13 +2965,13 @@ msgid "Fit wide and tall covers inside their frames instead of cropping them"
 msgstr "Ajuste les illustrations trop grandes au cadre au lieu de les rogner"
 
 msgid "Fixed level"
-msgstr ""
+msgstr "Niveau fixe"
 
 msgid "Fixed position"
 msgstr "Position fixe"
 
 msgid "Fixed"
-msgstr ""
+msgstr "Fixé"
 
 msgid "Flat"
 msgstr "Plat"
@@ -3131,7 +3133,7 @@ msgid "Go offline"
 msgstr "Hors ligne"
 
 msgid "Go online"
-msgstr ""
+msgstr "Aller en ligne"
 
 msgid "Go to Album"
 msgstr "Aller à l'album"
@@ -3182,7 +3184,7 @@ msgid "Halo"
 msgstr "Halo"
 
 msgid "Has cover art"
-msgstr ""
+msgstr "A une illustration"
 
 msgid "Headphone model"
 msgstr "Modèle de casque"

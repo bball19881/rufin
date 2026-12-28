@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-27 09:51+0000\n"
+"PO-Revision-Date: 2026-12-28 05:56+0000\n"
 "Last-Translator: Cyb3rR4bb1t <cyb3rr4bb1t@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Polish <https://hosted.weblate.org/projects/rufin/app/pl/>\n"
 "Language: pl\n"
@@ -918,10 +918,10 @@ msgid "All"
 msgstr "Wszystkie"
 
 msgid "Allow Plugins..."
-msgstr ""
+msgstr "Zezwól na Pluginy..."
 
 msgid "Allow Plugins?"
-msgstr ""
+msgstr "Zezwolić na Pluginy?"
 
 msgid "Allow and Update"
 msgstr ""
@@ -939,7 +939,7 @@ msgid "Allow remote connections"
 msgstr "Zezwalaj na połączenia zdalne"
 
 msgid "Allow"
-msgstr ""
+msgstr "Zezwól"
 
 msgid "Already in your library"
 msgstr "Już w twojej bibliotece"
@@ -962,7 +962,7 @@ msgid "Alternate row colors"
 msgstr "Zmienne kolory wierszy"
 
 msgid "Analyze only while charging"
-msgstr ""
+msgstr "Analizuj tylko podczas ładowania"
 
 msgid "Anonymous (WebDAV / SMB)"
 msgstr "Anonimowy (WebDAV / SMB)"
@@ -996,7 +996,7 @@ msgid "App settings"
 msgstr "Ustawienia aplikacji"
 
 msgid "App theme"
-msgstr ""
+msgstr "Motyw aplikacji"
 
 #, fuzzy
 #| msgid "Apply"
@@ -1136,7 +1136,7 @@ msgid "Audio output failed"
 msgstr ""
 
 msgid "Audio output"
-msgstr ""
+msgstr "Wyjście audio"
 
 msgid "Audio processing is off during bit-perfect playback"
 msgstr ""
@@ -1349,7 +1349,7 @@ msgid "Browser"
 msgstr "Przeglądarka"
 
 msgid "Built in"
-msgstr ""
+msgstr "Wbudowany"
 
 msgid "Buttons that work even when Rufin is not focused"
 msgstr ""
@@ -1873,7 +1873,7 @@ msgid "Copy lyrics to download folders"
 msgstr ""
 
 msgid "Copy"
-msgstr ""
+msgstr "Kopiuj"
 
 msgid "Copyright"
 msgstr ""
@@ -1882,28 +1882,28 @@ msgid "Core stream only"
 msgstr ""
 
 msgid "Could not load listening overview"
-msgstr ""
+msgstr "Nie udało się załadować podsumowania słuchania"
 
 msgid "Could not load page"
-msgstr ""
+msgstr "Nie udało się załadować strony"
 
 msgid "Could not load this page"
-msgstr ""
+msgstr "Nie udało się załadować tej strony"
 
 msgid "Could not make a new invite"
-msgstr ""
+msgstr "Nie udało się utworzyć nowego zaproszenia"
 
 msgid "Could not open browser"
-msgstr ""
+msgstr "Nie udało się otworzyć przeglądarki"
 
 msgid "Could not open file: {error}"
-msgstr ""
+msgstr "Nie udało się otworzyć pliku: {error}"
 
 msgid "Could not open folder: {error}"
-msgstr ""
+msgstr "Nie udało się otworzyć folderu: {error}"
 
 msgid "Could not play this track"
-msgstr ""
+msgstr "Nie udało się odtworzyć tego utworu"
 
 msgid "Could not read artwork"
 msgstr ""
@@ -1915,28 +1915,28 @@ msgid "Could not save diagnostic log"
 msgstr ""
 
 msgid "Could not share: {error}"
-msgstr ""
+msgstr "Nie udało się udostępnić: {error}"
 
 msgid "Could not take over the room"
-msgstr ""
+msgstr "Nie udało się przejąć pokoju"
 
 msgid "Could not update Rufin to {version}"
-msgstr ""
+msgstr "Nie udało się zaktualizować Rufina do {version}"
 
 msgid "Could not update favorites"
-msgstr ""
+msgstr "Nie udało się zaktualizować ulubionych"
 
 msgid "Couldn't connect to the server"
-msgstr ""
+msgstr "Nie udało się połączyć z serwerem"
 
 msgid "Couldn't connect"
-msgstr ""
+msgstr "Nie udało się połączyć"
 
 msgid "Couldn't decode this track"
 msgstr ""
 
 msgid "Couldn't load this folder"
-msgstr ""
+msgstr "Nie udało się załadować tego folderu"
 
 msgid "Couldn't open the sign-in page: {error}"
 msgstr ""
@@ -1945,13 +1945,13 @@ msgid "Couldn't search for lyrics"
 msgstr ""
 
 msgid "Couldn’t download Japanese dictionary"
-msgstr ""
+msgstr "Nie udało się pobrać słownika japońskiego"
 
 msgid "Country"
-msgstr ""
+msgstr "Kraj"
 
 msgid "Cover"
-msgstr ""
+msgstr "Okładka"
 
 msgid "Covers and artist images your library doesn't have"
 msgstr ""
@@ -1966,19 +1966,19 @@ msgid "Create API keys"
 msgstr ""
 
 msgid "Create a playlist from queue"
-msgstr ""
+msgstr "Utwórz playlistę z kolejki"
 
 msgid "Create a playlist"
-msgstr ""
+msgstr "Utwórz playlistę"
 
 msgid "Create a room"
-msgstr ""
+msgstr "Utwórz pokój"
 
 msgid "Create playlist"
-msgstr ""
+msgstr "Utwórz playlistę"
 
 msgid "Create"
-msgstr ""
+msgstr "Utwórz"
 
 msgid "Creating a room opens it at this link again"
 msgstr ""
@@ -2006,25 +2006,25 @@ msgid "Current artwork"
 msgstr ""
 
 msgid "Custom HTTP headers"
-msgstr ""
+msgstr "Własne nagłówki HTTP"
 
 msgid "Custom URL"
-msgstr ""
+msgstr "Własny URL"
 
 msgid "Custom bands"
-msgstr ""
+msgstr "Własne pasma"
 
 msgid "Custom"
-msgstr ""
+msgstr "Własny"
 
 msgid "Customization"
-msgstr ""
+msgstr "Personalizacja"
 
 msgid "Customize display"
-msgstr ""
+msgstr "Dostosuj wyświetlanie"
 
 msgid "Customize"
-msgstr ""
+msgstr "Dostosuj"
 
 msgid "Cut short"
 msgstr ""
@@ -2045,19 +2045,19 @@ msgid "Daily"
 msgstr ""
 
 msgid "Damaged"
-msgstr ""
+msgstr "Uszkodzony"
 
 msgid "Dance"
 msgstr ""
 
 msgid "Dark"
-msgstr ""
+msgstr "Ciemny"
 
 msgid "Database sizes show stored data, excluding database overhead."
 msgstr ""
 
 msgid "Date added"
-msgstr ""
+msgstr "Data dodania"
 
 #, fuzzy
 #| msgid "Add to Favorites"
@@ -2065,10 +2065,10 @@ msgid "Date favorited"
 msgstr "Dodaj do Ulubione"
 
 msgid "Date modified"
-msgstr ""
+msgstr "Data modyfikacji"
 
 msgid "Date"
-msgstr ""
+msgstr "Data"
 
 msgid "Days after"
 msgstr ""
@@ -2086,7 +2086,7 @@ msgid "Debug logging"
 msgstr ""
 
 msgid "December {year}"
-msgstr ""
+msgstr "Grudzień {year}"
 
 msgid "Decline"
 msgstr ""
@@ -2098,10 +2098,10 @@ msgid "Decrease"
 msgstr ""
 
 msgid "Default channel"
-msgstr ""
+msgstr "Domyślny kanał"
 
 msgid "Default"
-msgstr ""
+msgstr "Domyślny"
 
 msgid "Delete Permanently?"
 msgstr ""

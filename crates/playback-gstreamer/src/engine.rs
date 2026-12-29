@@ -5924,12 +5924,13 @@ mod tests {
 
     /// A Matroska file with a stereo FLAC track first and the E-AC-3 of `dolby` second.
     fn stereo_and_dolby(path: &std::path::Path, dolby: &std::path::Path) {
-        let mux = gst::parse::launch(
+        let blocks = std::fs::metadata(dolby).unwrap().len() / 768 * 3 / 2;
+        let mux = gst::parse::launch(&format!(
             "matroskamux name=mux ! filesink name=output \
-             audiotestsrc num-buffers=18 samplesperbuffer=1024 \
+             audiotestsrc num-buffers={blocks} samplesperbuffer=1024 \
              ! audio/x-raw,format=S16LE,rate=48000,channels=2 ! flacenc ! flacparse ! mux.audio_0 \
-             filesrc name=dolby ! ac3parse ! mux.audio_1",
-        )
+             filesrc name=dolby ! ac3parse ! mux.audio_1"
+        ))
         .unwrap();
         let bin = mux.downcast_ref::<gst::Bin>().unwrap();
         bin.by_name("output")
@@ -6013,6 +6014,62 @@ mod tests {
         }
     }
 
+    /// A file whose second track plays goes on from one with a single track without a gap: it
+    /// starts with its first burst and plays to its end.
+    #[test]
+    fn held_output_goes_on_into_the_undecoded_track_of_a_file_with_several() {
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
+        use super::direct::TestDevice;
+        ensure_gstreamer_initialized().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        // Three seconds each: longer than what the decoder's queue holds.
+        let long = |name: &str, times: usize| {
+            let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures")
+                .join(name);
+            let path = directory.path().join(name);
+            std::fs::write(&path, std::fs::read(fixture).unwrap().repeat(times)).unwrap();
+            path
+        };
+        let (first, dolby) = (long("surround-a.eac3", 8), long("surround-b.eac3", 8));
+        let second = directory.path().join("two-tracks.mka");
+        stereo_and_dolby(&second, &dolby);
+        let mut expected = iec61937_framed(&first);
+        expected.extend(iec61937_framed(&dolby));
+        *super::audio::TEST_DIRECT_DEVICE.lock() = Some(Arc::new(TestDevice {
+            tuples: vec![OutputTuple {
+                format: SampleFormat::S16,
+                valid_bits: 16,
+                rate: 192_000,
+                channels: 2,
+                channel_mask: None,
+            }],
+            dsd: Vec::new(),
+            paced: true,
+        }));
+        let (_, output, reported) = render_held(
+            BackendAudioSettings {
+                bit_perfect: true,
+                fade_on_status_change: false,
+                prefer_undecoded: true,
+                ..BackendAudioSettings::default()
+            },
+            &first,
+            None,
+            Some(&second),
+            expected.len(),
+        );
+        *super::audio::TEST_DIRECT_DEVICE.lock() = None;
+        let differs = (output.iter().zip(&expected)).position(|(played, sent)| played != sent);
+        assert_eq!(
+            differs, None,
+            "the bursts of the two files, one after the other"
+        );
+        assert!(reported.iter().any(|event| matches!(
+            event,
+            BackendEvent::Transitioned { new_run, .. } if *new_run == RunId::new(2)
+        )));
+    }
     #[test]
     fn held_output_passes_bursts_and_goes_on_into_the_same_bursts() {
         let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();

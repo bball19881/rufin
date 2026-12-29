@@ -2728,6 +2728,48 @@ fn set_playbin_kinds(pipeline: &gst::Element, picture: bool, subtitle: bool) {
     }
 }
 
+/// The queue all streams of a file pass in the decoder of `decoder`, a uridecodebin3.
+fn decoder_queue(decoder: &gst::Element) -> Option<gst::Element> {
+    let child = |bin: &gst::Element, name: &str| {
+        (bin.downcast_ref::<gst::Bin>()?.children().into_iter()).find(|child| {
+            child
+                .factory()
+                .is_some_and(|factory| factory.name() == name)
+        })
+    };
+    child(&child(decoder, "decodebin3")?, "multiqueue")
+}
+
+/// Holds the first block of the audio track in `later` at `pad`, a new output of the decoder's
+/// queue, until the decoder has linked it. It links a later track of a file that follows
+/// another only once the one before has ended there, and what the queue handed on until then
+/// was lost: the track began with a third of a second missing (GStreamer 1.28).
+fn hold_until_linked(pad: &gst::Pad, later: &Arc<Mutex<Option<gst::Stream>>>) {
+    if pad.direction() != gst::PadDirection::Src {
+        return;
+    }
+    let later = Arc::clone(later);
+    let held = pad.add_probe(
+        gst::PadProbeType::BLOCK | gst::PadProbeType::BUFFER,
+        move |pad, _| {
+            let plays = pad
+                .stream()
+                .is_some_and(|stream| later.lock().as_ref() == Some(&stream));
+            if plays && !pad.is_linked() {
+                gst::PadProbeReturn::Ok
+            } else {
+                gst::PadProbeReturn::Remove
+            }
+        },
+    );
+    let held = Mutex::new(held);
+    pad.connect_linked(move |pad, _| {
+        if let Some(held) = held.lock().take() {
+            pad.remove_probe(held);
+        }
+    });
+}
+
 /// `picture` is the sink a file's video plays in.
 fn configure_playbin(
     pipeline: &gst::Element,
@@ -2742,13 +2784,35 @@ fn configure_playbin(
         .downcast_ref::<gst::Bin>()
         .and_then(|playbin| playbin.by_name("uridecodebin3"))
     {
+        let queue = decoder_queue(&decoder);
+        // The audio track that plays in place of its file's first one.
+        let later = Arc::new(Mutex::new(None::<gst::Stream>));
+        if let Some(queue) = &queue {
+            let later = Arc::clone(&later);
+            queue.connect_pad_added(move |_, pad| hold_until_linked(pad, &later));
+        }
+        let queue = queue.map(|queue| queue.downgrade());
         // An answer for every stream: the decoder adds one of each kind it was not told of.
         decoder.connect("select-stream", false, move |values| {
             let streams = values[1].get::<gst::StreamCollection>().ok()?;
             let stream = values[2].get::<gst::Stream>().ok()?;
-            let played = played.lock();
-            let plays = played_streams(&streams, &played).contains(&stream);
-            Some(i32::from(plays).to_value())
+            let selected = played_streams(&streams, &played.lock());
+            let audio =
+                |stream: &gst::Stream| stream.stream_type().contains(gst::StreamType::AUDIO);
+            let first = streams.iter().find(audio);
+            let plays = selected.iter().find(|stream| audio(stream)).cloned();
+            let plays_later = plays.filter(|plays| Some(plays) != first.as_ref());
+            // The decoder's queue holds back a stream that isn't played until the one that is
+            // reaches its time. The first audio track of a file that follows another takes over
+            // the queue of the one before, whose time goes on, while one that is new there
+            // starts from zero: a later track that plays never reaches the first one's time,
+            // and once that one's queue is full the file is read no further (GStreamer 1.28).
+            // Told to go by the order the file was read in, the queue lets both go on.
+            if let Some(queue) = queue.as_ref().and_then(|queue| queue.upgrade()) {
+                queue.set_property("sync-by-running-time", plays_later.is_none());
+            }
+            *later.lock() = plays_later;
+            Some(i32::from(selected.contains(&stream)).to_value())
         });
     }
     let current = pipeline.property_value("flags");

@@ -252,7 +252,7 @@ pub struct BitPerfectOptions {
     pub dop: bool,
     /// Of a file with several audio tracks, plays the first one that passes to the output
     /// undecoded, such as a Dolby Atmos mix beside a stereo one. Off, or where none does, it
-    /// plays the file's first track.
+    /// plays the file's first track. It applies to the output whether it is held or shared.
     #[serde(default)]
     pub prefer_undecoded: bool,
     /// A USB output that came up in its basic profile plays in its full mode, with more rates.

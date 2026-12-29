@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-29 07:51+0000\n"
+"PO-Revision-Date: 2026-12-29 21:42+0000\n"
 "Last-Translator: Kusco <kuscoo@users.noreply.hosted.weblate.org>\n"
 "Language-Team: French <https://hosted.weblate.org/projects/rufin/app/fr/>\n"
 "Language: fr\n"
@@ -6018,7 +6018,7 @@ msgid "Scheduled backup password saved"
 msgstr "Mot de passe de la sauvegarde planifiée enregistré"
 
 msgid "Script"
-msgstr ""
+msgstr "Script"
 
 msgid "Scrobble plays"
 msgstr "Scrobbler les lectures"
@@ -6032,7 +6032,7 @@ msgid "Scrobbling"
 msgstr "Scrobbling"
 
 msgid "Scroll to current item"
-msgstr ""
+msgstr "Faire défiler vers l'élément actuel"
 
 msgid "Search Again"
 msgstr "Rechercher à nouveau"
@@ -6255,8 +6255,9 @@ msgstr "Icônes des services sur les pages d’album et d’artiste"
 msgid "Services"
 msgstr "Services"
 
+#, fuzzy
 msgid "Set Up"
-msgstr ""
+msgstr "Mettre en place"
 
 msgid "Set from the line you picked"
 msgstr "Défini à partir de la ligne choisie"
@@ -6286,8 +6287,9 @@ msgstr "Ombre"
 msgid "Share invite"
 msgstr "Partager l’invitation"
 
+#, fuzzy
 msgid "Share of the picks that come from the server; Rufin picks the rest"
-msgstr ""
+msgstr "Partager les choix du serveur; Rufin s'occupe du reste"
 
 msgid "Share"
 msgstr "Partager"
@@ -6301,14 +6303,15 @@ msgstr "Secret partagé"
 msgid "Shares your queue"
 msgstr "Partage votre file d’attente"
 
+#, fuzzy
 msgid "Shelf"
-msgstr ""
+msgstr "Étagère"
 
 msgid "Shift"
-msgstr ""
+msgstr "Shift"
 
 msgid "Shortened from {from} to {to} bits"
-msgstr ""
+msgstr "Raccourcir de {from] à {to} bits"
 
 msgid "Show Rufin in headline"
 msgstr "Afficher Rufin dans l’en-tête"
@@ -6349,10 +6352,10 @@ msgid "Show lyrics"
 msgstr "Afficher les paroles"
 
 msgid "Show only downloads and send nothing"
-msgstr ""
+msgstr "Afficher seulement les téléchargements et ne rien envoyer"
 
 msgid "Show only downloads until it answers"
-msgstr ""
+msgstr "Afficher uniquement les téléchargements jusqu'à ce qu'il réponde"
 
 msgid "Show paused status"
 msgstr "Afficher l’état en pause"
@@ -6400,7 +6403,7 @@ msgid "Showcase"
 msgstr "Vitrine"
 
 msgid "Shown when you hold the app icon"
-msgstr ""
+msgstr "Affiché lorsque vous maintenez l'icône de l'application"
 
 msgid "Shows what you are playing on your Discord profile"
 msgstr "Affiche ce que vous écoutez sur votre profil Discord"
@@ -6463,7 +6466,7 @@ msgid "Signing in..."
 msgstr "Authentification..."
 
 msgid "Silence before playback, for receivers slow to lock"
-msgstr ""
+msgstr "Silence avant la lecture, pour les récepteurs lent à verrouiller"
 
 #, fuzzy
 #| msgid "Similar artists from ListenBrainz"
@@ -6544,7 +6547,7 @@ msgid "Smart playlists"
 msgstr "Playlists intelligentes"
 
 msgid "Social"
-msgstr ""
+msgstr "Social"
 
 msgid "Soft spectrum"
 msgstr "Spectre doux"
@@ -6701,13 +6704,13 @@ msgid "Static"
 msgstr "Statique"
 
 msgid "Station search in Add Station"
-msgstr ""
+msgstr "Recherche station dans Ajouter Station"
 
 msgid "Stations are saved on {saved_on}."
 msgstr "Les stations sont enregistrées dans {saved_on}."
 
 msgid "Stations on the Radio page"
-msgstr ""
+msgstr "Stations sur la page Radio"
 
 msgid "Stations"
 msgstr "Stations"
@@ -6731,7 +6734,7 @@ msgid "Stop"
 msgstr "Arrêter"
 
 msgid "Stopped: {why}"
-msgstr ""
+msgstr "Stoppé : {why}"
 
 msgid "Storage"
 msgstr "Stockage"
@@ -6766,7 +6769,7 @@ msgid "Submit {name}"
 msgstr "Nom de tri"
 
 msgid "Submit"
-msgstr ""
+msgstr "Soumettre"
 
 #, fuzzy
 #| msgid "Subtitles"
@@ -6789,7 +6792,7 @@ msgid "Sunday"
 msgstr "Dimanche"
 
 msgid "Super"
-msgstr ""
+msgstr "Super"
 
 msgid "Swipe left"
 msgstr "Glisser à gauche"
@@ -6844,7 +6847,7 @@ msgid "Tab"
 msgstr ""
 
 msgid "Tag lookup in the metadata review"
-msgstr ""
+msgstr "Recherche de balises dans les métadonnées"
 
 msgid "Tags"
 msgstr "Balises"
@@ -6853,7 +6856,7 @@ msgid "Take back your vote · {votes} of {needed}"
 msgstr "Retirer votre vote · {votes} sur {needed}"
 
 msgid "Tap a rate to leave it out; tracks at it are converted"
-msgstr ""
+msgstr "Tapez un débit pour l'exclure ; les pistes seront converties"
 
 #, fuzzy
 #| msgid "Top tracks"
@@ -6911,7 +6914,7 @@ msgid "The connection no longer exists"
 msgstr "La connexion n'existe plus"
 
 msgid "The current source's server, then Rufin's library"
-msgstr ""
+msgstr "La source du serveur, puis la bibliothèque de Rufin"
 
 msgid "The files are deleted where they are stored. This cannot be undone."
 msgstr ""
@@ -6919,13 +6922,13 @@ msgstr ""
 "irréversible."
 
 msgid "The first entries Home shows"
-msgstr ""
+msgstr "Les premières entrées Home shows"
 
 msgid "The host controls playback"
 msgstr "L’hôte contrôle la lecture"
 
 msgid "The line being sung"
-msgstr ""
+msgstr "La ligne étant chantée"
 
 msgid "The old invite no longer lets anyone in"
 msgstr "L’ancienne invitation ne permet plus à personne d’entrer"
@@ -6964,6 +6967,8 @@ msgstr "Le système a atteint sa limite de dossiers surveillés"
 
 msgid "The whole-library analysis waits while the device runs on battery"
 msgstr ""
+"L'analyse complète de la librairie est en pause lorsque l'appareil est sur "
+"batterie"
 
 msgid "TheAudioDB album ID"
 msgstr "ID d’album TheAudioDB"
@@ -6974,8 +6979,9 @@ msgstr "ID d’artiste TheAudioDB"
 msgid "Theme"
 msgstr "Thème"
 
+#, fuzzy
 msgid "Then by"
-msgstr ""
+msgstr "Alors par"
 
 #, fuzzy
 #| msgid "The room is not playing this song"
@@ -6983,7 +6989,7 @@ msgid "There is no playback to continue"
 msgstr "Le salon ne lit pas ce morceau"
 
 msgid "There is no plugin {id}"
-msgstr ""
+msgstr "Aucun plugin {id}"
 
 #, fuzzy
 #| msgid "Refresh source"
@@ -6997,7 +7003,7 @@ msgid "They go at the end of the queue."
 msgstr "Ils sont ajoutés à la fin de la file d’attente."
 
 msgid "This browser can't play Rufin's stream"
-msgstr ""
+msgstr "Ce navigateur ne peut pas streamer un flux de Rufin"
 
 msgid "This browser"
 msgstr "Ce navigateur"
@@ -7029,7 +7035,7 @@ msgid "This is not a room invite"
 msgstr "Ce n’est pas une invitation à un salon"
 
 msgid "This is not meant to be used as an always-on setting."
-msgstr ""
+msgstr "Ce paramétrage n'est pas destiné à être permanent."
 
 msgid "This is not one of Rufin's avatars"
 msgstr "Ce n’est pas un avatar de Rufin"
@@ -7044,7 +7050,7 @@ msgid "This item has no link to share"
 msgstr "Cet élément n’a pas de lien à partager"
 
 msgid "This output doesn't allow exclusive mode."
-msgstr ""
+msgstr "Cette sortie ne permet pas le mode exclusif."
 
 msgid "This playlist only accepts {source} tracks"
 msgstr "Cette playlist n’accepte que les morceaux de {source}"
@@ -7055,16 +7061,16 @@ msgid "This plugin has no sign-in"
 msgstr "Cet appareil n’est pas connecté"
 
 msgid "This plugin has no such action"
-msgstr ""
+msgstr "Ce plugin n'a pas cette action"
 
 msgid "This plugin has no such button"
-msgstr ""
+msgstr "Ce plugin n'a pas ce bouton"
 
 msgid "This plugin has no such setting"
-msgstr ""
+msgstr "Ce plugin n'a pas ce réglage"
 
 msgid "This plugin is off"
-msgstr ""
+msgstr "Ce plugin est désactivé"
 
 #, fuzzy
 #| msgid "This invite is no longer valid"
@@ -7205,7 +7211,7 @@ msgid "Tracks"
 msgstr "Morceaux"
 
 msgid "Trademarks"
-msgstr ""
+msgstr "Marques déposées"
 
 msgid "Transcoded"
 msgstr "Transcodé"
@@ -7240,7 +7246,7 @@ msgid "Tuesday"
 msgstr "Mardi"
 
 msgid "Turn On Audio Analysis?"
-msgstr ""
+msgstr "Activer l'analyse audio ?"
 
 #, fuzzy
 #| msgid "Turn off"

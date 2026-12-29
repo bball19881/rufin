@@ -1316,7 +1316,7 @@ impl PlayerPipeline {
         };
         let filled = |undecoded: Option<Undecoded>| undecoded.filter(|caps| !caps.is_empty());
         self.played.lock().preferred = (undecoded.as_ref())
-            .filter(|_| held.is_some() && settings.prefer_undecoded)
+            .filter(|_| settings.prefer_undecoded)
             .map(Undecoded::caps);
         *self.takes.lock() = filled(takes);
         let undecoded = filled(undecoded);
@@ -2694,8 +2694,9 @@ fn picture_size(caps: &gst::CapsRef) -> Option<PictureSize> {
 struct Played {
     picture: bool,
     tracks: TrackChoice,
-    /// The audio tracks to play before a file's first one: those a held output takes
-    /// undecoded, where its options ask for them.
+    /// The audio tracks to play before a file's first one: those the output takes undecoded,
+    /// where its options ask for them. On a shared output none while something would change
+    /// the stream's samples.
     preferred: Option<gst::Caps>,
 }
 

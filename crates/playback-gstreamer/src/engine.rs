@@ -6013,6 +6013,43 @@ mod tests {
         }
     }
 
+    /// A shared output that takes Dolby whole does the same, where nothing would change the
+    /// stream's samples: below full volume the first track plays, decoded.
+    #[test]
+    fn shared_output_plays_the_undecoded_track_where_preferred() {
+        ensure_gstreamer_initialized().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let dolby =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/surround-a.eac3");
+        let file = directory.path().join("two-tracks.mka");
+        stereo_and_dolby(&file, &dolby);
+        let whole = std::fs::read(&dolby).unwrap();
+        for (prefer_undecoded, volume, plays_dolby) in
+            [(false, 1.0, false), (true, 1.0, true), (true, 0.5, false)]
+        {
+            let (caps, output, _) = render_held(
+                BackendAudioSettings {
+                    audio_output: Some("appsink".into()),
+                    fade_on_status_change: false,
+                    prefer_undecoded,
+                    volume,
+                    ..BackendAudioSettings::default()
+                },
+                &file,
+                None,
+                None,
+                if plays_dolby { whole.len() } else { 4_096 },
+            );
+            let name = caps.structure(0).unwrap().name().to_string();
+            if plays_dolby {
+                assert_eq!(name, "audio/x-eac3");
+                assert_eq!(output, whole, "not the Dolby track as the file holds it");
+            } else {
+                assert_eq!(name, "audio/x-raw", "{prefer_undecoded} at {volume}");
+            }
+        }
+    }
+
     #[test]
     fn held_output_passes_bursts_and_goes_on_into_the_same_bursts() {
         let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();

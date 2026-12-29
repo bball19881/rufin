@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-28 05:56+0000\n"
+"PO-Revision-Date: 2026-12-29 07:51+0000\n"
 "Last-Translator: Cyb3rR4bb1t <cyb3rr4bb1t@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Polish <https://hosted.weblate.org/projects/rufin/app/pl/>\n"
 "Language: pl\n"
@@ -614,7 +614,7 @@ msgid "About the public relays"
 msgstr "O publicznych przekaźnikach"
 
 msgid "About writing tags to files"
-msgstr ""
+msgstr "O zapisywaniu tagów w plikach"
 
 msgid "Absolute"
 msgstr "Absolutny"
@@ -1691,7 +1691,7 @@ msgid "Color for the active word during playback"
 msgstr "Kolor aktywnego słowa podczas odtwarzania"
 
 msgid "Colored"
-msgstr ""
+msgstr "Kolorowy"
 
 msgid "Colors"
 msgstr "Kolory"
@@ -1817,10 +1817,10 @@ msgid "Connection"
 msgstr "Połączenie"
 
 msgid "Content only"
-msgstr ""
+msgstr "Tylko zawartość"
 
 msgid "Content size"
-msgstr ""
+msgstr "Rozmiar zawartości"
 
 msgid "Contents"
 msgstr ""
@@ -1991,10 +1991,10 @@ msgid "Credits"
 msgstr ""
 
 msgid "Crossfade behavior"
-msgstr ""
+msgstr "Płynne przejście"
 
 msgid "Crossfade duration"
-msgstr ""
+msgstr "Czas trwania przejścia"
 
 msgid "Crossfeed"
 msgstr ""
@@ -2319,7 +2319,7 @@ msgid "Downloading"
 msgstr ""
 
 msgid "Downloads"
-msgstr ""
+msgstr "Pobrane"
 
 msgid "Drag the ruler, or pick a line as it starts"
 msgstr ""
@@ -2525,7 +2525,7 @@ msgid "Equalizer is controlled by the receiver"
 msgstr ""
 
 msgid "Equalizer"
-msgstr ""
+msgstr "Equalizer"
 
 msgid "Errors"
 msgstr ""
@@ -2564,7 +2564,7 @@ msgid "Explicit status"
 msgstr ""
 
 msgid "Explore"
-msgstr ""
+msgstr "Odkrywaj"
 
 msgid "Export Activity"
 msgstr ""
@@ -2639,10 +2639,10 @@ msgid "Favorites only"
 msgstr ""
 
 msgid "Favorites"
-msgstr ""
+msgstr "Ulubione"
 
 msgid "Featured genres"
-msgstr ""
+msgstr "Wyróżnione gatunki"
 
 msgid "February {year}"
 msgstr ""
@@ -2884,7 +2884,7 @@ msgid "Gain"
 msgstr ""
 
 msgid "General"
-msgstr ""
+msgstr "Ogólne"
 
 msgid "Genre radio"
 msgstr ""
@@ -2896,7 +2896,7 @@ msgid "Genre"
 msgstr ""
 
 msgid "Genres"
-msgstr ""
+msgstr "Gatunki"
 
 msgid "Get a personal key"
 msgstr ""
@@ -3012,7 +3012,7 @@ msgid "Highlight hovered row"
 msgstr ""
 
 msgid "History"
-msgstr ""
+msgstr "Historia"
 
 msgid "Hold and drag to resize"
 msgstr ""
@@ -3030,7 +3030,7 @@ msgid "Home shows the first six that have tracks"
 msgstr ""
 
 msgid "Home"
-msgstr ""
+msgstr "Home"
 
 msgid "Home's mixes, one tap each"
 msgstr ""
@@ -3138,7 +3138,7 @@ msgid "Instrumental"
 msgstr ""
 
 msgid "Integrations"
-msgstr ""
+msgstr "Integracje"
 
 msgid "Integrity"
 msgstr ""
@@ -3156,7 +3156,7 @@ msgid "Invite link"
 msgstr ""
 
 msgid "Invite"
-msgstr ""
+msgstr "Zaproszenie"
 
 msgid "Iroh relay"
 msgstr ""
@@ -3305,13 +3305,13 @@ msgid "Language and readings"
 msgstr ""
 
 msgid "Language"
-msgstr ""
+msgstr "Język"
 
 msgid "Laptop/Headphones"
 msgstr ""
 
 msgid "Large"
-msgstr ""
+msgstr "Duży"
 
 #, fuzzy
 #| msgid "1 month"
@@ -3408,7 +3408,7 @@ msgid "Library items"
 msgstr ""
 
 msgid "Library"
-msgstr ""
+msgstr "Biblioteka"
 
 msgid "License"
 msgstr ""
@@ -3462,7 +3462,7 @@ msgid "Listener"
 msgstr ""
 
 msgid "Listening overview"
-msgstr ""
+msgstr "Podsumowanie słuchania"
 
 msgid "Listening"
 msgstr ""
@@ -3506,7 +3506,7 @@ msgid "Local files and folders"
 msgstr ""
 
 msgid "Local library"
-msgstr ""
+msgstr "Lokalna biblioteka"
 
 msgid "Local network permission is required for remote connections"
 msgstr ""
@@ -3521,7 +3521,7 @@ msgid "Local playback saved"
 msgstr ""
 
 msgid "Local"
-msgstr ""
+msgstr "Lokalnie"
 
 msgid "Locate Folder"
 msgstr ""
@@ -3545,7 +3545,7 @@ msgid "Logs are copied"
 msgstr ""
 
 msgid "Logs"
-msgstr ""
+msgstr "Logi"
 
 msgid "Longest crossfade"
 msgstr ""
@@ -3634,7 +3634,7 @@ msgid "Manage presets"
 msgstr ""
 
 msgid "Manage"
-msgstr ""
+msgstr "Zarządzaj"
 
 msgid "Many"
 msgstr ""
@@ -3802,7 +3802,7 @@ msgid "Most Skipped"
 msgstr ""
 
 msgid "Most played"
-msgstr ""
+msgstr "Najczęściej grane"
 
 msgid "Most skipped"
 msgstr ""
@@ -3991,13 +3991,13 @@ msgid "Network used to send local and proxied media to casting devices"
 msgstr ""
 
 msgid "Never Played"
-msgstr ""
+msgstr "Nigdy nie Grane"
 
 msgid "Never played"
-msgstr ""
+msgstr "Nigdy nie grane"
 
 msgid "New Playlist"
-msgstr ""
+msgstr "Nowa Playlista"
 
 msgid "New Rufin releases from GitHub"
 msgstr ""
@@ -4039,7 +4039,7 @@ msgid "Newest from any device"
 msgstr ""
 
 msgid "Newly added"
-msgstr ""
+msgstr "Nowo dodane"
 
 msgid "Next Track"
 msgstr ""
@@ -4679,7 +4679,7 @@ msgid "Play track"
 msgstr ""
 
 msgid "Play"
-msgstr ""
+msgstr "Graj"
 
 msgid "Play/Pause"
 msgstr ""
@@ -4699,19 +4699,19 @@ msgid "Playback speed"
 msgstr ""
 
 msgid "Playback"
-msgstr ""
+msgstr "Odtwarzanie"
 
 msgid "Played"
 msgstr ""
 
 msgid "Player"
-msgstr ""
+msgstr "Odtwarzacz"
 
 msgid "Playing from {}"
-msgstr ""
+msgstr "Odtwarzanie z {}"
 
 msgid "Playing from"
-msgstr ""
+msgstr "Odtwarzanie z"
 
 msgid "Playing on this device"
 msgstr ""
@@ -4747,10 +4747,10 @@ msgid "Playlist tracks"
 msgstr ""
 
 msgid "Playlist"
-msgstr ""
+msgstr "Playlista"
 
 msgid "Playlists"
-msgstr ""
+msgstr "Playlisty"
 
 msgid "Plays a quiet tone through it, pausing what plays"
 msgstr ""
@@ -4849,7 +4849,7 @@ msgid "Previous"
 msgstr ""
 
 msgid "Privacy & Security"
-msgstr ""
+msgstr "Prywatność & Bezpieczeństwo"
 
 msgid "Privacy policy"
 msgstr ""
@@ -4927,10 +4927,10 @@ msgid "Quick Mix"
 msgstr ""
 
 msgid "Quit"
-msgstr ""
+msgstr "Wyjdź"
 
 msgid "Radio"
-msgstr ""
+msgstr "Radio"
 
 msgid "Raised panes in Dark"
 msgstr ""
@@ -4942,7 +4942,7 @@ msgid "Raised panes"
 msgstr ""
 
 msgid "Random"
-msgstr ""
+msgstr "Losowo"
 
 msgid "Range selection"
 msgstr ""
@@ -4972,13 +4972,13 @@ msgid "Recent searches"
 msgstr ""
 
 msgid "Recently added"
-msgstr ""
+msgstr "Ostatnio dodane"
 
 msgid "Recently heard songs"
 msgstr ""
 
 msgid "Recently played"
-msgstr ""
+msgstr "Ostatnio odtwarzane"
 
 msgid "Recently released"
 msgstr ""
@@ -5008,7 +5008,7 @@ msgid "Redo"
 msgstr ""
 
 msgid "Reduce motion"
-msgstr ""
+msgstr "Ogranicz ruch"
 
 msgid "Refresh automatically"
 msgstr ""
@@ -5492,7 +5492,7 @@ msgid "Save the queue to {server}"
 msgstr ""
 
 msgid "Save"
-msgstr ""
+msgstr "Zapisz"
 
 msgid "Saved Plex Login"
 msgstr ""
@@ -5524,7 +5524,7 @@ msgid "Saved {date}"
 msgstr ""
 
 msgid "Saved"
-msgstr ""
+msgstr "Zapisane"
 
 msgid "Saved, a Home section or stations"
 msgstr ""
@@ -5620,10 +5620,10 @@ msgid "Search unavailable"
 msgstr ""
 
 msgid "Search"
-msgstr ""
+msgstr "Wyszukaj"
 
 msgid "Search..."
-msgstr ""
+msgstr "Szukaj..."
 
 msgid "Searching AcoustID..."
 msgstr ""
@@ -5804,7 +5804,7 @@ msgid "Settings and sources"
 msgstr ""
 
 msgid "Settings"
-msgstr ""
+msgstr "Ustawienia"
 
 msgid "Shadow"
 msgstr ""
@@ -6236,7 +6236,7 @@ msgid "Stopped: {why}"
 msgstr ""
 
 msgid "Storage"
-msgstr ""
+msgstr "Pamięć"
 
 msgid "Stream address"
 msgstr ""
@@ -6329,7 +6329,7 @@ msgid "Synced lyrics"
 msgstr ""
 
 msgid "System default"
-msgstr ""
+msgstr "Domyślny systemowy"
 
 msgid "System flatpak:"
 msgstr ""
@@ -6460,7 +6460,7 @@ msgid "TheAudioDB artist ID"
 msgstr ""
 
 msgid "Theme"
-msgstr ""
+msgstr "Motyw"
 
 msgid "Then by"
 msgstr ""
@@ -6657,7 +6657,7 @@ msgid "Track {number}"
 msgstr ""
 
 msgid "Track"
-msgstr ""
+msgstr "Utwór"
 
 msgid "Tracks ahead on mobile data"
 msgstr ""
@@ -6675,7 +6675,7 @@ msgid "Tracks you marked as favorite"
 msgstr ""
 
 msgid "Tracks"
-msgstr ""
+msgstr "Utwory"
 
 msgid "Trademarks"
 msgstr ""
@@ -7057,10 +7057,10 @@ msgid "Widget style"
 msgstr ""
 
 msgid "Widgets & Shortcuts"
-msgstr ""
+msgstr "Widżety & Skróty"
 
 msgid "Widgets"
-msgstr ""
+msgstr "Widżety"
 
 msgid "Width unit"
 msgstr ""
@@ -7069,7 +7069,7 @@ msgid "Width"
 msgstr ""
 
 msgid "Window"
-msgstr ""
+msgstr "Okno"
 
 msgid "Without genres and descriptions"
 msgstr ""

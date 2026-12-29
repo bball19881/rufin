@@ -5366,6 +5366,104 @@ mod tests {
         );
     }
 
+    /// The output's server tells a wrong time of what passes undecoded. Positions and the end of
+    /// the stream keep to what plays all the same, also after a pause and a seek.
+    #[test]
+    fn a_shared_output_times_an_undecoded_stream_by_what_it_played() {
+        use super::audio::TestPulseSink;
+        ensure_gstreamer_initialized().unwrap();
+        TestPulseSink::register();
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("four-seconds.ac3");
+        let encode = gst::parse::launch(
+            "audiotestsrc num-buffers=188 ! audio/x-raw,rate=48000,channels=2 \
+             ! avenc_ac3 bitrate=192000 ! ac3parse ! filesink name=output",
+        )
+        .unwrap();
+        (encode.downcast_ref::<gst::Bin>().unwrap())
+            .by_name("output")
+            .unwrap()
+            .set_property("location", &file);
+        encode.set_state(gst::State::Playing).unwrap();
+        (encode.bus().unwrap())
+            .timed_pop_filtered(gst::ClockTime::from_seconds(10), &[gst::MessageType::Eos])
+            .expect("the file was written");
+        encode.set_state(gst::State::Null).unwrap();
+
+        let run = RunId::new(1);
+        let events = Arc::new(Mutex::new(EventMailbox::default()));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
+        engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+            audio_output: Some(TestPulseSink::FACTORY.into()),
+            fade_on_status_change: false,
+            ..BackendAudioSettings::default()
+        }));
+        let uri = gst::glib::filename_to_uri(&file, None).unwrap();
+        engine.handle_command(BackendCommand::Start {
+            run,
+            current: ResolvedStream::new(uri.as_str()).into(),
+            next: None,
+            start_position_millis: 0,
+            playback_rate: 1.0,
+            skip_fade_millis: 0,
+            fade_in_millis: 0,
+        });
+        let (mut passes, mut ended) = (false, false);
+        // Runs the engine for `time`, or until the stream ended: how long that was, and where
+        // the stream is then.
+        let mut play = |engine: &mut GstEngine, time: Duration| {
+            let started = Instant::now();
+            while started.elapsed() < time && !ended {
+                engine.poll_bus();
+                engine.tick();
+                for event in events.lock().drain() {
+                    match event {
+                        BackendEvent::Bitstream { active, .. } => passes = active,
+                        BackendEvent::Ended { .. } => ended = true,
+                        BackendEvent::Error { error, .. } => panic!("{error:?}"),
+                        _ => {}
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let position = engine.active_pipeline().position();
+            (started.elapsed(), position.map(gst::ClockTime::mseconds))
+        };
+        // The device takes 200 ms ahead, and a slow machine is late.
+        let near = |position: Option<u64>, at: u64| {
+            position.is_some_and(|position| position.abs_diff(at) < 250)
+        };
+
+        let (_, position) = play(&mut engine, Duration::from_millis(1_000));
+        assert!(
+            near(position, 1_000),
+            "after a second it is at {position:?}"
+        );
+        engine.handle_command(BackendCommand::Pause { run });
+        let (_, position) = play(&mut engine, Duration::from_millis(700));
+        assert!(near(position, 1_000), "paused, it is at {position:?}");
+        engine.handle_command(BackendCommand::Play { run });
+        let (_, position) = play(&mut engine, Duration::from_millis(500));
+        assert!(near(position, 1_500), "it went on at {position:?}");
+        engine.handle_command(BackendCommand::Seek {
+            run,
+            position_millis: 2_500,
+        });
+        let (_, position) = play(&mut engine, Duration::from_millis(500));
+        assert!(
+            near(position, 3_000),
+            "after the seek it is at {position:?}"
+        );
+        let (left, _) = play(&mut engine, Duration::from_secs(5));
+        engine.shutdown();
+        assert!(passes, "the stream was decoded");
+        assert!(ended, "the stream did not end");
+        assert!(
+            left.abs_diff(Duration::from_millis(1_011)) < Duration::from_millis(250),
+            "a second before its end, the stream ended after {left:?}"
+        );
+    }
+
     /// A DSDIFF file of stereo DSD64: `frames` holds a byte of each channel in turn, each
     /// byte's oldest bit first.
     fn write_dff(path: &std::path::Path, frames: &[u8]) {

@@ -16,7 +16,7 @@
 //! silence of its format from where the last stream left off, and the next stream follows on
 //! from the silence.
 
-use super::audio::{AudioTail, make_audio_output};
+use super::audio::{AudioTail, PlayedTime, make_audio_output};
 use super::direct::{DirectDevice, HeldKind, HeldTail, caps_layout, tuple_caps};
 use super::engine::{PipelineId, Slot, WorkerInput};
 use super::*;
@@ -584,8 +584,20 @@ impl OutputSession {
             let _ = pipeline.set_state(gst::State::Null);
             return Err(error);
         }
+        let played = Arc::new(PlayedTime::default());
+        let timed = match &tail {
+            Tail::Passed { output, .. } => played.time_output(output),
+            Tail::Shared(_) | Tail::Held(_) => None,
+        };
+        let timed = timed.map(|sink| sink.downgrade());
         let session = Arc::downgrade(self);
         bus.set_sync_handler(move |_, message| {
+            if let gst::MessageView::StateChanged(change) = message.view()
+                && let Some(timed) = &timed
+                && message.src().is_some_and(|sink| *timed == *sink)
+            {
+                played.follow(change.current());
+            }
             if let Some(session) = session.upgrade() {
                 if message.type_() == gst::MessageType::Error {
                     session

@@ -4,6 +4,7 @@ use audio_processing::effects::{EffectsBin, ProcessingConfig, SafetyLimiter};
 use gstreamer as gst;
 #[cfg(test)]
 use gstreamer_app as gst_app;
+use gstreamer_audio as gst_audio;
 use gstreamer_audio::gst_base::{BaseTransform, prelude::BaseTransformExt};
 use gstreamer_controller::{self as controller, prelude::*};
 use parking_lot::Mutex;
@@ -1954,6 +1955,211 @@ pub(super) fn hold_pulse_loop() {
     };
     if sink.set_state(gst::State::Ready).is_ok() {
         *holder = Some(sink);
+    }
+}
+
+/// How long an output has played what passes to it undecoded, counted here because the time
+/// its server tells can be wrong: PipeWire describes an E-AC-3 stream to a PulseAudio client at
+/// a quarter of the rate its bursts go at (1.6.2, `format_parse_param`; PulseAudio itself
+/// multiplies by four). The client then reads a time that runs ahead and later wraps below
+/// zero: positions stop, and a stream ends early after a seek.
+#[derive(Default)]
+pub(super) struct PlayedTime(Mutex<(Duration, Option<Instant>)>);
+
+impl PlayedTime {
+    /// Makes this the time `output` tells, where it plays through PulseAudio, and returns the
+    /// sink that does. The output is open and has no stream yet.
+    pub(super) fn time_output(self: &Arc<Self>, output: &gst::Element) -> Option<gst::Object> {
+        let sink = pulse_sink(output)?;
+        let played = Arc::clone(self);
+        set_sink_clock(&sink, move || played.now());
+        Some(sink.upcast())
+    }
+
+    /// The sink came to `state`: its time runs while it plays, stands while it is paused, and
+    /// starts from zero with the next stream it opens.
+    pub(super) fn follow(&self, state: gst::State) {
+        let mut time = self.0.lock();
+        let (before, since) = *time;
+        *time = match state {
+            gst::State::Playing => (before, since.or_else(|| Some(Instant::now()))),
+            gst::State::Paused => (
+                before + since.map_or(Duration::ZERO, |at| at.elapsed()),
+                None,
+            ),
+            _ => (Duration::ZERO, None),
+        };
+    }
+
+    fn now(&self) -> gst::ClockTime {
+        let (before, since) = *self.0.lock();
+        let played = before + since.map_or(Duration::ZERO, |at| at.elapsed());
+        gst::ClockTime::try_from(played).unwrap_or(gst::ClockTime::ZERO)
+    }
+}
+
+/// The sink `output` plays to a PulseAudio server with: itself, or the one an automatic output
+/// chose.
+fn pulse_sink(output: &gst::Element) -> Option<gst_audio::AudioBaseSink> {
+    let sink = match output.downcast_ref::<gst::Bin>() {
+        Some(bin) => bin.iterate_sinks().into_iter().find_map(Result::ok)?,
+        None => output.clone(),
+    };
+    let name = sink.factory()?.name();
+    (name == "pulsesink" || cfg!(test) && name == "rufintestpulsesink")
+        .then(|| sink.downcast().ok())
+        .flatten()
+}
+
+/// Has `sink` tell the time `now` returns, from zero for each stream it opens. GStreamer has no
+/// property for it; pulsesink puts its own clock there the same way.
+#[allow(unsafe_code)]
+fn set_sink_clock<F: Fn() -> gst::ClockTime + Send + Sync + 'static>(
+    sink: &gst_audio::AudioBaseSink,
+    now: F,
+) {
+    use gst::glib::{ffi::gpointer, translate::IntoGlib};
+    unsafe extern "C" fn time<F: Fn() -> gst::ClockTime>(
+        _: *mut gst::ffi::GstClock,
+        now: gpointer,
+    ) -> gst::ffi::GstClockTime {
+        // SAFETY: the clock owns the function until it calls `release`.
+        unsafe { (*now.cast::<F>())().into_glib() }
+    }
+    unsafe extern "C" fn release<F>(now: gpointer) {
+        // SAFETY: the clock calls this once, as it goes.
+        drop(unsafe { Box::from_raw(now.cast::<F>()) });
+    }
+    let _lock = sink.object_lock();
+    // SAFETY: the sink owns the clock in this public field and reads it under its lock. It gets
+    // a reference to the new clock, and the one it had is given back.
+    unsafe {
+        let clock = gst_audio::ffi::gst_audio_clock_new(
+            c"RufinPlayedTime".as_ptr(),
+            Some(time::<F>),
+            Box::into_raw(Box::new(now)).cast(),
+            Some(release::<F>),
+        );
+        let field = &raw mut (*sink.as_ptr()).provided_clock;
+        gst::ffi::gst_object_unref(field.replace(clock).cast());
+    }
+}
+
+#[cfg(test)]
+mod test_pulse_sink {
+    use super::*;
+    use gst::glib;
+    use gstreamer_audio::subclass::prelude::*;
+
+    /// Bytes a second of what it plays: 48 kHz, two channels, 16 bits.
+    const PACE: u64 = 192_000;
+
+    #[derive(Default)]
+    pub struct TestPulseSink {
+        opened: Arc<Mutex<Option<Instant>>>,
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for TestPulseSink {
+        const NAME: &'static str = "RufinTestPulseSink";
+        type Type = super::TestPulseSink;
+        type ParentType = gst_audio::AudioSink;
+    }
+
+    impl ObjectImpl for TestPulseSink {
+        fn constructed(&self) {
+            self.parent_constructed();
+            let opened = Arc::clone(&self.opened);
+            set_sink_clock(self.obj().upcast_ref(), move || {
+                let opened = opened.lock().map_or(Duration::ZERO, |at| at.elapsed());
+                gst::ClockTime::try_from(opened * 4).unwrap()
+            });
+        }
+    }
+
+    impl GstObjectImpl for TestPulseSink {}
+
+    impl ElementImpl for TestPulseSink {
+        fn metadata() -> Option<&'static gst::subclass::ElementMetadata> {
+            static METADATA: LazyLock<gst::subclass::ElementMetadata> = LazyLock::new(|| {
+                gst::subclass::ElementMetadata::new(
+                    "Test output with a wrong time",
+                    "Sink/Audio",
+                    "Plays into nothing at the pace of a device",
+                    "Rufin",
+                )
+            });
+            Some(&METADATA)
+        }
+
+        fn pad_templates() -> &'static [gst::PadTemplate] {
+            static TEMPLATES: LazyLock<Vec<gst::PadTemplate>> = LazyLock::new(|| {
+                let samples = || {
+                    gst_audio::AudioCapsBuilder::new_interleaved()
+                        .format(gst_audio::AudioFormat::S16le)
+                        .rate(48_000)
+                        .channels(2)
+                };
+                let mut caps = samples().build();
+                caps.get_mut().expect("new caps").append(
+                    samples()
+                        .field(audio_processing::IEC61937_CODEC, "ac3")
+                        .build(),
+                );
+                let (sink, always) = (gst::PadDirection::Sink, gst::PadPresence::Always);
+                vec![gst::PadTemplate::new("sink", sink, always, &caps).unwrap()]
+            });
+            &TEMPLATES
+        }
+    }
+
+    impl gst_audio::gst_base::subclass::prelude::BaseSinkImpl for TestPulseSink {}
+    impl AudioBaseSinkImpl for TestPulseSink {}
+
+    impl AudioSinkImpl for TestPulseSink {
+        #[allow(unsafe_code)]
+        fn prepare(
+            &self,
+            _: &mut gst_audio::AudioRingBufferSpec,
+        ) -> Result<(), gst::LoggableError> {
+            *self.opened.lock() = Some(Instant::now());
+            let sink = self.obj().upcast_ref::<gst_audio::AudioBaseSink>().as_ptr();
+            // SAFETY: the sink's clock is an audio clock, whichever it was given. Its time counts
+            // from zero for the stream that opens, as pulsesink has it.
+            unsafe { gst_audio::ffi::gst_audio_clock_reset((*sink).provided_clock.cast(), 0) };
+            Ok(())
+        }
+
+        fn unprepare(&self) -> Result<(), gst::LoggableError> {
+            *self.opened.lock() = None;
+            Ok(())
+        }
+
+        fn write(&self, data: &[u8]) -> Result<i32, gst::LoggableError> {
+            std::thread::sleep(Duration::from_nanos(
+                data.len() as u64 * 1_000_000_000 / PACE,
+            ));
+            Ok(data.len() as i32)
+        }
+    }
+}
+
+#[cfg(test)]
+gst::glib::wrapper! {
+    /// An output that plays at the pace of a device and tells a time four times too fast, as
+    /// pulsesink does of an E-AC-3 stream it plays to PipeWire.
+    pub struct TestPulseSink(ObjectSubclass<test_pulse_sink::TestPulseSink>)
+        @extends gst_audio::AudioSink, gst_audio::AudioBaseSink,
+            gst_audio::gst_base::BaseSink, gst::Element, gst::Object;
+}
+
+#[cfg(test)]
+impl TestPulseSink {
+    pub(super) const FACTORY: &'static str = "rufintestpulsesink";
+
+    pub(super) fn register() {
+        use gst::glib::types::StaticType;
+        gst::Element::register(None, Self::FACTORY, gst::Rank::NONE, Self::static_type()).unwrap();
     }
 }
 

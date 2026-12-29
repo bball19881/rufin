@@ -155,6 +155,7 @@ pub(crate) struct TrackFacts {
     pub(crate) audio: [Option<i64>; 4],
     pub(crate) modified: Option<i64>,
     pub(crate) video: bool,
+    pub(crate) surround: bool,
 }
 
 impl TrackFacts {
@@ -182,6 +183,7 @@ impl TrackFacts {
             .map(|value| value.map(i64::from)),
             modified: metadata.modified_at,
             video: metadata.video,
+            surround: metadata.surround,
         }
     }
 }
@@ -268,6 +270,7 @@ impl Track {
             | i64::from(self.cue_path.is_some()) * crate::schema::TRACK_CUE
             | i64::from(self.facts.video) * crate::schema::TRACK_VIDEO
             | i64::from(self.video_uri.is_some()) * crate::schema::TRACK_PAIRED
+            | i64::from(self.facts.surround) * crate::schema::TRACK_SURROUND
     }
 }
 

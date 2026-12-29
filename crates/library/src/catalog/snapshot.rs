@@ -38,6 +38,8 @@ pub(crate) const SORT_LOWER: u16 = 1 << 11;
 pub(crate) const VIDEO: u16 = 1 << 12;
 /// Tracks: a video is paired with the track.
 pub(crate) const VIDEO_PAIR: u16 = 1 << 13;
+/// Tracks: the file has a surround audio stream, though the one that plays may be stereo.
+pub(crate) const SURROUND: u16 = 1 << 14;
 /// Albums: the header comes from a local cache of a removed source.
 pub(crate) const CACHED_LOCAL: u16 = 1 << 8;
 /// Albums: a source observed a header.
@@ -857,6 +859,7 @@ impl Snapshot {
             cue: track.cue_path.is_some(),
             video: facts.video,
             paired: track.video_uri.is_some(),
+            surround: facts.surround,
             title: &facts.title,
             artist: &facts.artist,
             album_title: &facts.album,
@@ -1737,6 +1740,7 @@ impl Packing<'_> {
                 | u16::from(input.cue) * CUE
                 | u16::from(input.video) * VIDEO
                 | u16::from(input.paired) * VIDEO_PAIR
+                | u16::from(input.surround) * SURROUND
                 | sort
                 | kept,
             native_rating: rating(input.state.rating),
@@ -1806,6 +1810,7 @@ pub(crate) struct TrackInput<'a> {
     pub(crate) cue: bool,
     pub(crate) video: bool,
     pub(crate) paired: bool,
+    pub(crate) surround: bool,
     pub(crate) title: &'a str,
     pub(crate) artist: &'a str,
     pub(crate) album_title: &'a str,

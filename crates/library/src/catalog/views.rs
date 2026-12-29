@@ -1475,6 +1475,10 @@ impl Context<'_> {
                     Fidelity::HiRes => {
                         lossless && (record.bit_depth > 16 || record.sample_rate_hz > 48_000)
                     }
+                    // The source marks a file with a surround stream anywhere in it, which
+                    // the stream that plays may not show; a source that does not mark them
+                    // still has its multichannel tracks kept by their channels.
+                    Fidelity::Surround => record.flags & SURROUND != 0 || record.channels > 2,
                 }
             })
     }

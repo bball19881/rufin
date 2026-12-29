@@ -10,7 +10,8 @@ use sqlx::sqlite::{SqliteArguments, SqliteRow};
 use super::merge::Touched;
 use super::records::*;
 use super::snapshot::{
-    CACHED_LOCAL, INDEXED, INPUT, NATIVE, Packed, SORT_LOWER, SORT_TITLE, Snapshot, UserItem, VIDEO,
+    CACHED_LOCAL, INDEXED, INPUT, NATIVE, Packed, SORT_LOWER, SORT_TITLE, SURROUND, Snapshot,
+    UserItem, VIDEO,
 };
 use super::strings::StrId;
 use super::write::{Family, Overlay, Write};
@@ -728,6 +729,7 @@ impl Row for Track {
                 ],
                 modified: row.try_get("modified_at")?,
                 video: record.flags & VIDEO != 0,
+                surround: record.flags & SURROUND != 0,
             },
             first_seen: row.try_get("first_seen_at")?,
             state: native_state(row)?,

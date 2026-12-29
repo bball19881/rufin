@@ -658,7 +658,12 @@ fn bounds(
     })
 }
 
-const FIDELITIES: [Option<Fidelity>; 3] = [None, Some(Fidelity::Lossless), Some(Fidelity::HiRes)];
+const FIDELITIES: [Option<Fidelity>; 4] = [
+    None,
+    Some(Fidelity::Lossless),
+    Some(Fidelity::HiRes),
+    Some(Fidelity::Surround),
+];
 
 /// The values a filter with a list of them offers, the first being any.
 fn choice_titles(kind: ListFilter) -> Vec<String> {

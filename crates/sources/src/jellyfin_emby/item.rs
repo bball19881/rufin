@@ -98,6 +98,7 @@ pub(super) fn track_from_item(
         return Ok(None);
     }
     let video = music_video && has("Video");
+    let surround = surround_stream(streams);
     let album_object_id = id(&item["AlbumId"])
         .as_deref()
         .filter(|id| !music_video && !id.trim().is_empty())
@@ -143,6 +144,7 @@ pub(super) fn track_from_item(
             musicbrainz_release_track_id: source_id(&item["ProviderIds"], "MusicBrainzTrack"),
             source_format: source_format,
             video,
+            surround,
             comment: field::<String>(item, "Overview").filter(|value| !value.trim().is_empty()),
             source_loudness: field::<f64>(item, "NormalizationGain")
                 .filter(|value| value.is_finite())
@@ -182,6 +184,28 @@ pub(super) fn track_from_item(
         audio_hash: Some(*audio.finalize().as_bytes()),
         ..Default::default()
     }))
+}
+
+/// Audio codecs that carry surround sound (Dolby Digital, Dolby Digital Plus, DTS, TrueHD),
+/// as the server names them.
+const SURROUND_CODECS: [&str; 4] = ["ac3", "eac3", "dts", "truehd"];
+
+/// Whether any of an item's audio streams is surround: more than two channels, or a Dolby or
+/// DTS codec. Every audio stream counts, not only the first: a file may hold a stereo stream
+/// first, which plays and gives the track its audio properties, and an Atmos or DTS stream
+/// after it.
+fn surround_stream(streams: &[Value]) -> bool {
+    streams
+        .iter()
+        .filter(|stream| stream["Type"].as_str() == Some("Audio"))
+        .any(|stream| {
+            field::<u32>(stream, "Channels").is_some_and(|channels| channels > 2)
+                || stream["Codec"].as_str().is_some_and(|codec| {
+                    SURROUND_CODECS
+                        .iter()
+                        .any(|surround| codec.eq_ignore_ascii_case(surround))
+                })
+        })
 }
 
 pub(super) fn home_entry_from_item(
@@ -677,5 +701,138 @@ mod tests {
                 Some("back-preview")
             );
         }
+    }
+
+    /// A Jellyfin song whose file holds a stereo FLAC stream and, after it, an E-AC-3 Atmos
+    /// stream, as Jellyfin lists a two-track `.m4a` or `.mka`.
+    fn two_track_song(id: &str) -> Value {
+        json!({
+            "Id": id, "Name": id, "Type": "Audio", "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+            "MediaStreams": [
+                {"Type": "Audio", "Index": 0, "Codec": "flac", "Channels": 2, "BitDepth": 24, "SampleRate": 48000},
+                {"Type": "Audio", "Index": 1, "Codec": "eac3", "Channels": 6, "SampleRate": 48000,
+                 "Profile": "Dolby Digital Plus + Dolby Atmos"}
+            ]
+        })
+    }
+
+    /// A Jellyfin song with a single stereo FLAC stream.
+    fn stereo_song(id: &str) -> Value {
+        json!({
+            "Id": id, "Name": id, "Type": "Audio", "Container": "flac",
+            "MediaStreams": [
+                {"Type": "Audio", "Index": 0, "Codec": "flac", "Channels": 2, "BitDepth": 24, "SampleRate": 48000}
+            ]
+        })
+    }
+
+    #[test]
+    fn surround_comes_from_any_audio_stream() {
+        for server in [ServerKind::Jellyfin, ServerKind::Emby] {
+            let two_track = track_from_item(server, "source", &two_track_song("two"))
+                .unwrap()
+                .unwrap();
+            assert!(
+                two_track.metadata.surround,
+                "an E-AC-3 6-channel second stream is surround"
+            );
+            // The audio properties still describe the stream that plays, the first one.
+            assert_eq!(two_track.metadata.audio_properties.channels, Some(2));
+            assert_eq!(two_track.metadata.audio_properties.bit_depth, Some(24));
+
+            let stereo = track_from_item(server, "source", &stereo_song("stereo"))
+                .unwrap()
+                .unwrap();
+            assert!(!stereo.metadata.surround, "stereo FLAC is not surround");
+
+            // A codec alone marks a stream: Dolby Digital in two channels is still Dolby.
+            let mut ac3 = stereo_song("ac3");
+            ac3["MediaStreams"][0]["Codec"] = json!("AC3");
+            assert!(
+                track_from_item(server, "source", &ac3)
+                    .unwrap()
+                    .unwrap()
+                    .metadata
+                    .surround
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn quality_surround_filter_keeps_a_two_track_song() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("library.sqlite");
+        let source = "jellyfin";
+        let catalog = library::Catalog::open(&path).await.unwrap();
+        catalog
+            .reconcile_source(&library::SourceId::new(source), "jellyfin", "Jellyfin")
+            .await
+            .unwrap();
+        let mut observation = catalog.observe(source).await.unwrap();
+        observation.start_observation().await.unwrap();
+        let batch = |songs: &[Value]| library::CatalogBatch {
+            tracks: songs
+                .iter()
+                .map(|song| {
+                    track_from_item(ServerKind::Jellyfin, source, song)
+                        .unwrap()
+                        .unwrap()
+                })
+                .collect(),
+            ..Default::default()
+        };
+        observation
+            .apply_catalog(
+                &batch(&[two_track_song("two"), stereo_song("stereo")]),
+                true,
+            )
+            .await
+            .unwrap();
+        let uri = |id: &str| {
+            library::source_entity_uri(
+                &crate::SourceId::new(source),
+                "track",
+                &ServerKind::Jellyfin.object_id("track", id),
+            )
+        };
+        // The source's tracks the Quality filter's Surround choice keeps.
+        async fn surround(catalog: &library::Catalog) -> Vec<String> {
+            catalog.loaded().await;
+            let key = catalog
+                .source_key(&library::SourceId::new("jellyfin"))
+                .unwrap();
+            let read = library::MemberRead {
+                sort: Some(library::LibraryField::Title),
+                filters: library::Filters {
+                    fidelity: Some(library::Fidelity::Surround),
+                    ..Default::default()
+                }
+                .into(),
+                ..library::MemberRead::new(library::Collection::Source(key))
+            };
+            catalog
+                .selected_track_uris(&read.selection(), None, &library::ReadCancellation::new())
+                .await
+                .unwrap()
+        }
+        assert_eq!(surround(&catalog).await, [uri("two")]);
+
+        // The mark is stored: a reopened library keeps the same track.
+        drop(observation);
+        drop(catalog);
+        let catalog = library::Catalog::open(&path).await.unwrap();
+        assert_eq!(surround(&catalog).await, [uri("two")]);
+
+        // A file the server lists again with its surround stream gone loses the mark.
+        let mut observation = catalog.observe(source).await.unwrap();
+        observation.start_observation().await.unwrap();
+        let mut stereo_now = two_track_song("two");
+        stereo_now["MediaStreams"].as_array_mut().unwrap().pop();
+        observation
+            .apply_catalog(&batch(&[stereo_now, stereo_song("stereo")]), true)
+            .await
+            .unwrap();
+        let kept = surround(&catalog).await;
+        assert!(kept.is_empty(), "no surround track is left: {kept:?}");
     }
 }

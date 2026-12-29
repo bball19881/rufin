@@ -434,4 +434,72 @@ mod tests {
         .unwrap()
         .unwrap();
     }
+
+    /// Writes a Matroska file with one audio stream per `streams` branch, each ending in the
+    /// muxer named `mux`.
+    fn write_matroska(path: &std::path::Path, streams: &[&str]) {
+        use gstreamer_pbutils::gst;
+        use gstreamer_pbutils::gst::prelude::*;
+
+        audio_processing::ensure_gstreamer_initialized().expect("initialize GStreamer");
+        let line = std::iter::once("matroskamux name=mux ! filesink name=file".to_owned())
+            .chain(streams.iter().map(|stream| {
+                format!("audiotestsrc num-buffers=40 samplesperbuffer=1536 ! {stream} ! mux.")
+            }))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let written = gst::parse::launch(&line).expect("fixture pipeline");
+        // Set apart from the launch line, which reads a Windows path's separators as escapes.
+        (written.downcast_ref::<gst::Bin>())
+            .and_then(|bin| bin.by_name("file"))
+            .expect("fixture file sink")
+            .set_property("location", path.to_str().expect("fixture path"));
+        written
+            .set_state(gst::State::Playing)
+            .expect("write the fixture");
+        let done = written.bus().expect("fixture bus").timed_pop_filtered(
+            gst::ClockTime::from_seconds(30),
+            &[gst::MessageType::Eos, gst::MessageType::Error],
+        );
+        assert!(
+            matches!(
+                done.as_ref().map(|message| message.view()),
+                Some(gst::MessageView::Eos(_))
+            ),
+            "the fixture was not written: {done:?}"
+        );
+        written
+            .set_state(gst::State::Null)
+            .expect("close the fixture");
+    }
+
+    #[test]
+    fn a_surround_stream_after_a_stereo_one_marks_the_track() {
+        const STEREO_FLAC: &str = "audio/x-raw,rate=48000,channels=2 ! flacenc";
+        const ATMOS_LIKE_EAC3: &str =
+            "audio/x-raw,rate=48000,channels=6,channel-mask=(bitmask)0x3f ! avenc_eac3 ! ac3parse";
+        let directory = tempfile::tempdir().unwrap();
+        let mut worker = Worker {
+            discovery: Reader::default(),
+        };
+        let mut read = |name: &str, streams: &[&str]| {
+            let path = directory.path().join(name);
+            write_matroska(&path, streams);
+            match read_media(&mut worker, path, None) {
+                MediaRead::Accepted(track) => track.track.metadata,
+                other => panic!("{name} was not read: {other:?}"),
+            }
+        };
+
+        let two_track = read("two-track.mka", &[STEREO_FLAC, ATMOS_LIKE_EAC3]);
+        assert!(
+            two_track.surround,
+            "an E-AC-3 6-channel second stream is surround"
+        );
+        // The audio properties still describe the stream that plays, the first one.
+        assert_eq!(two_track.audio_properties.channels, Some(2));
+
+        let stereo = read("stereo.mka", &[STEREO_FLAC]);
+        assert!(!stereo.surround, "stereo FLAC is not surround");
+    }
 }

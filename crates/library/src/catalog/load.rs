@@ -89,6 +89,7 @@ async fn read_range(
                     cue: flags & crate::schema::TRACK_CUE != 0,
                     video: flags & crate::schema::TRACK_VIDEO != 0,
                     paired: flags & crate::schema::TRACK_PAIRED != 0,
+                    surround: flags & crate::schema::TRACK_SURROUND != 0,
                     title: tracks.text(6),
                     artist: tracks.text(7),
                     album_title: tracks.text(8),

@@ -366,6 +366,7 @@ pub fn fidelity_title(fidelity: Option<Fidelity>) -> String {
         None => tr("Any"),
         Some(Fidelity::Lossless) => tr("Lossless"),
         Some(Fidelity::HiRes) => tr("Hi-res"),
+        Some(Fidelity::Surround) => tr("Surround"),
     }
 }
 

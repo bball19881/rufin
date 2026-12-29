@@ -32,12 +32,17 @@ pub enum Collection {
     },
 }
 
-/// The audio a track read keeps: lossless, or lossless past a CD's 16 bits and 48 kHz.
+/// The audio a track read keeps: lossless, or lossless past a CD's 16 bits and 48 kHz, or
+/// surround.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
 pub enum Fidelity {
     Lossless,
     HiRes,
+    /// Tracks with any surround audio stream: more than two channels, or a Dolby or DTS
+    /// codec. The stream that plays may be another one, such as a stereo stream beside an
+    /// Atmos one in the same file.
+    Surround,
 }
 
 /// What a read keeps of its rows besides the text it searches for. Tracks are kept by their

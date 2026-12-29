@@ -6146,6 +6146,9 @@ msgstr ""
 msgid "Super"
 msgstr ""
 
+msgid "Surround"
+msgstr ""
+
 msgid "Swipe left"
 msgstr ""
 

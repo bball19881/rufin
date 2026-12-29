@@ -56,6 +56,9 @@ pub(crate) struct Metadata {
     pub(crate) source_format: Option<String>,
     /// The file carries a picture to play; a cover is not one.
     pub(crate) video: bool,
+    /// Any of the file's audio streams is surround, not only the one that plays.
+    #[serde(default)]
+    pub(crate) surround: bool,
 }
 
 #[derive(Default)]
@@ -169,6 +172,7 @@ fn metadata_from_info(
     let mut metadata = metadata_from_tags(&tags, duration_seconds, container_is_asf(info));
     metadata.source_format = synthetic_audio_format(&audio);
     metadata.video = info.video_streams().iter().any(|video| !video.is_image());
+    metadata.surround = info.audio_streams().iter().any(surround_stream);
     // A video's audio track has a name of its own: the title is the file's.
     if metadata.video
         && let Some(title) = container_tags(info).and_then(|tags| {
@@ -186,6 +190,29 @@ fn metadata_from_info(
         size_bytes: None,
     };
     Some(metadata)
+}
+
+/// Caps of audio codecs that carry surround sound: Dolby Digital, Dolby Digital Plus, DTS and
+/// TrueHD.
+const SURROUND_CAPS: [&str; 4] = [
+    "audio/x-ac3",
+    "audio/x-eac3",
+    "audio/x-dts",
+    "audio/x-true-hd",
+];
+
+/// Whether an audio stream is surround: more than two channels, or a Dolby or DTS codec. The
+/// Quality filter's Surround choice looks at every stream of a file, since a stereo stream may
+/// play first with a surround one beside it.
+fn surround_stream(audio: &gstreamer_pbutils::DiscovererAudioInfo) -> bool {
+    audio.channels() > 2
+        || audio
+            .caps()
+            .and_then(|caps| {
+                caps.structure(0)
+                    .map(|structure| SURROUND_CAPS.contains(&structure.name().as_str()))
+            })
+            .unwrap_or(false)
 }
 
 fn synthetic_audio_format(audio: &gstreamer_pbutils::DiscovererAudioInfo) -> Option<String> {
@@ -454,6 +481,7 @@ fn metadata_from_tags(tags: &ScopedTags, duration_seconds: u32, is_asf: bool) ->
         artwork_index: tags.images().next().map(|_| 0),
         source_format: None,
         video: false,
+        surround: false,
     }
 }
 

@@ -2626,3 +2626,57 @@ impl Feed {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An open shared output, and a player's feed that plays to it.
+    fn playing() -> (Arc<OutputSession>, Arc<Feed>) {
+        gst::init().unwrap();
+        // What the output reports is nobody's here.
+        let (inputs, _) = std::sync::mpsc::channel();
+        let session = OutputSession::new("test", inputs);
+        let settings = BackendAudioSettings {
+            audio_output: Some("fakesink".into()),
+            ..BackendAudioSettings::default()
+        };
+        session.open(&settings, None).unwrap();
+        let feed = Feed::new("test", Slot::Primary, &session);
+        feed.attach(None).unwrap();
+        (session, feed)
+    }
+
+    fn bursts() -> gst::Caps {
+        gst_audio::AudioCapsBuilder::new_interleaved()
+            .format(gst_audio::AudioFormat::S16le)
+            .channels(2)
+            .rate(48_000)
+            .field(audio_processing::IEC61937_CODEC, "ac3")
+            .build()
+    }
+
+    /// An undecoded stream opens its own path to the device on its feed's thread. Its player
+    /// may stop and play the next stream meanwhile, which has the output then.
+    #[test]
+    fn a_stream_stopped_while_its_path_opens_leaves_the_output_to_the_next() {
+        let (session, feed) = playing();
+        for round in 0..100 {
+            let link = feed.link().unwrap();
+            let opening = {
+                let (session, feed) = (Arc::clone(&session), Arc::clone(&feed));
+                std::thread::spawn(move || session.accept(&feed, link, &bursts()))
+            };
+            // The player stops at another moment each time.
+            std::thread::sleep(Duration::from_micros(round * 20));
+            feed.close();
+            feed.attach(None).unwrap();
+            opening.join().unwrap();
+            assert!(
+                session.state.lock().format.is_none(),
+                "the stopped stream took the output in round {round}"
+            );
+        }
+        session.close();
+    }
+}

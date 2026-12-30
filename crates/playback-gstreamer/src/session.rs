@@ -2626,3 +2626,47 @@ impl Feed {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An open shared output, and a player's feed that plays to it.
+    fn playing() -> (Arc<OutputSession>, Arc<Feed>) {
+        gst::init().unwrap();
+        // What the output reports is nobody's here.
+        let (inputs, _) = std::sync::mpsc::channel();
+        let session = OutputSession::new("test", inputs);
+        (session.open(&BackendAudioSettings::default(), None)).unwrap();
+        let feed = Feed::new("test", Slot::Primary, &session);
+        feed.attach(None).unwrap();
+        (session, feed)
+    }
+
+    fn bursts() -> gst::Caps {
+        gst_audio::AudioCapsBuilder::new_interleaved()
+            .format(gst_audio::AudioFormat::S16le)
+            .channels(2)
+            .rate(48_000)
+            .field(audio_processing::IEC61937_CODEC, "ac3")
+            .build()
+    }
+
+    /// Left behind, the change kept the session from ever closing, and every stream after it
+    /// waited for it, stopped and started again or not.
+    #[test]
+    fn a_player_that_stops_ends_the_change_of_format_it_waited_for() {
+        let (session, feed) = playing();
+        {
+            let mut state = session.state.lock();
+            state.format = StreamFormat::of(&bursts());
+            state.changing = Some(gst::Caps::new_empty_simple("audio/x-raw"));
+        }
+        feed.close();
+        let state = session.state.lock();
+        assert!(state.changing.is_none());
+        assert!(state.format.is_none());
+        drop(state);
+        session.close();
+    }
+}

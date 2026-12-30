@@ -1001,6 +1001,19 @@ impl OutputSession {
         }
     }
 
+    /// The player of a feed stopped. A change of format it waited for ends with it: nothing
+    /// brings it about any more, and the output would stay as it is for all that follows.
+    fn abandon_change(&self) {
+        let abandoned = {
+            let mut state = self.state.lock();
+            state.feeds.iter().all(|feed| feed.strong_count() == 0)
+                && state.changing.take().is_some()
+        };
+        if abandoned {
+            self.close();
+        }
+    }
+
     /// Takes a stream in `caps` from `feed` into the session's format, which the first
     /// stream brings. A stream in another format ends the session and starts it again in its
     /// own, unless another stream still plays: then its blocks are not taken. A stream that
@@ -1801,6 +1814,7 @@ impl Feed {
     pub(super) fn close(&self) {
         self.generation.fetch_add(1, Ordering::AcqRel);
         self.detach();
+        self.session.abandon_change();
         let mut state = self.state.lock();
         state.open = false;
         state.running = false;

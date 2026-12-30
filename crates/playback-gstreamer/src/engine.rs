@@ -1551,7 +1551,12 @@ impl GstEngine {
             self.push_state(BackendState::Buffering);
             return Ok(());
         }
-        let fades = !skip_fade.is_zero() && self.desired_playing && self.status_fade.is_none();
+        // A stream that passes undecoded has the output to itself: it stops, and nothing fades
+        // over it.
+        let fades = !skip_fade.is_zero()
+            && self.desired_playing
+            && self.status_fade.is_none()
+            && !self.active_pipeline().takes_one_stream();
         // The stream that sounds fades out under the new one. Where the stream that was to
         // play never sounded, or made way, the one still fading out before it fades on.
         let sounding = Some(self.active_slot())

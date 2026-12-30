@@ -1551,7 +1551,12 @@ impl GstEngine {
             self.push_state(BackendState::Buffering);
             return Ok(());
         }
-        let fades = !skip_fade.is_zero() && self.desired_playing && self.status_fade.is_none();
+        // A stream that passes undecoded has the output to itself: it stops, and nothing fades
+        // over it.
+        let fades = !skip_fade.is_zero()
+            && self.desired_playing
+            && self.status_fade.is_none()
+            && !self.active_pipeline().takes_one_stream();
         // The stream that sounds fades out under the new one. Where the stream that was to
         // play never sounded, or made way, the one still fading out before it fades on.
         let sounding = Some(self.active_slot())
@@ -7846,6 +7851,53 @@ mod tests {
                 "samples changed at {first:?} -> {second:?}"
             );
         }
+    }
+
+    /// Dolby that passes to the output as it is has it to itself, so nothing fades out under
+    /// the track picked next, whatever the transition.
+    #[test]
+    fn a_track_picked_with_a_fade_plays_after_one_that_passes_undecoded() {
+        ensure_gstreamer_initialized().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let wave = directory.path().join("decoded.wav");
+        write_silent_mono_wave(&wave, 4_000);
+        let undecoded =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/surround-a.eac3");
+        let mut engine = GstEngine::new(Arc::new(Mutex::new(EventMailbox::default())), None);
+        engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+            audio_output: Some("appsink".into()),
+            fade_on_status_change: false,
+            ..BackendAudioSettings::default()
+        }));
+        // Plays `path` until the output got a block in `format`, and says whether it did.
+        let mut plays = |run: u64, path: &std::path::Path, skip_fade_millis, format: &str| {
+            let uri = gst::glib::filename_to_uri(path, None).unwrap();
+            engine.handle_command(BackendCommand::Start {
+                run: RunId::new(run),
+                current: ResolvedStream::new(uri.as_str()).into(),
+                next: None,
+                start_position_millis: 0,
+                playback_rate: 1.0,
+                skip_fade_millis,
+                fade_in_millis: 0,
+            });
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while Instant::now() < deadline {
+                engine.poll_bus();
+                engine.tick();
+                let sample = (engine.active_pipeline().audio_output())
+                    .and_then(|output| output.downcast::<gstreamer_app::AppSink>().ok())
+                    .and_then(|sink| sink.try_pull_sample(gst::ClockTime::from_mseconds(5)));
+                if sample.is_some_and(|sample| {
+                    sample.caps().unwrap().structure(0).unwrap().name() == format
+                }) {
+                    return true;
+                }
+            }
+            false
+        };
+        assert!(plays(1, &undecoded, 0, "audio/x-eac3"));
+        assert!(plays(2, &wave, 500, "audio/x-raw"));
     }
 
     #[test]

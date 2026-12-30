@@ -369,6 +369,10 @@ pub(super) struct OutputSession {
     watched: AtomicU64,
     /// Counts the session's starts and flushes: frames count from zero after each.
     epoch: AtomicU64,
+    /// Held while a stream's path to the device takes the place of the one there, and while a
+    /// player stops: a stream that was stopped meanwhile must not change the output under the
+    /// one that plays after it.
+    turning: Mutex<()>,
     /// The frames a second of the session's format, zero until a stream brought one. The
     /// output may play at another rate; frames here are always the session's.
     frames_a_second: AtomicU64,
@@ -385,6 +389,7 @@ impl OutputSession {
             arrived: AtomicU64::new(0),
             watched: AtomicU64::new(u64::MAX),
             epoch: AtomicU64::new(0),
+            turning: Mutex::default(),
             frames_a_second: AtomicU64::new(0),
             changed: Condvar::new(),
         })
@@ -1028,7 +1033,7 @@ impl OutputSession {
             // the output opened with.
             (None, true) => {
                 drop(state);
-                return self.take_path(format, feed);
+                return self.take_path(format, feed, link);
             }
             (Some(_), _) => {}
         }
@@ -1087,7 +1092,12 @@ impl OutputSession {
     /// The output's path for streams in `format` takes the place of the one there, which
     /// played nothing yet, and the session takes `format` with its feeds. Returns which of its
     /// times in the mixer `feed` is in now.
-    fn take_path(self: &Arc<Self>, format: StreamFormat, feed: &Feed) -> Option<u64> {
+    fn take_path(self: &Arc<Self>, format: StreamFormat, feed: &Feed, link: u64) -> Option<u64> {
+        // The player may have stopped before it was this stream's turn.
+        let _turning = self.turning.lock();
+        if feed.link() != Some(link) {
+            return None;
+        }
         let (tail, lock_delay, feeds) = {
             let state = self.state.lock();
             let tail = (state.built.as_ref()?.tail).path_for(&format.caps, &self.output_name());
@@ -1799,8 +1809,11 @@ impl Feed {
 
     /// The player stops: the feed leaves the mixer, and what it held of the player is gone.
     pub(super) fn close(&self) {
-        self.generation.fetch_add(1, Ordering::AcqRel);
-        self.detach();
+        {
+            let _turning = self.session.turning.lock();
+            self.generation.fetch_add(1, Ordering::AcqRel);
+            self.detach();
+        }
         let mut state = self.state.lock();
         state.open = false;
         state.running = false;
